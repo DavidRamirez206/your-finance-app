@@ -1,0 +1,300 @@
+# ACC — Accounts
+
+> Requirements catalog for the accounts domain.
+> Source: client meeting notes. Line references (`SRC Lnn`) point to that document.
+
+## Scope
+
+Accounts and their lifecycle, balances and the rules that protect them, balance alerts, exclusion from
+statistics, credit card, loan and mortgage data, and the interest and installment engine. Transactions
+that move balances are in TRX; currencies in CUR.
+
+## Functional requirements
+
+### FR-ACC-001 — Create an account
+
+- **Statement:** The user can create an account with a name, a description, an initial balance, a currency, a color and an account type, and optionally configure balance alerts and exclusion from statistics. The system asks for confirmation before creating it.
+- **Source:** SRC L22-60
+- **Status:** confirmed
+- **Rules:** BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-XCT-010
+- **Screen notes:** UI-ACC-002
+- **Depends on:** FR-CUR-002, FR-XCT-001
+
+### FR-ACC-002 — Account types
+
+- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage.
+- **Source:** SRC L47
+- **Status:** confirmed
+- **Rules:** BR-TRX-003
+
+### FR-ACC-003 — Account color
+
+- **Statement:** The user can give an account a color from a default palette or any custom color, including by hexadecimal code.
+- **Source:** SRC L36-45; DEC-066, DEC-067, DEC-068
+- **Status:** confirmed
+- **Rules:** BR-XCT-016
+- **Screen notes:** UI-ACC-003, UI-SET-005
+- **Notes:** The client did not define the default palette (SRC L36); the team proposes one per theme in UI-SET-005.
+
+### FR-ACC-004 — Minimum balance alert
+
+- **Statement:** The user can turn on a minimum balance alert for an account and set its threshold; the user is notified when the balance reaches or falls below it.
+- **Source:** SRC L50-52; DEC-004, DEC-045
+- **Status:** confirmed
+- **Rules:** BR-ACC-006
+- **Depends on:** FR-NOT-003
+
+### FR-ACC-005 — Maximum balance alert
+
+- **Statement:** The user can turn on a maximum balance alert for an account and set its threshold; the user is notified when the balance reaches or exceeds it.
+- **Source:** SRC L53; DEC-004
+- **Status:** confirmed
+- **Rules:** BR-ACC-007
+- **Depends on:** FR-NOT-003
+
+### FR-ACC-006 — Exclude an account from statistics
+
+- **Statement:** The user can exclude an account from statistics.
+- **Source:** SRC L55-56; DEC-035
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002
+
+### FR-ACC-007 — List and search accounts
+
+- **Statement:** The user can see all accounts and search them by name, with results updating while typing.
+- **Source:** SRC L13, L185, L278
+- **Status:** confirmed
+- **Rules:** BR-XCT-012
+- **Screen notes:** UI-ACC-004
+
+### FR-ACC-008 — Account detail
+
+- **Statement:** The user can see an account's name, type and balance, a chart of its balance over the last 30 days, its 5 most recent transactions, and access the transaction history already filtered by that account.
+- **Source:** SRC L18-20
+- **Status:** confirmed
+- **Rules:** BR-ACC-017, BR-TRX-016
+- **Screen notes:** UI-ACC-001
+- **Depends on:** FR-TRX-013, FR-TRX-020
+
+### FR-ACC-009 — Edit an account
+
+- **Statement:** The user can edit an account's name, description, color, balance alerts, exclusion from statistics and, where applicable, its credit card, loan or mortgage data, after confirming.
+- **Source:** SRC L278
+- **Status:** confirmed
+- **Rules:** BR-ACC-001, BR-ACC-002, BR-ACC-008, BR-ACC-015, BR-XCT-010
+
+### FR-ACC-010 — Delete an account
+
+- **Statement:** The user can delete an account that nothing references, after confirming.
+- **Source:** SRC L278; DEC-020
+- **Status:** confirmed
+- **Rules:** BR-ACC-009, BR-XCT-010
+
+### FR-ACC-011 — Credit card data
+
+- **Statement:** A credit card account also records its credit limit, interest rate and rate type. The user is told to check the rate and rate type with their bank if unsure.
+- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-044
+- **Status:** confirmed
+- **Rules:** BR-ACC-010, BR-ACC-012
+- **Depends on:** FR-XCT-008
+
+### FR-ACC-012 — Loan and mortgage data
+
+- **Statement:** A loan or mortgage account also records its interest rate, rate type and term in months.
+- **Source:** DEC-046
+- **Status:** confirmed
+- **Rules:** BR-ACC-011, BR-ACC-012
+
+### FR-ACC-013 — Overall balance
+
+- **Statement:** The system shall compute the overall balance as the sum of all account balances, in local currency.
+- **Source:** SRC L130
+- **Status:** confirmed
+- **Rules:** BR-STA-001
+- **Depends on:** FR-CUR-006
+- **Notes:** Balances are converted with BR-CUR-006 (DEC-047).
+
+### FR-ACC-014 — Installment plan for credit card purchases and cash advances
+
+- **Statement:** For each credit card expense or cash advance with more than one installment, the system shall calculate the installment plan (principal and interest per installment) and create one planned payment per installment.
+- **Source:** SRC L192; DEC-044, DEC-046
+- **Status:** confirmed
+- **Rules:** BR-ACC-012, BR-ACC-013, BR-ACC-015, BR-ACC-016
+- **Depends on:** FR-TRX-028, FR-TRX-029, FR-PLN-005
+
+### FR-ACC-015 — Installment plan for loans and mortgages
+
+- **Statement:** For a loan or mortgage account with an outstanding debt, the system shall calculate a fixed-installment plan from its rate, rate type and term, and create one planned payment per installment.
+- **Source:** DEC-046
+- **Status:** confirmed
+- **Rules:** BR-ACC-012, BR-ACC-014, BR-ACC-016
+- **Depends on:** FR-PLN-005
+- **Notes:** The plan is generated when the account is created with a debt or when money is borrowed into it (FR-DBT-003).
+
+## Business rules
+
+### BR-ACC-001 — Account name
+
+- **Rule:** The name is required, 1–30 characters with spaces counted, and unique among the user's accounts. Uniqueness ignores letter case and accents.
+- **On violation:** The account is not saved and the name is indicated as invalid or duplicated.
+- **Source:** SRC L28, L60
+- **Status:** assumed
+- **Assumption:** Length and uniqueness are from the source; ignoring case and accents is a team proposal.
+- **Applies to:** FR-ACC-001, FR-ACC-009
+
+### BR-ACC-002 — Account description
+
+- **Rule:** The description is required, 1–500 characters with spaces counted.
+- **On violation:** The account is not saved.
+- **Source:** SRC L28, L60; DEC-034
+- **Status:** confirmed
+- **Notes:** The source makes every field of the main section required, which includes the description.
+- **Applies to:** FR-ACC-001, FR-ACC-009
+
+### BR-ACC-003 — Initial balance
+
+- **Rule:** The initial balance defaults to 0 and has two decimals. For credit card, loan and mortgage accounts it is the current debt, stored as a negative amount with absolute value up to 999,999,999.99; for credit cards its absolute value cannot exceed the credit limit. For every other type it is between 0 and 999,999,999.99.
+- **On violation:** The value is rejected.
+- **Source:** SRC L28; DEC-001, DEC-007, DEC-045
+- **Status:** confirmed
+- **Applies to:** FR-ACC-001
+
+### BR-ACC-004 — Balances cannot go negative, except on debt-type accounts
+
+- **Rule:** No operation may leave a general, cash, checking, savings, bonus, insurance or investment account with a balance below 0. A credit card balance cannot go below −(credit limit). Loan and mortgage balances have no lower bound.
+- **On violation:** The operation is rejected and the account and its available balance are indicated.
+- **Source:** SRC L128; DEC-001
+- **Status:** confirmed
+- **Applies to:** FR-TRX-002, FR-TRX-003, FR-TRX-025, FR-TRX-027, FR-DBT-001, FR-DBT-004, FR-PLN-005
+
+### BR-ACC-005 — Sufficiency is checked per account
+
+- **Rule:** Whether an operation is allowed depends only on the balance of the account it affects, never on the overall balance.
+- **On violation:** See BR-ACC-004.
+- **Source:** SRC L130
+- **Status:** confirmed
+- **Applies to:** FR-TRX-002, FR-TRX-003, FR-DBT-001, FR-PLN-005
+
+### BR-ACC-006 — Minimum balance alert behavior
+
+- **Rule:** When turned on, the threshold defaults to 0 and accepts 0 to 999,999,999.99. The alert fires when the balance is ≤ threshold. On credit card accounts the alert compares available credit (credit limit − debt) with the threshold instead of the balance. On loan and mortgage accounts the alert is off by default. The alert fires once each time the condition becomes true, not again until it has become false.
+- **On violation:** —
+- **Source:** SRC L52; DEC-004, DEC-045
+- **Status:** assumed
+- **Assumption:** Firing once per crossing is a team proposal to avoid repeated notifications; the rest is decided.
+- **Applies to:** FR-ACC-004
+
+### BR-ACC-007 — Maximum balance alert behavior
+
+- **Rule:** When turned on, a threshold between 0.01 and 999,999,999.99 is required. The alert fires when the balance is ≥ threshold, once each time the condition becomes true. The threshold never limits the balance.
+- **On violation:** Turning the alert on without a threshold is rejected.
+- **Source:** SRC L53; DEC-004
+- **Status:** assumed
+- **Assumption:** The threshold range and firing once per crossing are team proposals.
+- **Applies to:** FR-ACC-005
+
+### BR-ACC-008 — Fields locked after the first transaction
+
+- **Rule:** An account's currency, type and initial balance can be changed only while the account has no transactions.
+- **On violation:** The change is rejected with the reason.
+- **Source:** DEC-020
+- **Status:** assumed
+- **Assumption:** The currency lock is decided; locking type and initial balance is a team proposal, because both change past balances and validations.
+- **Applies to:** FR-ACC-009
+
+### BR-ACC-009 — Accounts in use cannot be deleted
+
+- **Rule:** An account cannot be deleted while any transaction (including deleted ones kept by soft delete), planned payment, budget, goal or debt references it.
+- **On violation:** Deletion is refused, naming what references the account.
+- **Source:** DEC-020
+- **Status:** confirmed
+- **Notes:** Soft-deleted transactions are included so that deleting an account never breaks the stored history.
+- **Applies to:** FR-ACC-010
+
+### BR-ACC-010 — Credit card data validation
+
+- **Rule:** Credit limit is required, 0.01 to 999,999,999.99. Interest rate is required, between 0% and 100% with up to two decimals. Rate type is required: EA, MV or NAMV.
+- **On violation:** The account is not saved.
+- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-046
+- **Status:** assumed
+- **Assumption:** Numeric ranges are team proposals; the fields are decided.
+- **Applies to:** FR-ACC-011
+
+### BR-ACC-011 — Loan and mortgage data validation
+
+- **Rule:** Interest rate is required, 0% to 100% with up to two decimals; rate type is required (EA, MV or NAMV); term is required, 1 to 480 months.
+- **On violation:** The account is not saved.
+- **Source:** DEC-046
+- **Status:** assumed
+- **Assumption:** Numeric ranges are team proposals; the fields are decided.
+- **Applies to:** FR-ACC-012
+
+### BR-ACC-012 — Rate type conversion
+
+- **Rule:** Every rate is converted to a monthly effective rate i before calculating: from EA, i = (1 + EA)^(1/12) − 1; from MV, i = MV; from NAMV, i = NAMV ÷ 12.
+- **On violation:** —
+- **Source:** DEC-046
+- **Status:** confirmed
+- **Applies to:** FR-ACC-011, FR-ACC-012, FR-ACC-014, FR-ACC-015
+
+### BR-ACC-013 — Constant-principal plan for credit card purchases and cash advances
+
+- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1 there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the purchase or advance.
+- **On violation:** —
+- **Source:** SRC L192; DEC-046
+- **Status:** assumed
+- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals (credit card billing cycles are not modeled).
+- **Applies to:** FR-ACC-014
+
+### BR-ACC-014 — Fixed-installment plan for loans and mortgages
+
+- **Rule:** For an outstanding debt P, n months and monthly rate i > 0, every installment is P × i ÷ (1 − (1 + i)^(−n)); with i = 0 it is P ÷ n. Each installment splits into interest (i × outstanding) and principal (installment − interest). Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the plan starts.
+- **On violation:** —
+- **Source:** DEC-046
+- **Status:** assumed
+- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
+- **Applies to:** FR-ACC-015
+
+### BR-ACC-015 — Rate changes apply to new plans only
+
+- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with.
+- **On violation:** —
+- **Source:** DEC-046
+- **Status:** confirmed
+- **Applies to:** FR-ACC-009, FR-ACC-014
+
+### BR-ACC-016 — How installments are recorded
+
+- **Rule:** A credit card purchase is an expense on the card for its full amount at the moment it is recorded. Confirming an installment records a transfer from the paying account to the debt-type account for the principal, plus an expense for the interest in the "Loans, interest" category. The paying account is chosen at confirmation.
+- **On violation:** —
+- **Source:** DEC-046
+- **Status:** assumed
+- **Assumption:** Choosing the paying account at confirmation is a team proposal; the recording scheme is decided.
+- **Applies to:** FR-ACC-014, FR-ACC-015, FR-PLN-005
+
+### BR-ACC-017 — Balance chart of the account detail
+
+- **Rule:** The chart shows the account's end-of-day balance for each of the last 30 days, labelled at today − 30, today − 20, today − 10 and today, using the device time zone.
+- **On violation:** —
+- **Source:** SRC L18
+- **Status:** assumed
+- **Assumption:** The source gives the four labels; plotting every day between them is a team proposal.
+- **Applies to:** FR-ACC-008
+
+## NFR candidates
+
+| Source | Statement (English) | Likely category |
+|---|---|---|
+| SRC L128 | The app behaves like a banking app: balances must never be inconsistent. | data integrity |
+| SRC L212 | No sensitive payment card data (card numbers, security codes, bank credentials) is requested or stored. | privacy |
+
+## Referenced from other domains
+
+| ID | Domain | Why it matters here |
+|---|---|---|
+| BR-TRX-003 | Transactions | Which account types each transaction type accepts. |
+| BR-TRX-009 | Transactions | Latest-transaction rule protects balances. |
+| FR-CUR-006 | Currencies | Conversion of balances to local currency. |
+| BR-STA-001 | Statistics | Excluded accounts are left out of statistics. |
+| FR-PLN-005 | Planned payments | Installments are confirmed as planned payments. |
+| BR-XCT-010 | Cross-cutting | Confirmation before creating, editing or deleting. |

@@ -1,0 +1,175 @@
+package com.yourfinanceapp.rules.debt
+
+import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.currency.Conversion
+import com.yourfinanceapp.rules.money.Money
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Lent: the user is owed money. Borrowed: the user owes money. */
+enum class DebtKind(val code: String) {
+    LENT("lent"),
+    BORROWED("borrowed");
+
+    companion object {
+        fun fromCode(code: String): DebtKind = entries.first { it.code == code }
+    }
+}
+
+/** Who the money comes from or goes to (FR-DBT-001 to FR-DBT-003). */
+enum class DebtSource(val code: String) {
+    PERSON("person"),
+    BANK_LOAN("bank_loan"),
+    CREDIT_CARD("credit_card");
+
+    companion object {
+        fun fromCode(code: String): DebtSource = entries.first { it.code == code }
+    }
+}
+
+enum class DebtStatus(val code: String) {
+    ACTIVE("active"),
+    CLOSED("closed");
+
+    companion object {
+        fun fromCode(code: String): DebtStatus = entries.first { it.code == code }
+    }
+}
+
+/** Action of a debt record (FR-DBT-004). */
+enum class DebtAction(val code: String) {
+    REPAY("repay"),
+    INCREASE("increase");
+
+    companion object {
+        fun fromCode(code: String): DebtAction = entries.first { it.code == code }
+    }
+}
+
+/** Every movement of money a debt causes: its creation and its records. */
+enum class DebtMovement { CREATE, REPAY, INCREASE }
+
+/** Outstanding amount, in the debt's currency, and status (FR-DBT-009). */
+data class DebtState(val outstandingMinor: Long, val status: DebtStatus)
+
+/** Current due date, the earlier ones and whether the overdue notification was sent (FR-DBT-007, FR-DBT-008). */
+data class DueDates(val current: LocalDate, val previous: List<LocalDate> = emptyList(), val overdueNotified: Boolean = false)
+
+data class OverdueOutcome(val notify: Boolean, val overdueNotified: Boolean)
+
+/** What the debt lists need to filter and order (FR-DBT-005, FR-DBT-006). */
+data class DebtListItem(val id: String, val kind: DebtKind, val status: DebtStatus, val createdAt: LocalDateTime)
+
+object Debts {
+    /** BR-DBT-008: the active list shows this many debts. */
+    const val ACTIVE_LIST_SIZE = 10
+
+    /**
+     * BR-DBT-009, BR-DBT-007 and BR-DBT-005: account, amount and due date are required; a debt with a
+     * person names a counterparty; the due date is not earlier than [today], the creation date. Only
+     * borrowed money can come from a bank loan or a credit card.
+     */
+    fun checkDefinition(
+        kind: DebtKind,
+        source: DebtSource,
+        amountMinor: Long,
+        dueDate: LocalDate?,
+        today: LocalDate,
+        hasCounterparty: Boolean,
+        hasAccount: Boolean,
+    ): RuleResult<Unit> {
+        if (kind == DebtKind.LENT && source != DebtSource.PERSON) {
+            return RuleResult.rejected("BR-DBT-009", "money is lent to a person")
+        }
+        if (source == DebtSource.PERSON && !hasCounterparty) return RuleResult.rejected("BR-DBT-007", "counterparty required")
+        if (!hasAccount) return RuleResult.rejected("BR-DBT-009", "account required")
+        val amountCheck = Money.checkAmount(amountMinor)
+        if (amountCheck is RuleResult.Rejected) return amountCheck
+        if (dueDate == null) return RuleResult.rejected("BR-DBT-009", "due date required")
+        if (dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
+        return RuleResult.ok(Unit)
+    }
+
+    /** A new debt is active with its whole amount outstanding. */
+    fun open(amountMinor: Long): DebtState = DebtState(amountMinor, DebtStatus.ACTIVE)
+
+    /**
+     * BR-DBT-003: amount that moves in the account when its currency differs from the debt's, converted
+     * like a cross-currency transfer. [rateDebtToAccount] is 1 when both currencies are the same.
+     */
+    fun accountAmountMinor(debtAmountMinor: Long, rateDebtToAccount: BigDecimal): Long =
+        Conversion.convert(debtAmountMinor, rateDebtToAccount)
+
+    /**
+     * Change of the account balance (BR-DBT-006): money leaves when lending, increasing a lent debt or
+     * repaying a borrowed one, and enters otherwise. The result still passes the account's balance check.
+     */
+    fun accountDelta(kind: DebtKind, movement: DebtMovement, accountAmountMinor: Long): Long {
+        val leaves = when (kind) {
+            DebtKind.LENT -> movement != DebtMovement.REPAY
+            DebtKind.BORROWED -> movement == DebtMovement.REPAY
+        }
+        return if (leaves) -accountAmountMinor else accountAmountMinor
+    }
+
+    /**
+     * FR-DBT-004, BR-DBT-004, FR-DBT-009: a repayment cannot exceed the outstanding amount (the detail
+     * of the rejection is that amount in minor units) and closes the debt when it reaches zero. A
+     * closed debt accepts no records.
+     */
+    fun applyRecord(state: DebtState, action: DebtAction, amountMinor: Long): RuleResult<DebtState> {
+        val amountCheck = Money.checkAmount(amountMinor)
+        if (amountCheck is RuleResult.Rejected) return amountCheck
+        if (state.status == DebtStatus.CLOSED) return RuleResult.rejected("BR-DBT-004", state.outstandingMinor.toString())
+        return when (action) {
+            DebtAction.INCREASE -> RuleResult.ok(state.copy(outstandingMinor = Math.addExact(state.outstandingMinor, amountMinor)))
+            DebtAction.REPAY ->
+                if (amountMinor > state.outstandingMinor) {
+                    RuleResult.rejected("BR-DBT-004", state.outstandingMinor.toString())
+                } else {
+                    val left = state.outstandingMinor - amountMinor
+                    RuleResult.ok(DebtState(left, if (left == 0L) DebtStatus.CLOSED else DebtStatus.ACTIVE))
+                }
+        }
+    }
+
+    /** FR-DBT-009: deleting a record undoes it; a debt closed by that record becomes active again. */
+    fun revertRecord(state: DebtState, action: DebtAction, amountMinor: Long): DebtState {
+        val outstanding = when (action) {
+            DebtAction.REPAY -> Math.addExact(state.outstandingMinor, amountMinor)
+            DebtAction.INCREASE -> state.outstandingMinor - amountMinor
+        }
+        require(outstanding >= 0) { "outstanding cannot be negative" }
+        return DebtState(outstanding, if (outstanding == 0L) DebtStatus.CLOSED else DebtStatus.ACTIVE)
+    }
+
+    /**
+     * FR-DBT-007, BR-DBT-005: an extension sets a date later than the current one, keeps the previous
+     * dates and lets the overdue notification follow the new date.
+     */
+    fun extendDueDate(dates: DueDates, newDate: LocalDate): RuleResult<DueDates> =
+        if (!newDate.isAfter(dates.current)) {
+            RuleResult.rejected("BR-DBT-005", "the new due date must be later than the current one")
+        } else {
+            RuleResult.ok(DueDates(newDate, dates.previous + dates.current, overdueNotified = false))
+        }
+
+    /** An active debt is overdue from the day after its due date. */
+    fun isOverdue(dueDate: LocalDate, today: LocalDate, status: DebtStatus): Boolean =
+        status == DebtStatus.ACTIVE && today.isAfter(dueDate)
+
+    /** FR-DBT-008: one notification when the day after the due date starts. */
+    fun evaluateOverdue(dueDate: LocalDate, today: LocalDate, status: DebtStatus, overdueNotified: Boolean): OverdueOutcome {
+        val notify = isOverdue(dueDate, today, status) && !overdueNotified
+        return OverdueOutcome(notify, overdueNotified || notify)
+    }
+
+    /** Debts of one status, optionally of one kind, newest first (FR-DBT-005, FR-DBT-006). */
+    fun filter(debts: Collection<DebtListItem>, status: DebtStatus, kind: DebtKind?): List<DebtListItem> =
+        debts.filter { it.status == status && (kind == null || it.kind == kind) }.sortedByDescending { it.createdAt }
+
+    /** BR-DBT-008: the 10 most recent active debts. */
+    fun recentActive(debts: Collection<DebtListItem>): List<DebtListItem> =
+        filter(debts, DebtStatus.ACTIVE, kind = null).take(ACTIVE_LIST_SIZE)
+}

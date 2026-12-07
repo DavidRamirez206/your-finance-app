@@ -1,0 +1,7 @@
+yfa:
+  rates:
+    provider: fake
+  jobs:
+    token: test-jobs-token
+  auth:
+    mode: fake

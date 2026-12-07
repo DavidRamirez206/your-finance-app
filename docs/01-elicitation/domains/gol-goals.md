@@ -1,0 +1,105 @@
+# GOL — Goals
+
+> Requirements catalog for the goals domain.
+> Source: client meeting notes. Line references (`SRC Lnn`) point to that document.
+
+## Scope
+
+Savings goals: definition, linked savings accounts, progress and notifications. Their place on the home
+is in HOM.
+
+## Functional requirements
+
+### FR-GOL-001 — Create a goal
+
+- **Statement:** The user can create a goal with name, description, target amount, currency, amount already saved, desired date, color, icon and linked savings accounts, after confirming.
+- **Source:** SRC L162-172; DEC-025
+- **Status:** confirmed
+- **Rules:** BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-XCT-010
+- **Screen notes:** UI-GOL-001
+
+### FR-GOL-002 — List goals
+
+- **Statement:** The user can see all goals with their progress, or a welcome message when there are none.
+- **Source:** SRC L136, L263
+- **Status:** confirmed
+- **Screen notes:** UI-HOM-006
+
+### FR-GOL-003 — Goal progress
+
+- **Statement:** The system shall show, for each goal, the amount already saved, the amount left and the percentage reached.
+- **Source:** SRC L169; DEC-025
+- **Status:** confirmed
+- **Rules:** BR-GOL-003
+
+### FR-GOL-004 — Edit a goal
+
+- **Statement:** The user can edit any field of a goal, after confirming.
+- **Source:** SRC L263
+- **Status:** assumed
+- **Assumption:** The source mentions a goals screen without describing editing.
+- **Rules:** BR-GOL-001, BR-GOL-002, BR-XCT-010
+
+### FR-GOL-005 — Delete a goal
+
+- **Statement:** The user can delete a goal, after confirming; linked accounts are released and not modified.
+- **Source:** SRC L263
+- **Status:** assumed
+- **Assumption:** As FR-GOL-004.
+- **Rules:** BR-XCT-010
+
+### FR-GOL-006 — Goal reached notification
+
+- **Statement:** The system shall notify the user when a goal reaches its target amount.
+- **Source:** SRC L178
+- **Status:** assumed
+- **Assumption:** The source lists goal notifications without naming events; reaching the target is the obvious one.
+- **Depends on:** FR-NOT-003
+
+## Business rules
+
+### BR-GOL-001 — Required data and limits
+
+- **Rule:** Name (1–30 characters), target amount (0.01 to 999,999,999.99), currency, desired date, color and icon are required. Description (up to 500 characters) is optional. Amount already saved defaults to 0.00.
+- **On violation:** The goal is not saved.
+- **Source:** SRC L164-172; DEC-007, DEC-023, DEC-025
+- **Status:** assumed
+- **Assumption:** Optional fields and lengths are team proposals.
+- **Applies to:** FR-GOL-001, FR-GOL-004
+
+### BR-GOL-002 — Linked accounts
+
+- **Rule:** Only savings accounts can be linked to a goal, any number of them; a savings account can be linked to at most one goal.
+- **On violation:** Accounts that do not qualify are not offered.
+- **Source:** DEC-025
+- **Status:** confirmed
+- **Applies to:** FR-GOL-001, FR-GOL-004
+
+### BR-GOL-003 — Amount already saved
+
+- **Rule:** With linked accounts, the amount already saved is the sum of their balances converted to the goal's currency with the latest rate (BR-CUR-006) and cannot be typed. Without linked accounts, the user enters it (default 0.00).
+- **On violation:** —
+- **Source:** SRC L169; DEC-025, DEC-047, DEC-051
+- **Status:** confirmed
+- **Applies to:** FR-GOL-003
+
+### BR-GOL-004 — Desired date
+
+- **Rule:** The desired date must be later than the day the goal is created or edited.
+- **On violation:** The date is rejected.
+- **Source:** SRC L170
+- **Status:** assumed
+- **Assumption:** A goal in the past makes no sense; the source sets no bound.
+- **Applies to:** FR-GOL-001
+
+## NFR candidates
+
+None found in the source for this domain.
+
+## Referenced from other domains
+
+| ID | Domain | Why it matters here |
+|---|---|---|
+| FR-ACC-002 | Accounts | Savings account type. |
+| FR-CUR-006 | Currencies | Conversion to the goal currency. |
+| FR-HOM-001 | Home | Goals shown on the home. |

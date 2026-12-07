@@ -1,0 +1,105 @@
+package com.yourfinanceapp.backend.changes
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
+import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.common.security.CurrentUser
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+/** A row created or changed after the cursor, with the columns of its table. */
+data class Change(val table: String, val version: Long, val row: JsonNode)
+
+/** A row deleted after the cursor. */
+data class Tombstone(val table: String, val id: UUID, val version: Long)
+
+/** One page of the change feed; ask again with [cursor] while [more] is true. */
+data class ChangePage(val changes: List<Change>, val tombstones: List<Tombstone>, val cursor: Long, val more: Boolean)
+
+/**
+ * Change feed (ADR-0002): everything visible to the user that changed after a cursor, in the order it
+ * changed. Row level security decides what is visible, so the feed needs no rules of its own.
+ */
+@RestController
+class ChangeFeedController(private val userTransaction: UserTransaction, private val mapper: ObjectMapper) {
+    /** Tables that carry a `version`, read once from the database catalog. */
+    private val tables: List<String> by lazy {
+        userTransaction.run(UUID.randomUUID()) { db ->
+            db.sql(
+                """
+                select c.table_name from information_schema.columns c
+                join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+                where c.table_schema = 'app' and c.column_name = 'version' and t.table_type = 'BASE TABLE' and c.table_name <> 'tombstone'
+                order by 1
+                """,
+            ).query(String::class.java).list()
+        }
+    }
+
+    @GetMapping("/v1/changes")
+    fun changes(
+        @RequestParam(defaultValue = "0") since: Long,
+        @RequestParam(defaultValue = "500") limit: Int,
+        request: HttpServletRequest,
+    ): ChangePage {
+        val size = limit.coerceIn(1, MAX_PAGE)
+        // Read before the user's transaction starts: a transaction inside another would replace its user.
+        val synced = tables
+        return userTransaction.runAfterSharedWriters(CurrentUser.of(request)) { db -> page(db, synced, since, size) }
+    }
+
+    private sealed interface Item {
+        val version: Long
+    }
+
+    private class RowItem(val change: Change) : Item {
+        override val version get() = change.version
+    }
+
+    private class GoneItem(val tombstone: Tombstone) : Item {
+        override val version get() = tombstone.version
+    }
+
+    private fun page(db: JdbcClient, tables: List<String>, since: Long, size: Int): ChangePage {
+        // Up to size + 1 candidates from every table; the page is the first `size` by version.
+        val items = mutableListOf<Item>()
+        for (table in tables) {
+            db.sql("select to_jsonb(t)::text from app.\"$table\" t where t.version > ? order by t.version limit ?")
+                .params(since, size + 1)
+                .query(String::class.java).list()
+                .forEach { json ->
+                    val row = mapper.readTree(json) as ObjectNode
+                    items += RowItem(Change(table, row.path("version").asLong(), row))
+                }
+        }
+        db.sql("select table_name, row_id, version from app.tombstone where version > ? order by version limit ?")
+            .params(since, size + 1)
+            .query { rs, _ -> Tombstone(rs.getString(1), rs.getObject(2, UUID::class.java), rs.getLong(3)) }.list()
+            .forEach { items += GoneItem(it) }
+
+        items.sortBy { it.version }
+        val taken = items.take(size)
+        val changes = taken.filterIsInstance<RowItem>().map { it.change }
+        // A transaction travels with the set of its tags, which has no version of its own.
+        changes.filter { it.table == "transaction" }.forEach { change ->
+            val tags = db.sql("select tag_id::text from app.transaction_tag where transaction_id = ?::uuid order by 1")
+                .param(change.row.path("id").asText()).query(String::class.java).list()
+            (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
+        }
+        return ChangePage(
+            changes = changes,
+            tombstones = taken.filterIsInstance<GoneItem>().map { it.tombstone },
+            cursor = taken.lastOrNull()?.version ?: since,
+            more = items.size > size,
+        )
+    }
+
+    private companion object {
+        const val MAX_PAGE = 1_000
+    }
+}

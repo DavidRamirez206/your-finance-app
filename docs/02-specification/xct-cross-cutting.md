@@ -1,0 +1,541 @@
+# XCT — Cross-cutting: specification
+
+> Detailed specification of the cross-cutting capabilities.
+> Requirements: `../01-elicitation/domains/xct-cross-cutting.md`.
+
+## 1. Overview
+
+Capabilities every domain relies on: entering amounts as arithmetic expressions, confirming changes,
+searching while typing, sharing cards as images, working offline and uploading pending changes in
+order, contextual help, two languages, input limits and time zones.
+
+## 2. Entities
+
+### Pending change
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| position | Order in the queue | integer | yes | strictly increasing in creation order (BR-XCT-005) | — | system |
+| kind | What changed | enum | yes | create, update, delete | — | system |
+| target | Changed record (transaction, account, category, …) | reference | yes | — | — | system |
+| recordedAt | Corrected device time of the change | datetime | yes | BR-XCT-007 | — | system |
+| attempts | Upload attempts | integer | yes | 0–5 (BR-XCT-006) | 0 | system |
+| state | Upload state | enum | yes | waiting, uploading, failed | waiting | system |
+| failureReason | Why it failed | text | if failed | business rule or technical | — | system |
+
+### Clock offset
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| offset | Server time − device time | duration | yes | measured at each contact with the server | 0 | system |
+| measuredAt | When it was measured | datetime | yes | — | — | system |
+
+## 3. States
+
+### Pending change
+
+```mermaid
+stateDiagram-v2
+    [*] --> Waiting: change made offline (or online before upload)
+    Waiting --> Uploading: it is first in the queue and connectivity exists
+    Uploading --> [*]: accepted by the server
+    Uploading --> Waiting: technical error, attempts < 5
+    Uploading --> Failed: rule rejected, or 5 attempts failed
+    Failed --> Waiting: user edits and retries
+    Failed --> [*]: user discards
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| Waiting | Uploading | queue head, online | previous items done | — |
+| Uploading | — | server accepts | BR-XCT-008 | record becomes authoritative |
+| Uploading | Waiting | network or server error | attempts < 5 | wait grows: 5 s, 30 s, 2 min, 10 min |
+| Uploading | Failed | rule rejection, or 5th technical failure | — | notification (FR-XCT-007); queue stops (BR-XCT-005) |
+| Failed | Waiting | user edits and retries | local validations pass | attempts reset to 0 |
+| Failed | — | user discards | confirmation | local effects reverted; queue resumes |
+
+## 4. Domain invariants
+
+- BR-XCT-005 — Pending changes reach the server in creation order; nothing jumps a failed item.
+- BR-XCT-008 — The server re-validates everything; its data is authoritative.
+- BR-XCT-010 — Nothing is created, changed, deleted or discarded without explicit confirmation.
+- BR-XCT-013 — Times are stored in UTC and shown in the device time zone.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| UploadFailed | a pending change becomes Failed | NOT (unsynced transactions type) |
+| QueueDrained | the last pending change is accepted | — (pending marks disappear) |
+
+## 6. Permissions
+
+The queue and its contents belong to the device and user that made the changes.
+
+## 7. Functional requirements
+
+### FR-XCT-001 — Amount entry with arithmetic
+
+**Description:** Any amount can be typed as an expression with + − × ÷, parentheses and decimals.
+
+**Actor:** user · **Trigger:** entering an amount
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user types digits, the user's separators (BR-XCT-002), operators and parentheses.
+2. The system evaluates with usual precedence and shows the result (BR-XCT-001).
+3. The user saves; the system rounds the result to two decimals (BR-XCT-003) and checks the field's bounds.
+4. Clear empties the entry; delete removes the last character; cancel keeps the previous value; a new entry replaces the previous value.
+
+**Alternative and error flows**
+- **A1 — Invalid result** (BR-XCT-001): negative, out of bounds, division by zero or malformed → rejected with a message; the previous value stays.
+
+**Postconditions**
+- The field holds the rounded result.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| expression | text | yes | digits, separators, + − × ÷ ( ) | — | BR-XCT-001 |
+| result | money | yes | field bounds (default > 0 and ≤ 999,999,999.99) | previous value | BR-XCT-001 |
+
+**Acceptance criteria**
+
+- **AC-XCT-001-01 — Precedence (BR-XCT-001)**
+  Given an amount field
+  When the user types 1,000 + 2,000 × 3
+  Then the result is 7,000.00
+- **AC-XCT-001-02 — Division by zero (BR-XCT-001)**
+  Given an amount field holding 5,000.00
+  When the user types 10 ÷ 0
+  Then a message explains the error and the field keeps 5,000.00
+- **AC-XCT-001-03 — Negative result (BR-XCT-001)**
+  Given an amount field holding 5,000.00
+  When the user types 100 − 250
+  Then the result is rejected and the field keeps 5,000.00
+- **AC-XCT-001-04 — Separators follow the setting (BR-XCT-002)**
+  Given number format "1.234,56"
+  When the user types 1.500,50 + 0,50
+  Then the result is shown as 1.501,00
+- **AC-XCT-001-05 — Rounding half away from zero (BR-XCT-003)**
+  Given an amount field
+  When the user types 10 ÷ 8
+  Then the result is 1.25, and 1 ÷ 8 gives 0.13
+- **AC-XCT-001-06 — Unbalanced parentheses (BR-XCT-001)**
+  Given an amount field
+  When the user types (2 + 3
+  Then the expression is rejected as malformed
+
+**Edge cases**
+- A field whose bounds allow 0 (initial balance, item price) accepts a result of 0.00.
+- Intermediate results are not rounded: 1 ÷ 3 × 3 gives 1.00.
+
+**Assumptions**
+- Rounding half away from zero (BR-XCT-003) is a team proposal.
+
+**Traceability:** FR-XCT-001 · BR-XCT-001, BR-XCT-002, BR-XCT-003 · DEC-007, DEC-019 · SRC L32, L101, L111, L147
+
+### FR-XCT-002 — Confirmations
+
+**Description:** Every create, save, delete and cancel asks for explicit confirmation.
+
+**Actor:** user · **Trigger:** any of those actions
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user triggers the action.
+2. The system asks to confirm it, naming the action and the item (BR-XCT-010).
+3. On confirmation the action happens; otherwise nothing changes.
+
+**Alternative and error flows**
+- **A1 — Cancel an edit**: confirming the cancellation discards every unsaved change.
+
+**Postconditions**
+- No partial saves.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| confirmation | yes/no | yes | — | — | BR-XCT-010 |
+
+**Acceptance criteria**
+
+- **AC-XCT-002-01 — Creation confirmed (BR-XCT-010)**
+  Given a new tag "Trip" filled in
+  When the user saves and declines the confirmation
+  Then no tag is created and the form keeps its data
+- **AC-XCT-002-02 — Cancellation confirmed (BR-XCT-010)**
+  Given an account edit with two changed fields
+  When the user cancels and confirms the cancellation
+  Then the account keeps all its previous values
+
+**Edge cases**
+- Leaving a form by navigating back counts as cancelling.
+
+**Traceability:** FR-XCT-002 · BR-XCT-010 · SRC L32, L60, L114
+
+### FR-XCT-003 — Search while typing
+
+**Description:** Every search refreshes results on each keystroke and matches any word.
+
+**Actor:** user · **Trigger:** typing in a search
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. On each change of the query the system splits it into words and lists items containing any of them, ignoring case and accents (BR-XCT-012).
+2. Items matching more words come first.
+
+**Alternative and error flows**
+- **A1 — No match**: an empty state says so.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| query | text | no | ≤ 100 characters | empty | BR-XCT-012 |
+
+**Acceptance criteria**
+
+- **AC-XCT-003-01 — Any word, more matches first (BR-XCT-012)**
+  Given tags "Family trip", "Trip" and "Work"
+  When the user types "family trip"
+  Then "Family trip" is first, "Trip" second, and "Work" is not listed
+- **AC-XCT-003-02 — Accents and case ignored (BR-XCT-012)**
+  Given a category "Educación"
+  When the user types "EDUCACION"
+  Then "Educación" is listed
+
+**Edge cases**
+- Query of only spaces behaves as empty.
+
+**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024 · SRC L450
+
+### FR-XCT-004 — Share as image
+
+**Description:** A dashboard or statistics card can be shared as an image through the device's sharing options.
+
+**Actor:** user · **Trigger:** sharing a card
+
+**Preconditions**
+- The card has content.
+
+**Main flow**
+1. The system renders an image of the card and its items as displayed, masking amounts if hide amounts is on (BR-XCT-011).
+2. The system hands the image to the device's sharing options; the user picks the destination.
+
+**Alternative and error flows**
+- **A1 — Sharing cancelled**: nothing happens.
+
+**Postconditions**
+- No data leaves the device other than the image the user shares.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| card | reference | yes | a shareable card | — | BR-XCT-011 |
+
+**Acceptance criteria**
+
+- **AC-XCT-004-01 — Image with amounts (BR-XCT-011)**
+  Given hide amounts off and the latest transactions card showing 5 items
+  When the user shares the card
+  Then the image shows the 5 items with their amounts
+- **AC-XCT-004-02 — Image with hidden amounts (BR-XCT-011)**
+  Given hide amounts on
+  When the user shares the spending breakdown card
+  Then the image shows categories with every amount masked
+
+**Edge cases**
+- Works offline.
+
+**Traceability:** FR-XCT-004 · BR-XCT-011 · DEC-028 · SRC L1, L62, L195
+
+### FR-XCT-005 — Work offline
+
+**Description:** Everything except the operations of BR-XCT-009 works without connectivity.
+
+**Actor:** user · **Trigger:** using the app offline
+
+**Preconditions**
+- The user signed in on this device at least once.
+
+**Main flow**
+1. The user records, edits or deletes data; the device validates it against its local data and applies it.
+2. Each change is queued (FR-XCT-006) with its corrected time (BR-XCT-007).
+3. Operations that need the server are not offered, with an explanation (BR-XCT-009).
+
+**Alternative and error flows**
+- **A1 — Online-only operation**: not offered offline.
+
+**Postconditions**
+- Local balances reflect pending changes, which are marked as pending.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-XCT-007, BR-XCT-009 |
+
+**Acceptance criteria**
+
+- **AC-XCT-005-01 — Record offline (BR-XCT-007)**
+  Given the device offline with "Wallet" at 50,000.00
+  When the user records an expense of 10,000.00
+  Then "Wallet" shows 40,000.00 locally and the expense is marked pending
+- **AC-XCT-005-02 — Online-only operation (BR-XCT-009)**
+  Given the device offline
+  When the user tries to invite someone to a shopping list
+  Then the action is not available and the reason is explained
+- **AC-XCT-005-03 — Corrected time (BR-XCT-007)**
+  Given an offset of −120 seconds measured at the last contact (device ahead)
+  When an expense is recorded offline at device time 10:02:00
+  Then it is stored with time 10:00:00
+
+**Edge cases**
+- Signing out with pending changes asks for confirmation, warning that they will be lost.
+
+**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009 · DEC-014, DEC-059
+
+### FR-XCT-006 — Upload pending changes
+
+**Description:** Pending changes go to the server one by one in creation order.
+
+**Actor:** system · **Trigger:** connectivity available and the queue not empty
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system takes the first pending change and uploads it.
+2. The server re-validates it against its data (BR-XCT-008), including BR-XCT-007's time checks.
+3. If accepted, the next change follows; pending marks disappear as changes are accepted.
+
+**Alternative and error flows**
+- **A1 — Technical error** (BR-XCT-006): retried with growing waits, up to 5 attempts.
+- **A2 — Rule rejection or 5 failures** (BR-XCT-005, BR-XCT-006): the change becomes Failed and later changes wait (FR-XCT-007).
+
+**Postconditions**
+- Accepted changes are authoritative on every device.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-XCT-005, BR-XCT-006, BR-XCT-008 |
+
+**Acceptance criteria**
+
+- **AC-XCT-006-01 — In order (BR-XCT-005)**
+  Given pending expenses A (09:00) and B (09:05) recorded offline
+  When connectivity returns
+  Then A is uploaded and accepted before B is sent
+- **AC-XCT-006-02 — Failure blocks the rest (BR-XCT-005)**
+  Given pending A and B, and A is rejected
+  When the queue runs
+  Then B is not uploaded and stays pending
+- **AC-XCT-006-03 — Retries (BR-XCT-006)**
+  Given the server unreachable
+  When the upload of A fails 5 times
+  Then A becomes failed and the user is notified
+- **AC-XCT-006-04 — Conflict with another device (BR-XCT-008)**
+  Given "Wallet" at 50,000.00 on the server; phone 1 offline records an expense of 40,000.00; meanwhile phone 2 uploads an expense of 20,000.00
+  When phone 1 reconnects
+  Then its expense is rejected because "Wallet" would end at −10,000.00, and it becomes failed
+
+**Edge cases**
+- Rule rejections are not retried (BR-XCT-006).
+- A pending change edited before upload is sent in its edited form, keeping its position.
+
+**Assumptions**
+- Number of retries and waits (BR-XCT-006) are team proposals.
+
+**Traceability:** FR-XCT-006 · BR-XCT-005, BR-XCT-006, BR-XCT-008 · DEC-013, DEC-014, DEC-045 · SRC L178
+
+### FR-XCT-007 — Handle failed uploads
+
+**Description:** The user sees failed changes, why they failed, and can edit and retry or discard them.
+
+**Actor:** user · **Trigger:** a change becomes Failed
+
+**Preconditions**
+- At least one failed change.
+
+**Main flow**
+1. The system notifies the user with the list of changes not uploaded (unsynced transactions type).
+2. For each, the user sees the reason (for example "insufficient balance in Wallet").
+3. The user edits and retries it, or discards it after confirming.
+4. Discarding or succeeding resumes the queue (BR-XCT-005).
+
+**Alternative and error flows**
+- **A1 — Retry fails again**: it stays failed with the new reason.
+
+**Postconditions**
+- Discarded changes are reverted on the device.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| action | enum | yes | retry after editing, discard | — | BR-XCT-005, BR-XCT-006 |
+
+**Acceptance criteria**
+
+- **AC-XCT-007-01 — Discard unblocks (BR-XCT-005)**
+  Given A failed and B waiting
+  When the user discards A and confirms
+  Then A's effect is reverted locally and B is uploaded
+- **AC-XCT-007-02 — Edit and retry (BR-XCT-005)**
+  Given A, an expense of 40,000.00 rejected for insufficient balance where 30,000.00 is available
+  When the user changes it to 30,000.00 and retries
+  Then A is accepted and the queue continues
+- **AC-XCT-007-03 — Notification after retries (BR-XCT-006)**
+  Given A failed after 5 technical errors
+  When it becomes failed
+  Then the user receives one notification listing A
+
+**Edge cases**
+- A discarded change that other pending changes depend on (for example a discarded account with pending expenses) makes those fail too, each with its reason.
+
+**Traceability:** FR-XCT-007 · BR-XCT-005, BR-XCT-006 · DEC-014
+
+### FR-XCT-008 — Contextual help
+
+**Description:** Fields, sections, statistics cards and non-obvious features explain themselves.
+
+**Actor:** user · **Trigger:** looking at or opening the explanation
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. Each form field shows a short description of what it represents.
+2. Each statistics card and non-obvious feature offers a longer explanation on request.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-XCT-008-01 — Field description**
+  Given the account creation form
+  When the user looks at "Exclude from statistics"
+  Then a short description explains that the account will not count in statistics
+- **AC-XCT-008-02 — Statistics explanation**
+  Given the cash flow trend card
+  When the user asks for its explanation
+  Then it explains the bars (income, expenses) and the line (net cash flow)
+
+**Edge cases**
+- Explanations are translated with the rest of the app.
+
+**Traceability:** FR-XCT-008 · SRC L58, L206
+
+### FR-XCT-009 — Two languages
+
+**Description:** The app, its default data and its notifications exist in English and Spanish.
+
+**Actor:** user · **Trigger:** choosing a language (FR-AUT-011)
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. On first launch the app is in English.
+2. Changing the language re-renders every text immediately, keeping the current position (BR-SET-001).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Default categories always follow the language (BR-CAT-007).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| language | enum | yes | English, Spanish | English | BR-SET-001 |
+
+**Acceptance criteria**
+
+- **AC-XCT-009-01 — First launch**
+  Given a fresh installation on a device set to Spanish
+  When the app opens for the first time
+  Then it is in English
+- **AC-XCT-009-02 — Switch without losing data (BR-SET-001)**
+  Given a half-filled expense form
+  When the user switches to Spanish
+  Then the form is in Spanish with its data intact
+
+**Edge cases**
+- User-written names are never translated.
+
+**Traceability:** FR-XCT-009 · BR-SET-001 · SRC L276, L448
+
+### FR-XCT-010 — Input validation and limits
+
+**Description:** Every input is validated and every text field has a maximum length.
+
+**Actor:** system · **Trigger:** any input
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. Text fields trim leading and trailing spaces and enforce their maximum, counting spaces (BR-XCT-004).
+2. The same limits are enforced again by the server (BR-XCT-008).
+
+**Alternative and error flows**
+- **A1 — Over the limit**: further characters cannot be entered; server-side, the change is rejected.
+
+**Postconditions**
+- No stored text exceeds its limit.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| names and titles | text | — | 30 | — | BR-XCT-004 |
+| person names | text | — | 50 | — | BR-XCT-004 |
+| notes and descriptions | text | — | 500 | — | BR-XCT-004 |
+| search queries | text | — | 100 | — | BR-XCT-004 |
+
+**Acceptance criteria**
+
+- **AC-XCT-010-01 — Default name limit (BR-XCT-004)**
+  Given a budget name field
+  When the user types 31 characters
+  Then only 30 are kept
+- **AC-XCT-010-02 — Spaces count and trimming (BR-XCT-004)**
+  Given a tag name "  Trip  "
+  When it is saved
+  Then it is stored as "Trip" (4 characters)
+
+**Edge cases**
+- Text pasted beyond the limit is cut at the limit.
+
+**Assumptions**
+- The limit values (BR-XCT-004) are team proposals.
+
+**Traceability:** FR-XCT-010 · BR-XCT-004 · DEC-023, DEC-034 · SRC L444

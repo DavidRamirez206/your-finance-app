@@ -1,0 +1,74 @@
+# ADR-0005 — Exchange-rate provider
+
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Deciders:** product owner
+
+## Context
+
+Conversions need current rates and the rate of each transaction's date (DEC-005, DEC-006, DEC-047),
+including COP. The product owner asked whether Google offers rates for free.
+
+## Decision drivers
+
+- FR-CUR-003 to FR-CUR-007; BR-CUR-002, BR-CUR-005, BR-CUR-006.
+- Free or low cost; historical rates; COP coverage; reliability.
+
+## Options considered
+
+### Option 1 — Google
+
+Google has no developer API for exchange rates: its Finance API was shut down in 2012, and the rates in
+Google Search and the GOOGLEFINANCE spreadsheet function are not an API. Rejected.
+
+### Option 2 — Frankfurter
+
+Free, open-source API with no key; covers COP (including the official representative rate of Banco de la
+República) and many other central banks; historical rates; can be self-hosted with Docker.
+
+- **Pros:** free, no account, official sources, historical series, self-hostable fallback.
+- **Cons:** daily rates (enough for this product); community-run public instance.
+
+### Option 3 — Commercial API with free tier (for example ExchangeRate-API)
+
+- **Pros:** 160+ currencies, support.
+- **Cons:** API key and quotas; historical data usually in paid plans.
+
+## Decision
+
+Accepted on 2026-12-07: the recommendation below.
+
+## Recommendation
+
+Option 2, used only by the backend:
+
+- A daily job fetches the rates of every currency in use, against USD, and stores them in a `exchange_rate` table (date, currency, rate); cross rates are derived.
+- Apps never call the provider; they get rates from the backend and cache the latest on the device (BR-CUR-005).
+- If the public instance fails for more than a day, the backend switches to a self-hosted Frankfurter container.
+- For weekends and holidays, the latest earlier rate applies (FR-CUR-004 edge case).
+
+## Consequences
+
+- **Positive:** no cost, official rates, one place to change provider.
+- **Negative / trade-offs:** rates are daily, not real-time.
+- **Follow-up work:** attribution of sources in the about information, as the provider requests.
+
+## Implementation notes
+
+- The backend uses version 2 of the Frankfurter API (`YFA_RATES_URL`, default
+  `https://api.frankfurter.dev/v2`); version 1 is deprecated. Rates are read from
+  `/rates?base=USD&quotes=<currencies>`, with `date=YYYY-MM-DD` for the rates in force on a past day.
+- COP is available since 1998-07-07 (`/currency/cop`). For COP the backend asks for the provider
+  `BANREP` (`providers=BANREP`), the official representative market rate of Banco de la República; every
+  other currency uses Frankfurter's default blend of providers.
+- `exchange_rate.source` records where each rate came from: `frankfurter:BANREP` or `frankfurter`.
+- A rate is stored under the day its provider published it. A date without a BANREP rate (weekend or
+  holiday) uses the rate of the latest earlier day: the provider answers that way, and when it answers
+  nothing the backend asks for the previous days, up to 7.
+
+## References
+
+- https://frankfurter.dev
+- https://api.frankfurter.dev/v2/openapi.json
+- https://api.frankfurter.dev/v2/currency/cop
+- https://groups.google.com/g/google-finance-apis/c/q-DbjbzQDGQ

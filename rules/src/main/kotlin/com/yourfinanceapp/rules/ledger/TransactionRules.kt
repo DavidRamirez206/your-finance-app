@@ -1,0 +1,185 @@
+package com.yourfinanceapp.rules.ledger
+
+import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.money.Money
+import com.yourfinanceapp.rules.text.TextLimits
+import com.yourfinanceapp.rules.warranty.Warranties
+
+/** Payment methods and the transaction types that accept them (BR-TRX-005). */
+enum class PaymentMethod(val code: String, val forIncome: Boolean, val forExpense: Boolean, val forTransfer: Boolean) {
+    CASH("cash", true, true, true),
+    BANK_TRANSFER("bank_transfer", true, true, true),
+    DEBIT_CARD("debit_card", false, true, false),
+    CREDIT_CARD("credit_card", false, true, false),
+    MOBILE_PAYMENT("mobile_payment", false, true, false),
+    WEB_PAYMENT("web_payment", false, true, false);
+
+    fun allowedFor(type: TransactionType): Boolean = when (type) {
+        TransactionType.INCOME -> forIncome
+        TransactionType.EXPENSE -> forExpense
+        TransactionType.TRANSFER -> forTransfer
+    }
+
+    companion object {
+        fun fromCode(code: String): PaymentMethod? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/**
+ * A transaction as the user filled it, with what the checks need to know about the items it names.
+ * Income and expense use [accountType] and [categoryType]; a transfer uses [sourceType] and
+ * [destinationType]. A null type means the item was not chosen.
+ */
+data class TransactionDraft(
+    val type: TransactionType,
+    val amountMinor: Long,
+    val accountType: AccountType? = null,
+    val categoryType: TransactionType? = null,
+    val sourceType: AccountType? = null,
+    val destinationType: AccountType? = null,
+    /** True when source and destination are the same account. */
+    val sameAccount: Boolean = false,
+    /** True when source and destination use different currencies (FR-CUR-005). */
+    val crossCurrency: Boolean = false,
+    val destinationAmountMinor: Long? = null,
+    val paymentMethod: PaymentMethod? = null,
+    val note: String? = null,
+    val tagIds: List<String> = emptyList(),
+    val hasCounterparty: Boolean = false,
+    val warrantyMonths: Int? = null,
+    val grossAmountMinor: Long? = null,
+    val installments: Int = 1,
+)
+
+/** Change of one account's balance caused by a transaction. */
+enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
+
+data class AccountEffect(val role: AccountRole, val deltaMinor: Long)
+
+/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026). */
+object Transactions {
+    const val MAX_TAGS = 3
+    const val MAX_INSTALLMENTS = 48
+
+    /** BR-TRX-005 and BR-TRX-026: the methods a transaction of [type] on an account of [accountType] can use. */
+    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> = when {
+        type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> listOf(PaymentMethod.CREDIT_CARD)
+        else -> PaymentMethod.entries.filter { it.allowedFor(type) && it != PaymentMethod.CREDIT_CARD }
+    }
+
+    /** BR-TRX-003: whether an account of this type can be chosen for an income or an expense. */
+    fun accepts(accountType: AccountType, type: TransactionType): Boolean = when (type) {
+        TransactionType.INCOME -> accountType.acceptsIncome
+        TransactionType.EXPENSE -> accountType.acceptsExpense
+        TransactionType.TRANSFER -> true
+    }
+
+    /** BR-TRX-022: installments are asked on credit card expenses and on transfers out of a credit card. */
+    fun asksInstallments(draft: TransactionDraft): Boolean = when (draft.type) {
+        TransactionType.EXPENSE -> draft.accountType == AccountType.CREDIT_CARD
+        TransactionType.TRANSFER -> draft.sourceType == AccountType.CREDIT_CARD
+        TransactionType.INCOME -> false
+    }
+
+    /** FR-TRX-029: a transfer out of a credit card is a cash advance. */
+    fun isCashAdvance(draft: TransactionDraft): Boolean =
+        draft.type == TransactionType.TRANSFER && draft.sourceType == AccountType.CREDIT_CARD
+
+    /** BR-TRX-006: 0 to 3 distinct tags; choosing a tag twice keeps one. */
+    fun checkTags(tagIds: List<String>): RuleResult<List<String>> {
+        val distinct = tagIds.distinct()
+        return if (distinct.size > MAX_TAGS) RuleResult.rejected("BR-TRX-006", "at most $MAX_TAGS tags") else RuleResult.ok(distinct)
+    }
+
+    /** BR-TRX-022: 1 to 48. */
+    fun checkInstallments(installments: Int): RuleResult<Int> =
+        if (installments in 1..MAX_INSTALLMENTS) RuleResult.ok(installments) else RuleResult.rejected("BR-TRX-022", "1 to $MAX_INSTALLMENTS installments")
+
+    /**
+     * Checks a whole transaction and returns it as it is stored: note trimmed, tags distinct, the
+     * payment method of a credit card expense set by the system.
+     */
+    fun check(draft: TransactionDraft): RuleResult<TransactionDraft> {
+        val type = draft.type
+        Money.checkAmount(draft.amountMinor).let { if (it is RuleResult.Rejected) return it }
+
+        var method = draft.paymentMethod
+        if (type == TransactionType.TRANSFER) {
+            if (draft.sourceType == null || draft.destinationType == null) return RuleResult.rejected("BR-TRX-002", "source and destination accounts are required")
+            if (draft.sameAccount) return RuleResult.rejected("BR-TRX-004", "source and destination must differ")
+            if (draft.categoryType != null) return RuleResult.rejected("BR-TRX-024", "transfers have no category")
+            if (draft.hasCounterparty) return RuleResult.rejected("FR-TRX-007", "transfers have no payer or payee")
+        } else {
+            val account = draft.accountType ?: return RuleResult.rejected("BR-TRX-002", "the account is required")
+            val category = draft.categoryType ?: return RuleResult.rejected("BR-TRX-002", "the category is required")
+            if (!accepts(account, type)) return RuleResult.rejected("BR-TRX-003", "the account type does not accept this transaction")
+            if (category != type) return RuleResult.rejected("BR-CAT-008", "the category type must match the transaction type")
+            // BR-TRX-026: on a credit card account the method is set by the system.
+            val onCard = type == TransactionType.EXPENSE && account == AccountType.CREDIT_CARD
+            if (onCard && method == null) method = PaymentMethod.CREDIT_CARD
+            if (method != null && onCard != (method == PaymentMethod.CREDIT_CARD)) {
+                return RuleResult.rejected("BR-TRX-026", "credit card method only and always on credit card accounts")
+            }
+        }
+        if (method == null) return RuleResult.rejected("BR-TRX-002", "the payment method is required")
+        if (!method.allowedFor(type)) return RuleResult.rejected("BR-TRX-005", "payment method not allowed for this transaction")
+
+        var destinationAmount: Long? = null
+        if (type == TransactionType.TRANSFER && draft.crossCurrency) {
+            val amount = draft.destinationAmountMinor ?: return RuleResult.rejected("BR-TRX-002", "the destination amount is required")
+            Money.checkAmount(amount).let { if (it is RuleResult.Rejected) return it }
+            destinationAmount = amount
+        }
+
+        val note = when (val result = TextLimits.checkOptional(draft.note, TextLimits.NOTE, "BR-XCT-004")) {
+            is RuleResult.Rejected -> return result
+            is RuleResult.Ok -> result.value
+        }
+        val tags = when (val result = checkTags(draft.tagIds)) {
+            is RuleResult.Rejected -> return result
+            is RuleResult.Ok -> result.value
+        }
+        Warranties.checkMonths(draft.warrantyMonths, type).let { if (it is RuleResult.Rejected) return it }
+
+        draft.grossAmountMinor?.let { gross ->
+            if (type != TransactionType.INCOME) return RuleResult.rejected("BR-TRX-023", "only income has a gross amount")
+            if (gross < draft.amountMinor) return RuleResult.rejected("BR-TRX-023", "gross amount cannot be below the net amount")
+            if (gross > Money.MAX_AMOUNT_MINOR) return RuleResult.rejected("BR-TRX-023", "gross amount must be at most 999,999,999.99")
+        }
+
+        checkInstallments(draft.installments).let { if (it is RuleResult.Rejected) return it }
+        if (draft.installments > 1 && !asksInstallments(draft)) {
+            return RuleResult.rejected("BR-TRX-022", "installments only on credit card expenses and cash advances")
+        }
+
+        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount))
+    }
+
+    /** What a checked transaction does to the balance of each account it affects. */
+    fun effects(draft: TransactionDraft): List<AccountEffect> = when (draft.type) {
+        TransactionType.INCOME -> listOf(AccountEffect(AccountRole.ACCOUNT, draft.amountMinor))
+        TransactionType.EXPENSE -> listOf(AccountEffect(AccountRole.ACCOUNT, -draft.amountMinor))
+        TransactionType.TRANSFER -> listOf(
+            AccountEffect(AccountRole.SOURCE, -draft.amountMinor),
+            AccountEffect(AccountRole.DESTINATION, draft.destinationAmountMinor ?: draft.amountMinor),
+        )
+    }
+
+    /** BR-TRX-011 and BR-TRX-024: an older transaction changes note, category and tags; a transfer has no category. */
+    fun checkReclassification(type: TransactionType, categoryType: TransactionType?, note: String?, tagIds: List<String>): RuleResult<Pair<String?, List<String>>> {
+        if (type == TransactionType.TRANSFER) {
+            if (categoryType != null) return RuleResult.rejected("BR-TRX-024", "transfers have no category")
+        } else {
+            if (categoryType == null) return RuleResult.rejected("BR-TRX-002", "the category is required")
+            if (categoryType != type) return RuleResult.rejected("BR-CAT-008", "the category type must match the transaction type")
+        }
+        val cleanNote = when (val result = TextLimits.checkOptional(note, TextLimits.NOTE, "BR-XCT-004")) {
+            is RuleResult.Rejected -> return result
+            is RuleResult.Ok -> result.value
+        }
+        return when (val result = checkTags(tagIds)) {
+            is RuleResult.Rejected -> result
+            is RuleResult.Ok -> RuleResult.ok(cleanNote to result.value)
+        }
+    }
+}

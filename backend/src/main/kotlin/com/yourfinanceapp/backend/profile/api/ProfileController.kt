@@ -1,0 +1,113 @@
+package com.yourfinanceapp.backend.profile.api
+
+import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.text.TextLimits
+import com.yourfinanceapp.rules.text.Usernames
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.dao.DuplicateKeyException
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+data class RegistrationRequest(
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val country: String? = null,
+    val localCurrency: String? = null,
+    val numberFormat: String? = null,
+)
+
+data class ProfileResponse(
+    val id: UUID,
+    val username: String,
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val country: String,
+    val localCurrency: String,
+)
+
+/**
+ * The profile of the signed-in person. `POST` completes the registration (FR-AUT-001, FR-AUT-015): the
+ * identity provider already knows who they are; this creates the app user with the default data.
+ */
+@RestController
+class ProfileController(private val userTransaction: UserTransaction) {
+
+    @GetMapping("/v1/profile")
+    fun get(request: HttpServletRequest): ProfileResponse = userTransaction.run(CurrentUser.of(request)) { read(it) }
+
+    @PostMapping("/v1/profile")
+    fun register(@RequestBody body: RegistrationRequest, request: HttpServletRequest): ResponseEntity<Any> {
+        // Calling again after the profile exists changes nothing.
+        CurrentUser.orNull(request)?.let { existing -> return ResponseEntity.ok(userTransaction.run(existing) { read(it) }) }
+
+        val identity = CurrentUser.identity(request)
+        // BR-AUT-012 for a first sign-in with Google, BR-AUT-001 for a registration with password.
+        val dataRule = if (identity.signedInWithGoogle) "BR-AUT-012" else "BR-AUT-001"
+        val email = identity.email ?: return rejected(dataRule, "email")
+        // BR-AUT-006: a password account verifies its email first; an email from Google is verified (BR-AUT-014).
+        if (!identity.emailVerified && !identity.signedInWithGoogle) return rejected("BR-AUT-006", "email_not_verified")
+
+        val firstName = name(body.firstName) ?: return rejected("BR-AUT-002", "firstName")
+        val lastName = name(body.lastName) ?: return rejected("BR-AUT-002", "lastName")
+        val country = body.country?.trim()?.uppercase()?.takeIf { COUNTRY.matches(it) } ?: return rejected(dataRule, "country")
+        val currency = body.localCurrency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return rejected(dataRule, "localCurrency")
+        val numberFormat = body.numberFormat ?: DEFAULT_NUMBER_FORMAT
+        if (numberFormat !in NUMBER_FORMATS) return rejected("BR-SET-003", "numberFormat")
+
+        val userId = UUID.randomUUID()
+        return try {
+            val profile = userTransaction.run(userId) { db ->
+                val offered = db.sql("select count(*) from app.currency where code = ?").param(currency).query(Long::class.java).single()
+                if (offered == 0L) return@run null
+                // BR-AUT-007: derived from the names; digits are added while another user has it.
+                val username = Usernames.generate(firstName, lastName) { candidate ->
+                    db.sql("select app.user_id_for_username(?) is not null").param(candidate).query(Boolean::class.java).single()
+                }
+                db.sql(
+                    """
+                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat).update()
+                db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
+                read(db)
+            } ?: return rejected(dataRule, "localCurrency")
+            ResponseEntity.status(HttpStatus.CREATED).body(profile)
+        } catch (e: DuplicateKeyException) {
+            // BR-AUT-013: one account per email. The identity provider links sign-in methods of one email, so
+            // this only happens when two registrations of the same person race.
+            rejected("BR-AUT-013", "email")
+        }
+    }
+
+    private fun name(text: String?): String? =
+        (TextLimits.checkRequired(text.orEmpty(), TextLimits.PERSON_NAME, "BR-AUT-002") as? RuleResult.Ok)?.value
+
+    private fun read(db: JdbcClient): ProfileResponse =
+        db.sql("select id, username, first_name, last_name, email, country, local_currency from app.app_user where id = app.current_user_id()")
+            .query { rs, _ ->
+                ProfileResponse(
+                    rs.getObject("id", UUID::class.java), rs.getString("username"), rs.getString("first_name"), rs.getString("last_name"),
+                    rs.getString("email"), rs.getString("country").trim(), rs.getString("local_currency").trim(),
+                )
+            }.single()
+
+    private fun rejected(ruleId: String, field: String): ResponseEntity<Any> =
+        ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body(mapOf("ruleId" to ruleId, "messageKey" to "error." + ruleId.lowercase().replace('-', '_') + "." + field, "field" to field))
+
+    private companion object {
+        val COUNTRY = Regex("[A-Z]{2}")
+        val NUMBER_FORMATS = setOf("comma_dot", "dot_comma")
+        const val DEFAULT_NUMBER_FORMAT = "comma_dot"
+    }
+}

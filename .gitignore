@@ -1,0 +1,52 @@
+# ── Gradle / Kotlin ──────────────────────────────
+.gradle/
+.kotlin/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ── IDEs ─────────────────────────────────────────
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+.project
+.classpath
+.settings/
+
+# ── Secrets and local config (never committed) ───
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*service-account*.json
+*firebase-adminsdk*.json
+secrets/
+credentials/
+
+# ── Logs, dumps, crashes ─────────────────────────
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# ── Local database files ─────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+
+# ── OS ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -1,0 +1,55 @@
+# Database
+
+`data.sql` creates and updates the whole PostgreSQL database on Supabase: schema `app`, domains,
+catalog tables, user tables, indexes, triggers, row level security, sharing views, the two backend
+roles, the profile-photo bucket and the fixed catalog data (currencies, account types, transaction
+types, payment methods, notification types, home cards, 258 icon keys and the 85 default categories).
+
+The script is idempotent: run it again after every change. It creates what is missing, replaces
+functions, triggers, views and policies, refreshes the catalogs and never deletes user data. Changing
+the type of an existing column or dropping a column still needs an explicit migration.
+
+## Run it
+
+1. Supabase dashboard → SQL editor → paste `data.sql` → Run. Or, with the connection string of the
+   `postgres` user: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/data.sql`.
+2. The first time only, give the two roles a password (never stored in the repository):
+
+   ```sql
+   alter role yfa_backend with password '<strong password>';
+   alter role yfa_system  with password '<another strong password>';
+   ```
+
+## How the backend uses it
+
+| Role | Used for | Rows visible |
+|---|---|---|
+| `yfa_backend` | every request on behalf of a signed-in user | that user's rows, plus the lists and groups the user takes part in |
+| `yfa_system` | scheduled jobs and cross-user steps (notifying other users, debts from accepted splits) | all rows |
+
+In every transaction of `yfa_backend`, the backend first sets the user:
+
+```sql
+select set_config('app.user_id', :userId, true);   -- true = only for this transaction
+```
+
+Before that, it resolves the Firebase user with `app.user_id_for_firebase_uid(:firebaseUid)`.
+Registration sets `app.user_id` to the new id, inserts `app.app_user` and calls
+`app.seed_user_defaults(:userId)`. "Delete all data" deletes the user's rows and calls
+`app.seed_default_categories(:userId)` again; "delete profile" deletes the `app.app_user` row, which
+cascades to everything the user owns.
+
+Foreign keys that protect data in use (an account with transactions, a tag on a transaction…) are
+checked at commit, so violations surface when the transaction commits.
+
+## Change feed
+
+Every synced table has `version` (from the sequence `app.change_seq`) and `updated_at`, stamped by a
+trigger. Changing a child row (tags of a transaction, members of a list…) bumps its parent. Deleted rows
+leave a row in `app.tombstone`. A device asks for rows and tombstones with `version > cursor`.
+
+## Tests
+
+The rules were checked against PostgreSQL 16 with stand-ins for Supabase's roles and storage schema:
+two runs in a row, user isolation, sharing by list and group, the transaction rules, caps, the change
+feed and profile deletion. Automated tests go into the backend's integration tests (ADR-0017).

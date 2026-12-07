@@ -1,0 +1,270 @@
+# CPT — Counterparties: specification
+
+> Detailed specification of the counterparties domain.
+> Requirements: `../01-elicitation/domains/cpt-counterparties.md`.
+
+## 1. Overview
+
+Counterparties are people the user registers; they act as payer of an income, payee of an expense, or
+the other party of a debt. A counterparty can be linked to another app user by exact username, which
+reveals nothing about that user.
+
+## 2. Entities
+
+### Counterparty
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| owner | User | reference | yes | — | — | system |
+| firstName | First name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
+| lastName | Last name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
+| linkedUser | Linked app user | reference | no | exact username match, not the owner (BR-CPT-003) | none | user |
+
+Two counterparties may have the same names (homonyms are allowed).
+
+## 3. States
+
+No lifecycle beyond creation, edit and deletion.
+
+## 4. Domain invariants
+
+- BR-CPT-002 — One registry for payers, payees and debt parties.
+- BR-CPT-003 — A link never exposes the other user's data, nor the owner's data to them.
+- BR-CPT-004 — Referenced counterparties cannot be deleted.
+
+## 5. Events and notifications
+
+None.
+
+## 6. Permissions
+
+Each user's counterparties are private; a linked user is not told they were linked.
+
+## 7. Functional requirements
+
+### FR-CPT-001 — Register a counterparty
+
+**Description:** First and last name, optionally a username to link.
+
+**Actor:** user · **Trigger:** registering from the list or while choosing a payer or payee
+
+**Preconditions**
+- Linking a username needs connectivity (BR-XCT-009); registering without username works offline.
+
+**Main flow**
+1. The user enters first and last name and, optionally, a username.
+2. The system validates (BR-CPT-001, BR-CPT-003), asks to confirm (BR-XCT-010) and saves.
+
+**Alternative and error flows**
+- **A1 — Username not found** (BR-CPT-003): generic message; the counterparty can be saved without it.
+
+**Postconditions**
+- The counterparty can be chosen as payer, payee or debt party.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| firstName, lastName | text | yes | 1–50 | — | BR-CPT-001 |
+| username | text | no | existing user, exact | none | BR-CPT-003 |
+
+**Acceptance criteria**
+
+- **AC-CPT-001-01 — Register (BR-CPT-001)**
+  Given a user recording an expense
+  When they register "Ana" "Pérez" and confirm
+  Then "Ana Pérez" is set as payee
+- **AC-CPT-001-02 — Last name required (BR-CPT-001)**
+  Given a new counterparty "Ana"
+  When the last name is empty
+  Then it is rejected
+- **AC-CPT-001-03 — Unknown username (BR-CPT-003)**
+  Given no user "ana.p"
+  When the user enters "ana.p"
+  Then a generic message says the link could not be made, without stating whether the user exists in other ways
+- **AC-CPT-001-04 — Confirmation (BR-XCT-010)**
+  Given a counterparty filled in
+  When the user declines the confirmation
+  Then nothing is saved
+
+**Edge cases**
+- The owner's own username cannot be linked.
+
+**Traceability:** FR-CPT-001 · BR-CPT-001, BR-CPT-003, BR-XCT-010 · DEC-027 · SRC L115
+
+### FR-CPT-002 — List, search and choose counterparties
+
+**Description:** One searchable registry for payers and payees.
+
+**Actor:** user · **Trigger:** choosing a payer or payee; opening the list
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists all counterparties by last and first name (BR-CPT-002).
+2. The user searches (BR-XCT-012) and picks one.
+
+**Alternative and error flows**
+- **A1 — Not found**: the user registers one (FR-CPT-001).
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| query | text | no | ≤ 100 | empty | BR-XCT-012 |
+
+**Acceptance criteria**
+
+- **AC-CPT-002-01 — Same registry for both roles (BR-CPT-002)**
+  Given "Ana Pérez" chosen as payee of an expense
+  When the user records an income and chooses the payer
+  Then "Ana Pérez" is offered
+- **AC-CPT-002-02 — Search by any name (BR-XCT-012)**
+  Given "Ana Pérez" and "Luis Ana"
+  When the user searches "ana"
+  Then both are listed
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-CPT-002 · BR-CPT-002, BR-XCT-012 · SRC L115, L237
+
+### FR-CPT-003 — Edit a counterparty
+
+**Description:** Names and link can change.
+
+**Actor:** user · **Trigger:** editing
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user changes names or the username; the system validates (BR-CPT-001, BR-CPT-003), asks to confirm and saves.
+
+**Alternative and error flows**
+- **A1 — Invalid** (BR-CPT-001, BR-CPT-003): rejected.
+
+**Postconditions**
+- Records show the new name.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| firstName, lastName, username | as FR-CPT-001 | — | — | current | BR-CPT-001, BR-CPT-003 |
+
+**Acceptance criteria**
+
+- **AC-CPT-003-01 — Rename (BR-CPT-001)**
+  Given "Ana Pérez" payee of 3 expenses
+  When the user renames her "Ana María Pérez" and confirms
+  Then the 3 expenses show "Ana María Pérez"
+- **AC-CPT-003-02 — Remove link (BR-CPT-003)**
+  Given "Ana Pérez" linked to a user
+  When the user clears the username and confirms
+  Then the counterparty has no link
+- **AC-CPT-003-03 — Cancel (BR-XCT-010)**
+  Given an edit in progress
+  When the user cancels and confirms
+  Then nothing changes
+
+**Edge cases**
+- None.
+
+**Assumptions**
+- Editing is a team proposal.
+
+**Traceability:** FR-CPT-003 · BR-CPT-001, BR-CPT-003, BR-XCT-010 · SRC L115
+
+### FR-CPT-004 — Delete a counterparty
+
+**Description:** Only unreferenced counterparties can be deleted.
+
+**Actor:** user · **Trigger:** deleting
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system checks references (BR-CPT-004); asks to confirm; deletes.
+
+**Alternative and error flows**
+- **A1 — In use** (BR-CPT-004): refused, naming what references it.
+
+**Postconditions**
+- The counterparty no longer exists.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| counterparty | reference | yes | — | — | BR-CPT-004 |
+
+**Acceptance criteria**
+
+- **AC-CPT-004-01 — Delete unused (BR-CPT-004)**
+  Given "Luis Gómez" used nowhere
+  When the user deletes him and confirms
+  Then he no longer exists
+- **AC-CPT-004-02 — Debt party (BR-CPT-004)**
+  Given "Ana Pérez" party of a closed debt
+  When the user tries to delete her
+  Then it is refused, naming the debt
+- **AC-CPT-004-03 — Confirmation (BR-XCT-010)**
+  Given an unused counterparty
+  When the user declines the confirmation
+  Then it still exists
+
+**Edge cases**
+- None.
+
+**Assumptions**
+- Extends the "in use" rule to counterparties.
+
+**Traceability:** FR-CPT-004 · BR-CPT-004, BR-XCT-010 · DEC-020
+
+### FR-CPT-005 — Link a counterparty to an app user
+
+**Description:** Exact username links a counterparty to a user; nothing is revealed or shared.
+
+**Actor:** user · **Trigger:** entering a username
+
+**Preconditions**
+- Connectivity.
+
+**Main flow**
+1. The user types the exact username; the system does not suggest or list users (BR-AUT-008).
+2. The server checks it exists and is not the owner (BR-CPT-003) and stores the link.
+
+**Alternative and error flows**
+- **A1 — No match** (BR-CPT-003): generic message.
+
+**Postconditions**
+- The link enables future features (for example group splits); it shares nothing by itself.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| username | text | yes | 3–30, exact | — | BR-AUT-008, BR-CPT-003 |
+
+**Acceptance criteria**
+
+- **AC-CPT-005-01 — No suggestions (BR-AUT-008)**
+  Given users "ana.p" and "ana.perez"
+  When the user types "ana"
+  Then no user is suggested or listed
+- **AC-CPT-005-02 — Nothing revealed (BR-CPT-003)**
+  Given a successful link to "ana.p"
+  When the user looks at the counterparty
+  Then only the names they entered and the username are shown, nothing from "ana.p"'s profile
+
+**Edge cases**
+- The linked user changing their username keeps the link (it is by user, not by text).
+
+**Traceability:** FR-CPT-005 · BR-AUT-008, BR-CPT-003 · DEC-027 · SRC L115

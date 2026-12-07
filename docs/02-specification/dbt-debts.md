@@ -1,0 +1,539 @@
+# DBT — Debts: specification
+
+> Detailed specification of the debts domain.
+> Requirements: `../01-elicitation/domains/dbt-debts.md`.
+
+## 1. Overview
+
+A debt tracks money lent to or borrowed from someone until it is repaid. Creating a debt and every
+repayment or increase are transactions (they move account balances and follow the latest-transaction
+rule) but are never income or expense: debts neither create nor destroy wealth. Borrowing from a bank
+loan or credit card goes through those accounts and their installment plans.
+
+Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-income), HOM gauges.
+
+## 2. Entities
+
+### Debt
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| owner | User | reference | yes | — | — | system |
+| kind | lent or borrowed | enum | yes | — | — | user |
+| source | person, bank loan, credit card | enum | yes | lent is always person | person | user |
+| counterparty | Other party (person source) | reference | person source | from the registry (BR-DBT-007) | — | user |
+| debtAccount | Loan or credit card account (bank sources) | reference | bank sources | loan or credit card | — | user |
+| account | Account money left or entered at creation | reference | yes | — | — | user |
+| currency | Currency of the debt | currency code | yes | — | account's currency (BR-DBT-003) | user |
+| principal | Initial amount | money | yes | BR-TRX-001 | — | user |
+| outstanding | Amount still owed | money | yes | principal + increases − repayments; ≥ 0 | principal | system |
+| dueDate | Due date | date | yes | BR-DBT-005 | — | user |
+| dueDateHistory | Previous due dates with change dates | list | yes | append-only | empty | system |
+| status | active or closed | enum | yes | section 3 | active | system |
+| originTransaction | Transaction that created it | reference | yes | — | — | system |
+
+### Debt record
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| debt | Debt | reference | yes | active debt | — | user |
+| action | repay or increase | enum | yes | — | — | user |
+| account | Account money leaves or enters | reference | yes | — | — | user |
+| amount | Amount in the debt currency | money | yes | BR-TRX-001; repay ≤ outstanding (BR-DBT-004) | — | user |
+| accountAmount | Amount in the account's currency | money | if currencies differ | as FR-CUR-005 | converted | user |
+| transaction | The transaction recorded | reference | yes | origin = debt | — | system |
+
+**Direction of money:** lent creation and lent increase take money out of the account; lent repayment
+brings it in. Borrowed creation and increase bring money in; borrowed repayment takes it out.
+
+## 3. States
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: debt created
+    Active --> Closed: outstanding reaches 0
+    Closed --> Active: the closing record is deleted
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| — | Active | creation confirmed | validations pass | origin transaction recorded |
+| Active | Closed | repayment leaves outstanding 0 | — | moves to the closed list |
+| Closed | Active | the record that closed it is deleted (FR-TRX-027) | it is still the latest of its account | back to the active list |
+| Active | Active | due date passes | — | overdue notification once (FR-DBT-008) |
+
+## 4. Domain invariants
+
+- BR-DBT-001 — Every debt movement is a transaction.
+- BR-DBT-002 — No debt movement is income or expense.
+- 0 ≤ outstanding, and outstanding = principal + Σ increases − Σ repayments of non-deleted records.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| DebtOverdue | an active debt passes its due date | NOT (debts type) |
+| DebtClosed / DebtReopened | status changes | STA (receivables, payables) |
+
+## 6. Permissions
+
+Debts are private to their owner. Debts created by group splits (later release) are each owner's own.
+
+## 7. Functional requirements
+
+### FR-DBT-001 — Record money lent
+
+**Description:** Money leaves an account and a receivable is tracked.
+
+**Actor:** user · **Trigger:** "I lent"
+
+**Preconditions**
+- The user has an account with enough balance.
+
+**Main flow**
+1. The user picks or registers the counterparty (BR-DBT-007), the account, the amount (FR-XCT-001), the currency and the due date.
+2. The system validates (BR-DBT-009, BR-DBT-005) and checks the account (BR-DBT-006).
+3. The system asks to confirm (BR-XCT-010); on confirmation it records the origin transaction (BR-DBT-001), converting if needed (BR-DBT-003), and creates the active debt.
+
+**Alternative and error flows**
+- **A1 — Insufficient balance** (BR-DBT-006): rejected.
+- **A2 — Missing data** (BR-DBT-009) or **past due date** (BR-DBT-005): rejected.
+
+**Postconditions**
+- The debt is active with outstanding = principal; the account decreased.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| counterparty | reference | yes | registry | — | BR-DBT-007, BR-DBT-009 |
+| account | reference | yes | user's account | — | BR-DBT-006 |
+| amount | money | yes | 0.01–999,999,999.99 | — | BR-DBT-009 |
+| currency | currency code | yes | user's currencies | account currency | BR-DBT-003 |
+| dueDate | date | yes | ≥ today | — | BR-DBT-005 |
+
+**Acceptance criteria**
+
+- **AC-DBT-001-01 — Lend (BR-DBT-001, BR-DBT-009)**
+  Given "Wallet" 300,000.00 COP and counterparty "Luis Gómez"
+  When the user lends 100,000.00 COP from "Wallet" to Luis, due 2026-04-30, and confirms
+  Then "Wallet" has 200,000.00, an active debt with outstanding 100,000.00 exists, and the transaction is the latest of "Wallet"
+- **AC-DBT-001-02 — Not an expense (BR-DBT-001)**
+  Given the loan of AC-DBT-001-01 in March
+  When March expenses are computed
+  Then the 100,000.00 is not included
+- **AC-DBT-001-03 — Insufficient balance (BR-DBT-006)**
+  Given "Wallet" 50,000.00
+  When the user tries to lend 60,000.00 from it
+  Then it is rejected
+- **AC-DBT-001-04 — Debt in another currency (BR-DBT-003)**
+  Given "Wallet" in COP and a current rate of 1 USD = 4,000.00 COP
+  When the user lends 50.00 USD from "Wallet"
+  Then "Wallet" decreases by 200,000.00 COP and the debt is 50.00 USD
+- **AC-DBT-001-05 — Due date in the past (BR-DBT-005)**
+  Given today 2026-03-10
+  When the due date is 2026-03-09
+  Then it is rejected; 2026-03-10 is accepted
+- **AC-DBT-001-06 — Counterparty from the registry (BR-DBT-007)**
+  Given no counterparty "Marta Ruiz"
+  When the user registers her while lending
+  Then she appears in the counterparty registry
+- **AC-DBT-001-07 — Confirmation (BR-XCT-010)**
+  Given a loan filled in
+  When the user declines the confirmation
+  Then nothing changes
+
+**Edge cases**
+- Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
+
+**Assumptions**
+- Due date bounds and the use of the registry are team proposals.
+
+**Traceability:** FR-DBT-001 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-XCT-010 · DEC-036 · SRC L190-191
+
+### FR-DBT-002 — Record money borrowed from a person
+
+**Description:** Money enters an account and a payable is tracked.
+
+**Actor:** user · **Trigger:** "I borrowed" from a person
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks or registers the counterparty, the receiving account, the amount, currency and due date.
+2. The system validates (BR-DBT-009, BR-DBT-005), asks to confirm, records the origin transaction (BR-DBT-001, BR-DBT-003) and creates the debt.
+
+**Alternative and error flows**
+- **A1 — Missing data** (BR-DBT-009): rejected.
+
+**Postconditions**
+- The account increased; the debt is active.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| counterparty | reference | yes | registry | — | BR-DBT-007 |
+| account, amount, currency, dueDate | as FR-DBT-001 | yes | as FR-DBT-001 | — | BR-DBT-003, BR-DBT-005, BR-DBT-009 |
+
+**Acceptance criteria**
+
+- **AC-DBT-002-01 — Borrow (BR-DBT-001)**
+  Given "Checking" 0.00 and counterparty "Ana Pérez"
+  When the user borrows 500,000.00 from Ana into "Checking", due 2026-06-30, and confirms
+  Then "Checking" has 500,000.00 and an active borrowed debt of 500,000.00 exists
+- **AC-DBT-002-02 — Not income (BR-DBT-001)**
+  Given the debt of AC-DBT-002-01
+  When the month's income is computed
+  Then the 500,000.00 is not included
+- **AC-DBT-002-03 — Required due date (BR-DBT-009, BR-DBT-005)**
+  Given a borrowing filled in without due date
+  When the user confirms
+  Then it is rejected
+- **AC-DBT-002-04 — Currency conversion (BR-DBT-003)**
+  Given a COP account and a rate 1 USD = 4,000.00
+  When the user borrows 100.00 USD into it
+  Then the account increases by 400,000.00 COP and the debt is 100.00 USD
+- **AC-DBT-002-05 — Counterparty required (BR-DBT-007)**
+  Given a borrowing from a person
+  When no counterparty is chosen
+  Then it is rejected
+- **AC-DBT-002-06 — Confirmation (BR-XCT-010)**
+  Given a borrowing filled in
+  When the user declines the confirmation
+  Then nothing changes
+
+**Edge cases**
+- Borrowing into a credit card account reduces its debt; allowed.
+
+**Traceability:** FR-DBT-002 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-007, BR-DBT-009, BR-XCT-010 · DEC-036 · SRC L190-192
+
+### FR-DBT-003 — Borrow through a bank loan or a credit card
+
+**Description:** Bank borrowing uses a loan or credit card account, created in the flow if needed, and generates its installment plan.
+
+**Actor:** user · **Trigger:** "I borrowed" from bank loans or credit card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks the source (bank loan or credit card) and an existing account of that type, or creates one in the flow (FR-ACC-001 with the type preset) and returns.
+2. The user enters the receiving account, the amount and, for a credit card, the number of installments.
+3. The system checks the source account's bound (BR-ACC-004, BR-DBT-006), asks to confirm and records a transfer from the loan or card account to the receiving account (BR-DBT-001).
+4. The system generates the plan: fixed installments with the loan's term (FR-ACC-015) or constant principal for the card (FR-ACC-014).
+
+**Alternative and error flows**
+- **A1 — Above available credit** (BR-ACC-004): rejected.
+
+**Postconditions**
+- The loan or card balance decreased by the amount; the plan's installments are planned payments; the debt is tracked through the plan.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| source | enum | yes | bank loan, credit card | — | — |
+| debtAccount | reference | yes | loan or credit card account | — | BR-ACC-004 |
+| account | reference | yes | ≠ debtAccount | — | BR-TRX-004 |
+| amount | money | yes | 0.01–999,999,999.99 | — | BR-TRX-001 |
+
+**Acceptance criteria**
+
+- **AC-DBT-003-01 — New loan account in the flow (BR-DBT-001)**
+  Given a user without loan accounts
+  When they choose bank loan, create "Car loan" (MV 1%, term 12) in the flow, and borrow 10,000,000.00 into "Checking"
+  Then "Car loan" has −10,000,000.00, "Checking" increased by 10,000,000.00, and 12 installments of 888,487.89 (last 888,487.85) are planned
+- **AC-DBT-003-02 — Card above available credit (BR-ACC-004, BR-DBT-006)**
+  Given "Visa" with credit limit 2,000,000.00 and balance −1,500,000.00
+  When the user borrows 600,000.00 through it
+  Then it is rejected
+- **AC-DBT-003-03 — Not income (BR-DBT-001)**
+  Given the loan of AC-DBT-003-01
+  When the month's income is computed
+  Then the 10,000,000.00 is not included
+
+**Edge cases**
+- Cancelling the account creation returns to the debt flow without an account.
+
+**Traceability:** FR-DBT-003 · BR-DBT-001, BR-DBT-006, BR-ACC-004 · DEC-037, DEC-046 · SRC L192
+
+### FR-DBT-004 — Add a debt record
+
+**Description:** Repay or increase an active debt.
+
+**Actor:** user · **Trigger:** adding a record to a debt
+
+**Preconditions**
+- The debt is active.
+
+**Main flow**
+1. The user picks repay or increase, the account and the amount in the debt currency.
+2. The system validates (BR-DBT-004 for repayments), checks the account when money leaves it (BR-DBT-006), converts if needed (BR-DBT-003).
+3. The system asks to confirm and records the transaction (BR-DBT-001); outstanding is updated; at 0 the debt closes (FR-DBT-009).
+
+**Alternative and error flows**
+- **A1 — Repayment above outstanding** (BR-DBT-004): rejected, showing the outstanding amount.
+- **A2 — Insufficient balance** (BR-DBT-006): rejected.
+
+**Postconditions**
+- The record is the latest transaction of its account.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| action | enum | yes | repay, increase | — | — |
+| account | reference | yes | — | debt's account | BR-DBT-006 |
+| amount | money | yes | 0.01–999,999,999.99; repay ≤ outstanding | — | BR-DBT-004 |
+
+**Acceptance criteria**
+
+- **AC-DBT-004-01 — Partial repayment of a lent debt (BR-DBT-001)**
+  Given a lent debt of 100,000.00 to Luis and "Wallet" 200,000.00
+  When Luis repays 40,000.00 into "Wallet" and the user confirms
+  Then outstanding is 60,000.00 and "Wallet" has 240,000.00
+- **AC-DBT-004-02 — Repayment above outstanding (BR-DBT-004)**
+  Given outstanding 60,000.00
+  When the user records a repayment of 60,000.01
+  Then it is rejected and 60,000.00 is shown
+- **AC-DBT-004-03 — Repaying a borrowed debt needs funds (BR-DBT-006)**
+  Given a borrowed debt of 500,000.00 and "Checking" 100,000.00
+  When the user repays 150,000.00 from "Checking"
+  Then it is rejected
+- **AC-DBT-004-04 — Increase a borrowed debt (BR-DBT-001)**
+  Given a borrowed debt of 500,000.00 into "Checking"
+  When the user increases it by 200,000.00 into "Checking"
+  Then outstanding is 700,000.00 and "Checking" increased by 200,000.00
+- **AC-DBT-004-05 — Record in debt currency (BR-DBT-003)**
+  Given a lent debt of 50.00 USD and a COP account, rate 1 USD = 4,100.00
+  When 20.00 USD is repaid into the COP account
+  Then outstanding is 30.00 USD and the account increases by 82,000.00 COP
+- **AC-DBT-004-06 — Confirmation (BR-XCT-010)**
+  Given a record filled in
+  When the user declines the confirmation
+  Then nothing changes
+
+**Edge cases**
+- Records on a closed debt are not possible; deleting the closing record reopens it first.
+
+**Assumptions**
+- The repayment limit (BR-DBT-004) is a team proposal.
+
+**Traceability:** FR-DBT-004 · BR-DBT-001, BR-DBT-003, BR-DBT-004, BR-DBT-006, BR-XCT-010 · SRC L188
+
+### FR-DBT-005 — Active debts
+
+**Description:** The 10 most recent active debts, searchable, plus the full filterable list.
+
+**Actor:** user · **Trigger:** opening debts
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system shows the 10 most recently created active debts with counterparty or account, kind, outstanding, currency and due date (BR-DBT-008).
+2. The user searches (BR-XCT-012) or opens the full list, filterable by kind, counterparty, currency and due-date range.
+
+**Alternative and error flows**
+- **A1 — None**: empty state.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| query | text | no | ≤ 100 | empty | BR-XCT-012 |
+| filters | kind, counterparty, currency, due-date range | no | — | none | — |
+
+**Acceptance criteria**
+
+- **AC-DBT-005-01 — Ten most recent (BR-DBT-008)**
+  Given 12 active debts created on 12 different days
+  When the user opens active debts
+  Then the 10 newest are shown and the other 2 are in the full list
+- **AC-DBT-005-02 — Search (BR-XCT-012)**
+  Given active debts with "Ana Pérez" and "Luis Gómez"
+  When the user searches "luis"
+  Then only Luis's debt is listed
+- **AC-DBT-005-03 — Filter by kind**
+  Given lent and borrowed active debts
+  When the full list is filtered to borrowed
+  Then only borrowed debts are listed
+
+**Edge cases**
+- Overdue debts are marked as overdue.
+
+**Assumptions**
+- The filters are a team proposal.
+
+**Traceability:** FR-DBT-005 · BR-DBT-008, BR-XCT-012 · SRC L186-188
+
+### FR-DBT-006 — Closed debts
+
+**Description:** History of closed debts with the same filters.
+
+**Actor:** user · **Trigger:** opening closed debts
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists closed debts, most recently closed first, with their records.
+
+**Alternative and error flows**
+- **A1 — None**: empty state.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| filters | as FR-DBT-005 | no | — | none | — |
+
+**Acceptance criteria**
+
+- **AC-DBT-006-01 — Closed listed**
+  Given a debt fully repaid on 2026-03-01
+  When the user opens closed debts
+  Then it is listed with its repayment records
+- **AC-DBT-006-02 — Not in active**
+  Given that closed debt
+  When the user opens active debts
+  Then it is not listed
+
+**Edge cases**
+- A reopened debt leaves the closed list.
+
+**Traceability:** FR-DBT-006 · SRC L189
+
+### FR-DBT-007 — Extend the due date
+
+**Description:** An active debt's due date can be moved later, any number of times, keeping history.
+
+**Actor:** user · **Trigger:** extending
+
+**Preconditions**
+- The debt is active.
+
+**Main flow**
+1. The user enters a new due date later than the current one (BR-DBT-005) and confirms.
+2. The system appends the previous date to the history and stores the new one; an overdue mark is cleared if the new date is in the future.
+
+**Alternative and error flows**
+- **A1 — Not later** (BR-DBT-005): rejected.
+
+**Postconditions**
+- The overdue notification can fire again for the new date.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| dueDate | date | yes | > current due date | — | BR-DBT-005 |
+
+**Acceptance criteria**
+
+- **AC-DBT-007-01 — Extend twice (BR-DBT-005)**
+  Given a debt due 2026-04-30
+  When the user extends it to 2026-05-31 and later to 2026-06-30
+  Then the due date is 2026-06-30 and the history lists 2026-04-30 and 2026-05-31
+- **AC-DBT-007-02 — Same date rejected (BR-DBT-005)**
+  Given a debt due 2026-04-30
+  When the user enters 2026-04-30
+  Then it is rejected
+
+**Edge cases**
+- Extending is not a transaction and does not touch the latest-transaction rule.
+
+**Traceability:** FR-DBT-007 · BR-DBT-005 · DEC-036 · SRC L191
+
+### FR-DBT-008 — Overdue debt notification
+
+**Description:** One notification when an active debt passes its due date.
+
+**Actor:** system · **Trigger:** start of the day after the due date, device time zone
+
+**Preconditions**
+- Debts notification type on.
+
+**Main flow**
+1. At the start of the day after the due date, if the debt is still active, the system notifies once.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- The debt is marked overdue.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-DBT-008-01 — Overdue once**
+  Given an active debt due 2026-04-30
+  When 2026-05-01 starts and later 2026-05-02 starts
+  Then one notification is sent on 2026-05-01 and none on 2026-05-02
+- **AC-DBT-008-02 — Closed in time**
+  Given a debt due 2026-04-30 fully repaid on 2026-04-29
+  When 2026-05-01 starts
+  Then no notification is sent
+
+**Edge cases**
+- Extended after notifying: a new notification can follow the new date.
+
+**Traceability:** FR-DBT-008 · DEC-036
+
+### FR-DBT-009 — Close a debt
+
+**Description:** A debt closes at outstanding 0 and reopens if the closing record is deleted.
+
+**Actor:** system · **Trigger:** a record leaves outstanding 0; deletion of that record
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. When outstanding becomes 0, the system sets the debt to closed.
+2. When the closing record is deleted (possible only while it is the latest, BR-TRX-010), the debt returns to active.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Receivables and payables update.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-DBT-009-01 — Close at zero**
+  Given outstanding 60,000.00
+  When a repayment of 60,000.00 is confirmed
+  Then the debt is closed
+- **AC-DBT-009-02 — Reopen on deletion**
+  Given that closing repayment is the latest transaction of its account
+  When the user deletes it
+  Then the debt is active with outstanding 60,000.00
+
+**Edge cases**
+- Deleting the origin transaction of a debt with no records deletes the debt.
+
+**Assumptions**
+- Automatic closing and reopening are team proposals.
+
+**Traceability:** FR-DBT-009 · SRC L187-189

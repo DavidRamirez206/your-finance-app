@@ -1,0 +1,524 @@
+# PLN — Planned payments & recurrence: specification
+
+> Detailed specification of the planned payments and recurrence domain.
+> Requirements: `../01-elicitation/domains/pln-planned-payments.md`.
+
+## 1. Overview
+
+A planned payment is an expected income or expense, one-time or recurring. Its recurrence produces
+occurrences; each occurrence stays pending until the user confirms it (creating a transaction) or skips
+it. Installment plans from ACC produce planned payments too, with fixed amounts and schedule.
+
+Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (outlook), TRX history.
+
+## 2. Entities
+
+### Planned payment
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| owner | User | reference | yes | — | — | system |
+| type | income or expense | enum | yes | — | — | user |
+| name | Name | text | yes | 1–30 | — | user |
+| description | Description | text | no | ≤ 500 | empty | user |
+| category | Category | reference | yes | matches type (BR-CAT-008) | — | user |
+| account | Account | reference | yes | type allowed (BR-TRX-003) | — | user |
+| amount | Amount | money | yes | BR-TRX-001 | — | user |
+| currency | Currency | currency code | yes | user's currencies | account currency | user |
+| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026 | — | user |
+| counterparty | Payer / payee | reference | no | — | none | user |
+| tags | Tags | references | no | 0–3 | none | user |
+| frequency | one-time or recurring | enum | yes | — | one-time | user |
+| paymentDate | First (or only) due date | date | yes | ≥ creation day (BR-PLN-002) | — | user |
+| reminder | Reminder offset | enum | yes | BR-PLN-006 | none | user |
+| recurrence | Recurrence rule | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | user |
+| installmentPlan | Installment plan that generated it | reference | no | set by ACC (BR-PLN-011) | none | system |
+
+### Recurrence rule
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| unit | day, week, month, year | enum | yes | — | — | user |
+| every | Interval N | integer | yes | 1–99 | 1 | user |
+| weekdays | Days of week (weekly) | set | weekly | ≥ 1 of Sun–Sat | paymentDate's weekday | user |
+| monthlyMode | by day or by ordinal weekday | enum | monthly | — | by day | user |
+| monthDay | Day D (monthly by day) | integer | if by day | 1–31 | paymentDate's day | user |
+| ordinal + weekday | first–fourth + weekday (monthly) | enum | if by ordinal | — | — | user |
+| end | never, until date, after count | enum | yes | — | never | user |
+| untilDate | End date | date | if until date | > creation/edit day | — | user |
+| count | Number of occurrences | integer | if after count | 1–99 | — | user |
+
+### Occurrence
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| plannedPayment | Parent | reference | yes | — | — | system |
+| dueDate | Due date | date | yes | generated | — | system |
+| state | pending, confirmed, skipped | enum | yes | section 3 | pending | system |
+| transaction | Created transaction | reference | if confirmed | — | — | system |
+| principal / interest | Split (installments only) | money | installments | from ACC | — | system |
+
+## 3. States
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: occurrence generated
+    Pending --> Confirmed: user confirms (transaction created)
+    Pending --> Skipped: user skips
+    Confirmed --> Pending: its transaction is deleted
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| Pending | Confirmed | confirm | BR-PLN-007 validations pass | transaction recorded with origin "planned payment" |
+| Pending | Skipped | skip | confirmation | no transaction (BR-PLN-012) |
+| Confirmed | Pending | the transaction is deleted (FR-TRX-027) | — | occurrence pending again |
+
+## 4. Domain invariants
+
+- BR-PLN-008 — A confirmed occurrence is managed as a transaction, never deleted through the planned payment.
+- BR-PLN-009 — Edits affect pending and future occurrences only.
+- BR-PLN-011 — Installment occurrences keep the amounts and dates computed by ACC.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| ReminderDue | reminder offset reached for a pending occurrence | NOT (planned payments type) |
+| OccurrenceConfirmed | confirmation | TRX, STA |
+
+## 6. Permissions
+
+Private to the owner.
+
+## 7. Functional requirements
+
+### FR-PLN-001 — Create a planned payment
+
+**Description:** The user defines an expected income or expense, one-time or recurring.
+
+**Actor:** user · **Trigger:** creating a planned payment
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks income or expense and fills the fields (section 2).
+2. The system validates (BR-PLN-001, BR-PLN-002, BR-PLN-003; recurrence BR-PLN-004, BR-PLN-005; reminder BR-PLN-006).
+3. The system asks to confirm (BR-XCT-010) and saves; it generates occurrences from the payment date.
+
+**Alternative and error flows**
+- **A1 — Invalid field**: rejected with the field indicated.
+
+**Postconditions**
+- Pending occurrences exist; upcoming ones appear on the home card and, optionally, in the history.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30 | — | BR-PLN-001 |
+| amount | money | yes | 0.01–999,999,999.99 | — | BR-PLN-001 |
+| account, category, paymentMethod | references / enum | yes | by type | — | BR-PLN-003 |
+| paymentDate | date | yes | ≥ today | — | BR-PLN-002 |
+| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | none | BR-PLN-006 |
+| recurrence | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | BR-PLN-004 |
+
+**Acceptance criteria**
+
+- **AC-PLN-001-01 — One-time expense (BR-PLN-001)**
+  Given today 2026-03-10
+  When the user creates "Insurance" expense of 300,000.00 from "Checking", category "Insurance", bank transfer, one-time on 2026-03-20, and confirms
+  Then one pending occurrence due 2026-03-20 exists
+- **AC-PLN-001-02 — Date in the past (BR-PLN-002)**
+  Given today 2026-03-10
+  When the payment date is 2026-03-09
+  Then it is rejected; 2026-03-10 is accepted
+- **AC-PLN-001-03 — Account types by type (BR-PLN-003)**
+  Given an income planned payment
+  When the user chooses the account
+  Then credit card accounts are not offered
+- **AC-PLN-001-04 — Monthly on day 31 (BR-PLN-004)**
+  Given payment date 2026-01-31, monthly every 1 month on day 31
+  When occurrences are generated
+  Then the first four are 2026-01-31, 2026-03-31, 2026-05-31 and 2026-07-31, and the user was warned that months without day 31 are skipped
+- **AC-PLN-001-05 — Ends after a count (BR-PLN-005)**
+  Given weekly every 2 weeks on Monday and Thursday from Monday 2026-03-09, ending after 3 occurrences
+  When occurrences are generated
+  Then they are 2026-03-09, 2026-03-12 and 2026-03-23
+- **AC-PLN-001-06 — Reminder options (BR-PLN-006)**
+  Given a planned payment
+  When the user chooses the reminder
+  Then exactly none, on the due date, 1 day before, 3 days before and 1 week before are offered
+- **AC-PLN-001-07 — Name length (BR-PLN-001)**
+  Given a planned payment
+  When the name has 31 characters
+  Then it is rejected
+- **AC-PLN-001-08 — Confirmation (BR-XCT-010)**
+  Given a planned payment filled in
+  When the user declines the confirmation
+  Then nothing is created
+
+**Edge cases**
+- Monthly by ordinal: "second Tuesday" from 2026-03-10 gives 2026-03-10, 2026-04-14, 2026-05-12.
+- Every 99 years is valid.
+
+**Assumptions**
+- Optional fields and lengths (BR-PLN-001) are team proposals.
+
+**Traceability:** FR-PLN-001 · BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-XCT-010 · SRC L229-258
+
+### FR-PLN-002 — List and search planned payments
+
+**Description:** All planned payments, searchable while typing.
+
+**Actor:** user · **Trigger:** opening planned payments
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists planned payments by next pending due date, showing name, amount, account and next date.
+2. The user searches (BR-XCT-012) by name, description, category, account or counterparty.
+
+**Alternative and error flows**
+- **A1 — None**: empty state offering to create one.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| query | text | no | ≤ 100 | empty | BR-XCT-012 |
+
+**Acceptance criteria**
+
+- **AC-PLN-002-01 — Order by next date**
+  Given "Rent" next due 2026-04-01 and "Internet" next due 2026-03-15
+  When the list opens on 2026-03-10
+  Then "Internet" is first
+- **AC-PLN-002-02 — Search (BR-XCT-012)**
+  Given "Rent" and "Internet"
+  When the user types "rent"
+  Then only "Rent" is listed
+
+**Edge cases**
+- Planned payments with no pending occurrence left are listed last as finished.
+
+**Traceability:** FR-PLN-002 · BR-XCT-012 · SRC L93, L229
+
+### FR-PLN-003 — Edit a planned payment
+
+**Description:** Changes apply to pending and future occurrences only.
+
+**Actor:** user · **Trigger:** editing
+
+**Preconditions**
+- Not an installment planned payment (BR-PLN-011).
+
+**Main flow**
+1. The user changes fields; the system validates (BR-PLN-001), asks to confirm (BR-XCT-010).
+2. The system regenerates pending and future occurrences; confirmed and skipped ones stay (BR-PLN-009).
+
+**Alternative and error flows**
+- **A1 — Installment** (BR-PLN-011): amount, account and schedule cannot change.
+
+**Postconditions**
+- Existing transactions are unchanged.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| fields of FR-PLN-001 | — | — | same | current | BR-PLN-001, BR-PLN-009 |
+
+**Acceptance criteria**
+
+- **AC-PLN-003-01 — Future only (BR-PLN-009)**
+  Given "Rent" 1,500,000.00 monthly with January and February confirmed
+  When the user changes the amount to 1,600,000.00 in March and confirms
+  Then January and February transactions stay at 1,500,000.00 and March onwards are 1,600,000.00
+- **AC-PLN-003-02 — Invalid edit (BR-PLN-001)**
+  Given "Rent"
+  When the user empties the name
+  Then the edit is rejected
+- **AC-PLN-003-03 — Installment locked (BR-PLN-011)**
+  Given an installment planned payment
+  When the user tries to change its amount
+  Then it is not allowed
+- **AC-PLN-003-04 — Cancel (BR-XCT-010)**
+  Given an edit in progress
+  When the user cancels and confirms
+  Then nothing changes
+
+**Edge cases**
+- Changing the recurrence recomputes future dates from the next pending occurrence.
+
+**Assumptions**
+- Future-only effect (BR-PLN-009) is a team proposal.
+
+**Traceability:** FR-PLN-003 · BR-PLN-001, BR-PLN-009, BR-XCT-010 · SRC L260
+
+### FR-PLN-004 — Delete a planned payment
+
+**Description:** Deleting removes pending and future occurrences; confirmed ones remain as transactions.
+
+**Actor:** user · **Trigger:** deleting
+
+**Preconditions**
+- Not an installment planned payment (its life follows the plan).
+
+**Main flow**
+1. The user asks to delete; the system asks to confirm (BR-XCT-010).
+2. The system removes the planned payment and its pending and future occurrences; confirmed occurrences' transactions stay (BR-PLN-008).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Transactions from confirmed occurrences keep origin "planned payment".
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| plannedPayment | reference | yes | — | — | BR-PLN-008 |
+
+**Acceptance criteria**
+
+- **AC-PLN-004-01 — Confirmed remain (BR-PLN-008)**
+  Given "Gym" monthly with 3 confirmed occurrences
+  When the user deletes "Gym" and confirms
+  Then the 3 transactions remain and no future "Gym" occurrence exists
+- **AC-PLN-004-02 — Confirmation (BR-XCT-010)**
+  Given "Gym"
+  When the user declines the confirmation
+  Then it still exists
+
+**Edge cases**
+- The "from planned payments" history filter still lists those 3 transactions.
+
+**Traceability:** FR-PLN-004 · BR-PLN-008, BR-XCT-010 · DEC-021 · SRC L260
+
+### FR-PLN-005 — Confirm an occurrence
+
+**Description:** Confirming creates the transaction; the amount can be adjusted.
+
+**Actor:** user · **Trigger:** confirming a pending occurrence
+
+**Preconditions**
+- The occurrence is pending.
+
+**Main flow**
+1. The system proposes the planned data; the user may adjust the amount (not for installments) and, for installments, picks the paying account (BR-ACC-016).
+2. The system validates as a new transaction (BR-PLN-007), converting currency if needed (BR-PLN-010).
+3. On confirmation it records the transaction (origin planned payment, BR-TRX-015) and marks the occurrence confirmed.
+
+**Alternative and error flows**
+- **A1 — Insufficient balance** (BR-PLN-007): rejected; the occurrence stays pending.
+
+**Postconditions**
+- The transaction is the latest of its account and follows every transaction rule.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.99 | planned amount | BR-PLN-007 |
+| payingAccount | reference | installments | allowed for transfers | — | BR-ACC-016 |
+
+**Acceptance criteria**
+
+- **AC-PLN-005-01 — Confirm with adjusted amount (BR-PLN-007)**
+  Given "Electricity" planned at 120,000.00 from "Checking" with 500,000.00
+  When the user confirms it at 134,500.00
+  Then an expense of 134,500.00 is recorded and "Checking" has 365,500.00
+- **AC-PLN-005-02 — Early confirmation (BR-PLN-007)**
+  Given an occurrence due 2026-03-20 and today 2026-03-15
+  When the user confirms it
+  Then the transaction is recorded with today's time
+- **AC-PLN-005-03 — Insufficient balance (BR-PLN-007)**
+  Given "Checking" 100,000.00 and "Rent" 1,500,000.00 planned from it
+  When the user confirms "Rent"
+  Then it is rejected and stays pending
+- **AC-PLN-005-04 — Installment split (BR-ACC-016)**
+  Given an installment occurrence of 424,000.00 (400,000.00 principal, 24,000.00 interest) for "Visa"
+  When the user confirms it paying from "Checking"
+  Then a transfer of 400,000.00 to "Visa" and an expense of 24,000.00 in "Loans, interest" are recorded
+- **AC-PLN-005-05 — Same rules as any transaction (BR-TRX-015)**
+  Given a confirmed "Rent" expense followed by a newer expense in the same account
+  When the user opens the "Rent" expense
+  Then only note, category and tags can be edited
+- **AC-PLN-005-06 — Deleting a confirmed installment deletes both transactions (BR-PLN-013)**
+  Given an installment confirmed from "Checking" as a transfer of 400,000.00 to "Visa" and an expense of 24,000.00, with no later transaction in either account
+  When the user deletes the interest expense (or the transfer)
+  Then both are deleted, "Checking" has 424,000.00 more, the debt of "Visa" grows by 400,000.00 and the occurrence is pending again
+- **AC-PLN-005-07 — Not the latest in an affected account (BR-PLN-013)**
+  Given the confirmed installment of AC-PLN-005-06 and a later expense on "Visa" (or on "Checking")
+  When the user deletes the transfer or the interest expense
+  Then it is rejected, both transactions remain and the occurrence stays confirmed
+- **AC-PLN-005-08 — Note, category and tags stay editable (BR-PLN-013, BR-TRX-011)**
+  Given the confirmed installment of AC-PLN-005-06
+  When the user changes the note of the interest expense
+  Then the note is saved and nothing else changes
+- **AC-PLN-005-09 — No other field of a confirmed installment can change (BR-PLN-013)**
+  Given the confirmed installment of AC-PLN-005-06, still the latest of both accounts
+  When the user tries to change the account or the amount of the transfer or of the interest expense
+  Then it is rejected; deleting the pair and confirming the installment again from "Savings" records both transactions on "Savings"
+- **AC-PLN-005-10 — Installment paid from an account in another currency (BR-PLN-010)**
+  Given the first installment of AC-ACC-014-01 (principal 400,000.00 COP, interest 24,000.00 COP), the account "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
+  When the user confirms it from "Dollars"
+  Then 100.00 USD and 6.00 USD are proposed and can be adjusted; accepting them leaves "Dollars" with 894.00 USD and lowers the debt of the card by 400,000.00 COP
+
+**Edge cases**
+- Deleting the created transaction returns the occurrence to pending.
+
+**Assumptions**
+- Adjusting the amount at confirmation is a team proposal.
+
+**Traceability:** FR-PLN-005 · BR-PLN-007, BR-ACC-016, BR-TRX-015 · DEC-021, DEC-046
+
+### FR-PLN-006 — Reminders
+
+**Description:** Pending occurrences are reminded per the chosen offset.
+
+**Actor:** system · **Trigger:** reminder time reached
+
+**Preconditions**
+- Planned payments notification type on.
+
+**Main flow**
+1. At 09:00 device time on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- One reminder per occurrence.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| reminder | enum | yes | BR-PLN-006 | none | BR-PLN-006 |
+
+**Acceptance criteria**
+
+- **AC-PLN-006-01 — Three days before (BR-PLN-006)**
+  Given "Rent" due 2026-04-01 with reminder 3 days before
+  When 2026-03-29 09:00 arrives
+  Then the user is notified once
+- **AC-PLN-006-02 — No reminder for confirmed (BR-PLN-006)**
+  Given that occurrence confirmed on 2026-03-28
+  When 2026-03-29 09:00 arrives
+  Then no notification is sent
+
+**Edge cases**
+- Reminder "none": nothing is sent.
+- A reminder day that has already passed when the planned payment is created or edited sends nothing for that occurrence (DEC-074).
+
+**Assumptions**
+- The 09:00 delivery time is a team proposal.
+
+**Traceability:** FR-PLN-006 · BR-PLN-006 · SRC L240
+
+### FR-PLN-007 — Recurrence
+
+**Description:** Daily, weekly, monthly or yearly repetition with an end condition.
+
+**Actor:** user · **Trigger:** setting a recurring planned payment
+
+**Preconditions**
+- Frequency is recurring.
+
+**Main flow**
+1. The user picks the unit and N (1–99), and weekdays (weekly) or the monthly mode.
+2. The user picks the end: never, until a date, after N occurrences.
+3. The system validates (BR-PLN-004, BR-PLN-005) and generates occurrences.
+
+**Alternative and error flows**
+- **A1 — Weekly without weekdays** (BR-PLN-004): rejected.
+
+**Postconditions**
+- Occurrences follow the rule.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| recurrence | structure | yes | section 2 | — | BR-PLN-004, BR-PLN-005 |
+
+**Acceptance criteria**
+
+- **AC-PLN-007-01 — Every 3 days (BR-PLN-004)**
+  Given daily every 3 days from 2026-03-10
+  When occurrences are generated
+  Then they start 2026-03-10, 2026-03-13, 2026-03-16
+- **AC-PLN-007-02 — Fourth Friday (BR-PLN-004)**
+  Given monthly every 1 month on the fourth Friday from 2026-03-27
+  When occurrences are generated
+  Then they start 2026-03-27, 2026-04-24, 2026-05-22
+- **AC-PLN-007-03 — N bounds (BR-PLN-004)**
+  Given a recurrence
+  When N is 100
+  Then it is rejected; 99 is accepted
+- **AC-PLN-007-04 — Until a date (BR-PLN-005)**
+  Given monthly on day 5 from 2026-04-05 until 2026-06-30
+  When occurrences are generated
+  Then they are 2026-04-05, 2026-05-05 and 2026-06-05
+- **AC-PLN-007-05 — Every 2 years (BR-PLN-004)**
+  Given yearly every 2 years from 2026-07-01
+  When occurrences are generated
+  Then they start 2026-07-01, 2028-07-01
+
+**Edge cases**
+- Yearly on February 29 → only leap years (consistent with skipping missing days).
+
+**Traceability:** FR-PLN-007 · BR-PLN-004, BR-PLN-005 · SRC L241-257
+
+### FR-PLN-008 — Skip an occurrence
+
+**Description:** An occurrence that did not happen can be skipped.
+
+**Actor:** user · **Trigger:** skipping
+
+**Preconditions**
+- The occurrence is pending.
+
+**Main flow**
+1. The user asks to skip; the system asks to confirm.
+2. The occurrence becomes skipped; no transaction is created; it counts toward "after N occurrences" (BR-PLN-012).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- It no longer appears as pending.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| occurrence | reference | yes | pending | — | BR-PLN-012 |
+
+**Acceptance criteria**
+
+- **AC-PLN-008-01 — Skip (BR-PLN-012)**
+  Given "Water bill" pending for March
+  When the user skips it and confirms
+  Then no transaction is created and March is no longer pending
+- **AC-PLN-008-02 — Counts toward the end (BR-PLN-012)**
+  Given a planned payment ending after 3 occurrences, with the first confirmed and the second skipped
+  When occurrences are listed
+  Then only one more occurrence remains
+
+**Edge cases**
+- Skipping an installment: the plan completes when its last installment is confirmed or skipped; skipped installments are not re-planned.
+
+**Assumptions**
+- Counting skipped occurrences toward the end is a team proposal.
+
+**Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050

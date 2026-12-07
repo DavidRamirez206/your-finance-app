@@ -1,0 +1,11 @@
+# NOT — Notifications: screen notes
+
+> UI details from the client meeting, parked for the screens phase.
+> They describe presentation only; the rules behind them are in the domain catalog.
+
+### UI-NOT-001 — Notifications screen
+
+- **Where:** Opened from the bell in the toolbar.
+- **Detail:** The bell shows a red dot when there are new notifications. The screen lists notifications, marks unread ones and offers "Mark all as read". A gear icon at the top right opens the notification switches.
+- **Source:** SRC L174-178
+- **Related:** FR-NOT-001, FR-NOT-002, FR-NOT-003

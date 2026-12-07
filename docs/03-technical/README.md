@@ -1,0 +1,53 @@
+# Technical design
+
+Technical decisions for YourFinanceApp, built on the requirements in `../01-elicitation/` and the
+specification in `../02-specification/`.
+
+| File | Content |
+|---|---|
+| `constraints.md` | Constraints CON-001 to CON-012 |
+| `nfr.md` | 32 non-functional requirements with fit criteria (two relaxed for the beta) |
+| `adr/` | Architecture decision records |
+| `architecture.md` | System context, containers, API, command catalog, key flows |
+| `data-model.md` | Logical model, PostgreSQL tables, invariant enforcement, retention |
+| `../../database/data.sql` | Implementation of the data model for Supabase (ADR-0022) |
+| `icon-catalog.md` | Icon keys with their feminine versions, category icon themes and default category icons |
+
+## Stack summary
+
+Android only, Kotlin + Jetpack Compose (Room, WorkManager); Kotlin + Spring Boot backend; a shared
+pure-Kotlin rules module; PostgreSQL; offline-first sync through an outbox and a change feed; Firebase
+Authentication and Cloud Messaging; Frankfurter exchange rates; Cloud Run + Supabase Free (database and
+profile photos) for the beta; icons bundled in the app; two repositories, backend and Android app.
+
+Phase 4 is closed: every decision record is accepted.
+
+## Decision records
+
+| ADR | Title | Status |
+|---|---|---|
+| ADR-0001 | Target platform | accepted |
+| ADR-0002 | Offline-first synchronization | accepted |
+| ADR-0003 | Money representation | accepted |
+| ADR-0004 | Time handling | accepted |
+| ADR-0005 | Exchange-rate provider | accepted |
+| ADR-0006 | Android client framework | accepted |
+| ADR-0007 | Backend architecture and language | accepted |
+| ADR-0008 | Databases | accepted |
+| ADR-0009 | Hosting for the beta | accepted |
+| ADR-0010 | Authentication and identity | accepted |
+| ADR-0011 | App lock and local data protection | accepted |
+| ADR-0012 | Notifications and email | accepted |
+| ADR-0013 | Internationalization | accepted |
+| ADR-0014 | Statistics computation | accepted |
+| ADR-0015 | Share a card as an image | accepted |
+| ADR-0016 | Repository structure | accepted |
+| ADR-0017 | Testing strategy | accepted |
+| ADR-0018 | Continuous integration and delivery | accepted |
+| ADR-0019 | Observability | accepted |
+| ADR-0020 | Data deletion and profile photo storage | accepted |
+| ADR-0021 | Icons | accepted |
+| ADR-0022 | Database access and row level security | accepted |
+| ADR-0023 | Authentication of scheduled job calls | accepted |
+
+Totals: 23 accepted.

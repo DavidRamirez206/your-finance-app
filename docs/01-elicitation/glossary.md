@@ -1,0 +1,90 @@
+# Glossary
+
+> One English term per concept. The Spanish column is the wording used in the client meeting notes.
+> Terms marked "removed" were dropped from scope and must not be used.
+
+| English term | Spanish (source) | Definition | Source | Status |
+|---|---|---|---|---|
+| transaction | movimiento, registro | A recorded movement of money: income, expense or transfer. Debt records and confirmed planned payments are transactions too. | SRC L95, L125, L186, L194 | defined |
+| income | ingreso | Transaction that adds money to one account. | SRC L99 | defined |
+| expense | gasto | Transaction that takes money out of one account. | SRC L99 | defined |
+| transfer | transferencia (entre cuentas) | Transaction that moves money between two different accounts of the same user. Never counted as income or expense. | SRC L109; DEC-035 | defined |
+| cash advance | avance | Transfer from a credit card account to another account; it can be repaid in installments. | SRC L192; DEC-044 | defined |
+| payment method | tipo de pago | How a transaction was paid: cash, bank transfer, debit card, credit card, mobile payment or web payment. | SRC L117; DEC-042 | defined |
+| bank transfer | transferencia bancaria | A payment method. Never shortened to "transfer", which is a transaction type. | SRC L117 | defined |
+| latest transaction (of an account) | último registro (de una cuenta) | The non-deleted transaction of an account with no newer transaction on that account. Only it can be fully edited or deleted. | SRC L125-128; DEC-002 | defined |
+| soft delete | softdelete | Deletion that hides a record from balances, lists and statistics while keeping it stored. | DEC-003 | defined |
+| unsynced transaction | registro no confirmado | Transaction recorded offline and not yet uploaded. | SRC L178; DEC-013 | defined |
+| running balance | saldo en cada movimiento | The balance of a transaction's account right after that transaction. | SRC L64 | defined |
+| account | cuenta | A place where the user keeps or owes money, with a type, a currency and a balance. | SRC L22-60 | defined |
+| account type | tipo de cuenta | General, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. | SRC L47 | defined |
+| checking account | cuenta corriente | Account type. | SRC L47 | defined |
+| savings account | cuenta de ahorros | Account type; the only type that can be linked to goals. | SRC L47; DEC-025 | defined |
+| debt-type account | — | Credit card, loan or mortgage account; the only types allowed to have a negative balance. | DEC-001 | defined |
+| balance | saldo | Amount of money in an account. Negative only for debt-type accounts. | SRC L14, L128 | defined |
+| overall balance | saldo general | Sum of the balances of all accounts, in local currency. | SRC L130 | defined |
+| initial balance | valor inicial | Balance an account starts with when created. | SRC L28 | defined |
+| minimum balance alert | saldo bajo / saldo mínimo | Notification when an account balance reaches or falls below a threshold. | SRC L50-52; DEC-004 | defined |
+| maximum balance alert | saldo máximo | Notification when an account balance reaches or exceeds a threshold; it does not cap the balance. | SRC L53; DEC-004 | defined |
+| available credit | cupo disponible | Credit limit minus the current debt of a credit card account. | DEC-045 | defined |
+| credit limit | cupo | Maximum debt allowed on a credit card account. | SRC L212; DEC-018 | defined |
+| excluded from statistics | excluir de las estadísticas | Account setting that leaves the account out of every statistic. | SRC L56; DEC-035 | defined |
+| interest rate | tasa de interés | Rate charged on a credit card, loan or mortgage, entered by the user. | SRC L192; DEC-044 | defined |
+| rate type | tipo de tasa | How the interest rate is expressed: EA (effective annual), MV (monthly effective) or NAMV (nominal annual compounded monthly). | DEC-046 | defined |
+| installment | cuota | One periodic payment of an installment plan. | SRC L192 | defined |
+| installment plan | plan de cuotas | Schedule of installments generated for a credit card purchase, a cash advance, a loan or a mortgage. | DEC-046 | defined |
+| constant-principal amortization | abono a capital constante | Each installment repays the same principal plus interest on the outstanding balance. Used for credit card purchases and cash advances. | DEC-046 | defined |
+| fixed-installment amortization | cuota fija (sistema francés) | Every installment has the same amount. Used for loans and mortgages. | DEC-046 | defined |
+| local currency | moneda local | Currency chosen at registration in which totals and statistics are shown; editable in settings. | SRC L88; DEC-008 | defined |
+| exchange rate / inverse rate | tasa de cambio / tasa inversa | Conversion factor between a currency and the local currency, and its reciprocal. | SRC L34 | defined |
+| category / subcategory | categoría / subcategoría | Two-level classification of income and expenses. | SRC L105-107, L279 | defined |
+| category type | — | Income or expense; decides which transactions can use the category. | DEC-015 | defined |
+| nature | naturaleza | Classification of spending: none, must, need, want. | SRC L280 | defined |
+| tag | etiqueta | User-defined label with a name and a color; up to three per transaction. | SRC L114 | defined |
+| counterparty | — | A person registered by the user; acts as payer on income and payee on expenses. | SRC L115 | defined |
+| payer / payee | pagador / beneficiario | Counterparty of an income / of an expense. | SRC L115 | defined |
+| debt | deuda | Money lent to or borrowed from someone, tracked until repaid. | SRC L186-193 | defined |
+| lent / borrowed | presté / me prestaron | The two kinds of debt. | SRC L190 | defined |
+| debt record | registro de deuda | Transaction that repays or increases a debt. | SRC L188 | defined |
+| active / closed debt | deuda activa / cerrada | A debt with / without an outstanding amount. | SRC L187-189 | defined |
+| due date | fecha de vencimiento | Date by which a debt should be repaid; can be extended. | SRC L191; DEC-036 | defined |
+| receivables | dinero adeudado | Money others owe the user. | DEC-032 | defined |
+| payables | dinero por pagar | Money the user owes. | DEC-032 | defined |
+| planned payment | pago planificado | Expected income or expense, one-time or recurring, that becomes a transaction when confirmed. | SRC L229-260; DEC-021 | defined |
+| occurrence | ocurrencia | One due date of a planned payment; pending, confirmed or skipped. | DEC-021, DEC-050 | defined |
+| liquid balance | dinero disponible | Balances of cash, checking and savings accounts. | DEC-053 | defined |
+| net worth | patrimonio | Assets minus liabilities. | DEC-052 | defined |
+| recurrence | recurrencia | Repetition rule of a planned payment. | SRC L241-257 | defined |
+| budget | presupuesto | Spending limit for a period, scoped by categories, accounts and tags. | SRC L136-160 | defined |
+| goal | meta, objetivo | Savings target with an amount, a currency and a desired date. | SRC L162-172 | defined |
+| amount already saved | ya ahorrado | Progress of a goal. | SRC L169; DEC-025 | defined |
+| target amount | cantidad objetivo | Amount a goal aims to reach. | SRC L168 | defined |
+| dashboard card | tarjeta (del inicio) | Summary block on the home; never called "card" alone, to avoid confusion with credit cards. | SRC L1, L9-10 | defined |
+| statistics card | tarjeta (de estadísticas) | Summary block in the statistics area; can be added to the home. | SRC L195 | defined |
+| gauge | velocímetro | Indicator showing the level of one financial measure. | SRC L123 | defined |
+| spending breakdown | estructura de gastos | Expenses by category for a period, in local currency. | SRC L86-90 | defined |
+| outlook | perspectiva | Statistics about upcoming planned payments and the forecast balance. | SRC L200-203 | defined |
+| cash flow | flujo de caja | Income minus expenses for a period. | SRC L204-207 | defined |
+| balance forecast | pronóstico de saldo | Expected balance at the end of the next period. | SRC L203 | defined |
+| credit utilization | utilización de crédito | Debt on credit cards as a percentage of their credit limits. | SRC L212 | defined |
+| debt-to-income ratio | relación deudas-ingresos | Recurring debt payments as a percentage of income. | SRC L214; DEC-026 | defined |
+| gross amount (of an income) | monto bruto | Income before deductions; optional, the account receives the net amount. | DEC-026 | defined |
+| reports | informes | Tabular summaries of income and expenses. | SRC L216-225 | defined |
+| assets | activos | Statistics section about net worth: what the user owns minus what they owe. | SRC L195; DEC-016, DEC-052 | defined |
+| shopping list / item | lista de compras / artículo | List of items with prices in one currency; can be shared. | SRC L264 | defined |
+| warranty | garantía | Period, in months, during which a purchase is covered. | SRC L118, L265 | defined |
+| group sharing | compartir en grupo | Groups of users who share chosen accounts, group budgets and split expenses. | SRC L266; DEC-016, DEC-057 | defined |
+| hide amounts | ocultar cantidades | Setting that masks every amount shown, including shared images. | SRC L269; DEC-028 | defined |
+| feminine / neutral theme | tema femenino / neutro | Visual theme options; neutral by default; icons have a version for each. | SRC L268; DEC-009 | defined |
+| dark mode | modo oscuro | Dark color scheme; one of the three appearance modes. | SRC L267 | defined |
+| appearance mode | modo de apariencia | Light, dark or automatic; automatic follows the device. | DEC-064 | defined |
+| month start day | día inicial del mes | Day (1–31) on which every calendar month period starts. | SRC L428; DEC-022 | defined |
+| number format | formato de número | Choice of thousands and decimal separators. | SRC L427; DEC-019 | defined |
+| username | nombre de usuario | Unique handle generated at registration, used only to link users. | SRC L273; DEC-027 | defined |
+| profile icon | icono de perfil | Avatar chosen from a set provided by the app. | SRC L180, L275 | defined |
+| profile photo | foto de perfil | The user's only photo, shown instead of the profile icon. | DEC-061 | defined |
+| icon catalog | catálogo de iconos | Icons included in the app, grouped by theme, offered for categories. | DEC-062 | defined |
+| app lock | proteger la app | PIN or fingerprint required to open the app. | SRC L425 | defined |
+| — | estado: conciliado / liquidado / no liquidado | Removed. | SRC L119; DEC-030 | removed |
+| — | promesa de pago | Removed. | SRC L117; DEC-042 | removed |
+| — | desconocido (filtro), ingreso desconocido | Removed. | SRC L82, L223; DEC-031, DEC-043 | removed |

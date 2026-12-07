@@ -1,0 +1,1006 @@
+# STA — Statistics & reports: specification
+
+> Detailed specification of the statistics and reports domain.
+> Requirements: `../01-elicitation/domains/sta-statistics.md`.
+
+## 1. Overview
+
+The statistics area answers the user's questions about their money in seven sections — balance,
+outlook, cash flow, spending, credit, reports and assets — plus the gauges shown on the home. Every
+figure follows the same rules: only accounts not excluded from statistics, only non-deleted
+transactions, transfers and debts never counted as income or expense, flows converted at their date's
+rate and balances at the rate of the day shown.
+
+Depends on: ACC, TRX, CUR, CAT, TAG, DBT, PLN. Feeds: HOM.
+
+### Reference data set S1
+
+Several acceptance criteria use this data set. Local currency COP, month start day 1, today 2026-03-31,
+period "this month" = March 2026 (31 days), latest rate 1 USD = 4,000.00 COP.
+
+| Account | Type | Balance today | Notes |
+|---|---|---|---|
+| Checking | checking | 3,000,000.00 | |
+| Savings | savings | 6,000,000.00 | |
+| Wallet | cash | 200,000.00 | |
+| Dollars | savings | 500.00 USD (2,000,000.00 COP) | |
+| Visa | credit card | −600,000.00 | limit 2,000,000.00 |
+| MasterCard | credit card | −300,000.00 | limit 3,000,000.00 |
+| Car loan | loan | −8,000,000.00 | installment 888,487.89 due 2026-03-28, pending |
+| Old | checking | 1,000,000.00 | excluded from statistics |
+
+March transactions (all in COP, all in included accounts unless stated):
+
+| Kind | Detail | Amount |
+|---|---|---|
+| income | Salary, invoices — gross 6,000,000.00 | 5,000,000.00 |
+| income | Sale | 1,000,000.00 |
+| expense | Groceries (need), tag Family | 800,000.00 |
+| expense | Restaurant, fast food (want), tag Family | 400,000.00 |
+| expense | Rent (must), from a planned payment | 1,500,000.00 |
+| expense | Internet (need) | 100,000.00 |
+| expense | Loans, interest (must) — Visa installment confirmed (principal 400,000.00 as transfer) | 24,000.00 |
+| transfer | Checking → Savings | 1,000,000.00 |
+| transfer | Checking → Visa (installment principal) | 400,000.00 |
+| debt | lent to Luis from Wallet, due 2026-03-20, still outstanding | 300,000.00 |
+| expense | in "Old" (excluded) | 250,000.00 |
+
+Derived: March income 6,000,000.00; March expenses 2,824,000.00; liquid balance (cash, checking,
+savings) 11,200,000.00; overall balance 2,300,000.00. Average monthly expenses of December–February:
+2,800,000.00.
+
+## 2. Entities
+
+Statistics store no data of their own; they are computed from accounts, transactions, debts and
+planned payments. Each statistics card has:
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| kind | Which statistic | enum | yes | one per FR-STA-004 to FR-STA-022 | — | system |
+| period | Period shown | enum + dates | yes | BR-STA-004 | this month (outlook: next 30 days) | user |
+| view | Internal choice of some cards | enum | no | categories/tags; cash flow/expenses/income; nature | first option | user |
+
+The chosen period and view of each card are kept per user.
+
+## 3. States
+
+Gauges have three bands (low, medium, good) per BR-STA-014; a gauge without data is "not available".
+No other lifecycle.
+
+## 4. Domain invariants
+
+- BR-STA-001 — Excluded accounts and deleted transactions never count.
+- BR-STA-002 — Transfers and debt transactions are never income or expense; installment interest is.
+- BR-STA-003 — Flows at their date's rate; balances at the rate of the day they refer to.
+
+## 5. Events and notifications
+
+None; statistics are recomputed whenever their inputs change.
+
+## 6. Permissions
+
+Private to the owner.
+
+## 7. Functional requirements
+
+### FR-STA-001 — Statistics area
+
+**Description:** Seven sections of statistics cards, reachable by section.
+
+**Actor:** user · **Trigger:** opening statistics or a section from the navigation or a gauge
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system opens the area on the requested section (balance by default).
+2. Each section lists its cards: balance (FR-STA-004 to 006), outlook (007 to 009), cash flow (010 to 012), spending (013, 014), credit (015 to 018), reports (019, 020), assets (021).
+
+**Alternative and error flows**
+- **A1 — No data yet**: cards show an empty state explaining what will appear.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| section | enum | yes | seven sections | balance | — |
+
+**Acceptance criteria**
+
+- **AC-STA-001-01 — Open on a section**
+  Given the gauges card
+  When the user selects the credit gauge
+  Then the statistics area opens on the credit section
+- **AC-STA-001-02 — Seven sections**
+  Given the statistics area
+  When the user looks at the sections
+  Then they are balance, outlook, cash flow, spending, credit, reports and assets
+
+**Edge cases**
+- A new user sees empty states, never errors.
+
+**Traceability:** FR-STA-001 · SRC L195
+
+### FR-STA-002 — Share a statistics card
+
+**Description:** Any statistics card can be shared as an image; adding to the home happens only from the home.
+
+**Actor:** user · **Trigger:** sharing a card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user shares the card; the image follows BR-XCT-011.
+2. The statistics area offers no "add to home" action (BR-HOM-005).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| card | reference | yes | — | — | BR-XCT-011 |
+
+**Acceptance criteria**
+
+- **AC-STA-002-01 — Hidden amounts in the image (BR-XCT-011)**
+  Given hide amounts on
+  When the user shares the cash flow card
+  Then the image masks every amount
+- **AC-STA-002-02 — No add-to-home here (BR-HOM-005)**
+  Given the statistics area
+  When the user looks at a card's actions
+  Then share is available and adding to the home is not
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-002 · BR-XCT-011, BR-HOM-005 · DEC-028 · SRC L195
+
+### FR-STA-003 — Explanations
+
+**Description:** Each card explains what it shows and how to read it.
+
+**Actor:** user · **Trigger:** asking for the explanation
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system shows the card's question (for example "Am I spending less than I earn?"), what each element means and the formula in plain words.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-STA-003-01 — Gauge explanation**
+  Given the balance gauge
+  When the user asks for its explanation
+  Then it says it measures how many months of usual expenses the available money covers, and gives the band limits 1 and 3 months
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-003 · SRC L206
+
+### FR-STA-004 — Balance trend
+
+**Description:** Evolution of the overall balance over the period.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. For each sub-period end (BR-STA-004), the system computes the overall balance of included accounts (BR-STA-001), converting with that day's rate (BR-STA-003).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-004-01 — Last point (BR-STA-001, BR-STA-003)**
+  Given data set S1
+  When the trend for this month is shown
+  Then its point for 2026-03-31 is 2,300,000.00, without "Old"
+- **AC-STA-004-02 — Sub-periods (BR-STA-004)**
+  Given the period "6 months"
+  When the trend is shown
+  Then it has one point per month
+
+**Edge cases**
+- Days before the first account have no point.
+
+**Traceability:** FR-STA-004 · BR-STA-001, BR-STA-003, BR-STA-004 · DEC-047 · SRC L197
+
+### FR-STA-005 — Balance by account
+
+**Description:** Distribution of the overall balance by account.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists each included account's balance in local currency (BR-STA-001, BR-STA-003), positive and negative separately.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-STA-001, BR-STA-003 |
+
+**Acceptance criteria**
+
+- **AC-STA-005-01 — Distribution (BR-STA-001, BR-STA-003)**
+  Given data set S1
+  When the card is shown
+  Then it lists Savings 6,000,000.00, Checking 3,000,000.00, Dollars 2,000,000.00, Wallet 200,000.00, MasterCard −300,000.00, Visa −600,000.00 and Car loan −8,000,000.00, and not "Old"
+
+**Edge cases**
+- Debt-type accounts appear as negative contributions.
+
+**Traceability:** FR-STA-005 · BR-STA-001, BR-STA-003 · SRC L198
+
+### FR-STA-006 — Balance by currency
+
+**Description:** Distribution of the overall balance by currency.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system groups included accounts by currency and shows each total in its currency and in local currency (BR-STA-003).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-STA-001, BR-STA-003 |
+
+**Acceptance criteria**
+
+- **AC-STA-006-01 — By currency (BR-STA-001, BR-STA-003)**
+  Given data set S1
+  When the card is shown
+  Then USD shows 500.00 USD = 2,000,000.00 COP and COP shows 300,000.00
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-006 · BR-STA-001, BR-STA-003 · SRC L199
+
+### FR-STA-007 — Planned payments by category
+
+**Description:** Upcoming planned expenses grouped by category.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system adds pending planned expense occurrences due in the outlook period (BR-STA-004) by category.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | next 7 days, next 30 days, rest of this month, next month | next 30 days | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-007-01 — Grouped (BR-STA-004)**
+  Given pending in the next 30 days: Rent 1,500,000.00 (Housing), Electricity 120,000.00 (Housing), Gym 90,000.00 (Life & entertainment)
+  When the card is shown
+  Then Housing is 1,620,000.00 and Life & entertainment 90,000.00
+
+**Edge cases**
+- Skipped and confirmed occurrences are not upcoming.
+
+**Traceability:** FR-STA-007 · BR-STA-004 · SRC L201
+
+### FR-STA-008 — Planned payments timeline
+
+**Description:** When and how much must be paid.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists pending planned expense occurrences of the outlook period by due date with amounts and a running total.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | as FR-STA-007 | next 30 days | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-008-01 — Timeline (BR-STA-004)**
+  Given the occurrences of AC-STA-007-01 due 04-01 (Rent), 04-05 (Electricity), 04-10 (Gym)
+  When the timeline is shown
+  Then it lists them in that order with running totals 1,500,000.00, 1,620,000.00 and 1,710,000.00
+
+**Edge cases**
+- Overdue pending occurrences are shown first, marked overdue.
+
+**Traceability:** FR-STA-008 · BR-STA-004 · SRC L202
+
+### FR-STA-009 — Balance forecast
+
+**Description:** Initial balance, planned payments, expected expenses and income, final balance.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system computes the forecast for the outlook period with BR-STA-005.
+
+**Alternative and error flows**
+- **A1 — Less than one month of history** (BR-STA-005): expected amounts are 0 and the card says so.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | as FR-STA-007 | next 30 days | BR-STA-005 |
+
+**Acceptance criteria**
+
+- **AC-STA-009-01 — Forecast (BR-STA-005)**
+  Given overall balance 2,300,000.00; next 30 days planned expenses 2,804,487.89 and planned income 5,000,000.00; non-planned monthly averages of the last 3 complete months: expenses 1,300,000.00 and income 1,000,000.00
+  When the forecast for the next 30 days is shown
+  Then the final balance is 4,195,512.11
+- **AC-STA-009-02 — No history (BR-STA-005)**
+  Given a user registered 20 days ago
+  When the forecast is shown
+  Then expected income and expenses are 0 and the card says the estimate is not yet available
+
+**Edge cases**
+- Period "next 7 days" scales the averages by 7 ÷ 30.
+- With one or two complete months of history, the averages use those months (DEC-071).
+
+**Traceability:** FR-STA-009 · BR-STA-005 · DEC-054 · SRC L203
+
+### FR-STA-010 — Cash flow
+
+**Description:** Income versus expenses of the period.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system adds income and expenses of included accounts in the period (BR-STA-001, BR-STA-002), converted per BR-STA-003, and shows both and their difference.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-010-01 — March cash flow (BR-STA-001, BR-STA-002)**
+  Given data set S1
+  When the cash flow for this month is shown
+  Then income is 6,000,000.00, expenses 2,824,000.00 and net 3,176,000.00; transfers, the loan to Luis and the expense in "Old" are not counted
+- **AC-STA-010-02 — Foreign currency at its date (BR-STA-003)**
+  Given an extra expense of 10.00 USD on 2026-03-02 when 1 USD = 3,900.00
+  When March cash flow is shown
+  Then it adds 39,000.00 to expenses
+- **AC-STA-010-03 — Period options (BR-STA-004)**
+  Given the cash flow card
+  When the user chooses the period
+  Then today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years are offered
+
+**Edge cases**
+- A period without data shows 0.00 for both.
+
+**Traceability:** FR-STA-010 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004 · SRC L205
+
+### FR-STA-011 — Cash flow trend
+
+**Description:** Income, expenses and net per sub-period.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system splits the period into sub-periods (BR-STA-004) and computes FR-STA-010 for each.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | 6 months | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-011-01 — Monthly bars (BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004)**
+  Given data set S1 and the period "6 months"
+  When the trend is shown
+  Then the March bar shows income 6,000,000.00, expenses 2,824,000.00 and net 3,176,000.00
+- **AC-STA-011-02 — Sub-period granularity (BR-STA-004)**
+  Given the period "7 days"
+  When the trend is shown
+  Then it has 7 daily sub-periods
+
+**Edge cases**
+- The current sub-period is partial and marked as such.
+- Sub-periods follow the calendar and are cut at the limits of the period: "6 months" has six sub-periods on the last day of a month and seven, the first one partial, on other days (DEC-072).
+
+**Traceability:** FR-STA-011 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004 · SRC L206
+
+### FR-STA-012 — Period comparison
+
+**Description:** Current period versus previous and same period last year.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks the view (cash flow, expenses, income).
+2. The system computes cumulative daily values for the three periods (BR-STA-011).
+
+**Alternative and error flows**
+- **A1 — No data last year**: that line is absent.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| view | enum | yes | cash flow, expenses, income | cash flow | BR-STA-011 |
+
+**Acceptance criteria**
+
+- **AC-STA-012-01 — Comparison periods (BR-STA-011)**
+  Given period "this month" = March 2026
+  When the comparison is shown
+  Then the lines are March 2026, February 2026 and March 2025
+- **AC-STA-012-02 — Cumulative values (BR-STA-011)**
+  Given March expenses of 100,000.00 on day 1 and 200,000.00 on day 3
+  When the expenses view is shown
+  Then the current line is 100,000.00 on days 1–2 and 300,000.00 from day 3
+
+**Edge cases**
+- Comparing day 31 of March with February: February's line ends at its last day.
+
+**Assumptions**
+- Cumulative comparison is a team proposal.
+
+**Traceability:** FR-STA-012 · BR-STA-011 · SRC L207
+
+### FR-STA-013 — Spending by category or tag
+
+**Description:** Where the money goes: distribution, trend and top 5.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks categories or tags.
+2. The system groups expenses of the period (BR-STA-001, BR-STA-002, BR-STA-003) by top-level category or by tag, shows the trend and the 5 largest expenses (BR-STA-013).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| view | enum | yes | categories, tags | categories | — |
+
+**Acceptance criteria**
+
+- **AC-STA-013-01 — By category (BR-STA-001, BR-STA-002, BR-STA-003)**
+  Given data set S1
+  When the categories view of this month is shown
+  Then Housing 1,500,000.00, Food & drinks 1,200,000.00, Communication, PC 100,000.00 and Financial expenses 24,000.00
+- **AC-STA-013-02 — By tag**
+  Given data set S1
+  When the tags view is shown
+  Then Family is 1,200,000.00 and untagged expenses are 1,624,000.00
+- **AC-STA-013-03 — Top 5 (BR-STA-013)**
+  Given data set S1
+  When the top 5 is shown
+  Then it is Rent 1,500,000.00, Groceries 800,000.00, Restaurant 400,000.00, Internet 100,000.00 and interest 24,000.00
+
+**Edge cases**
+- An expense with two tags counts in both tag groups; tag totals can exceed total expenses.
+
+**Traceability:** FR-STA-013 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-013 · SRC L209
+
+### FR-STA-014 — Spending by nature
+
+**Description:** Must, need and want spending, with trend and main categories.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks all, must, need or want.
+2. The system resolves each expense's nature (BR-STA-012) and shows totals, trend and main categories.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| view | enum | yes | all, must, need, want | all | BR-STA-012 |
+
+**Acceptance criteria**
+
+- **AC-STA-014-01 — Natures (BR-STA-012)**
+  Given data set S1
+  When the card is shown for this month
+  Then must 1,524,000.00, need 900,000.00, want 400,000.00
+- **AC-STA-014-02 — Category nature when no subcategory (BR-STA-012)**
+  Given an expense of 50,000.00 in the category "Transportation" (need) without subcategory
+  When natures are computed
+  Then it counts as need
+
+**Edge cases**
+- Nature "none" expenses appear only under "all".
+
+**Traceability:** FR-STA-014 · BR-STA-012 · SRC L210
+
+### FR-STA-015 — Credit utilization
+
+**Description:** Percentage of total credit limits in use.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- At least one included credit card account.
+
+**Main flow**
+1. The system computes BR-STA-008 and shows the percentage, total debt and total limit.
+
+**Alternative and error flows**
+- **A1 — No credit cards** (BR-STA-008): not available.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-STA-008 |
+
+**Acceptance criteria**
+
+- **AC-STA-015-01 — Utilization (BR-STA-008)**
+  Given data set S1
+  When the card is shown
+  Then utilization is 18% with debt 900,000.00 and limit 5,000,000.00
+- **AC-STA-015-02 — No cards (BR-STA-008)**
+  Given a user without credit cards
+  When the card is shown
+  Then it says it is not available
+
+**Edge cases**
+- A card with positive balance contributes 0 debt.
+
+**Traceability:** FR-STA-015 · BR-STA-008 · SRC L212
+
+### FR-STA-016 — Utilization by credit card
+
+**Description:** Average and maximum utilization per card over the period.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- At least one included credit card.
+
+**Main flow**
+1. For each card the system computes daily end-of-day utilization and its average and maximum (BR-STA-009).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-009 |
+
+**Acceptance criteria**
+
+- **AC-STA-016-01 — Average and maximum (BR-STA-009)**
+  Given "Visa" limit 2,000,000.00 with end-of-day debts 200,000.00, 600,000.00 and 400,000.00 over a 3-day period
+  When the card is shown
+  Then Visa's average is 20% and maximum 30%
+
+**Edge cases**
+- A limit change mid-period uses each day's limit.
+
+**Traceability:** FR-STA-016 · BR-STA-009 · SRC L213
+
+### FR-STA-017 — Debt-to-income ratio
+
+**Description:** Share of income going to recurring debt payments.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system computes recurring debt payments (BR-STA-007) and income (gross where recorded) and the ratio (BR-STA-006).
+
+**Alternative and error flows**
+- **A1 — No income** (BR-STA-006): not available.
+
+**Postconditions**
+- The card states whether gross or net income was used.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-006 |
+
+**Acceptance criteria**
+
+- **AC-STA-017-01 — Ratio with gross income (BR-STA-006, BR-STA-007)**
+  Given data set S1
+  When the card is shown for this month
+  Then recurring debt payments are 1,312,487.89 (Visa 424,000.00 + Car loan 888,487.89), income 7,000,000.00 (gross salary 6,000,000.00 + sale 1,000,000.00) and the ratio 18.75%, stating that gross income was used where recorded
+- **AC-STA-017-02 — No income (BR-STA-006)**
+  Given a period without income
+  When the card is shown
+  Then the ratio is not available
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-017 · BR-STA-006, BR-STA-007 · DEC-026 · SRC L214
+
+### FR-STA-018 — Recurring debt payments
+
+**Description:** The main recurring debt payments of the period.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists the payments of BR-STA-007 grouped by account or planned payment, largest first.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-007 |
+
+**Acceptance criteria**
+
+- **AC-STA-018-01 — Listed (BR-STA-007)**
+  Given data set S1
+  When the card is shown
+  Then it lists Car loan 888,487.89 and Visa 424,000.00, in that order
+
+**Edge cases**
+- A one-time planned payment in "Loans, interest" is not recurring and is not listed.
+
+**Traceability:** FR-STA-018 · BR-STA-007 · SRC L215
+
+### FR-STA-019 — Money flow table
+
+**Description:** Count, average per day, average per transaction and total, for income and expenses.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system computes BR-STA-010 for the period.
+
+**Alternative and error flows**
+- **A1 — No transactions** (BR-STA-010): averages not available.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | BR-STA-010 |
+
+**Acceptance criteria**
+
+- **AC-STA-019-01 — Table (BR-STA-010)**
+  Given data set S1
+  When the table for this month is shown
+  Then income: count 2, average per day 193,548.39, average per transaction 3,000,000.00, total 6,000,000.00; expenses: count 5, average per day 91,096.77, average per transaction 564,800.00, total 2,824,000.00
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-019 · BR-STA-010 · SRC L217-219
+
+### FR-STA-020 — Income and expense ledger
+
+**Description:** Income by category and expenses by main category, in local currency.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system totals income by category and expenses by top-level category for the period (BR-STA-002, BR-STA-003).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- There is no "unknown income" line.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | this month | — |
+
+**Acceptance criteria**
+
+- **AC-STA-020-01 — Ledger (BR-STA-002, BR-STA-003)**
+  Given data set S1
+  When the ledger for this month is shown
+  Then income 6,000,000.00 (Salary, invoices 5,000,000.00; Sale 1,000,000.00) and expenses 2,824,000.00 (Housing 1,500,000.00; Food & drinks 1,200,000.00; Communication, PC 100,000.00; Financial expenses 24,000.00)
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-STA-020 · BR-STA-002, BR-STA-003 · DEC-043 · SRC L220-225
+
+### FR-STA-021 — Assets (net worth)
+
+**Description:** Assets minus liabilities, trend, split by account type and liquidity.
+
+**Actor:** system · **Trigger:** opening the assets section
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system classifies balances and debts (BR-STA-015) at the latest rate (BR-CUR-006).
+2. It shows net worth, its trend over the period, assets by account type, and liquidity = (cash + checking + savings) ÷ assets.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | 1 year | BR-STA-015 |
+
+**Acceptance criteria**
+
+- **AC-STA-021-01 — Net worth (BR-STA-015)**
+  Given data set S1
+  When the assets section is shown
+  Then assets are 11,500,000.00 (accounts 11,200,000.00 + receivable from Luis 300,000.00), liabilities 8,900,000.00 and net worth 2,600,000.00
+- **AC-STA-021-02 — Liquidity (BR-STA-015)**
+  Given data set S1
+  When liquidity is shown
+  Then it is 97.39%
+
+**Edge cases**
+- Borrowed debts with a person are liabilities; borrowing tracked inside a loan account is counted once, through the account.
+
+**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052 · SRC L195
+
+### FR-STA-022 — Gauge values
+
+**Description:** Seven gauges with three bands each.
+
+**Actor:** system · **Trigger:** home or statistics shown; inputs change
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system computes each gauge's value and band with BR-STA-014.
+
+**Alternative and error flows**
+- **A1 — No data** (BR-STA-014): the gauge shows not available.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-STA-014 |
+
+**Acceptance criteria**
+
+- **AC-STA-022-01 — Balance gauge (BR-STA-014)**
+  Given data set S1
+  When gauges are computed
+  Then balance is 4.0 months (11,200,000.00 ÷ 2,800,000.00), band good
+- **AC-STA-022-02 — Cash flow gauge (BR-STA-014)**
+  Given data set S1
+  When gauges are computed
+  Then cash flow is 52.9%, band good
+- **AC-STA-022-03 — Expenses gauge (BR-STA-014)**
+  Given data set S1 (whole month elapsed)
+  When gauges are computed
+  Then expenses are 100.9% of the usual pace, band medium
+- **AC-STA-022-04 — Credit and payables gauges (BR-STA-014)**
+  Given data set S1
+  When gauges are computed
+  Then credit is 18% (good) and payables 18.75% (good)
+- **AC-STA-022-05 — Receivables gauge (BR-STA-014)**
+  Given data set S1, where the loan to Luis is overdue
+  When gauges are computed
+  Then receivables is 100% overdue, band low
+- **AC-STA-022-06 — Not available (BR-STA-014)**
+  Given a user with no lent debts
+  When gauges are computed
+  Then the receivables gauge is not available
+
+**Edge cases**
+- Values exactly on a limit fall in the higher band for "≥" limits, as written in BR-STA-014.
+
+**Traceability:** FR-STA-022 · BR-STA-014 · DEC-012, DEC-032, DEC-053 · SRC L123
+
+### FR-STA-023 — Statistics period
+
+**Description:** Each card's period can be chosen and is kept.
+
+**Actor:** user · **Trigger:** choosing a period
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks a period from the card's options (BR-STA-004); the card recomputes and the choice is kept for that card.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| period | enum | yes | BR-STA-004 | per card | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-023-01 — Outlook options (BR-STA-004)**
+  Given an outlook card
+  When the user chooses the period
+  Then next 7 days, next 30 days, rest of this month and next month are offered
+- **AC-STA-023-02 — Kept per card (BR-STA-004)**
+  Given the cash flow card set to "6 months"
+  When the user leaves and returns to statistics
+  Then it is still "6 months"
+
+**Edge cases**
+- "Next 7 days" and "next 30 days" include today (DEC-073).
+
+**Assumptions**
+- Options and keeping the choice (BR-STA-004) are team proposals.
+
+**Traceability:** FR-STA-023 · BR-STA-004 · SRC L195

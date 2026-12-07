@@ -1,0 +1,251 @@
+# Open questions
+
+> Single register of every question raised while eliciting and specifying requirements.
+> Audience `client`: business meaning or scope, asked to the client. Audience `team`: technical, decided by the team.
+> Gaps already settled before the catalog was written are recorded in `decisions.md` (DEC-001 to DEC-046).
+
+## Summary
+
+| ID | Title | Priority | Audience | Status | Blocks |
+|---|---|---|---|---|---|
+| Q-CUR-001 | Rate used to convert balances | important | client | answered | FR-ACC-013, FR-STA-004, FR-STA-005, FR-STA-006, BR-GOL-003 |
+| Q-CUR-002 | Default currencies for users outside Colombia | minor | client | answered | FR-CUR-002 |
+| Q-TRX-001 | "Credit card" payment method versus credit card accounts | important | client | answered | FR-TRX-008, BR-TRX-005 |
+| Q-PLN-001 | Skipping a planned payment occurrence | minor | client | answered | FR-PLN-008 |
+| Q-GOL-001 | Amount already saved when no account is linked | minor | client | answered | BR-GOL-003 |
+| Q-STA-001 | Validate the "assets" proposal | important | client | answered | FR-STA-021, BR-STA-015 |
+| Q-STA-002 | Validate the gauge formulas | important | client | answered | FR-STA-022, BR-STA-014 |
+| Q-STA-003 | Expected income and expenses in the balance forecast | important | client | answered | BR-STA-005 |
+| Q-NOT-001 | Rule of the app usage reminder | minor | client | answered | FR-NOT-005, BR-NOT-003 |
+| Q-WAR-001 | Validate the warranties proposal | important | client | answered | FR-WAR-002 to FR-WAR-005, BR-WAR-001 to BR-WAR-003 |
+| Q-GRP-001 | Validate the group sharing proposal and its release | important | client | answered | FR-GRP-001 to FR-GRP-007, BR-GRP-001 to BR-GRP-005 |
+| Q-SET-001 | Default number format | minor | client | answered | BR-SET-003 |
+| Q-SET-002 | Text color on feminine palette colors | minor | client | deferred | UI-SET-005 |
+| Q-XCT-001 | Trustworthy time for offline transactions | important | team | answered | BR-XCT-007, BR-TRX-007 |
+
+All questions were answered on 2026-12-07 by accepting their recommended defaults (DEC-047 to DEC-059), except Q-SET-002, deferred to user tests once the app is built.
+No question is open.
+
+## Questions
+
+### Q-CUR-001 — Rate used to convert balances
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L130, L197-199; DEC-006
+- **Context:** DEC-006 says statistics convert with the rate of each transaction's date. That fits flows (income, expenses, cash flow). For balances (the overall balance, balance by account or currency, goal progress), converting every past transaction at its own date's rate gives what the money cost, not what it is worth today: USD 100 bought at 4,000 would still count as 400,000 when the dollar is at 4,500.
+- **Impact:** Overall balance, balance statistics, net worth and goal progress differ by the exchange-rate movement since each transaction.
+- **Options:**
+  1. Balances at the rate of the day shown (today's rate for current balances, each day's rate for historical points); flows keep the transaction date's rate — figures show what the money is worth.
+  2. Everything at the transaction date's rate — balances never change with the market, but do not reflect real value.
+- **Recommended default:** Option 1, the usual practice in finance apps; DEC-006 still governs every flow.
+- **Affects:** FR-ACC-013, FR-STA-004, FR-STA-005, FR-STA-006, FR-STA-021, BR-GOL-003
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-047
+
+### Q-CUR-002 — Default currencies for users outside Colombia
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L34
+- **Context:** The default currencies are COP and USD. A user whose local currency is, say, EUR would not have their own currency among the defaults.
+- **Impact:** First-time setup of non-Colombian users.
+- **Options:**
+  1. The local currency plus USD (plus COP for Colombian users, which is the same set) — always relevant.
+  2. Always COP and USD, plus the local currency if different.
+- **Recommended default:** Option 1.
+- **Affects:** FR-CUR-002
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-048
+
+### Q-TRX-001 — "Credit card" payment method versus credit card accounts
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L103, L117, L192; DEC-044
+- **Context:** An expense can use the payment method "credit card" and, separately, be recorded on an account of type credit card. Nothing ties them together, so a user could pick the method "credit card" on a cash account, or "cash" on a credit card account. Installments and interest only work when the expense is on a credit card account.
+- **Impact:** Credit statistics, installment plans and data consistency.
+- **Options:**
+  1. An expense on a credit card account always has payment method "credit card", and the method "credit card" is only allowed on credit card accounts — consistent data, one less choice for the user.
+  2. Keep them independent — maximum freedom, inconsistent data possible.
+- **Recommended default:** Option 1.
+- **Affects:** FR-TRX-008, BR-TRX-005, FR-TRX-028
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-049
+
+### Q-PLN-001 — Skipping a planned payment occurrence
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** answered
+- **Source:** DEC-021
+- **Context:** Occurrences become transactions only when confirmed. Nothing says what happens to an occurrence that did not happen (a bill waived, a month without the expense).
+- **Impact:** Without a way to skip, unconfirmed occurrences pile up as pending forever.
+- **Options:**
+  1. The user can skip an occurrence; it is marked as skipped and creates no transaction.
+  2. Unconfirmed occurrences stay pending until the planned payment is edited or deleted.
+- **Recommended default:** Option 1.
+- **Affects:** FR-PLN-008
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-050
+
+### Q-GOL-001 — Amount already saved when no account is linked
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L169; DEC-025
+- **Context:** With linked savings accounts, the amount already saved is computed from their balances. The form also has an "already saved" field (default 0.00), and linking accounts is optional.
+- **Impact:** Goals for money kept outside the app.
+- **Options:**
+  1. Without linked accounts the user types the amount already saved and updates it by hand; with linked accounts it is computed.
+  2. A goal must have at least one linked savings account.
+- **Recommended default:** Option 1.
+- **Affects:** BR-GOL-003, FR-GOL-001
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-051
+
+### Q-STA-001 — Validate the "assets" proposal
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L195; DEC-016
+- **Context:** "Assets" is listed as a statistics section with no content. The team proposes a net worth section: what the user owns minus what they owe, its trend, the split of assets by account type, and a liquidity indicator.
+- **Impact:** Content of a whole statistics section.
+- **Options:**
+  1. Net worth section as proposed (FR-STA-021, BR-STA-015).
+  2. A simpler list of balances of asset-type accounts only.
+  3. Drop the section.
+- **Recommended default:** Option 1.
+- **Affects:** FR-STA-021, BR-STA-015
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-052
+
+### Q-STA-002 — Validate the gauge formulas
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L123; DEC-012, DEC-032
+- **Context:** The client asked us to define standard formulas for the gauges, with three color zones (orange, yellow, green). Proposal, based on common personal-finance benchmarks (averages over the last 3 complete months; "liquid" means cash, checking and savings accounts):
+  - **Balance** — months of expenses covered by liquid balance = liquid balance ÷ average monthly expenses. Orange < 1, yellow 1–3, green ≥ 3.
+  - **Cash flow** — savings rate of the current month = (income − expenses) ÷ income. Orange < 0%, yellow 0–20%, green ≥ 20%.
+  - **Outlook** — coverage of the next 30 days = (liquid balance + planned and expected income) ÷ (planned payments + expected expenses). Orange < 1, yellow 1–1.2, green ≥ 1.2.
+  - **Expenses** — current month's spending against its usual pace = expenses so far ÷ (average monthly expenses × elapsed fraction of the month). Orange > 110%, yellow 90–110%, green < 90%.
+  - **Credit** — credit utilization (BR-STA-008). Orange > 50%, yellow 30–50%, green < 30%.
+  - **Receivables** — share of money owed to the user that is overdue = overdue lent debts ÷ outstanding lent debts. Orange > 25%, yellow 1–25%, green 0%.
+  - **Payables** — debt-to-income ratio (BR-STA-006). Orange > 43%, yellow 36–43%, green < 36%.
+- **Impact:** What the first card of the home tells the user.
+- **Options:**
+  1. Accept the proposal.
+  2. Accept with different thresholds (indicate which).
+  3. Replace some formulas (indicate which).
+- **Recommended default:** Option 1. A gauge without data (for example no credit cards) is shown as not available.
+- **Affects:** FR-HOM-014, FR-STA-022, BR-STA-014
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-053
+
+### Q-STA-003 — Expected income and expenses in the balance forecast
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L203
+- **Context:** The forecast lists initial balance, planned payments, expected expense, expected income and final balance, without saying how "expected" amounts are estimated.
+- **Impact:** The forecast and the outlook gauge.
+- **Options:**
+  1. Expected income and expenses = the average of the last 3 complete months of income and expenses that did not come from planned payments, scaled to the length of the forecast period.
+  2. Only planned payments, no estimate — simpler, but ignores everyday spending.
+- **Recommended default:** Option 1.
+- **Affects:** BR-STA-005, FR-STA-009
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-054
+
+### Q-NOT-001 — Rule of the app usage reminder
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L178
+- **Context:** The source asks for a reminder to use the app without saying when.
+- **Impact:** How often users are nudged.
+- **Options:**
+  1. One reminder at 20:00 on days without any recorded transaction.
+  2. A daily reminder at a time the user chooses.
+  3. A weekly reminder.
+- **Recommended default:** Option 1.
+- **Affects:** FR-NOT-005, BR-NOT-003
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-055
+
+### Q-WAR-001 — Validate the warranties proposal
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L118, L265; DEC-016
+- **Context:** The source gives warranty months on a transaction and a list of transactions with warranty. The team proposes: expiry date and status per warranty, a reminder 30 days before expiry, product name and store, and up to 3 photos of the receipt or product.
+- **Impact:** Scope of the warranties feature; photos add file storage.
+- **Options:**
+  1. Accept the full proposal.
+  2. Accept without photos.
+  3. Keep only the source's scope (months and list).
+- **Recommended default:** Option 1.
+- **Affects:** FR-WAR-002, FR-WAR-003, FR-WAR-004, FR-WAR-005, BR-WAR-001, BR-WAR-002, BR-WAR-003
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-056
+
+### Q-GRP-001 — Validate the group sharing proposal and its release
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L266; DEC-016
+- **Context:** The client wants users to share finances with a partner, family or friends, created by username, but did not know how. The team proposes groups (up to 10 members, invitation and acceptance) where each member chooses accounts to share read-only, members create group budgets, expenses can be split among members (creating debts automatically once accepted), and an activity feed keeps everyone informed. Nothing is shared unless the member chooses to.
+- **Impact:** The largest and most complex proposed feature; it touches privacy and several domains.
+- **Options:**
+  1. Accept the proposal for the first release.
+  2. Accept the proposal for a later release, after the core app is out.
+  3. Accept part of it (indicate which: shared accounts, group budgets, splits, feed).
+- **Recommended default:** Option 2: deliver the core app first, then group sharing as a highlighted update.
+- **Affects:** FR-GRP-001 to FR-GRP-007, BR-GRP-001 to BR-GRP-005
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-057
+
+### Q-SET-001 — Default number format
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** answered
+- **Source:** SRC L32, L427
+- **Context:** The meeting examples use comma for thousands (10,000.00), but in Colombia dot for thousands (10.000,00) is common.
+- **Impact:** What new users see before changing the setting.
+- **Options:**
+  1. Default from the country chosen at registration (dot for thousands in Colombia).
+  2. Always comma for thousands, as in the meeting examples.
+- **Recommended default:** Option 1.
+- **Affects:** BR-SET-003
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-058
+
+### Q-XCT-001 — Trustworthy time for offline transactions
+
+- **Priority:** important
+- **Audience:** team
+- **Status:** answered
+- **Source:** SRC L116; DEC-010, DEC-014
+- **Context:** Transaction time is set by the system, and offline transactions keep the time they were recorded. The device clock can be wrong or changed by the user, which would break the order behind the latest-transaction rule.
+- **Impact:** Ordering of transactions, the latest-transaction rule and period statistics.
+- **Options:**
+  1. Record device time corrected by the clock offset measured at the last contact with the server, and the server's receipt time; reject or flag times that are in the future or before the previous transaction of the account.
+  2. Use server receipt time only — trustworthy but wrong for transactions recorded long before reconnecting.
+- **Recommended default:** Option 1, to be settled in the technical phase together with the offline design.
+- **Affects:** BR-XCT-007, BR-TRX-007, BR-TRX-009
+- **Answer:** Recommended default accepted (2026-12-07) — DEC-059
+
+### Q-SET-002 — Text color on feminine palette colors
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** deferred
+- **Source:** DEC-070
+- **Context:** The feminine palette provisionally writes white text on 14 of its 20 pastel colors, with contrast of 1.6:1 to 2.5:1. The alternative writes black on every pastel and white only on plum and berry.
+- **Impact:** Look and readability of accounts, tags, goals and groups in the feminine theme.
+- **Options:**
+  1. Mostly white (provisional).
+  2. Black on pastels, white only on plum and berry.
+- **Recommended default:** Option 1 until women users compare both once the app is built.
+- **Affects:** UI-SET-005, BR-XCT-016
+- **Answer:** Deferred to user tests (2026-12-07) — DEC-070

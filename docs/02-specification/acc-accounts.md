@@ -1,0 +1,1011 @@
+# ACC — Accounts: specification
+
+> Detailed specification of the accounts domain.
+> Requirements: `../01-elicitation/domains/acc-accounts.md`.
+
+## 1. Overview
+
+The accounts domain keeps the places where the user holds or owes money. It owns each account's data,
+its balance and the rules that protect it (no negative balances except on debt-type accounts, checks
+per account), the balance alerts, exclusion from statistics, the credit card, loan and mortgage data,
+and the engine that turns a purchase, cash advance or loan into an installment plan.
+
+It depends on currencies (CUR) for conversions, on transactions (TRX) for every balance change, on
+planned payments (PLN) to hold installments, and on notifications (NOT) to deliver alerts. It feeds
+home (HOM), statistics (STA), goals (GOL), budgets (BUD) and debts (DBT).
+
+Monetary amounts in examples use "1,234.56" notation; the user's number format only changes display.
+
+## 2. Entities
+
+### Account
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| owner | User who owns the account | reference | yes | — | — | system |
+| name | Display name | text | yes | 1–30 characters, spaces counted; unique per owner ignoring case and accents (BR-ACC-001) | — | user |
+| description | What the account is for | text | yes | 1–500 characters, spaces counted (BR-ACC-002) | — | user |
+| type | Account type | enum | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage; locked after the first transaction (BR-ACC-008) | — | user |
+| currency | Currency of the account | currency code | yes | one of the user's currencies; locked after the first transaction | — | user |
+| color | Display color | text | yes | hexadecimal `#RRGGBB` | — | user |
+| initialBalance | Balance at creation | money | yes | BR-ACC-003; locked after the first transaction | 0.00 | user |
+| balance | Current balance | money | yes | initialBalance + effect of every non-deleted transaction; BR-ACC-004 | initialBalance | system |
+| excludedFromStatistics | Left out of statistics | boolean | yes | — | false | user |
+| minimumAlertEnabled | Minimum balance alert on | boolean | yes | — | false; false for loan and mortgage | user |
+| minimumAlertThreshold | Threshold of the minimum alert | money | if enabled | 0.00 to 999,999,999.99 | 0.00 | user |
+| maximumAlertEnabled | Maximum balance alert on | boolean | yes | — | false | user |
+| maximumAlertThreshold | Threshold of the maximum alert | money | if enabled | 0.01 to 999,999,999.99 | — | user |
+| creditLimit | Credit limit (credit card only) | money | credit card | 0.01 to 999,999,999.99 | — | user |
+| interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0.00 to 100.00, two decimals | — | user |
+| rateType | How the rate is expressed | enum | those types | EA, MV, NAMV | — | user |
+| termMonths | Term (loan, mortgage) | integer | those types | 1 to 480 | — | user |
+| createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
+
+Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 on credit cards);
+**monthly rate** per BR-ACC-012.
+
+### Alert state
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| account | Account | reference | yes | — | — | system |
+| kind | minimum or maximum | enum | yes | — | — | system |
+| armed | Whether the alert may fire on the next crossing | boolean | yes | — | true | system |
+
+### Installment plan
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| account | Credit card, loan or mortgage account | reference | yes | debt-type account | — | system |
+| origin | What generated the plan | reference | yes | a purchase (expense), a cash advance (transfer), a loan disbursement or the initial debt of a loan or mortgage | — | system |
+| principal | Amount financed | money | yes | > 0 | — | system |
+| installments | Number of installments | integer | yes | 2–48 for cards (BR-TRX-022); termMonths for loans and mortgages | — | user / account |
+| monthlyRate | Monthly effective rate at creation | decimal | yes | ≥ 0; never recalculated (BR-ACC-015) | — | system |
+| method | Amortization method | enum | yes | constant principal (cards), fixed installment (loans, mortgages) | — | system |
+| startDate | Date the plan starts | date | yes | date of the origin transaction | — | system |
+| status | Lifecycle state | enum | yes | see section 3 | active | system |
+
+### Installment
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| plan | Installment plan | reference | yes | — | — | system |
+| number | Position in the plan | integer | yes | 1..installments | — | system |
+| dueDate | Due date | date | yes | startDate + number months (BR-ACC-013, BR-ACC-014) | — | system |
+| principal | Principal part | money | yes | ≥ 0 | — | system |
+| interest | Interest part | money | yes | ≥ 0 | — | system |
+| amount | principal + interest | money | yes | — | — | system |
+| plannedPayment | Planned payment occurrence that holds it | reference | yes | — | — | system |
+
+## 3. States
+
+### Balance alert
+
+```mermaid
+stateDiagram-v2
+    [*] --> Armed: alert enabled
+    Armed --> Fired: balance change makes the condition true
+    Fired --> Armed: balance change makes the condition false
+    Armed --> [*]: alert disabled
+    Fired --> [*]: alert disabled
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| Armed | Fired | balance change | minimum: value ≤ threshold; maximum: balance ≥ threshold | notification of the "accounts" type (FR-NOT-003) |
+| Fired | Armed | balance change | condition false | none |
+| any | (removed) | alert disabled | — | none |
+
+For the minimum alert, "value" is the balance, or the available credit on credit cards (BR-ACC-006).
+Changing the threshold re-evaluates the condition: if it is true the state becomes Fired without a
+notification; otherwise Armed.
+
+### Installment plan
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: plan generated
+    Active --> Completed: last installment confirmed or skipped
+    Active --> Cancelled: origin transaction deleted
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| — | Active | purchase or cash advance with > 1 installment, loan disbursement, loan/mortgage created with debt | — | one planned payment occurrence per installment |
+| Active | Completed | last occurrence confirmed or skipped | — | none |
+| Active | Cancelled | origin transaction deleted (only possible while it is the latest, BR-TRX-010) | no installment confirmed yet | pending occurrences removed (BR-PLN-011) |
+
+The origin of a plan with confirmed installments cannot be deleted, because the confirmation
+transactions are newer on the same account (BR-TRX-010).
+
+## 4. Domain invariants
+
+- BR-ACC-001 — Account names are unique per user, ignoring case and accents.
+- BR-ACC-004 — Balances are ≥ 0 except credit cards (≥ −credit limit) and loans and mortgages (no bound).
+- BR-ACC-005 — Sufficiency is checked on the affected account only.
+- BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
+- BR-ACC-009 — An account referenced by anything cannot be deleted.
+- BR-ACC-015 — An installment plan's rate never changes after creation.
+- balance = initialBalance + Σ effects of non-deleted transactions, at all times.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| AccountCreated | an account is saved | HOM (default selection, BR-HOM-001) |
+| AccountDeleted | an account is deleted | HOM (selection updated) |
+| BalanceChanged | any transaction affecting the account is accepted | ACC alerts, STA, BUD, GOL |
+| MinimumBalanceReached | minimum alert goes Armed → Fired | NOT |
+| MaximumBalanceReached | maximum alert goes Armed → Fired | NOT |
+| InstallmentPlanCreated | a plan is generated | PLN (occurrences), STA (recurring debt payments) |
+| InstallmentPlanCancelled | the origin is deleted | PLN |
+
+Alerts are evaluated when a balance change is accepted by the server (BR-XCT-008), so a change made
+offline produces its alert after upload and only one notification is sent across devices.
+
+## 6. Permissions
+
+Only the owner can see, create, edit or delete an account and its plans. In the later group sharing
+release, a member may share an account read-only (FR-GRP-004); nothing in this domain grants write
+access to anyone else.
+
+## 7. Functional requirements
+
+### FR-ACC-001 — Create an account
+
+**Description:** The user creates an account with its main data and, optionally, alerts and exclusion
+from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-ACC-012).
+
+**Actor:** user · **Trigger:** the user asks to create an account
+
+**Preconditions**
+- The user is signed in (the operation works offline; BR-XCT-009).
+
+**Main flow**
+1. The user submits name, description, initial balance, currency, color, type and, optionally, alerts and exclusion.
+2. The system validates every field (BR-ACC-001, BR-ACC-002, BR-ACC-003; for debt-type accounts BR-ACC-010 or BR-ACC-011).
+3. The system asks the user to confirm the creation (BR-XCT-010).
+4. The user confirms; the system records the account with balance = initial balance.
+5. If the account is a loan or mortgage with a debt, the system generates its installment plan (FR-ACC-015).
+
+**Alternative and error flows**
+- **A1 — Invalid or duplicate name** (BR-ACC-001): at step 2 the system rejects the account and indicates the name.
+- **A2 — Missing or too long description** (BR-ACC-002): at step 2 the system rejects the account.
+- **A3 — Initial balance out of bounds** (BR-ACC-003): at step 2 the system rejects the value.
+- **A4 — Cancel** (BR-XCT-010): at step 3 the user cancels; the system asks to confirm the cancellation and discards everything.
+
+**Postconditions**
+- The account exists with the given data and balance; alert states are Armed for enabled alerts.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30 characters, unique ignoring case and accents | — | BR-ACC-001 |
+| description | text | yes | 1–500 characters | — | BR-ACC-002 |
+| initialBalance | money | yes | see BR-ACC-003 | 0.00 | BR-ACC-003 |
+| currency | currency code | yes | one of the user's currencies | — | FR-CUR-002 |
+| color | text | yes | `#RRGGBB` | — | FR-ACC-003 |
+| type | enum | yes | 10 types | — | FR-ACC-002 |
+| excludedFromStatistics | boolean | no | — | false | FR-ACC-006 |
+| alerts | see FR-ACC-004, FR-ACC-005 | no | — | off | BR-ACC-006, BR-ACC-007 |
+
+**Acceptance criteria**
+
+- **AC-ACC-001-01 — Create a savings account**
+  Given a user with no accounts
+  When they create "Savings" with description "Emergency fund", initial balance 0.00, currency COP, color #2E7D32, type savings, and confirm
+  Then the account "Savings" exists with balance 0.00 COP
+- **AC-ACC-001-02 — Name at the length limit (BR-ACC-001)**
+  Given a user with no accounts
+  When they create an account named with 30 characters including spaces
+  Then the account is created
+- **AC-ACC-001-03 — Name above the limit (BR-ACC-001)**
+  Given a user with no accounts
+  When they try to create an account named with 31 characters
+  Then the account is not created and the name is indicated as too long
+- **AC-ACC-001-04 — Duplicate name ignoring case and accents (BR-ACC-001)**
+  Given an account named "Ahorros"
+  When the user tries to create an account named "ahórros"
+  Then the account is not created and the name is indicated as duplicated
+- **AC-ACC-001-05 — Description required (BR-ACC-002)**
+  Given a user creating an account
+  When they leave the description empty
+  Then the account is not created
+- **AC-ACC-001-06 — Description at 500 characters (BR-ACC-002)**
+  Given a user creating an account
+  When the description has 500 characters including spaces
+  Then it is accepted, and a 501-character description is rejected
+- **AC-ACC-001-07 — Negative initial balance on a non-debt account (BR-ACC-003)**
+  Given a user creating a cash account
+  When the initial balance is −1.00
+  Then the value is rejected
+- **AC-ACC-001-08 — Maximum initial balance (BR-ACC-003)**
+  Given a user creating a checking account
+  When the initial balance is 999,999,999.99
+  Then it is accepted, and 1,000,000,000.00 is rejected
+- **AC-ACC-001-09 — Credit card starting with debt (BR-ACC-003)**
+  Given a user creating a credit card account with credit limit 2,000,000.00
+  When the initial balance is −1,500,000.00
+  Then the account is created with balance −1,500,000.00 and available credit 500,000.00
+- **AC-ACC-001-10 — Credit card debt above the limit (BR-ACC-003)**
+  Given a user creating a credit card account with credit limit 2,000,000.00
+  When the initial balance is −2,000,000.01
+  Then the value is rejected
+- **AC-ACC-001-11 — Cancel creation (BR-XCT-010)**
+  Given a user who filled the account data
+  When they cancel and confirm the cancellation
+  Then no account is created
+
+**Edge cases**
+- Name made only of spaces → trimmed to empty, rejected (BR-XCT-004).
+- Created offline → saved on the device and uploaded later; a duplicate name created on another device meanwhile makes the upload fail (BR-XCT-008).
+- Initial balance typed as an expression → evaluated first (FR-XCT-001).
+
+**Assumptions**
+- Uniqueness ignoring case and accents (BR-ACC-001) is a team proposal.
+
+**Traceability:** FR-ACC-001 · BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-XCT-010 · DEC-001, DEC-034, DEC-045 · SRC L22-60
+
+### FR-ACC-002 — Account types
+
+**Description:** Every account has exactly one of ten types, which decide which transactions it accepts and whether it may go negative.
+
+**Actor:** user · **Trigger:** choosing the type while creating an account
+
+**Preconditions**
+- The account has no transactions (otherwise the type is locked, BR-ACC-008).
+
+**Main flow**
+1. The system offers the ten types.
+2. The user picks one; the system records it.
+
+**Alternative and error flows**
+- **A1 — Type change after transactions** (BR-ACC-008): see FR-ACC-009.
+
+**Postconditions**
+- The account's type determines its accepted transactions (BR-TRX-003) and balance bound (BR-ACC-004).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| type | enum | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | — | BR-TRX-003 |
+
+**Acceptance criteria**
+
+- **AC-ACC-002-01 — Ten types offered**
+  Given a user creating an account
+  When they choose the type
+  Then exactly these ten types are offered: general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage
+- **AC-ACC-002-02 — Type limits income accounts (BR-TRX-003)**
+  Given a credit card account "Visa" and a cash account "Wallet"
+  When the user records an income
+  Then "Wallet" is offered as account and "Visa" is not
+
+**Edge cases**
+- None beyond BR-TRX-003.
+
+**Traceability:** FR-ACC-002 · BR-TRX-003 · DEC-011 · SRC L47
+
+### FR-ACC-003 — Account color
+
+**Description:** The user gives the account a color from a palette or a custom one.
+
+**Actor:** user · **Trigger:** choosing the color while creating or editing an account
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks a palette color or enters a custom color (including a hexadecimal code).
+2. The system stores it as `#RRGGBB`.
+
+**Alternative and error flows**
+- **A1 — Invalid hexadecimal code**: the system rejects it and keeps the previous color.
+
+**Postconditions**
+- The account shows with that color wherever it appears.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| color | text | yes | `#` followed by 6 hexadecimal digits | — | — |
+
+**Acceptance criteria**
+
+- **AC-ACC-003-01 — Custom color by code**
+  Given a user creating an account
+  When they enter the color code #E7181E
+  Then the account is saved with color #E7181E
+- **AC-ACC-003-02 — Invalid code**
+  Given a user creating an account
+  When they enter #E7181
+  Then the code is rejected
+
+- **AC-ACC-003-03 — Black text on a light custom color (BR-XCT-016)**
+  Given the user picks the custom color `#FFD966` (relative luminance 0.72), which is not in the palette
+  When the account is shown on the home's accounts card
+  Then its name and balance on that color are black
+- **AC-ACC-003-04 — White text on a strong color (BR-XCT-016)**
+  Given the user picks the custom color `#0065D2` (relative luminance 0.14)
+  When the account is shown on the home's accounts card
+  Then its name and balance on that color are white
+
+- **AC-ACC-003-05 — Live preview with the color picker (BR-XCT-016)**
+  Given the color picker shows `#FFB286` with the sample text in black
+  When the user moves it to `#00943E`
+  Then the sample text turns white at once, and saving stores only `#00943E`
+- **AC-ACC-003-06 — Palette color with its chosen text color (BR-XCT-016)**
+  Given the user picks yellow `#E7C100` from the neutral palette
+  When the account is shown on the home's accounts card
+  Then its name and balance on that color are white, as the palette defines
+
+**Edge cases**
+- Lowercase codes (#e7181e) are accepted and stored in uppercase.
+
+**Assumptions**
+- The default palette is defined in the screens phase (UI-ACC-003).
+
+**Traceability:** FR-ACC-003 · BR-XCT-016 · DEC-066, DEC-067, DEC-068, DEC-069 · SRC L36-45
+
+### FR-ACC-004 — Minimum balance alert
+
+**Description:** The user is told when an account's balance (or a credit card's available credit) drops to a threshold.
+
+**Actor:** user (configuration), system (evaluation) · **Trigger:** enabling the alert; any balance change
+
+**Preconditions**
+- The "accounts" notification type is on for delivery (BR-NOT-002).
+
+**Main flow**
+1. The user enables the alert and sets a threshold (default 0.00).
+2. On every accepted balance change, the system evaluates the condition (BR-ACC-006).
+3. When the alert is Armed and the condition becomes true, the system notifies the user and marks it Fired.
+4. When the condition becomes false, the system marks it Armed again.
+
+**Alternative and error flows**
+- **A1 — Threshold out of bounds** (BR-ACC-006): the value is rejected.
+
+**Postconditions**
+- At most one notification per crossing.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| minimumAlertEnabled | boolean | yes | — | false | BR-ACC-006 |
+| minimumAlertThreshold | money | if enabled | 0.00–999,999,999.99 | 0.00 | BR-ACC-006 |
+
+**Acceptance criteria**
+
+- **AC-ACC-004-01 — Alert fires on reaching the threshold (BR-ACC-006)**
+  Given a checking account with balance 60,000.00 and a minimum alert at 50,000.00
+  When an expense of 10,000.00 is recorded
+  Then the balance is 50,000.00 and the user receives one minimum balance notification
+- **AC-ACC-004-02 — No repeat while below (BR-ACC-006)**
+  Given the account of AC-ACC-004-01 after its notification
+  When another expense of 5,000.00 is recorded
+  Then no new notification is sent
+- **AC-ACC-004-03 — Re-armed after recovering (BR-ACC-006)**
+  Given the account at 45,000.00 with the alert Fired
+  When an income of 25,000.00 is recorded and then an expense of 20,000.00
+  Then exactly one new notification is sent when the balance returns to 50,000.00
+- **AC-ACC-004-04 — Credit card watches available credit (BR-ACC-006)**
+  Given a credit card with credit limit 2,000,000.00, balance −1,550,000.00 and a minimum alert at 400,000.00
+  When an expense of 100,000.00 is recorded on it
+  Then available credit is 350,000.00 and the user receives one notification
+- **AC-ACC-004-05 — Off by default on loans (BR-ACC-006)**
+  Given a user creating a loan account
+  When they do not touch the alerts
+  Then the minimum balance alert is off
+- **AC-ACC-004-06 — Default threshold (BR-ACC-006)**
+  Given a user enabling the minimum alert on a savings account
+  When they do not enter a threshold
+  Then the threshold is 0.00
+
+**Edge cases**
+- Threshold changed to a value already crossed → state becomes Fired without notifying.
+- Balance change made offline → evaluated after upload (section 5).
+- Deleting the transaction that triggered the alert → re-evaluated; may re-arm.
+
+**Assumptions**
+- Firing once per crossing (BR-ACC-006) is a team proposal.
+
+**Traceability:** FR-ACC-004 · BR-ACC-006 · DEC-004, DEC-045 · SRC L50-52
+
+### FR-ACC-005 — Maximum balance alert
+
+**Description:** The user is told when an account's balance reaches a chosen ceiling; the ceiling never blocks anything.
+
+**Actor:** user (configuration), system (evaluation) · **Trigger:** enabling the alert; any balance change
+
+**Preconditions**
+- The "accounts" notification type is on for delivery.
+
+**Main flow**
+1. The user enables the alert and sets the threshold.
+2. On every accepted balance change, the system evaluates balance ≥ threshold (BR-ACC-007).
+3. When Armed and true, the system notifies and marks it Fired; when false again, Armed.
+
+**Alternative and error flows**
+- **A1 — No threshold** (BR-ACC-007): enabling without a threshold is rejected.
+
+**Postconditions**
+- The balance is never limited by the threshold.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| maximumAlertEnabled | boolean | yes | — | false | BR-ACC-007 |
+| maximumAlertThreshold | money | if enabled | 0.01–999,999,999.99 | — | BR-ACC-007 |
+
+**Acceptance criteria**
+
+- **AC-ACC-005-01 — Alert fires on reaching the threshold (BR-ACC-007)**
+  Given a savings account with balance 4,900,000.00 and a maximum alert at 5,000,000.00
+  When an income of 100,000.00 is recorded
+  Then the user receives one maximum balance notification
+- **AC-ACC-005-02 — Threshold does not cap the balance (BR-ACC-007)**
+  Given the account of AC-ACC-005-01 at 5,000,000.00
+  When an income of 1,000,000.00 is recorded
+  Then the income is accepted, the balance is 6,000,000.00 and no new notification is sent
+- **AC-ACC-005-03 — Threshold required (BR-ACC-007)**
+  Given a user enabling the maximum alert
+  When they leave the threshold empty and save
+  Then the account is not saved
+
+**Edge cases**
+- Debt-type accounts: the maximum alert compares the (negative) balance; a threshold must be ≥ 0.01, so it fires only if the debt is fully repaid and the balance turns positive. Allowed but unusual.
+
+**Assumptions**
+- Threshold bounds and once-per-crossing are team proposals.
+
+**Traceability:** FR-ACC-005 · BR-ACC-007 · DEC-004 · SRC L53
+
+### FR-ACC-006 — Exclude an account from statistics
+
+**Description:** An excluded account keeps working but disappears from every statistic.
+
+**Actor:** user · **Trigger:** turning exclusion on or off
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user turns exclusion on or off and confirms.
+2. The system stores the setting; statistics, gauges and the overall balance recompute (BR-STA-001).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Statistics reflect the new setting for every period, past included.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| excludedFromStatistics | boolean | yes | — | false | BR-STA-001 |
+
+**Acceptance criteria**
+
+- **AC-ACC-006-01 — Excluded account leaves the overall balance (BR-STA-001)**
+  Given accounts "Wallet" 100,000.00 COP and "Old savings" 900,000.00 COP, the latter excluded
+  When the overall balance is computed
+  Then it is 100,000.00 COP
+- **AC-ACC-006-02 — Transfer to an excluded account is not an expense (BR-STA-002)**
+  Given "Wallet" included and "Old savings" excluded
+  When 50,000.00 is transferred from "Wallet" to "Old savings" in March
+  Then March expenses do not include it and the balance trend shows "Wallet" 50,000.00 lower
+
+**Edge cases**
+- Excluding an account linked to a goal: the goal keeps counting its balance (goals are not statistics).
+- Expenses on an excluded account do not count in budgets (BR-BUD-004).
+
+**Traceability:** FR-ACC-006 · BR-STA-001, BR-STA-002 · DEC-035 · SRC L55-56
+
+### FR-ACC-007 — List and search accounts
+
+**Description:** The user sees every account and filters them by name while typing.
+
+**Actor:** user · **Trigger:** opening the accounts list
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists all accounts with type, name, currency, balance and color, ordered by name.
+2. The user types a query; results refresh with each keystroke (BR-XCT-012).
+
+**Alternative and error flows**
+- **A1 — No results**: the system states that no account matches.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| query | text | no | up to 100 characters | empty | BR-XCT-012 |
+
+**Acceptance criteria**
+
+- **AC-ACC-007-01 — Any word matches (BR-XCT-012)**
+  Given accounts "Bank savings", "Wallet" and "Bank checking"
+  When the user searches "wallet checking"
+  Then "Wallet" and "Bank checking" are listed and "Bank savings" is not
+- **AC-ACC-007-02 — Case and accents ignored (BR-XCT-012)**
+  Given an account "Ahórros"
+  When the user searches "ahorros"
+  Then "Ahórros" is listed
+
+**Edge cases**
+- Empty query → full list. A user with no accounts → empty state with the option to create one.
+
+**Assumptions**
+- Ordering by name is a team proposal.
+
+**Traceability:** FR-ACC-007 · BR-XCT-012 · DEC-024 · SRC L13, L185, L278
+
+### FR-ACC-008 — Account detail
+
+**Description:** The user sees one account: identity, balance, a 30-day balance chart, its latest transactions and a way into its filtered history.
+
+**Actor:** user · **Trigger:** opening an account
+
+**Preconditions**
+- The account exists.
+
+**Main flow**
+1. The system shows name, type and balance.
+2. The system shows the end-of-day balance for each of the last 30 days (BR-ACC-017).
+3. The system shows the account's 5 most recent non-deleted transactions.
+4. The user asks for more; the system opens the history filtered by this account (BR-TRX-016).
+
+**Alternative and error flows**
+- **A1 — Account younger than 30 days**: days before creation are shown as having no balance.
+
+**Postconditions**
+- Returning from the history clears its account filter (BR-TRX-016).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | yes | existing account of the user | — | — |
+
+**Acceptance criteria**
+
+- **AC-ACC-008-01 — Chart window (BR-ACC-017)**
+  Given today is 2026-03-31 in the device time zone
+  When the user opens an account created on 2026-01-01
+  Then the chart has 31 daily points from 2026-03-01 to 2026-03-31, labelled 2026-03-01, 2026-03-11, 2026-03-21 and 2026-03-31
+- **AC-ACC-008-02 — End-of-day balance (BR-ACC-017)**
+  Given an account with balance 100,000.00 at the start of 2026-03-10, an expense of 30,000.00 at 09:00 and an income of 10,000.00 at 18:00 that day
+  When the chart is shown
+  Then the point for 2026-03-10 is 80,000.00
+- **AC-ACC-008-03 — History filtered by the account (BR-TRX-016)**
+  Given the detail of account "Wallet"
+  When the user asks to see more transactions
+  Then the history opens showing only "Wallet" transactions, and returning to the detail and opening the general history shows no account filter
+
+**Edge cases**
+- Fewer than 5 transactions → all shown. Deleted transactions never shown.
+- Time zone change between days → days follow the current device time zone (BR-XCT-013).
+
+**Assumptions**
+- Daily points between the four labels (BR-ACC-017) are a team proposal.
+
+**Traceability:** FR-ACC-008 · BR-ACC-017, BR-TRX-016 · SRC L18-20
+
+### FR-ACC-009 — Edit an account
+
+**Description:** The user changes an account's editable data; some fields lock once the account has transactions.
+
+**Actor:** user · **Trigger:** editing an account
+
+**Preconditions**
+- The account exists.
+
+**Main flow**
+1. The user changes any of: name, description, color, alerts, exclusion, credit limit, interest rate, rate type, term; and, only while the account has no transactions, currency, type and initial balance.
+2. The system validates (BR-ACC-001, BR-ACC-002, BR-ACC-010, BR-ACC-011, BR-ACC-008).
+3. The system asks to confirm (BR-XCT-010); the user confirms; the system saves.
+4. A changed rate, rate type or term applies to plans created from now on (BR-ACC-015).
+
+**Alternative and error flows**
+- **A1 — Locked field** (BR-ACC-008): changing currency, type or initial balance on an account with transactions is rejected with the reason.
+- **A2 — Credit limit below current debt**: a credit limit lower than the current debt is rejected (it would break BR-ACC-004).
+- **A3 — Cancel** (BR-XCT-010): changes are discarded.
+
+**Postconditions**
+- Existing plans keep their rate; alert states are re-evaluated with the new thresholds.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name, description, color, alerts | as FR-ACC-001 | — | as FR-ACC-001 | — | BR-ACC-001, BR-ACC-002 |
+| currency, type, initialBalance | as FR-ACC-001 | — | only with no transactions | — | BR-ACC-008 |
+| creditLimit | money | credit card | ≥ current debt, ≤ 999,999,999.99 | — | BR-ACC-010 |
+| interestRate, rateType, termMonths | as FR-ACC-011/012 | — | — | — | BR-ACC-010, BR-ACC-011, BR-ACC-015 |
+
+**Acceptance criteria**
+
+- **AC-ACC-009-01 — Rename (BR-ACC-001)**
+  Given accounts "Wallet" and "Savings"
+  When the user renames "Wallet" to "SAVINGS"
+  Then the change is rejected as a duplicate name
+- **AC-ACC-009-02 — Currency locked after the first transaction (BR-ACC-008)**
+  Given a COP account with one income
+  When the user changes its currency to USD
+  Then the change is rejected and the currency stays COP
+- **AC-ACC-009-03 — Initial balance editable before transactions (BR-ACC-008)**
+  Given an account with initial balance 0.00 and no transactions
+  When the user changes the initial balance to 250,000.00 and confirms
+  Then the balance is 250,000.00
+- **AC-ACC-009-04 — Rate change spares existing plans (BR-ACC-015)**
+  Given a credit card at NAMV 24% with a 3-installment plan created at monthly rate 2%
+  When the user changes the rate to NAMV 30% and then records a purchase of 600,000.00 in 2 installments
+  Then the existing plan keeps 2% and the new plan uses 2.5%
+- **AC-ACC-009-05 — Description still required (BR-ACC-002)**
+  Given an account
+  When the user empties its description and saves
+  Then the change is rejected
+- **AC-ACC-009-06 — Cancel edit (BR-XCT-010)**
+  Given a user who changed the color
+  When they cancel and confirm the cancellation
+  Then the account keeps its previous color
+
+**Edge cases**
+- Changing the type of an empty account to credit card requires the credit card data at the same time.
+- Disabling exclusion recomputes past statistics.
+
+**Assumptions**
+- Locking type and initial balance (BR-ACC-008) is a team proposal.
+
+**Traceability:** FR-ACC-009 · BR-ACC-001, BR-ACC-002, BR-ACC-008, BR-ACC-015, BR-XCT-010 · DEC-020, DEC-046 · SRC L278
+
+### FR-ACC-010 — Delete an account
+
+**Description:** The user deletes an account that nothing references.
+
+**Actor:** user · **Trigger:** deleting an account
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user asks to delete the account.
+2. The system checks references (BR-ACC-009).
+3. The system asks to confirm (BR-XCT-010); the user confirms; the system deletes the account.
+
+**Alternative and error flows**
+- **A1 — Account in use** (BR-ACC-009): the system refuses and names what references it (transactions, planned payments, budgets, goals, debts).
+
+**Postconditions**
+- The account no longer exists; the home selection is updated (BR-HOM-001).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | yes | — | — | BR-ACC-009 |
+
+**Acceptance criteria**
+
+- **AC-ACC-010-01 — Delete an unused account**
+  Given an account "Test" with no references
+  When the user deletes it and confirms
+  Then "Test" no longer exists
+- **AC-ACC-010-02 — Account with a deleted transaction (BR-ACC-009)**
+  Given an account whose only transaction was deleted
+  When the user tries to delete the account
+  Then deletion is refused, naming one transaction
+- **AC-ACC-010-03 — Account linked to a goal (BR-ACC-009)**
+  Given a savings account linked to the goal "Trip"
+  When the user tries to delete the account
+  Then deletion is refused, naming the goal "Trip"
+- **AC-ACC-010-04 — Cancel deletion (BR-XCT-010)**
+  Given an unused account
+  When the user asks to delete it and does not confirm
+  Then the account still exists
+
+**Edge cases**
+- Pending offline transactions on the account count as references.
+
+**Traceability:** FR-ACC-010 · BR-ACC-009, BR-XCT-010 · DEC-020 · SRC L278
+
+### FR-ACC-011 — Credit card data
+
+**Description:** A credit card account records its credit limit, interest rate and rate type, with a hint to check them with the bank.
+
+**Actor:** user · **Trigger:** creating or editing a credit card account
+
+**Preconditions**
+- The account type is credit card.
+
+**Main flow**
+1. The system asks for credit limit, interest rate and rate type, with the help text "If you are not sure, check these values with your bank".
+2. The user enters them; the system validates (BR-ACC-010) and converts the rate to monthly (BR-ACC-012) for future plans.
+
+**Alternative and error flows**
+- **A1 — Missing or out-of-range value** (BR-ACC-010): the account is not saved.
+
+**Postconditions**
+- Available credit = credit limit + balance.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| creditLimit | money | yes | 0.01–999,999,999.99 | — | BR-ACC-010 |
+| interestRate | percentage | yes | 0.00–100.00, two decimals | — | BR-ACC-010 |
+| rateType | enum | yes | EA, MV, NAMV | — | BR-ACC-010, BR-ACC-012 |
+
+**Acceptance criteria**
+
+- **AC-ACC-011-01 — Credit card saved with its data (BR-ACC-010, BR-ACC-012)**
+  Given a user creating a credit card account
+  When they enter credit limit 3,000,000.00, rate 26.82 and rate type EA
+  Then the account is saved and its monthly rate is 1.9997% (rounded to four decimals)
+- **AC-ACC-011-02 — Credit limit required (BR-ACC-010)**
+  Given a user creating a credit card account
+  When they leave the credit limit empty
+  Then the account is not saved
+- **AC-ACC-011-03 — Rate out of range (BR-ACC-010)**
+  Given a user creating a credit card account
+  When they enter a rate of 100.01
+  Then the value is rejected
+- **AC-ACC-011-04 — Help text shown (FR-XCT-008)**
+  Given a user entering a credit card's rate
+  When they look at the rate field
+  Then a help text tells them to check the rate and rate type with their bank
+
+**Edge cases**
+- Rate 0.00 → plans without interest.
+
+**Assumptions**
+- Numeric bounds (BR-ACC-010) are team proposals.
+
+**Traceability:** FR-ACC-011 · BR-ACC-010, BR-ACC-012 · DEC-018, DEC-033, DEC-044 · SRC L192, L212
+
+### FR-ACC-012 — Loan and mortgage data
+
+**Description:** A loan or mortgage account records interest rate, rate type and term.
+
+**Actor:** user · **Trigger:** creating or editing a loan or mortgage account
+
+**Preconditions**
+- The account type is loan or mortgage.
+
+**Main flow**
+1. The system asks for interest rate, rate type and term in months.
+2. The user enters them; the system validates (BR-ACC-011) and converts the rate (BR-ACC-012).
+
+**Alternative and error flows**
+- **A1 — Missing or out-of-range value** (BR-ACC-011): the account is not saved.
+
+**Postconditions**
+- The data is used to generate plans (FR-ACC-015).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| interestRate | percentage | yes | 0.00–100.00 | — | BR-ACC-011 |
+| rateType | enum | yes | EA, MV, NAMV | — | BR-ACC-011, BR-ACC-012 |
+| termMonths | integer | yes | 1–480 | — | BR-ACC-011 |
+
+**Acceptance criteria**
+
+- **AC-ACC-012-01 — Mortgage saved (BR-ACC-011)**
+  Given a user creating a mortgage account
+  When they enter rate 12.00, rate type NAMV and term 240
+  Then the account is saved with monthly rate 1.00% (BR-ACC-012)
+- **AC-ACC-012-02 — Term out of range (BR-ACC-011)**
+  Given a user creating a loan account
+  When they enter a term of 481 months
+  Then the value is rejected
+- **AC-ACC-012-03 — MV is already monthly (BR-ACC-012)**
+  Given a loan with rate 1.50 and rate type MV
+  When its monthly rate is computed
+  Then it is 1.50%
+
+**Edge cases**
+- Term 1 → a single installment of principal plus one month of interest.
+
+**Assumptions**
+- Numeric bounds (BR-ACC-011) are team proposals.
+
+**Traceability:** FR-ACC-012 · BR-ACC-011, BR-ACC-012 · DEC-046
+
+### FR-ACC-013 — Overall balance
+
+**Description:** The overall balance adds every included account's balance in local currency.
+
+**Actor:** system · **Trigger:** any balance change, rate refresh or setting change
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system takes every account not excluded from statistics (BR-STA-001).
+2. It converts each balance to the local currency with the latest rate (BR-CUR-006).
+3. It adds them, negative balances of debt-type accounts included.
+
+**Alternative and error flows**
+- **A1 — No rate available offline**: the last stored rate is used (BR-CUR-005).
+
+**Postconditions**
+- The value is available to home, gauges and statistics.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-STA-001, BR-CUR-006 |
+
+**Acceptance criteria**
+
+- **AC-ACC-013-01 — Sum with conversion and debt (BR-STA-001)**
+  Given local currency COP; "Wallet" 1,000,000.00 COP; "Dollars" 100.00 USD with latest rate 4,000.00; "Visa" −300,000.00 COP; "Old" 500,000.00 COP excluded
+  When the overall balance is computed
+  Then it is 1,100,000.00 COP
+- **AC-ACC-013-02 — Rate of today for balances (BR-CUR-006)**
+  Given "Dollars" 100.00 USD bought when the rate was 4,000.00 and today's rate is 4,500.00
+  When the overall balance is computed today
+  Then "Dollars" contributes 450,000.00 COP
+
+**Edge cases**
+- The total can exceed 999,999,999.99 (BR-TRX-001 limits single amounts only).
+
+**Traceability:** FR-ACC-013 · BR-STA-001, BR-CUR-006 · DEC-047 · SRC L130
+
+### FR-ACC-014 — Installment plan for credit card purchases and cash advances
+
+**Description:** A credit card expense or cash advance with more than one installment produces a constant-principal plan whose installments become planned payments.
+
+**Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 is accepted (FR-TRX-028, FR-TRX-029)
+
+**Preconditions**
+- The card has a rate and rate type (FR-ACC-011).
+
+**Main flow**
+1. The system takes P (amount), n (installments) and the card's monthly rate i (BR-ACC-012) at that moment.
+2. It computes each installment: principal P ÷ n (last absorbs rounding), interest i × outstanding principal (BR-ACC-013).
+3. It sets due dates one month apart, the first one month after the transaction.
+4. It creates one planned payment occurrence per installment (FR-PLN-005), marked as an installment (BR-PLN-011).
+5. When an installment is confirmed, the system records the principal as a transfer from the chosen paying account to the card, and the interest as an expense in "Loans, interest" (BR-ACC-016).
+
+**Alternative and error flows**
+- **A1 — One installment** (BR-ACC-013): no plan; no interest.
+- **A2 — Origin deleted** (section 3): the plan is cancelled.
+
+**Postconditions**
+- The plan is Active and its installments are pending.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | BR-TRX-001 | — | BR-TRX-001 |
+| installments | integer | yes | 1–48 | 1 | BR-TRX-022 |
+
+**Acceptance criteria**
+
+- **AC-ACC-014-01 — Constant principal with interest (BR-ACC-013)**
+  Given a credit card at NAMV 24% (monthly 2%)
+  When a purchase of 1,200,000.00 in 3 installments is recorded on 2026-01-15
+  Then installments are 424,000.00 (400,000.00 + 24,000.00) due 2026-02-15, 416,000.00 (400,000.00 + 16,000.00) due 2026-03-15 and 408,000.00 (400,000.00 + 8,000.00) due 2026-04-15
+- **AC-ACC-014-02 — Rounding absorbed by the last installment (BR-ACC-013)**
+  Given a credit card at monthly 2%
+  When a purchase of 100,000.00 in 3 installments is recorded
+  Then principals are 33,333.33, 33,333.33 and 33,333.34 and interests 2,000.00, 1,333.33 and 666.67
+- **AC-ACC-014-03 — Single installment without interest (BR-ACC-013)**
+  Given a credit card at monthly 2%
+  When a purchase of 1,200,000.00 in 1 installment is recorded
+  Then no plan is created and no interest is ever charged for it
+- **AC-ACC-014-04 — EA converted to monthly (BR-ACC-012)**
+  Given a credit card at EA 26.82%
+  When a purchase of 1,000,000.00 in 2 installments is recorded
+  Then the first installment's interest is 19,997.20 (1,000,000.00 × 1.999720%)
+- **AC-ACC-014-05 — Plan keeps its rate (BR-ACC-015)**
+  Given the plan of AC-ACC-014-01
+  When the card's rate changes to NAMV 30%
+  Then the remaining installments are still 416,000.00 and 408,000.00
+- **AC-ACC-014-06 — Confirming an installment (BR-ACC-016)**
+  Given the first installment of AC-ACC-014-01 is due and "Checking" has 1,000,000.00
+  When the user confirms it paying from "Checking"
+  Then a transfer of 400,000.00 from "Checking" to the card and an expense of 24,000.00 in "Loans, interest" are recorded, "Checking" ends at 576,000.00 and the card's debt drops by 400,000.00
+- **AC-ACC-014-07 — Purchase counted once (BR-ACC-016)**
+  Given the purchase of AC-ACC-014-01 recorded in January and all installments confirmed by April
+  When expenses from January to April are added up
+  Then they total 1,248,000.00: the 1,200,000.00 purchase in January plus 48,000.00 of interest, and no principal transfer counts as expense
+- **AC-ACC-014-08 — Planned payment named after the purchase (BR-PLN-014)**
+  Given the card "Visa" and a purchase in 3 installments with the note "Laptop"
+  When the plan is generated
+  Then its planned payment is named "Visa · Laptop", its amount is 424,000.00 and its payment method is bank transfer
+- **AC-ACC-014-09 — Category when there is no note, cut to 30 characters (BR-PLN-014)**
+  Given the card "Visa Platinum Banco" and a purchase in 3 installments without a note in the category "Restaurant, fast food"
+  When the plan is generated
+  Then its planned payment is named "Visa Platinum Banco · Restaura" (30 characters)
+- **AC-ACC-014-10 — Automatic name follows the language until edited (BR-PLN-014)**
+  Given the card "Visa" and a purchase in 3 installments without a note in the default category "Groceries", with language English
+  When the user changes the language to Spanish
+  Then its planned payment is named "Visa · Comestibles"; a planned payment whose name the user edited keeps its name
+
+**Edge cases**
+- Purchase on the 31st → due dates on the last day of shorter months (BR-WAR-002 convention is reused).
+- Paying account with insufficient funds at confirmation → the confirmation is rejected (BR-PLN-007).
+- Cash advance: the origin is a transfer from the card; the same plan rules apply.
+
+**Assumptions**
+- First due date one month after the purchase, and choosing the paying account at confirmation (BR-ACC-013, BR-ACC-016), are team proposals.
+
+**Traceability:** FR-ACC-014 · BR-ACC-012, BR-ACC-013, BR-ACC-015, BR-ACC-016 · DEC-044, DEC-046 · SRC L192
+
+### FR-ACC-015 — Installment plan for loans and mortgages
+
+**Description:** A loan or mortgage debt produces a fixed-installment plan from the account's rate, rate type and term.
+
+**Actor:** system · **Trigger:** a loan or mortgage account is created with a debt, or money is borrowed into it (FR-DBT-003)
+
+**Preconditions**
+- The account has rate, rate type and term (FR-ACC-012).
+
+**Main flow**
+1. The system takes P (debt), n (term) and i (BR-ACC-012).
+2. It computes the fixed installment and, for each one, interest on the outstanding balance and principal as the difference (BR-ACC-014).
+3. It sets due dates monthly from one month after the start and creates one planned payment occurrence per installment.
+4. Confirmation records principal and interest as in BR-ACC-016.
+
+**Alternative and error flows**
+- **A1 — Zero rate** (BR-ACC-014): installments are P ÷ n.
+
+**Postconditions**
+- The plan is Active.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| debt | money | yes | > 0 | — | BR-ACC-014 |
+
+**Acceptance criteria**
+
+- **AC-ACC-015-01 — Fixed installment (BR-ACC-014)**
+  Given a loan at MV 1% with term 12
+  When it is created with a debt of 10,000,000.00
+  Then every installment is 888,487.89 except the last, 888,487.85; the first splits into 100,000.00 interest and 788,487.89 principal
+- **AC-ACC-015-02 — Zero rate (BR-ACC-014)**
+  Given a loan at 0% with term 12
+  When it is created with a debt of 10,000,000.00
+  Then installments are 833,333.33, with the last 833,333.37
+- **AC-ACC-015-03 — NAMV converted (BR-ACC-012)**
+  Given a mortgage at NAMV 12% with term 240
+  When its plan is generated
+  Then the monthly rate used is 1.00%
+- **AC-ACC-015-04 — Recording an installment (BR-ACC-016)**
+  Given the first installment of AC-ACC-015-01 due and "Checking" with 2,000,000.00
+  When the user confirms it paying from "Checking"
+  Then a transfer of 788,487.89 to the loan and an expense of 100,000.00 in "Loans, interest" are recorded
+- **AC-ACC-015-05 — Planned payment named after the account (BR-PLN-014)**
+  Given the loan "Car loan" created with a debt
+  When its plan is generated
+  Then its planned payment is named "Car loan"
+
+**Edge cases**
+- Borrowing more on a loan that already has an active plan creates a second plan for the new amount.
+- Very long terms (480 months) generate 480 occurrences; they are created lazily or all at once — a technical choice for phase 4.
+
+**Assumptions**
+- First due date and rounding treatment (BR-ACC-014) are team proposals.
+
+**Traceability:** FR-ACC-015 · BR-ACC-012, BR-ACC-014, BR-ACC-016 · DEC-046

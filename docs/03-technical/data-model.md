@@ -1,0 +1,157 @@
+# Data model
+
+> Logical model of the domain and its physical model in PostgreSQL (ADR-0008). The device keeps the same
+> tables in Room (SQLite) for the user's own data, plus the outbox and the statistics summaries.
+> Money columns end in `_minor` and hold integer cents (ADR-0003).
+
+## 1. Logical model
+
+```mermaid
+erDiagram
+    USER ||--o{ DEVICE : uses
+    USER ||--o{ USER_CURRENCY : has
+    USER ||--o{ ACCOUNT : owns
+    USER ||--o{ CATEGORY : owns
+    USER ||--o{ TAG : owns
+    USER ||--o{ COUNTERPARTY : registers
+    ACCOUNT ||--o{ ACCOUNT_ENTRY : "ordered ledger"
+    TRANSACTION ||--|{ ACCOUNT_ENTRY : "1 leg (2 for transfers)"
+    CATEGORY ||--o{ TRANSACTION : classifies
+    TRANSACTION }o--o{ TAG : tagged
+    COUNTERPARTY ||--o{ TRANSACTION : "payer/payee"
+    ACCOUNT ||--o{ INSTALLMENT_PLAN : finances
+    INSTALLMENT_PLAN ||--|{ INSTALLMENT : schedules
+    USER ||--o{ DEBT : tracks
+    DEBT ||--o{ DEBT_RECORD : "repaid/increased by"
+    USER ||--o{ PLANNED_PAYMENT : plans
+    PLANNED_PAYMENT ||--o{ OCCURRENCE : generates
+    OCCURRENCE |o--o| TRANSACTION : "confirmed as"
+    USER ||--o{ BUDGET : sets
+    USER ||--o{ GOAL : sets
+    GOAL ||--o{ ACCOUNT : "linked savings"
+    USER ||--o{ NOTIFICATION : receives
+    USER ||--o{ SHOPPING_LIST : owns
+    SHOPPING_LIST ||--o{ SHOPPING_ITEM : contains
+    SHOPPING_LIST ||--o{ LIST_MEMBER : "shared with"
+```
+
+**Account entries** are the heart of the integrity rules: every transaction writes one entry per account
+it affects (two for a transfer), with a per-account `sequence` and the balance after it. "Latest
+transaction of an account" (BR-TRX-009) is the non-deleted entry with the highest sequence; the running
+balance (BR-TRX-017) is `balance_after_minor`.
+
+## 2. Physical model (PostgreSQL)
+
+Implemented in `database/data.sql` (schema `app`, ADR-0022). The tables below summarize it; the script is
+the reference for columns and constraints.
+
+Icon columns (`icon`, `profile_icon`) hold the stable keys of icons bundled in the app (ADR-0021).
+
+Conventions: primary keys are UUIDs generated on the device (so offline records keep their identity);
+`user_id` on every user-owned table; `version BIGINT` on every synced table, set from the global
+sequence `change_seq` on each insert or update (change feed, ADR-0002); `created_at`/`updated_at`
+`TIMESTAMPTZ`; `*_key` columns hold the lowercase, accent-free form used for uniqueness and search.
+
+### Users and devices
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `app_user` | id, firebase_uid, first_name VARCHAR(50), last_name VARCHAR(50), email VARCHAR(254), email_key, username VARCHAR(30), username_key, country CHAR(2), local_currency CHAR(3), profile_icon, profile_photo_version INT (null = no photo; the file is always `profile-photos/{id}.webp`), language, theme, dark_mode, hide_amounts, number_format, month_start_day SMALLINT, email_opt_out, time_zone, version | unique firebase_uid, email_key, username_key; month_start_day 1–31; username matches `^[a-z0-9._]{3,30}$` |
+| `device` | id, user_id, push_token, clock_offset_ms, last_seen_at | — |
+| `user_currency` | user_id, code CHAR(3), symbol, added_at, version | PK (user_id, code) |
+| `exchange_rate` | rate_date DATE, currency CHAR(3), units_per_usd NUMERIC(24,12), source | PK (rate_date, currency); shared, not per user |
+
+### Accounts and ledger
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `account` | id, user_id, name VARCHAR(30), name_key, description VARCHAR(500), type, currency, color CHAR(7), initial_balance_minor BIGINT, balance_minor BIGINT, excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor, credit_limit_minor, interest_rate NUMERIC(9,6), rate_type, term_months SMALLINT, last_sequence BIGINT, version | unique (user_id, name_key); CHECK bounds per type (BR-ACC-004): non-debt `balance_minor >= 0`, credit card `balance_minor >= -credit_limit_minor`; credit card requires credit_limit, rate, rate_type; loan/mortgage require rate, rate_type, term 1–480 |
+| `alert_state` | account_id, kind, armed | PK (account_id, kind) |
+| `transaction` | id, user_id, type, amount_minor BIGINT, currency, account_id, source_account_id, destination_account_id, destination_amount_minor, effective_rate NUMERIC(24,12), category_id, note VARCHAR(500), note_key, counterparty_id, payment_method, warranty_months SMALLINT, warranty_product VARCHAR(30), gross_amount_minor, installments SMALLINT, origin, origin_ref, recorded_at TIMESTAMPTZ, recorded_zone, received_at TIMESTAMPTZ, local_rate NUMERIC(24,12), deleted, deleted_at, version | CHECK amount_minor 1–99,999,999,999; income/expense need account and category; transfer needs both accounts, different, no category; gross ≥ amount; warranty only on expense, 1–120; installments 1–48 |
+| `transaction_tag` | transaction_id, tag_id | PK (transaction_id, tag_id); at most 3 per transaction (checked in the command handler) |
+| `account_entry` | account_id, sequence BIGINT, transaction_id, delta_minor BIGINT, balance_after_minor BIGINT, recorded_at, deleted | PK (account_id, sequence); index (transaction_id) |
+| `installment_plan` | id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate NUMERIC(14,12), method, start_date, status | — |
+| `installment` | plan_id, number, due_date, principal_minor, interest_minor, occurrence_id | PK (plan_id, number) |
+
+### Reference data
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `category` | id, user_id, parent_id, type, name VARCHAR(30), name_key, default_key, nature, icon, visible, version | unique (user_id, type, COALESCE(parent_id, zero-uuid), name_key); parent must have no parent; a default entry has no name and keeps the type and nature of the catalog (BR-CAT-007) |
+| `tag` | id, user_id, name VARCHAR(30), name_key, color CHAR(7), version | unique (user_id, name_key) |
+| `counterparty` | id, user_id, first_name VARCHAR(50), last_name VARCHAR(50), name_key, linked_user_id, version | linked_user_id ≠ user_id |
+
+### Debts, planned payments, budgets, goals
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `debt` | id, user_id, kind, source, counterparty_id, debt_account_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id, overdue_notified, version | outstanding ≥ 0 |
+| `debt_due_date_change` | debt_id, previous_due_date, changed_at | — |
+| `debt_record` | id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id | — |
+| `planned_payment` | id, user_id, type, name VARCHAR(30), description VARCHAR(500), category_id, account_id, amount_minor, currency, payment_method, counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every SMALLINT, rec_weekdays SMALLINT (bit mask), rec_monthly_mode, rec_month_day SMALLINT, rec_ordinal SMALLINT, rec_weekday SMALLINT, rec_end, rec_until DATE, rec_count SMALLINT, installment_plan_id, name_auto, version | rec_every 1–99; rec_count 1–99; rec_month_day 1–31 |
+| `planned_payment_tag` | planned_payment_id, tag_id | PK; ≤ 3 |
+| `occurrence` | id, planned_payment_id, due_date, state, transaction_id, principal_minor, interest_minor, reminder_sent, version | unique (planned_payment_id, due_date). Every occurrence of an installment plan is created with the plan (up to 480 for a mortgage); to be reviewed if the data grows (DEC-081) |
+| `budget` | id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, version | amount 1–99,999,999,999; one-time requires start ≤ end |
+| `budget_category` / `budget_account` / `budget_tag` | budget_id, ref_id | PK (budget_id, ref_id) |
+| `budget_period_state` | budget_id, period_start, tendency_fired, exceeded_fired | PK (budget_id, period_start) |
+| `goal` | id, user_id, name, description, target_minor, currency, manual_saved_minor, desired_date, color, icon, reached_notified, version | — |
+| `goal_account` | goal_id, account_id | PK (goal_id, account_id); unique (account_id) (BR-GOL-002) |
+
+### Home, notifications, sharing
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `home_card` | user_id, kind, position, period, version | PK (user_id, kind) (BR-HOM-004) |
+| `home_account` | user_id, account_id, position | PK (user_id, account_id); ≤ 3 per user |
+| `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read | index (user_id, created_at desc) |
+| `notification_preference` | user_id, type, enabled | PK (user_id, type) |
+| `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
+| `list_member` | list_id, user_id, state (invited, member), invited_at, joined_at | PK (list_id, user_id) |
+| `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
+| `grp` | id, owner_id, name, color, version | — |
+| `grp_member` | group_id, user_id, role, state (invited, member), invited_at, joined_at | PK (group_id, user_id); 2–10 per group, ≤ 5 groups per user (BR-GRP-004) |
+| `grp_shared_account` | group_id, user_id, account_id | read only for other members (BR-GRP-002) |
+| `grp_budget`, `grp_budget_period_state` | as `budget`, per group | FR-GRP-005 |
+| `split`, `split_share` | payer, group, expense, mode; member, amount, state | shares add up to the expense at commit (BR-GRP-003) |
+| `grp_activity` | group_id, actor_id, kind, target_id | FR-GRP-007 |
+
+### Sync support
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `command_log` | command_id, user_id, device_id, type, received_at, outcome, reason | PK command_id (idempotency) |
+| `tombstone` | table_name, row_id, user_id, version | for rows physically removed (deleted categories, tags, budgets…) so devices remove them |
+
+### Device-only tables (Room)
+
+| Table | Purpose |
+|---|---|
+| `outbox` | position, command_id, type, payload, attempts, state, failure_reason (ADR-0002) |
+| `sync_state` | last change-feed cursor, clock offset |
+| `daily_summary` | per account and day: income, expense, transfers in/out, closing balance (ADR-0014) |
+| `profile_photo_cache` | the latest downloaded profile photos and their versions |
+
+## 3. How invariants are enforced
+
+| Rule | Mechanism |
+|---|---|
+| BR-TRX-009 / BR-TRX-010 — only the latest of every affected account can be fully edited or deleted | The command handler locks the affected `account` rows (`SELECT … FOR UPDATE`), reads the highest non-deleted `account_entry.sequence` of each, and rejects if the transaction's entry is not that one |
+| BR-ACC-004 — balance bounds | Checked in the handler on the computed `balance_after_minor`, and enforced again by the `account` CHECK constraints |
+| BR-TRX-012 — edits revert then apply | In one database transaction: mark old entries deleted, write new entries with new sequences, update balances |
+| Transfers are atomic | Both entries and both balance updates in the same database transaction |
+| BR-TRX-013 — soft delete | `deleted = true` on the transaction and its entries; balances recomputed from the previous entry |
+| BR-XCT-005 — ordered uploads | The device sends one command at a time; `command_log` makes retries idempotent |
+| BR-XCT-007 — plausible offline time | Handler compares `recorded_at` with `received_at` and with the latest entry of each account |
+| BR-DBT-002 — debts neutral | `origin = debt` transactions are excluded from income/expense aggregates by the statistics queries and by budget progress |
+| BR-ACC-009, BR-CAT-004, BR-TAG-002, BR-CPT-004 — no deletion in use | Foreign keys without cascade; the handler reports which references block the deletion |
+| BR-GOL-002 — one goal per savings account | Unique constraint on `goal_account.account_id` |
+| BR-HOM-004 — a card once | Primary key (user_id, kind) on `home_card` |
+| NFR-DATA-001 — balance integrity | Nightly job recomputes every balance from entries and reports differences |
+
+## 4. Retention and deletion
+
+- Soft-deleted transactions are kept as long as the user's data exists.
+- "Delete all data" and "delete profile" remove rows physically in one database transaction (ADR-0020); backups expire after 7 days during the beta (ADR-0009).
+- `command_log` rows older than 90 days are purged.
+- `notification` rows older than 1 year are purged.
+- The profile photo file is overwritten when it changes and deleted when removed or when the profile is deleted (ADR-0020).

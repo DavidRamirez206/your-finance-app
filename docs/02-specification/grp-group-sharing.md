@@ -1,0 +1,381 @@
+# GRP — Group sharing: specification
+
+> Detailed specification of the group sharing domain.
+> Requirements: `../01-elicitation/domains/grp-group-sharing.md`.
+> Release: after the core app (DEC-057).
+
+## 1. Overview
+
+Groups let a partner, family or friends see chosen money together, plan spending together and settle
+shared expenses. Nothing is shared unless a member explicitly chooses it. Splits create ordinary debts.
+
+Depends on: AUT (usernames), ACC, TRX, BUD, DBT, NOT.
+
+## 2. Entities
+
+### Group
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| name | Name | text | yes | 1–30 | — | owner |
+| color | Color | text | yes | `#RRGGBB` | — | owner |
+| owner | Owner | reference | yes | one | creator | system |
+| members | Members | references | yes | 2–10 including owner once full (BR-GRP-004) | owner | system |
+
+### Shared account
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| group | Group | reference | yes | — | — | member |
+| account | Account shared | reference | yes | owned by the sharing member | — | member |
+
+### Split
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| expense | Expense being split | reference | yes | recorded by the payer | — | member |
+| mode | equal, amounts, percentages | enum | yes | — | equal | member |
+| shares | Member and amount | list | yes | Σ = expense amount (BR-GRP-003) | — | member |
+| state per share | pending, accepted, declined | enum | yes | — | pending | member |
+
+## 3. States
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: split proposed
+    Pending --> Accepted: member accepts (debts created)
+    Pending --> Declined: member declines
+```
+
+## 4. Domain invariants
+
+- BR-GRP-002 — Only explicitly shared items are visible to the group.
+- BR-GRP-003 — Shares add up exactly to the expense.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| GroupInvitation, MemberJoined, MemberLeft, SplitProposed, SplitAnswered, GroupBudgetAlert | group actions | NOT (sharing type; budget alerts as budgets type) |
+
+## 6. Permissions
+
+Owner: invite, remove members, delete the group. Member: share own accounts, create group budgets,
+attach own expenses, propose and answer splits, leave. Shared data is read-only for others.
+
+## 7. Functional requirements
+
+### FR-GRP-001 — Create a group
+
+**Description:** Name and color; the creator is the owner.
+
+**Actor:** user · **Trigger:** creating a group
+
+**Preconditions**
+- Connectivity; the user belongs to fewer than 5 groups (BR-GRP-004).
+
+**Main flow**
+1. The user enters name and color; the system asks to confirm (BR-XCT-010) and creates the group with the user as owner (BR-GRP-001).
+
+**Alternative and error flows**
+- **A1 — Five groups already** (BR-GRP-004): refused.
+
+**Postconditions**
+- The group has one member.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30 | — | BR-GRP-001 |
+| color | text | yes | `#RRGGBB` | — | — |
+
+**Acceptance criteria**
+
+- **AC-GRP-001-01 — Owner (BR-GRP-001)**
+  Given Ana in no group
+  When she creates "Home" and confirms
+  Then "Home" exists with Ana as owner and only member
+- **AC-GRP-001-02 — Group limit (BR-GRP-004)**
+  Given Ana in 5 groups
+  When she creates another
+  Then it is refused
+- **AC-GRP-001-03 — Confirmation (BR-XCT-010)**
+  Given a group filled in
+  When Ana declines
+  Then nothing is created
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-GRP-001 · BR-GRP-001, BR-GRP-004, BR-XCT-010 · DEC-016, DEC-057 · SRC L266
+
+### FR-GRP-002 — Invite members
+
+**Description:** Exact username; invitee accepts or declines.
+
+**Actor:** owner · **Trigger:** inviting
+
+**Preconditions**
+- Connectivity; fewer than 10 members (BR-GRP-004).
+
+**Main flow**
+1. The owner types the exact username (BR-AUT-008); the invitee is notified.
+2. On acceptance the invitee becomes a member (BR-GRP-001).
+
+**Alternative and error flows**
+- **A1 — Group full or invitee in 5 groups** (BR-GRP-004): refused.
+
+**Postconditions**
+- New members see only what others share (BR-GRP-002).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| username | text | yes | exact | — | BR-AUT-008 |
+
+**Acceptance criteria**
+
+- **AC-GRP-002-01 — Join (BR-GRP-001)**
+  Given Ana owner of "Home"
+  When she invites "luis.g" and Luis accepts
+  Then Luis is a member of "Home"
+- **AC-GRP-002-02 — Full group (BR-GRP-004)**
+  Given "Home" with 10 members
+  When Ana invites another user
+  Then it is refused
+- **AC-GRP-002-03 — No suggestions (BR-AUT-008)**
+  Given Ana typing "lu"
+  When she looks at the field
+  Then no user is suggested
+
+**Edge cases**
+- Only the owner invites.
+
+**Traceability:** FR-GRP-002 · BR-AUT-008, BR-GRP-001, BR-GRP-004 · DEC-027, DEC-057 · SRC L266
+
+### FR-GRP-003 — Leave a group or remove members
+
+**Description:** Members leave; the owner removes members or deletes the group.
+
+**Actor:** member, owner · **Trigger:** leaving, removing, deleting
+
+**Preconditions**
+- Connectivity.
+
+**Main flow**
+1. The system asks to confirm (BR-XCT-010).
+2. The member loses access and their shared accounts stop being visible (BR-GRP-005). If the owner leaves, ownership passes to the longest-standing member (BR-GRP-001).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Debts created by accepted splits remain (BR-GRP-005).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| member | reference | yes | — | — | BR-GRP-001, BR-GRP-005 |
+
+**Acceptance criteria**
+
+- **AC-GRP-003-01 — Leaving hides shared accounts (BR-GRP-005)**
+  Given Luis shared "Luis wallet" with "Home"
+  When Luis leaves and confirms
+  Then the other members no longer see "Luis wallet"
+- **AC-GRP-003-02 — Owner leaves (BR-GRP-001)**
+  Given Ana owner, Luis joined first and Marta later
+  When Ana leaves
+  Then Luis becomes the owner
+- **AC-GRP-003-03 — Debts remain (BR-GRP-005)**
+  Given an accepted split where Luis owes Ana 50,000.00
+  When Luis leaves
+  Then the debt still exists for both
+- **AC-GRP-003-04 — Confirmation (BR-XCT-010)**
+  Given Luis asks to leave
+  When he declines
+  Then he stays
+
+**Edge cases**
+- The last member leaving deletes the group.
+
+**Traceability:** FR-GRP-003 · BR-GRP-001, BR-GRP-005, BR-XCT-010 · DEC-057
+
+### FR-GRP-004 — Share accounts with a group
+
+**Description:** A member shares own accounts read-only.
+
+**Actor:** member · **Trigger:** sharing an account
+
+**Preconditions**
+- Membership.
+
+**Main flow**
+1. The member chooses own accounts to share (BR-GRP-002).
+2. Other members see their balances and transactions, read-only, masked by each viewer's hide amounts; sharing can be stopped at any time (BR-GRP-005).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Nothing else of the member is visible.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| accounts | references | yes | own accounts | — | BR-GRP-002 |
+
+**Acceptance criteria**
+
+- **AC-GRP-004-01 — Only what is shared (BR-GRP-002)**
+  Given Ana shares "Joint checking" with "Home" and not "Savings"
+  When Luis views "Home"
+  Then he sees "Joint checking" with its transactions and not "Savings"
+- **AC-GRP-004-02 — Read-only (BR-GRP-002)**
+  Given Luis viewing "Joint checking"
+  When he looks for edit or delete actions
+  Then none is offered
+- **AC-GRP-004-03 — Stop sharing (BR-GRP-005)**
+  Given "Joint checking" shared
+  When Ana stops sharing it
+  Then Luis no longer sees it
+
+**Edge cases**
+- Shared accounts do not count in other members' statistics.
+
+**Traceability:** FR-GRP-004 · BR-GRP-002, BR-GRP-005 · DEC-057 · SRC L266
+
+### FR-GRP-005 — Group budget
+
+**Description:** A budget counting expenses members attach to the group.
+
+**Actor:** member · **Trigger:** creating a group budget
+
+**Preconditions**
+- Membership.
+
+**Main flow**
+1. A member creates a budget as in FR-BUD-001, owned by the group.
+2. Members attach their own expenses to the group; only attached expenses count (BR-GRP-002); alerts go to every member.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Each member sees attached expenses only as amount, category and who attached them.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| budget | as FR-BUD-001 | yes | — | — | BR-GRP-002 |
+
+**Acceptance criteria**
+
+- **AC-GRP-005-01 — Attached expenses count (BR-GRP-002)**
+  Given a "Home" budget of 2,000,000.00 monthly
+  When Ana attaches a 300,000.00 grocery expense and Luis attaches 200,000.00
+  Then the budget shows 500,000.00 spent
+- **AC-GRP-005-02 — Unattached do not (BR-GRP-002)**
+  Given Ana's other expenses not attached
+  When the budget is computed
+  Then they do not count and Luis cannot see them
+
+**Edge cases**
+- An attached expense later deleted stops counting.
+
+**Traceability:** FR-GRP-005 · BR-GRP-002 · DEC-057
+
+### FR-GRP-006 — Split a shared expense
+
+**Description:** The payer splits an expense; accepted shares become debts.
+
+**Actor:** member (payer), other members · **Trigger:** splitting an expense
+
+**Preconditions**
+- The payer recorded the expense.
+
+**Main flow**
+1. The payer chooses members and the mode (equal, amounts, percentages); the system checks the shares add up (BR-GRP-003).
+2. Each member accepts or declines their share.
+3. For each accepted share the system creates a lent debt for the payer and a borrowed debt for the member, in the expense's currency, with no account movement at creation.
+
+**Alternative and error flows**
+- **A1 — Shares do not add up** (BR-GRP-003): rejected.
+
+**Postconditions**
+- Repayments follow the debts rules.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| shares | list | yes | Σ = amount, each > 0 | equal | BR-GRP-003 |
+
+**Acceptance criteria**
+
+- **AC-GRP-006-01 — Equal split (BR-GRP-003)**
+  Given Ana paid 150,000.00 for dinner
+  When she splits it equally with Luis and Marta and both accept
+  Then Ana has lent debts of 50,000.00 to each, and each has a borrowed debt of 50,000.00 to Ana
+- **AC-GRP-006-02 — Rounding (BR-GRP-003)**
+  Given 100,000.00 split equally in 3
+  When the shares are computed
+  Then they are 33,333.34 for the payer and 33,333.33 for each of the others
+- **AC-GRP-006-03 — Must add up (BR-GRP-003)**
+  Given amounts 60,000.00 and 50,000.00 for a 100,000.00 expense
+  When the split is saved
+  Then it is rejected
+- **AC-GRP-006-04 — Declined share (BR-GRP-003)**
+  Given Marta declines her share
+  When the split settles
+  Then no debt involves Marta
+
+**Edge cases**
+- The payer's own share creates no debt.
+
+**Assumptions**
+- Debts from splits move no money at creation (the expense already did); team proposal within the accepted design.
+
+**Traceability:** FR-GRP-006 · BR-GRP-003 · DEC-057 · SRC L266
+
+### FR-GRP-007 — Group activity
+
+**Description:** A feed of shared activity.
+
+**Actor:** member · **Trigger:** opening the group
+
+**Preconditions**
+- Membership.
+
+**Main flow**
+1. The system lists, newest first: new transactions in shared accounts, budget alerts, split proposals and answers, repayments of split debts, joins and departures — only items shared with the group (BR-GRP-002).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-GRP-002 |
+
+**Acceptance criteria**
+
+- **AC-GRP-007-01 — Shared only (BR-GRP-002)**
+  Given Ana records an expense in shared "Joint checking" and another in unshared "Savings"
+  When Luis opens the feed
+  Then only the "Joint checking" expense appears
+
+**Edge cases**
+- Hide amounts masks feed amounts for the viewer.
+
+**Traceability:** FR-GRP-007 · BR-GRP-002 · DEC-057

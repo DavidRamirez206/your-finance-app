@@ -1,0 +1,85 @@
+package com.yourfinanceapp.rules.interest
+
+import com.yourfinanceapp.rules.money.Money
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import java.time.LocalDate
+
+/** How a rate is expressed (FR-ACC-011): effective annual, monthly, or nominal annual paid monthly. */
+enum class RateType(val code: String) { EA("ea"), MV("mv"), NAMV("namv") }
+
+object Rates {
+    /** Scale of stored monthly rates, as in `installment_plan.monthly_rate` (NUMERIC(14,12)). */
+    const val MONTHLY_RATE_SCALE = 12
+
+    /**
+     * Monthly effective rate as a fraction (BR-ACC-012): from EA, (1 + EA)^(1/12) − 1; from MV, MV;
+     * from NAMV, NAMV ÷ 12. [percent] is the rate as typed, for example 26.82 for 26.82 %.
+     */
+    fun monthly(percent: BigDecimal, type: RateType): BigDecimal {
+        require(percent.signum() >= 0 && percent <= BigDecimal(100)) { "rate is 0.00–100.00" }
+        val fraction = percent.movePointLeft(2)
+        val monthly = when (type) {
+            RateType.EA -> BigDecimal(Math.pow(1.0 + fraction.toDouble(), 1.0 / 12.0) - 1.0)
+            RateType.MV -> fraction
+            RateType.NAMV -> fraction.divide(BigDecimal(12), MathContext.DECIMAL128)
+        }
+        return monthly.setScale(MONTHLY_RATE_SCALE, RoundingMode.HALF_UP)
+    }
+}
+
+/** One installment of a plan: due date and its principal and interest in minor units. */
+data class Installment(val number: Int, val dueDate: LocalDate, val principalMinor: Long, val interestMinor: Long) {
+    val amountMinor: Long get() = principalMinor + interestMinor
+}
+
+object Amortization {
+    private fun round(value: BigDecimal): Long = Money.toMinor(value)
+
+    /**
+     * Credit card purchases and cash advances (BR-ACC-013): installment k repays P ÷ n plus interest on
+     * the outstanding principal before it. With n = 1 there is no plan and no interest. The last
+     * installment absorbs rounding. The first falls due one month after [start].
+     */
+    fun constantPrincipal(principalMinor: Long, installments: Int, monthlyRate: BigDecimal, start: LocalDate): List<Installment> {
+        require(principalMinor > 0) { "principal must be positive" }
+        require(installments in 1..48) { "BR-TRX-022: 1–48 installments" }
+        if (installments == 1) return emptyList()
+        val principal = Money.fromMinor(principalMinor)
+        val share = round(principal.divide(BigDecimal(installments), MathContext.DECIMAL128))
+        var outstanding = principalMinor
+        return (1..installments).map { k ->
+            val interest = round(Money.fromMinor(outstanding).multiply(monthlyRate))
+            val repaid = if (k == installments) outstanding else share
+            outstanding -= repaid
+            Installment(k, start.plusMonths(k.toLong()), repaid, interest)
+        }
+    }
+
+    /**
+     * Loans and mortgages (BR-ACC-014): fixed installment P × i ÷ (1 − (1 + i)^−n), or P ÷ n when i = 0;
+     * each splits into interest on the outstanding debt and principal. The last installment absorbs
+     * rounding. The first falls due one month after [start].
+     */
+    fun fixedInstallment(principalMinor: Long, months: Int, monthlyRate: BigDecimal, start: LocalDate): List<Installment> {
+        require(principalMinor > 0) { "principal must be positive" }
+        require(months in 1..480) { "term is 1–480 months" }
+        val principal = Money.fromMinor(principalMinor)
+        val payment = if (monthlyRate.signum() == 0) {
+            round(principal.divide(BigDecimal(months), MathContext.DECIMAL128))
+        } else {
+            val factor = BigDecimal.ONE.subtract(
+                BigDecimal.ONE.divide(BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128), MathContext.DECIMAL128),
+            )
+            round(principal.multiply(monthlyRate).divide(factor, MathContext.DECIMAL128))
+        }
+        var outstanding = principalMinor
+        return (1..months).map { k ->
+            val interest = round(Money.fromMinor(outstanding).multiply(monthlyRate))
+            val repaid = if (k == months) outstanding else payment - interest
+            outstanding -= repaid
+            Installment(k, start.plusMonths(k.toLong()), repaid, interest)
+        }
+    }
+}

@@ -1,0 +1,326 @@
+# STA — Statistics & reports
+
+> Requirements catalog for the statistics and reports domain.
+> Source: client meeting notes. Line references (`SRC Lnn`) point to that document.
+
+## Scope
+
+The statistics area and its sections (balance, outlook, cash flow, spending, credit, reports, assets),
+each statistics card, the gauges, and the rules for what counts and how. Adding statistics cards to the
+home is in HOM; sharing images in XCT.
+
+## Functional requirements
+
+### FR-STA-001 — Statistics area
+
+- **Statement:** The user can open the statistics area, organized in the sections balance, outlook, cash flow, spending, credit, reports and assets, each made of statistics cards. Choosing a section from the navigation opens the area on that section.
+- **Source:** SRC L195
+- **Status:** confirmed
+- **Screen notes:** UI-STA-001
+
+### FR-STA-002 — Share a statistics card
+
+- **Statement:** The user can share any statistics card as an image.
+- **Source:** SRC L195
+- **Status:** confirmed
+- **Rules:** BR-XCT-011, BR-HOM-005
+- **Depends on:** FR-XCT-004
+
+### FR-STA-003 — Explanations
+
+- **Statement:** Every statistics card offers an explanation of what it shows and how to read it.
+- **Source:** SRC L206
+- **Status:** confirmed
+- **Depends on:** FR-XCT-008
+
+### FR-STA-004 — Balance trend
+
+- **Statement:** The system shall show the evolution of the overall balance over the chosen period, answering "do I have more money than before?".
+- **Source:** SRC L197
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-003, BR-STA-004
+
+### FR-STA-005 — Balance by account
+
+- **Statement:** The system shall show how the overall balance is distributed among accounts.
+- **Source:** SRC L198
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-003
+
+### FR-STA-006 — Balance by currency
+
+- **Statement:** The system shall show how the overall balance is distributed among currencies.
+- **Source:** SRC L199
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-003
+
+### FR-STA-007 — Planned payments by category
+
+- **Statement:** The system shall show the planned expenses of the next period grouped by category, answering "what are my main bills in the next period?".
+- **Source:** SRC L201
+- **Status:** confirmed
+- **Rules:** BR-STA-004
+
+### FR-STA-008 — Planned payments timeline
+
+- **Statement:** The system shall show when and how much must be paid during the next period, occurrence by occurrence.
+- **Source:** SRC L202
+- **Status:** confirmed
+- **Rules:** BR-STA-004
+
+### FR-STA-009 — Balance forecast
+
+- **Statement:** The system shall show, for the next period, the initial balance, planned payments, expected expenses, expected income and the resulting final balance, answering "will I have enough money to pay my bills?".
+- **Source:** SRC L203
+- **Status:** confirmed
+- **Rules:** BR-STA-005
+
+### FR-STA-010 — Cash flow
+
+- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?".
+- **Source:** SRC L205
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
+
+### FR-STA-011 — Cash flow trend
+
+- **Statement:** The system shall show income, expenses and net cash flow per sub-period of the chosen period, answering "in which periods did I save more or less?".
+- **Source:** SRC L206
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
+
+### FR-STA-012 — Period comparison
+
+- **Statement:** The system shall compare the current period with the previous period and with the same period of the previous year, for cash flow, expenses or income as the user chooses.
+- **Source:** SRC L207
+- **Status:** confirmed
+- **Rules:** BR-STA-011
+
+### FR-STA-013 — Spending by category or tag
+
+- **Statement:** The system shall show where the money goes, grouped by category or by tag as the user chooses: distribution, trend over the period and the top 5 expenses.
+- **Source:** SRC L209
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-013
+
+### FR-STA-014 — Spending by nature
+
+- **Statement:** The system shall show spending filtered by nature (all, must, need, want), with its trend and its main categories.
+- **Source:** SRC L210
+- **Status:** confirmed
+- **Rules:** BR-STA-012
+
+### FR-STA-015 — Credit utilization
+
+- **Statement:** The system shall show the percentage of the total credit limit currently used, with the total credit card debt and the total credit limit.
+- **Source:** SRC L212
+- **Status:** confirmed
+- **Rules:** BR-STA-008
+- **Depends on:** FR-ACC-011
+
+### FR-STA-016 — Utilization by credit card
+
+- **Statement:** The system shall show, per credit card, its average and maximum utilization over the chosen period, answering "which cards do I use most?".
+- **Source:** SRC L213
+- **Status:** confirmed
+- **Rules:** BR-STA-009
+
+### FR-STA-017 — Debt-to-income ratio
+
+- **Statement:** The system shall show the percentage of income that goes to recurring debt payments, with total recurring debt payments and total income.
+- **Source:** SRC L214; DEC-026
+- **Status:** confirmed
+- **Rules:** BR-STA-006, BR-STA-007
+
+### FR-STA-018 — Recurring debt payments
+
+- **Statement:** The system shall show the main recurring debt payments of the chosen period.
+- **Source:** SRC L215
+- **Status:** confirmed
+- **Rules:** BR-STA-007
+
+### FR-STA-019 — Money flow table
+
+- **Statement:** The system shall show, for income and for expenses, the count of transactions, the average per day, the average per transaction and the total for the chosen period, answering "am I spending too much?".
+- **Source:** SRC L217-219
+- **Status:** confirmed
+- **Rules:** BR-STA-010
+
+### FR-STA-020 — Income and expense ledger
+
+- **Statement:** The system shall show, in local currency, total income with its breakdown by category, and total expenses with their breakdown by main category.
+- **Source:** SRC L220-225; DEC-043
+- **Status:** confirmed
+- **Rules:** BR-STA-002, BR-STA-003
+
+### FR-STA-021 — Assets (net worth)
+
+- **Statement:** The system shall show the user's net worth: what they own (positive balances of non-debt accounts and receivables) minus what they owe (debt-type account balances and payables), its trend over the chosen period, the split of assets by account type, and a liquidity indicator (cash, checking and savings over total assets).
+- **Source:** SRC L195; DEC-016, DEC-052
+- **Status:** confirmed
+- **Rules:** BR-STA-015
+
+### FR-STA-022 — Gauge values
+
+- **Statement:** The system shall compute a level for each gauge (balance, cash flow, outlook, expenses, credit, receivables, payables) in one of three bands.
+- **Source:** SRC L123; DEC-012, DEC-032, DEC-053
+- **Status:** confirmed
+- **Rules:** BR-STA-014
+
+### FR-STA-023 — Statistics period
+
+- **Statement:** The user can choose the period of each statistics card from the period options.
+- **Source:** SRC L195
+- **Status:** confirmed
+- **Rules:** BR-STA-004
+
+## Business rules
+
+### BR-STA-001 — What statistics include
+
+- **Rule:** Statistics include only accounts not excluded from statistics, and only non-deleted transactions.
+- **On violation:** —
+- **Source:** SRC L56; DEC-035
+- **Status:** confirmed
+- **Applies to:** FR-ACC-013, FR-STA-004, FR-STA-005, FR-STA-006, FR-STA-010, FR-STA-011, FR-STA-013
+
+### BR-STA-002 — How transactions are classified
+
+- **Rule:** Transfers (including installment principal and cash advances) are never income or expense; a transfer with an excluded account changes only the included account's balance figures. Debt transactions are never income or expense. Installment interest is an expense. A credit card purchase is an expense when recorded.
+- **On violation:** —
+- **Source:** SRC L193; DEC-035, DEC-046
+- **Status:** confirmed
+- **Applies to:** FR-STA-010, FR-STA-011, FR-STA-013, FR-STA-020
+
+### BR-STA-003 — Conversion to local currency
+
+- **Rule:** Income, expenses and other flows are converted with the rate of each transaction's date. Balances (overall balance, balance by account or currency, net worth) follow BR-CUR-006.
+- **On violation:** —
+- **Source:** DEC-006, DEC-047
+- **Status:** confirmed
+- **Applies to:** FR-STA-004 to FR-STA-006, FR-STA-010, FR-STA-011, FR-STA-013, FR-STA-020
+
+### BR-STA-004 — Period options
+
+- **Rule:** Period options are those of BR-HOM-002; outlook statistics cards use the next 7 days, 30 days, this month (remaining) or next month. The next 7 and 30 days start today and include it. Sub-periods for trends are days for periods up to 31 days, weeks up to 12 weeks, months up to 1 year and years beyond; they follow the calendar (weeks from Monday, months from the month start day) and are cut at the limits of the period, so the first and the last can be partial.
+- **On violation:** —
+- **Source:** SRC L195; DEC-072, DEC-073
+- **Status:** assumed
+- **Assumption:** The source says each statistics card can be filtered without listing options; these are team proposals.
+- **Applies to:** FR-STA-004, FR-STA-007, FR-STA-008, FR-STA-010, FR-STA-011, FR-STA-023
+
+### BR-STA-005 — Balance forecast
+
+- **Rule:** Final balance = initial balance (current overall balance) − planned expenses + planned income − expected expenses + expected income, for the next period. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30.
+- **On violation:** With less than one complete month of history, expected amounts are 0 and the card says the estimate is not yet available.
+- **Source:** SRC L203; DEC-054
+- **Status:** confirmed
+- **Applies to:** FR-STA-009
+
+### BR-STA-006 — Debt-to-income ratio
+
+- **Rule:** ratio = recurring debt payments of the period ÷ income of the period × 100. Income uses the gross amount where recorded and the net amount otherwise; the statistic states which.
+- **On violation:** With no income in the period, the ratio is shown as not available.
+- **Source:** SRC L214; DEC-026
+- **Status:** confirmed
+- **Applies to:** FR-STA-017
+
+### BR-STA-007 — Recurring debt payments
+
+- **Rule:** Recurring debt payments are the installments (principal plus interest) of credit card, loan and mortgage plans due in the period, plus recurring planned payments in the "Loans, interest" category.
+- **On violation:** —
+- **Source:** SRC L214-215
+- **Status:** assumed
+- **Assumption:** The source does not define which payments count; team proposal.
+- **Applies to:** FR-STA-017, FR-STA-018
+
+### BR-STA-008 — Credit utilization
+
+- **Rule:** utilization = Σ debt of credit card accounts ÷ Σ credit limits × 100, over included credit card accounts, today.
+- **On violation:** With no credit card accounts, the card is shown as not available.
+- **Source:** SRC L212
+- **Status:** confirmed
+- **Applies to:** FR-STA-015
+
+### BR-STA-009 — Utilization by credit card
+
+- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period.
+- **On violation:** —
+- **Source:** SRC L213
+- **Status:** assumed
+- **Assumption:** The source asks for average and maximum without defining them.
+- **Applies to:** FR-STA-016
+
+### BR-STA-010 — Money flow table
+
+- **Rule:** Count = number of transactions; average per day = total ÷ days in the period; average per transaction = total ÷ count; total = sum; computed separately for income and for expenses.
+- **On violation:** With a count of 0, averages are shown as not available.
+- **Source:** SRC L218-219
+- **Status:** confirmed
+- **Applies to:** FR-STA-019
+
+### BR-STA-011 — Period comparison
+
+- **Rule:** The previous period is the one of equal length immediately before; the same period last year is shifted by one year. Values are cumulative day by day so that the three lines can be compared at the same point.
+- **On violation:** —
+- **Source:** SRC L207
+- **Status:** assumed
+- **Assumption:** Cumulative comparison is a team proposal.
+- **Applies to:** FR-STA-012
+
+### BR-STA-012 — Nature of an expense
+
+- **Rule:** An expense takes the nature of its subcategory, or of its category when it has no subcategory.
+- **On violation:** —
+- **Source:** SRC L210, L280
+- **Status:** confirmed
+- **Applies to:** FR-STA-014
+
+### BR-STA-013 — Top 5 expenses
+
+- **Rule:** The top 5 are the five largest expense transactions of the period in local currency, within the chosen category or tag view.
+- **On violation:** —
+- **Source:** SRC L209
+- **Status:** assumed
+- **Assumption:** "Top 5 gastos" could also mean categories; transactions are proposed because categories are already shown.
+- **Applies to:** FR-STA-013
+
+### BR-STA-014 — Gauge formulas
+
+- **Rule:** Liquid balance = balances of cash, checking and savings accounts. Averages use the last 3 complete months, or the one or two available (DEC-071). Bands are low / medium / good:
+  - Balance: liquid balance ÷ average monthly expenses. Low < 1, medium 1 to < 3, good ≥ 3.
+  - Cash flow: (income − expenses) ÷ income of the current month. Low < 0%, medium 0% to < 20%, good ≥ 20%.
+  - Outlook: (liquid balance + planned and expected income of the next 30 days) ÷ (planned payments + expected expenses of the next 30 days). Low < 1, medium 1 to < 1.2, good ≥ 1.2.
+  - Expenses: expenses so far this month ÷ (average monthly expenses × elapsed fraction of the month). Low > 110%, medium 90% to 110%, good < 90%.
+  - Credit: credit utilization (BR-STA-008). Low > 50%, medium 30% to 50%, good < 30%.
+  - Receivables: overdue lent debts ÷ outstanding lent debts. Low > 25%, medium > 0% to 25%, good 0%.
+  - Payables: debt-to-income ratio (BR-STA-006). Low > 43%, medium 36% to 43%, good < 36%.
+- **On violation:** A gauge whose formula has no data (no expenses, no income, no credit cards, no lent debts) is shown as not available.
+- **Source:** SRC L123; DEC-012, DEC-053
+- **Status:** confirmed
+- **Applies to:** FR-HOM-014, FR-STA-022
+
+### BR-STA-015 — Asset and liability classification
+
+- **Rule:** Assets: positive balances of general, cash, checking, savings, bonus, insurance and investment accounts, plus outstanding lent debts. Liabilities: debts of credit card, loan and mortgage accounts, plus outstanding borrowed debts not tracked in those accounts. Net worth = assets − liabilities.
+- **On violation:** —
+- **Source:** DEC-016, DEC-052
+- **Status:** confirmed
+- **Applies to:** FR-STA-021
+
+## NFR candidates
+
+| Source | Statement (English) | Likely category |
+|---|---|---|
+| SRC L206 | Explanations are available almost everywhere, not only in statistics. | UX |
+| SRC L90 | Statistics over 5 years must stay responsive. | performance |
+
+## Referenced from other domains
+
+| ID | Domain | Why it matters here |
+|---|---|---|
+| BR-DBT-002 | Debts | Debts are neutral to wealth. |
+| BR-ACC-016 | Accounts | Installment recording. |
+| BR-HOM-002 | Home | Period options. |
+| FR-CUR-006 | Currencies | Conversion. |
+| BR-XCT-011 | Cross-cutting | Shared images hide amounts. |

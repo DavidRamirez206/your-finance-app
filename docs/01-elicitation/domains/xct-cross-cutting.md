@@ -1,0 +1,242 @@
+# XCT — Cross-cutting
+
+> Requirements catalog for cross-cutting capabilities.
+> Source: client meeting notes. Line references (`SRC Lnn`) point to that document.
+
+## Scope
+
+Capabilities shared by every domain: amount entry with arithmetic, confirmations, search, sharing as
+image, offline operation and synchronization, contextual help, the two languages, input limits and time
+handling.
+
+## Functional requirements
+
+### FR-XCT-001 — Amount entry with arithmetic
+
+- **Statement:** Wherever an amount is entered, the user can type it as an arithmetic expression with addition, subtraction, multiplication, division, parentheses and decimals, see the result, clear the entry, delete the last character, and save or cancel. Entering a new value replaces the previous one.
+- **Source:** SRC L32, L101, L111, L147
+- **Status:** confirmed
+- **Rules:** BR-XCT-001, BR-XCT-002, BR-XCT-003
+- **Screen notes:** UI-XCT-001, UI-TRX-005
+
+### FR-XCT-002 — Confirmations
+
+- **Statement:** The system shall ask the user to confirm before creating, saving changes to, deleting or cancelling the creation or editing of any data.
+- **Source:** SRC L32, L60, L114
+- **Status:** confirmed
+- **Rules:** BR-XCT-010
+- **Screen notes:** UI-XCT-005
+
+### FR-XCT-003 — Search while typing
+
+- **Statement:** Every search shows results as the user types.
+- **Source:** SRC L450
+- **Status:** confirmed
+- **Rules:** BR-XCT-012
+
+### FR-XCT-004 — Share as image
+
+- **Statement:** The user can share a dashboard or statistics card as an image of the card and its items, through any sharing option of the device.
+- **Source:** SRC L1, L62, L195
+- **Status:** confirmed
+- **Rules:** BR-XCT-011
+
+### FR-XCT-005 — Work offline
+
+- **Statement:** The user can use the app without connectivity: record, edit and delete transactions and the other operations that do not need the server (BR-XCT-009), with changes kept on the device until uploaded.
+- **Source:** DEC-014
+- **Status:** confirmed
+- **Rules:** BR-XCT-007, BR-XCT-009
+
+### FR-XCT-006 — Upload pending changes
+
+- **Statement:** When connectivity returns, the system shall upload unsynced transactions and other pending changes in the order they were made, and show which ones are still pending.
+- **Source:** SRC L178; DEC-013, DEC-014
+- **Status:** confirmed
+- **Rules:** BR-XCT-005, BR-XCT-006, BR-XCT-008
+
+### FR-XCT-007 — Handle failed uploads
+
+- **Statement:** When an upload keeps failing, the system shall notify the user with the list of items not uploaded; for each one the user can see why it failed, edit and retry it, or discard it.
+- **Source:** DEC-014
+- **Status:** confirmed
+- **Rules:** BR-XCT-005, BR-XCT-006
+- **Depends on:** FR-NOT-003
+
+### FR-XCT-008 — Contextual help
+
+- **Statement:** Every form field and section, every statistics card and other non-obvious feature offers a short explanation of what it represents.
+- **Source:** SRC L58, L206
+- **Status:** confirmed
+- **Screen notes:** UI-XCT-007
+
+### FR-XCT-009 — Two languages
+
+- **Statement:** The whole app, including default data such as categories and notifications, is available in English and Spanish.
+- **Source:** SRC L276, L448
+- **Status:** confirmed
+- **Depends on:** FR-AUT-011
+
+### FR-XCT-010 — Input validation and limits
+
+- **Statement:** The system shall validate every input and enforce a maximum length on every text field.
+- **Source:** SRC L444; DEC-023
+- **Status:** confirmed
+- **Rules:** BR-XCT-004
+
+## Business rules
+
+### BR-XCT-001 — Evaluating amount expressions
+
+- **Rule:** Operators: +, −, ×, ÷ and parentheses, with the usual precedence. The result must be within the field's bounds (by default greater than 0 and at most 999,999,999.99). Results that are negative, out of bounds, a division by zero, or a malformed expression are rejected with a message and the previous value is kept.
+- **On violation:** As stated.
+- **Source:** SRC L32, L101; DEC-007
+- **Status:** confirmed
+- **Applies to:** FR-XCT-001
+
+### BR-XCT-002 — Separators follow the number format
+
+- **Rule:** Amount input and display use the thousands and decimal separators of the user's number format (BR-SET-003); changing the setting changes both immediately.
+- **On violation:** —
+- **Source:** SRC L32, L427; DEC-019
+- **Status:** confirmed
+- **Applies to:** FR-XCT-001, FR-SET-004
+
+### BR-XCT-003 — Rounding
+
+- **Rule:** Calculated amounts (expressions, conversions, interest, averages) are rounded to two decimals, half away from zero, only when stored or shown, never in intermediate steps.
+- **On violation:** —
+- **Source:** DEC-007
+- **Status:** assumed
+- **Assumption:** The rounding method is a team proposal.
+- **Applies to:** FR-XCT-001
+
+### BR-XCT-004 — Default text limits
+
+- **Rule:** Unless a domain sets another limit: names and titles 30 characters, person names 50, notes and descriptions 500, search queries 100. Limits count spaces. Leading and trailing spaces are removed before validating.
+- **On violation:** Longer input cannot be entered.
+- **Source:** SRC L444; DEC-023, DEC-034
+- **Status:** assumed
+- **Assumption:** The values are team proposals; that every field has a limit and that spaces count are decided.
+- **Applies to:** FR-XCT-010, FR-TRX-005
+
+### BR-XCT-005 — Upload order and blocking
+
+- **Rule:** Pending changes are uploaded one by one in the order they were made. If one fails, the following ones wait. Discarding or successfully retrying the failed one lets the queue continue. A pending change can be edited before it is uploaded.
+- **On violation:** —
+- **Source:** DEC-014
+- **Status:** confirmed
+- **Notes:** Editing pending changes is a team proposal.
+- **Applies to:** FR-XCT-006, FR-XCT-007
+
+### BR-XCT-006 — Retries
+
+- **Rule:** A failed upload is retried automatically up to 5 times with increasing waits; then the user is notified (unsynced transactions notification type). Rejections by business rules are not retried: the user is notified at once.
+- **On violation:** —
+- **Source:** DEC-014
+- **Status:** assumed
+- **Assumption:** The number of retries and the immediate notice for rule rejections are team proposals.
+- **Applies to:** FR-XCT-006, FR-XCT-007
+
+### BR-XCT-007 — Time of offline transactions
+
+- **Rule:** A transaction recorded offline keeps the time at which the user recorded it, not the upload time; that time is never entered by the user. The device records its clock corrected by the offset to the server clock measured at its last contact with the server, and the server also stores the time it received the transaction. A recorded time later than the receipt time, or earlier than the latest transaction already stored for the same account, makes the upload fail (BR-XCT-008). To keep that from happening when the device clock is behind, the device records a transaction with the later of its corrected clock and the latest recorded time of each account the transaction affects.
+- **On violation:** As stated.
+- **Source:** SRC L116; DEC-010, DEC-014, DEC-059, DEC-078
+- **Status:** confirmed
+- **Assumption:** Recording with the time of the latest transaction when the device clock is behind is a team proposal (DEC-078, status `assumed`).
+- **Applies to:** FR-XCT-005, BR-TRX-007
+
+### BR-XCT-008 — The server decides
+
+- **Rule:** The server holds the authoritative data and re-validates every uploaded change. A change that breaks a rule against the server's data (for example, the transaction is no longer the latest of its account, or the balance became insufficient because another device uploaded first) fails and goes to failed-upload handling.
+- **On violation:** As stated.
+- **Source:** DEC-014, DEC-045
+- **Status:** confirmed
+- **Applies to:** FR-XCT-006, FR-AUT-013
+
+### BR-XCT-009 — Operations that need connectivity
+
+- **Rule:** Registration, login, password recovery, email change, username change, setting or removing the profile photo, invitations and every sharing action, data deletion and refreshing exchange rates require connectivity. Everything else works offline.
+- **On violation:** The operation is not offered offline, with an explanation.
+- **Source:** DEC-014, DEC-061
+- **Status:** assumed
+- **Assumption:** Team proposal; these operations need the server to check other users or to be secure.
+- **Applies to:** FR-XCT-005
+
+### BR-XCT-010 — Confirmation rules
+
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially.
+- **On violation:** —
+- **Source:** SRC L32, L60, L114
+- **Status:** confirmed
+- **Applies to:** FR-XCT-002
+
+### BR-XCT-011 — Shared images and hide amounts
+
+- **Rule:** An image shared from a card shows the card's items as they are currently displayed; if hide amounts is on, its amounts are masked.
+- **On violation:** —
+- **Source:** SRC L1; DEC-028
+- **Status:** confirmed
+- **Applies to:** FR-XCT-004, FR-HOM-013, FR-STA-002
+
+### BR-XCT-012 — Search matching
+
+- **Rule:** The query is split into words by spaces. A result matches if it contains any of the words, ignoring letter case and accents. Results matching more words come first. Results refresh as the user types.
+- **On violation:** —
+- **Source:** SRC L64, L450; DEC-024
+- **Status:** confirmed
+- **Applies to:** FR-XCT-003, FR-TRX-014, FR-ACC-007, FR-TAG-002, FR-CPT-002, FR-PLN-002
+
+### BR-XCT-013 — Time zone
+
+- **Rule:** Times are stored in UTC and shown, together with every day, week, month and year boundary, in the device's time zone.
+- **On violation:** —
+- **Source:** DEC-010
+- **Status:** confirmed
+- **Applies to:** BR-TRX-007, BR-TRX-020
+
+### BR-XCT-014 — Icons are part of the app
+
+- **Rule:** Every icon the app shows (categories, accounts and account types, goals, profile icons, notifications and the rest) is included in the app and available offline; stored data keep only the icon's identifier.
+- **On violation:** —
+- **Source:** DEC-062
+- **Status:** confirmed
+- **Applies to:** FR-CAT-009, FR-AUT-010, FR-GOL-001
+
+### BR-XCT-015 — Icons follow the theme
+
+- **Rule:** All icons have a neutral version and a feminine version; the app shows the versions of the current theme, and switching the theme changes all icons at once. Stored data keep the same identifier whatever the theme.
+- **On violation:** —
+- **Source:** DEC-063
+- **Status:** confirmed
+- **Applies to:** FR-SET-002, FR-CAT-009
+
+### BR-XCT-016 — Text on chosen colors
+
+- **Rule:** Text and symbols drawn on a color the user chose (accounts, tags, goals, groups) are white when the color is dark or strong and black when it is light or pastel. Colors of the default palettes have their text color chosen by design (UI-SET-005). For any other color, chosen with the color picker or typed as a code, the color is light when its relative luminance, as defined by WCAG 2, is above 0.30, and dark otherwise. The color choice previews the result live, only the color is stored, and the text color is always derived from it, so it is the same on every device and in both themes. Text on colored fills is semibold. The same rule applies to the app's own colored fills.
+- **On violation:** —
+- **Source:** DEC-067, DEC-068, DEC-069, DEC-070
+- **Status:** assumed
+- **Assumption:** White on dark and black on light, the live preview, deriving the text color and the palette's chosen text colors are decided (DEC-068, DEC-069); the 0.30 threshold and semibold text are team proposals. For custom colors black text has at least 7:1 contrast and white text at least 3:1. Some palette colors with white text by design (amber, yellow and lime in the neutral palette; most feminine colors, provisionally, Q-SET-002) stay at 1.6:1 to 2.5:1.
+- **Applies to:** FR-ACC-003, FR-TAG-001, FR-GOL-001, FR-GRP-001
+
+## NFR candidates
+
+| Source | Statement (English) | Likely category |
+|---|---|---|
+| SRC L446; DEC-029 | Very fluid animations comparable to Duolingo, including an opening animation and animations when creating items; the app must not feel rigid. | UX (mandatory) |
+| SRC L20, L64, L176 | Long lists load progressively (lazy loading). | performance |
+| SRC L450 | Search results appear while typing. | performance |
+| SRC L448 | Switching language must not crash the app. | reliability |
+| SRC L444 | Every input is validated. | security |
+| DEC-014 | Every core operation works offline and syncs later without data loss. | offline, reliability |
+| DEC-029 | Android only for now. | compatibility |
+
+## Referenced from other domains
+
+| ID | Domain | Why it matters here |
+|---|---|---|
+| BR-SET-003 | Settings | Number format options. |
+| BR-AUT-008 | Authentication | Usernames in sharing. |
+| FR-NOT-003 | Notifications | Upload failure notifications. |

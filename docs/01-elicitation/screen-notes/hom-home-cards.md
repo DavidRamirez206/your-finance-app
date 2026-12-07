@@ -1,0 +1,61 @@
+# HOM — Home & dashboard cards: screen notes
+
+> UI details from the client meeting, parked for the screens phase.
+> They describe presentation only; the rules behind them are in the domain catalog.
+
+### UI-HOM-001 — Two horizontally swiped sections
+
+- **Where:** Home.
+- **Detail:** The home has two sections, main and budgets-and-goals; the user swipes left or right to move between them. Each section has its own cards.
+- **Source:** SRC L3-7, L132
+- **Related:** FR-HOM-001
+
+### UI-HOM-002 — Card stack
+
+- **Where:** Home, main section.
+- **Detail:** Cards are stacked one below another: gauges, accounts, then the movable cards; a fixed "Add more cards" option is always last.
+- **Source:** SRC L9-10, L123
+- **Related:** FR-HOM-002, FR-HOM-003, FR-HOM-004
+
+### UI-HOM-003 — Accounts card chips
+
+- **Where:** Accounts card.
+- **Detail:** Title "Accounts" with a right-pointing arrow that opens the account selection. Up to four chips: up to three accounts plus an "Add account" chip with a "+" and transparent background. An account chip shows the account type's logo, the name beside it, and below them the currency and balance, on the account's color. Layout: one account → account on the left, "Add account" on the right; two accounts → side by side with "Add account" centered below; three accounts → 2×2 grid with "Add account" at position (2,2). Tapping an account chip opens its detail.
+- **Source:** SRC L13-18
+- **Related:** FR-HOM-007, FR-HOM-008, BR-HOM-001
+
+### UI-HOM-004 — Card menu and "Show more"
+
+- **Where:** Movable cards.
+- **Detail:** Three dots in the top right corner open a pop-up. Latest transactions: remove card, share. Spending breakdown: "Card settings" with period options and buttons Cancel, Remove card, Save. Upcoming planned payments: period, remove card, cancel, save. A "Show more" option at the bottom left leads to the full list or statistics. The planned payments list has a search and a floating "+" at the bottom right.
+- **Source:** SRC L62-63, L90, L93
+- **Related:** FR-HOM-005, FR-HOM-012, FR-HOM-013
+
+### UI-HOM-005 — Drag to reorder
+
+- **Where:** Movable cards.
+- **Detail:** Pressing and holding a card lets the user drag it above or below another card.
+- **Source:** SRC L121
+- **Related:** FR-HOM-006
+
+### UI-HOM-006 — Budgets and goals section
+
+- **Where:** Home, second section.
+- **Detail:** Two blocks, budgets and goals, each with its own welcome message when empty.
+- **Source:** SRC L132-136
+- **Related:** FR-HOM-001, FR-BUD-002, FR-GOL-002
+
+### UI-HOM-007 — Gauges
+
+- **Where:** Gauges card.
+- **Detail:** Each gauge looks like a car speedometer with yellow, orange and green zones. Tapping a gauge opens its statistics section.
+- **Source:** SRC L123
+- **Related:** FR-HOM-014, BR-STA-014
+- **Open points:** How the three bands map to the three colors once formulas are validated (Q-STA-002).
+
+### UI-HOM-008 — Create-transaction floating button
+
+- **Where:** Home and transaction history.
+- **Detail:** A floating button opens the new transaction screen.
+- **Source:** SRC L95
+- **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003

@@ -1,0 +1,53 @@
+# XCT — Cross-cutting: screen notes
+
+> UI details from the client meeting, parked for the screens phase.
+> They describe presentation only; the rules behind them are in the domain catalog.
+
+### UI-XCT-001 — Amount calculator dialog
+
+- **Where:** Any amount field (initial balance, budget amount, goal amounts, debts).
+- **Detail:** A square pop-up with rounded corners that dims the background and cannot be closed by tapping outside. Three parts: top, a horizontal container with the number on the left (thousands separated) and a fixed delete icon on the right; middle, a 4×4 calculator grid with basic operations, equals, parentheses and decimal point; bottom, "Clear", "Cancel", "Save". It closes only with Cancel or Save, both asking for confirmation.
+- **Source:** SRC L32
+- **Related:** FR-XCT-001, BR-XCT-001
+
+### UI-XCT-002 — Top toolbar
+
+- **Where:** Almost every screen except creation and editing forms.
+- **Detail:** A fixed toolbar that does not move on scroll: hamburger icon on the left opening the side menu, notifications bell on the right with a red dot when there are new notifications. Containers are separated so toolbars stay fixed.
+- **Source:** SRC L174
+- **Related:** FR-NOT-002
+
+### UI-XCT-003 — Side menu
+
+- **Where:** Side menu (slide bar).
+- **Detail:** First, a container with the profile icon and the user's name in large type. Below, each option with its icon: Home, Accounts, Debts, Records, Statistics (expandable with Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets), Planned payments, Budgets, Goals, Shopping lists, Warranties, Group sharing, Dark mode (switch), Feminine/neutral theme (switch), Hide amounts (switch), Settings.
+- **Source:** SRC L180-185, L194-195, L229, L262-270
+- **Related:** FR-AUT-010, FR-STA-001, FR-SET-001, FR-SET-002, FR-SET-003
+
+### UI-XCT-004 — Animations
+
+- **Where:** Whole app.
+- **Detail:** An opening animation similar to Duolingo's; fluid animations everywhere, including when creating items. The app must not feel rigid. This is a strong client demand.
+- **Source:** SRC L446; DEC-029
+- **Related:** FR-XCT-002
+
+### UI-XCT-005 — Confirmations
+
+- **Where:** Every create, edit, delete and cancel action.
+- **Detail:** Confirmation is requested with chips or a dialog asking the user to confirm the action.
+- **Source:** SRC L32, L60, L114
+- **Related:** FR-XCT-002, BR-XCT-010
+
+### UI-XCT-006 — Back navigation
+
+- **Where:** Every screen except the home.
+- **Detail:** A back button returns to the previous screen.
+- **Source:** SRC L64
+- **Related:** FR-TRX-013
+
+### UI-XCT-007 — Explanation icons
+
+- **Where:** Statistics cards and most features; form items.
+- **Detail:** An "i" icon opens the explanation; form items show a short description.
+- **Source:** SRC L58, L206
+- **Related:** FR-XCT-008, FR-STA-003

@@ -1,0 +1,257 @@
+# Architecture
+
+> Overview of the system's structure. Decisions behind it are in `adr/`. The backend, the rules module
+> and these documents live in the backend repository; the app lives in its own repository (ADR-0016).
+
+## 1. System context
+
+```mermaid
+flowchart LR
+    user([App user])
+    app[YourFinanceApp<br/>Android app]
+    backend[YourFinanceApp backend<br/>Cloud Run]
+    db[(PostgreSQL<br/>Supabase)]
+    files[(Profile photos<br/>Supabase Storage)]
+    auth[Firebase Authentication]
+    fcm[Firebase Cloud Messaging]
+    rates[Frankfurter<br/>exchange rates]
+    sched[Scheduler]
+    user --> app
+    app -- sign-in, verification, recovery --> auth
+    app -- commands, change feed --> backend
+    backend -- verify ID tokens --> auth
+    backend --> db
+    backend --> files
+    backend -- push --> fcm
+    fcm --> app
+    backend -- daily rates --> rates
+    sched -- keep-warm, hourly and daily jobs --> backend
+```
+
+## 2. Containers
+
+| Container | Responsibility | Technology | ADR |
+|---|---|---|---|
+| Android app | UI, local database as source of truth, outbox upload, change-feed download, statistics, app lock, bundled icons | Kotlin, Jetpack Compose, Room, WorkManager | ADR-0006, ADR-0002, ADR-0011, ADR-0014, ADR-0021 |
+| Shared rules | Money, expressions, periods, recurrence, amortization, balance and latest-transaction checks, statistic formulas | Pure Kotlin library, published from the backend repository | ADR-0007, ADR-0016 |
+| Backend | Command processing, change feed, profile, sharing, scheduled jobs, notifications, deletion | Kotlin, Spring Boot | ADR-0007, ADR-0009 |
+| Database | Authoritative data | PostgreSQL on Supabase Free | ADR-0008, ADR-0009 |
+| File storage | One profile photo per user | Supabase Storage, private bucket | ADR-0009, ADR-0020 |
+| Identity | Accounts, verification, recovery | Firebase Authentication | ADR-0010 |
+| Push | Delivery to devices | Firebase Cloud Messaging | ADR-0012 |
+| Rates | Daily exchange rates | Frankfurter | ADR-0005 |
+
+## 3. API
+
+All endpoints require a Firebase ID token, except the health check. Every response carries the server
+time (header `Server-Time`), used for the clock offset (ADR-0004).
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/profile` | Complete registration: names, country, local currency; returns the generated username |
+| `GET /v1/changes?since=<cursor>` | Change feed: rows of the user with `version > cursor`, plus tombstones; paginated |
+| `POST /v1/commands` | One command; idempotent by `commandId`; answers `accepted` (with server-assigned sequences and versions) or `rejected` (with a rule id and message key) |
+| `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
+| `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
+| `POST /v1/devices` | Register a push token and the device time zone |
+| `GET /v1/rates?dates=…` | Exchange rates for given dates (latest when omitted) |
+| `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
+| `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
+| `POST /internal/jobs/{name}` | Scheduled jobs; callable only by the scheduler's service identity |
+| `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
+
+### Command catalog
+
+| Command | Covers |
+|---|---|
+| `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010 |
+| `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
+| `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
+| `DeleteTransaction` | FR-TRX-027 |
+| `Create/Update/Delete` Category, Tag, Counterparty | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007) |
+| `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
+| `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
+| `Create/Update/Delete` Budget, Goal | BUD, GOL |
+| `UpdatePreferences`, `UpdateHomeLayout`, `UpdateNotificationPreferences` | SET, HOM, NOT |
+| `Create/Update/Delete` ShoppingList, item operations | SHP |
+| `MarkNotificationsRead` | NOT |
+
+Every command carries `commandId`, `recordedAt`, `recordedZone` and the data of the change; the
+handler runs the same `rules` checks as the device.
+
+### Command contract
+
+Request of `POST /v1/commands`:
+
+```json
+{
+  "commandId": "5b0c…",
+  "type": "CreateAccount",
+  "recordedAt": "2026-03-10T15:04:05Z",
+  "recordedZone": "America/Bogota",
+  "deviceId": "9f1e…",
+  "payload": { }
+}
+```
+
+| Answer | Body |
+|---|---|
+| `200` | `{"outcome": "accepted", "result": {…}}` with what the server assigned (versions, sequences). A retry of a command already accepted answers `{"outcome": "accepted", "replayed": true}`; the device then reads the data from the change feed |
+| `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key |
+| `400` | `{"error": "malformed_command"}`: unknown type or a payload that does not fit it |
+| `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) |
+
+A command whose `recordedAt` is more than 2 minutes after its receipt is rejected with `BR-XCT-007`.
+So is a command that records a transaction with a `recordedAt` earlier than the latest transaction
+stored for any account it affects (`error.br_xct_007.before_latest`, `details.accountId`); the check
+runs under the account locks, so the order of arrival (`sequence`) is the order by time of BR-TRX-009,
+and equal times keep the order of arrival.
+A change stopped by a rule against the server's data that has no rule of its own (for example an item
+that no longer exists) is rejected with `BR-XCT-008`.
+
+Account commands carry the whole account as the user left it:
+
+| Command | Payload |
+|---|---|
+| `CreateAccount`, `UpdateAccount` | `id`, `name`, `description`, `type`, `currency`, `color`, `initialBalanceMinor`, `excludedFromStatistics`, `minAlertEnabled`, `minAlertThresholdMinor`, `maxAlertEnabled`, `maxAlertThresholdMinor`, `creditLimitMinor`, `interestRate`, `rateType`, `termMonths`; result `version` |
+| `DeleteAccount` | `id` |
+| `RecordTransaction`, `EditTransaction` | `id`, `type` (`income`, `expense`, `transfer`), `amountMinor`, `accountId` (income, expense), `sourceAccountId`, `destinationAccountId`, `destinationAmountMinor` (transfer between currencies), `categoryId`, `note`, `tagIds`, `counterpartyId`, `paymentMethod`, `warrantyMonths`, `warrantyProduct`, `grossAmountMinor`, `installments`; result `version` and `balances` (`accountId`, `balanceMinor`) |
+| `ReclassifyTransaction` | `id`, `note`, `categoryId`, `tagIds`; result `version` |
+| `DeleteTransaction` | `id`; result `version` and `balances` |
+
+Transaction commands:
+
+- The transaction takes the currency of its account (the source account for a transfer) and the
+  `recordedAt` of its command; `EditTransaction` never changes that time.
+- A cash advance is a `transfer` whose source is a credit card (DEC-077); there is no type of its own.
+- A rejection by `BR-ACC-004` carries `details.accountId` and `details.availableMinor`.
+- With `installments` greater than 1 the server creates the installment plan and its installments
+  (constant principal, the card's rate of that moment). The plan id is the name-based UUID of
+  `installment-plan:<transaction id>`, so a device can compute it. Editing the transaction replaces the
+  plan; deleting it leaves the plan `cancelled`.
+- `EditTransaction` and `DeleteTransaction` accept only transactions recorded by the user; those created
+  by debts, planned payments or installments are changed through the commands of those features and are
+  rejected here with `BR-XCT-008` (`derived`).
+- `local_rate` is the rate to the local currency of the latest stored date not after the transaction's
+  date, or null while no rate is stored; the daily job fills it later (section 4.4).
+
+Amounts are integer minor units (ADR-0003); codes are those of the database catalogs (`savings`,
+`credit_card`, `namv`…).
+
+## 4. Key flows
+
+### 4.1 Record an expense (offline, then upload)
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant A as App (Room)
+    participant W as Upload worker
+    participant B as Backend
+    participant D as PostgreSQL
+    U->>A: confirm expense
+    A->>A: rules: validate, bounds, recordedAt = now + offset
+    A->>A: one local transaction: transaction, entry, balance, outbox row
+    A-->>U: shown as pending
+    Note over W: connectivity returns
+    W->>B: POST /v1/commands (outbox head)
+    B->>D: BEGIN; lock account; check latest sequence, bounds, recordedAt
+    B->>D: insert transaction + entry (sequence n+1), update balance, command_log
+    B->>D: COMMIT
+    B-->>W: accepted (sequence, version)
+    W->>A: mark synced; remove outbox row; next command
+```
+
+On `rejected`, the worker stops, marks the command failed with its reason and notifies the user
+(FR-XCT-007); later commands wait (BR-XCT-005).
+
+### 4.2 Delete the latest transaction of a transfer
+
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant B as Backend
+    participant D as PostgreSQL
+    A->>B: DeleteTransaction(id)
+    B->>D: BEGIN; lock both accounts
+    B->>D: is the transfer's entry the highest non-deleted sequence in both?
+    alt yes
+        B->>D: mark transaction and both entries deleted; restore both balances
+        B->>D: COMMIT
+        B-->>A: accepted
+    else no
+        B->>D: ROLLBACK
+        B-->>A: rejected (BR-TRX-010)
+    end
+```
+
+### 4.3 Confirm an installment
+
+The app sends `ConfirmOccurrence` with the paying account. The backend, in one database transaction,
+records the transfer of the principal to the card or loan and the interest expense in "Loans,
+interest", marks the occurrence confirmed and, if it was the last one, completes the plan (BR-ACC-016).
+
+A plan has one planned payment (`installment_plan_id`) and one occurrence per installment, carrying its
+principal and interest; all occurrences are created with the plan, also for long terms. The ids of
+the plan, its planned payment and its occurrences are derived from the origin (the purchase, or the
+account for a loan or mortgage), so a device knows them before uploading. The payload of
+`ConfirmOccurrence` is `{occurrenceId, payingAccountId, transferId, interestId}`, plus
+`paidPrincipalMinor` and `paidInterestMinor` when the paying account has another currency (BR-PLN-010); both transactions
+have origin `installment` and the occurrence as `origin_ref`. The plan of a loan or mortgage is
+recalculated while the account has no transactions and removed with the account.
+
+Deleting either transaction of a confirmed installment (`DeleteTransaction`) deletes both and returns
+the occurrence to pending, when together they are the latest of every account they affect (BR-PLN-013).
+The device creates the same planned payment and occurrences offline, with the same ids, and the
+server's rows replace them on download.
+
+### 4.4 Hourly job
+
+The scheduler calls `/internal/jobs/hourly`. For each user whose local time (from their device time
+zone) has just reached 09:00, the backend sends planned-payment reminders; at 20:00, the app usage
+reminder if no transaction was recorded that day; at 00:00, overdue debts, budget tendencies for the new
+day and warranty reminders. Each notification is written to the inbox and pushed (ADR-0012). The daily
+job fetches exchange rates (ADR-0005).
+
+The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
+It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
+under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the
+provider for the rates in force on their date when that date has none stored, and sets `local_rate`
+to the rate of that date (BR-CUR-002). Filling a rate changes the transaction's version, so devices
+download it. A transaction whose date the provider cannot answer stays waiting for the next run.
+
+### 4.5 Download changes
+
+After each upload batch and on app start, the app calls `GET /v1/changes?since=<cursor>` until empty,
+applies rows whose ids are not pending in the outbox, removes tombstoned rows, rebuilds the affected
+daily summaries (ADR-0014) and stores the new cursor.
+
+The answer is `{changes: [{table, version, row}], tombstones: [{table, id, version}], cursor, more}`.
+`row` carries the columns of its table as the database names them; a transaction also carries
+`tag_ids`. A page holds up to `limit` items (default 500, maximum 1,000) in version order and `more`
+says whether to ask again with the returned `cursor`. Row level security decides what a user receives.
+So that a version committed late is never skipped, writers are serialized with transaction-scoped
+advisory locks: one per user and, for rows of shopping lists and groups, one per list or group, taken
+in a fixed order (the user, then lists and groups by id). The feed waits for the same locks before it
+reads (ADR-0002, implementation notes).
+
+When the user discards a change the server rejected (BR-XCT-005), the app removes at once what only
+that device had (a transaction that was never accepted, with its effect on the balance; an account
+that was never created) and, as soon as the outbox is empty, downloads everything again from cursor
+0 and drops whatever the server did not send.
+
+### 4.6 Change the profile photo
+
+The app crops and resizes the photo to 512 × 512 WebP and sends it to `PUT /v1/profile/photo`. The
+backend checks type and size, writes it to `profile-photos/{userId}.webp` in Supabase Storage,
+overwriting the previous file, and increments `profile_photo_version`. The user's other devices see
+the new version in the change feed and download the photo through a signed link (ADR-0020).
+
+## 5. Cross-cutting concerns
+
+- **Authentication and sessions:** Firebase ID tokens on every call; several devices per user (FR-AUT-013); deleting the profile revokes every token.
+- **Authorization and sharing:** every query is scoped by `user_id`; shopping lists check membership and role (BR-SHP-002).
+- **Internationalization and formats:** ADR-0013; notifications rendered in the user's language.
+- **Errors:** business rejections carry the rule id (for example `BR-ACC-004`) and a message key translated on the device.
+- **Logging and monitoring:** ADR-0019; no personal data in logs.
+- **Security and privacy:** TLS only; no card data (CON-005); usernames resolved by exact match only and rate-limited (NFR-PRIV-002); app lock and encrypted local database (ADR-0011).

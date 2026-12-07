@@ -1,0 +1,783 @@
+# Decisions
+
+> Decisions taken while clarifying requirements. Each one records who decided and which items changed.
+> DEC-001 to DEC-046 settle gaps found when the client meeting notes were first reviewed, before the
+> catalog was written. DEC-047 to DEC-059 answer the questions registered while writing the catalog.
+
+| ID | Date | Decided by | Answers | Changes |
+|---|---|---|---|---|
+| DEC-001 | 2026-12-06 | team | — | BR-ACC-003, BR-ACC-004 |
+| DEC-002 | 2026-12-06 | team | — | BR-TRX-009, BR-TRX-010, BR-TRX-015 |
+| DEC-003 | 2026-12-06 | team | — | FR-TRX-024 to FR-TRX-027, BR-TRX-010 to BR-TRX-014 |
+| DEC-004 | 2026-12-06 | team | — | FR-ACC-004, FR-ACC-005, BR-ACC-006, BR-ACC-007 |
+| DEC-005 | 2026-12-06 | team | — | FR-CUR-004, FR-CUR-005 |
+| DEC-006 | 2026-12-06 | team | — | FR-CUR-006, BR-CUR-002, BR-STA-003 |
+| DEC-007 | 2026-12-06 | team | — | BR-CUR-001, BR-TRX-001, BR-XCT-001 |
+| DEC-008 | 2026-12-06 | team | — | FR-AUT-001, BR-AUT-001 |
+| DEC-009 | 2026-12-06 | team | — | FR-SET-002, BR-AUT-010 |
+| DEC-010 | 2026-12-06 | team | — | FR-TRX-010, BR-TRX-007, BR-XCT-013 |
+| DEC-011 | 2026-12-06 | team | — | BR-TRX-003 |
+| DEC-012 | 2026-12-06 | team | — | FR-HOM-014, FR-STA-022, BR-STA-014 |
+| DEC-013 | 2026-12-06 | team | — | FR-XCT-006 |
+| DEC-014 | 2026-12-06 | team | — | FR-XCT-005 to FR-XCT-007, BR-XCT-005 to BR-XCT-008 |
+| DEC-015 | 2026-12-06 | team | — | FR-CAT-001 to FR-CAT-003, FR-CAT-008, BR-CAT-001, BR-CAT-008 |
+| DEC-016 | 2026-12-06 | team | — | FR-STA-021, FR-WAR-002 to FR-WAR-005, FR-GRP-001 to FR-GRP-007 |
+| DEC-017 | 2026-12-06 | team | — | FR-SET-009, FR-SET-010, BR-SET-007 |
+| DEC-018 | 2026-12-06 | team | — | FR-ACC-011, BR-ACC-010 |
+| DEC-019 | 2026-12-06 | team | — | FR-SET-004, BR-XCT-002 |
+| DEC-020 | 2026-12-06 | team | — | FR-ACC-010, FR-CAT-006, FR-TAG-004, BR-ACC-008, BR-ACC-009, BR-CAT-004, BR-TAG-002 |
+| DEC-021 | 2026-12-06 | team | — | FR-PLN-004, FR-PLN-005, BR-PLN-007, BR-PLN-008 |
+| DEC-022 | 2026-12-06 | team | — | FR-SET-005, BR-SET-004, BR-TRX-020, BR-BUD-002 |
+| DEC-023 | 2026-12-06 | team | — | FR-XCT-010, BR-XCT-004 |
+| DEC-024 | 2026-12-06 | team | — | BR-XCT-012, BR-TRX-018 |
+| DEC-025 | 2026-12-06 | team | — | FR-GOL-001, FR-GOL-003, BR-GOL-002, BR-GOL-003 |
+| DEC-026 | 2026-12-06 | team | — | FR-TRX-012, BR-TRX-023, BR-STA-006 |
+| DEC-027 | 2026-12-06 | team | — | BR-AUT-008, FR-CPT-005, BR-CPT-003 |
+| DEC-028 | 2026-12-06 | team | — | BR-XCT-011, BR-SET-002 |
+| DEC-029 | 2026-12-06 | team | — | UI-XCT-004 (and the UX NFR candidate in the cross-cutting catalog) |
+| DEC-030 | 2026-12-06 | team | — | FR-TRX-001, FR-TRX-002, FR-TRX-003 |
+| DEC-031 | 2026-12-06 | team | — | FR-TRX-021, BR-TRX-021 |
+| DEC-032 | 2026-12-06 | team | — | FR-HOM-014, FR-STA-022 |
+| DEC-033 | 2026-12-06 | team | — | FR-ACC-011, BR-ACC-010 |
+| DEC-034 | 2026-12-06 | team | — | BR-ACC-002, BR-XCT-004 |
+| DEC-035 | 2026-12-06 | team | — | FR-ACC-006, BR-STA-001, BR-STA-002 |
+| DEC-036 | 2026-12-06 | team | — | FR-DBT-007, FR-DBT-008, BR-DBT-003 |
+| DEC-037 | 2026-12-06 | team | — | FR-DBT-003 |
+| DEC-038 | 2026-12-06 | team | — | FR-BUD-006, BR-BUD-002, BR-BUD-005, BR-BUD-006 |
+| DEC-039 | 2026-12-06 | team | — | FR-HOM-002 |
+| DEC-040 | 2026-12-06 | team | — | FR-SHP-007 to FR-SHP-009, BR-SHP-002 to BR-SHP-004 |
+| DEC-041 | 2026-12-06 | team | — | FR-SET-008, BR-SET-006, BR-NOT-002 |
+| DEC-042 | 2026-12-06 | team | — | BR-TRX-005 |
+| DEC-043 | 2026-12-06 | team | — | FR-STA-020 |
+| DEC-044 | 2026-12-06 | team | — | FR-ACC-011, FR-ACC-014, FR-TRX-028, FR-TRX-029 |
+| DEC-045 | 2026-12-06 | team | — | FR-AUT-013, BR-XCT-008, BR-ACC-003, BR-ACC-006 |
+| DEC-046 | 2026-12-06 | team | — | FR-ACC-015, BR-ACC-012 to BR-ACC-016 |
+| DEC-047 | 2026-12-07 | team | Q-CUR-001 | BR-CUR-006 (new), FR-CUR-006, FR-ACC-013, BR-STA-003, BR-GOL-003 |
+| DEC-048 | 2026-12-07 | team | Q-CUR-002 | FR-CUR-002 |
+| DEC-049 | 2026-12-07 | team | Q-TRX-001 | BR-TRX-026 (new), FR-TRX-008 |
+| DEC-050 | 2026-12-07 | team | Q-PLN-001 | FR-PLN-008 (confirmed), BR-PLN-012 (new) |
+| DEC-051 | 2026-12-07 | team | Q-GOL-001 | BR-GOL-003 (confirmed) |
+| DEC-052 | 2026-12-07 | team | Q-STA-001 | FR-STA-021, BR-STA-015 (confirmed) |
+| DEC-053 | 2026-12-07 | team | Q-STA-002 | FR-STA-022, BR-STA-014 (confirmed, formulas written in the rule) |
+| DEC-054 | 2026-12-07 | team | Q-STA-003 | BR-STA-005 (confirmed) |
+| DEC-055 | 2026-12-07 | team | Q-NOT-001 | FR-NOT-005, BR-NOT-003 (confirmed) |
+| DEC-056 | 2026-12-07 | team | Q-WAR-001 | FR-WAR-002 to FR-WAR-005, BR-WAR-001 to BR-WAR-003 (confirmed) |
+| DEC-057 | 2026-12-07 | team | Q-GRP-001 | FR-GRP-001 to FR-GRP-007, BR-GRP-001 to BR-GRP-005 (confirmed) |
+| DEC-058 | 2026-12-07 | team | Q-SET-001 | BR-SET-003 (confirmed) |
+| DEC-059 | 2026-12-07 | team | Q-XCT-001 | BR-XCT-007 (confirmed) |
+| DEC-060 | 2026-12-07 | team | — | FR-WAR-004 (withdrawn), BR-SET-007 (rewritten) |
+| DEC-061 | 2026-12-07 | team | — | FR-AUT-014, BR-AUT-011 (new), FR-AUT-010, BR-XCT-009, BR-SET-007 (rewritten) |
+| DEC-062 | 2026-12-07 | team | — | FR-CAT-009, BR-CAT-009, BR-CAT-010, BR-XCT-014 (new), FR-CAT-004 (rewritten) |
+| DEC-063 | 2026-12-07 | team | — | BR-XCT-015 (new), FR-SET-002, FR-CAT-009, BR-CAT-010 (rewritten) |
+| DEC-064 | 2026-12-07 | team | — | BR-SET-009 (new), FR-SET-001, BR-AUT-010, BR-SET-001 (rewritten) |
+| DEC-065 | 2026-12-07 | team | — | BR-SET-010 (new), FR-SET-002 (rewritten), UI-SET-004 (new) |
+| DEC-066 | 2026-12-07 | team | — | UI-SET-005, UI-SET-006 (new), FR-ACC-003 (rewritten) |
+| DEC-067 | 2026-12-07 | team | — | BR-XCT-016 (new), FR-ACC-003, FR-TAG-001 (rewritten) |
+| DEC-068 | 2026-12-07 | team | — | BR-XCT-016, UI-SET-005 (rewritten) |
+| DEC-069 | 2026-12-07 | team | — | BR-XCT-016, UI-SET-005 (rewritten) |
+| DEC-070 | 2026-12-07 | team | — | UI-SET-005 (rewritten), Q-SET-002 (new, deferred) |
+| DEC-071 | 2026-12-07 | team | — | BR-STA-005, BR-STA-014 (rewritten) |
+| DEC-072 | 2026-12-07 | team | — | BR-STA-004 (rewritten) |
+| DEC-073 | 2026-12-07 | team | — | BR-STA-004 (rewritten) |
+| DEC-074 | 2026-12-07 | team | — | FR-PLN-006 specification (edge case added) |
+| DEC-075 | 2026-12-07 | team | — | BR-BUD-008 (rewritten) |
+| DEC-076 | 2026-12-07 | team | — | `database/data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged |
+| DEC-077 | 2026-12-07 | team | — | — (confirms FR-TRX-029, BR-TRX-022, BR-ACC-013) |
+| DEC-078 | 2026-12-07 | team | — | BR-XCT-007 (sentence added) |
+| DEC-079 | 2026-12-07 | team | — | FR-AUT-015, BR-AUT-012 to BR-AUT-016 (new) |
+| DEC-080 | 2026-12-07 | team | — | BR-PLN-013 (new); AC-PLN-005-06 to AC-PLN-005-08 (new) |
+| DEC-081 | 2026-12-07 | team | — | BR-PLN-014 (new); AC-ACC-014-08, AC-ACC-014-09, AC-ACC-015-05 (new) |
+| DEC-082 | 2026-12-07 | team (product owner) | — | FR-CAT-004, BR-CAT-007 (rewritten); AC-CAT-001-03, AC-CAT-004-01, AC-CAT-004-02, AC-CAT-004-04 (rewritten); AC-CAT-004-05 (new). BR-CAT-009 is unchanged: the icon change affects only that user |
+| DEC-083 | 2026-12-07 | team | — | BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new) |
+
+### DEC-001 — Negative balances only for credit card, loan and mortgage accounts
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (conflict between "no negative balances", SRC L128, and debt-type accounts, SRC L47)
+- **Decision:** Only credit card, loan and mortgage accounts may have a negative balance. Every other account type keeps a balance ≥ 0, validated per account. A credit card balance cannot go below −(credit limit); loans and mortgages have no lower bound.
+- **Changes:** BR-ACC-003, BR-ACC-004.
+
+### DEC-002 — Latest-transaction rule for transfers, debts and planned payments
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L109, L125-128, L186, L260)
+- **Decision:** A transfer is the latest transaction of both of its accounts until another transaction affects either of them; from then on it is the latest only for the account with no newer transaction. Changing the amount or the accounts of a transfer, or deleting it, requires it to be the latest in both accounts. Debt records and transactions created by confirming a planned payment are ordinary transactions and follow the same rule.
+- **Changes:** BR-TRX-009, BR-TRX-010, BR-TRX-015.
+
+### DEC-003 — Editing and deleting transactions
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L125)
+- **Decision:** The latest transaction of an account can be edited in every field or deleted. Every deletion is a soft delete. When an edit changes the account(s) of a transaction, its original effects are reverted before the edited ones are applied, atomically. A transaction that is not the latest of its account allows editing only its note, category and tags; such edits recalculate the affected statistics and budgets.
+- **Changes:** FR-TRX-024, FR-TRX-025, FR-TRX-026, FR-TRX-027, BR-TRX-010, BR-TRX-011, BR-TRX-012, BR-TRX-013, BR-TRX-014.
+
+### DEC-004 — Minimum and maximum balance alerts
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (switch names conflict with their description, SRC L50-53)
+- **Decision:** Each account has two optional alerts. Minimum balance alert: threshold defaults to 0 and is editable; it fires when balance ≤ threshold. Maximum balance alert: threshold set by the user; it fires when balance ≥ threshold. The maximum is a notification threshold only and never caps the balance.
+- **Changes:** FR-ACC-004, FR-ACC-005, BR-ACC-006, BR-ACC-007.
+
+### DEC-005 — Exchange-rate source and cross-currency transfers
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L34, L109)
+- **Decision:** Exchange rates come from an external provider, to be chosen in the technical phase (free options evaluated first). A transfer between accounts in different currencies converts the amount: the destination amount is prefilled with the provider rate, the user may adjust it, and the effective rate is stored.
+- **Changes:** FR-CUR-004, FR-CUR-005.
+
+### DEC-006 — Conversion to local currency uses the transaction date's rate
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L88, L199)
+- **Decision:** Statistics and charts convert amounts to the local currency with the exchange rate of the transaction's date, so historical figures do not change with later rates. The rate used must be stored or reconstructible per transaction.
+- **Changes:** FR-CUR-006, BR-CUR-002, BR-STA-003.
+- **Notes:** How current balances (not flows) are converted is asked in Q-CUR-001.
+
+### DEC-007 — Two decimal places and amount limits
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L32, L101)
+- **Decision:** Every currency uses two decimal places. The maximum amount per entry is 999,999,999.99. An amount expression whose result is negative, above the maximum, divides by zero or is malformed is rejected with a message, and the previous value is kept.
+- **Changes:** BR-CUR-001, BR-TRX-001, BR-XCT-001.
+
+### DEC-008 — Country and local currency at registration
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L88, L188 versus the registration fields at SRC L444)
+- **Decision:** The registration data includes country and local currency, in addition to first name, last name, email and password.
+- **Changes:** FR-AUT-001, BR-AUT-001.
+
+### DEC-009 — Theme preference
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L268)
+- **Decision:** The default theme is neutral; without a session the app uses the defaults. The user changes the theme in settings; the preference is stored in the user profile and restored at the next login. Dark mode and hide amounts are stored the same way.
+- **Changes:** FR-SET-002, BR-AUT-010.
+
+### DEC-010 — No user-chosen dates; device time zone
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L116, L188)
+- **Decision:** The user never chooses the date of a transaction; there is no backdating. Timestamps are stored in UTC. The time zone used for display and period boundaries comes from the device, not from the country, so countries with several time zones are handled. The country is used for defaults.
+- **Changes:** FR-TRX-010, BR-TRX-007, BR-XCT-013.
+
+### DEC-011 — Account types allowed per transaction type
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L47 versus L103)
+- **Decision:** Income: general, cash, checking, savings, bonus, insurance, investment, loan, mortgage. Expense: general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage.
+- **Changes:** BR-TRX-003.
+
+### DEC-012 — Gauge formulas defined by the team; renamed gauges
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L123)
+- **Decision:** The team defines the gauge formulas and presents them to the client. The two overlapping gauges become "receivables" (money others owe the user) and "payables" (money the user owes).
+- **Changes:** FR-HOM-014, FR-STA-022, BR-STA-014.
+- **Notes:** The proposed formulas are in Q-STA-002.
+
+### DEC-013 — Meaning of "unconfirmed transactions"
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L178)
+- **Decision:** "Unconfirmed transactions" are transactions recorded offline and not yet uploaded. The catalog calls them unsynced transactions.
+- **Changes:** FR-XCT-006.
+
+### DEC-014 — Offline-first operation
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (server time at SRC L116 with no offline behavior described)
+- **Decision:** The app works with and without connectivity. Transactions recorded offline are stored on the device and uploaded when connectivity returns, in creation order; if the first pending one fails, it blocks the ones after it. Failed uploads are retried; if they keep failing, the user is notified with the list of transactions not uploaded and can see why each failed, edit and retry it, or discard it (which unblocks the queue). Device time and server time must be reconciled.
+- **Changes:** FR-XCT-005, FR-XCT-006, FR-XCT-007, BR-XCT-005, BR-XCT-006, BR-XCT-007, BR-XCT-008.
+- **Notes:** The technical design of the timestamps is tracked in Q-XCT-001.
+
+### DEC-015 — Category catalog and custom categories
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L279-419)
+- **Decision:** Junk entries and empty bullets in the source catalog are discarded. Users can create their own categories and subcategories. The team completes nature and icon for the default categories. Each category has a type, income or expense; the source's "Ingresos" group is the income catalog.
+- **Changes:** FR-CAT-001, FR-CAT-002, FR-CAT-003, FR-CAT-008, BR-CAT-001, BR-CAT-008.
+
+### DEC-016 — Proposals for group sharing, warranties and the assets statistic
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L195, L265, L266)
+- **Decision:** The team designs proposals for these three underdefined features, aiming to exceed the client's expectations. They stay `assumed` until the client validates them.
+- **Changes:** FR-STA-021, FR-WAR-002 to FR-WAR-005, FR-GRP-001 to FR-GRP-007.
+- **Notes:** Validation is requested in Q-STA-001, Q-WAR-001 and Q-GRP-001.
+
+### DEC-017 — Delete data versus delete profile
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L440-441)
+- **Decision:** "Delete all data" removes the user's financial data and keeps the profile, settings and preferences. "Delete profile" removes the profile and all its data.
+- **Changes:** FR-SET-009, FR-SET-010, BR-SET-007.
+
+### DEC-018 — Credit card account fields
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (credit limit needed at SRC L212 but not captured at SRC L28; rate and installments at SRC L192)
+- **Decision:** Credit card accounts include a credit limit and the interest data the source describes.
+- **Changes:** FR-ACC-011, BR-ACC-010.
+
+### DEC-019 — Number format applies to input and output
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L32 versus L427)
+- **Decision:** Thousands and decimal separators follow the user's number-format setting everywhere, including amount entry and expression parsing. Changing the setting changes both parsing and display.
+- **Changes:** FR-SET-004, BR-XCT-002.
+
+### DEC-020 — Entities in use cannot be deleted
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (deletion of referenced data not covered by the source)
+- **Decision:** An account, category or tag cannot be deleted while transactions, planned payments, budgets or goals reference it. Hiding a category remains available. The currency of an account with transactions cannot be changed.
+- **Changes:** FR-ACC-010, FR-CAT-006, FR-TAG-004, BR-ACC-008, BR-ACC-009, BR-CAT-004, BR-TAG-002.
+
+### DEC-021 — Planned payments are confirmed manually
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L260)
+- **Decision:** The user confirms each due planned payment; confirming creates a transaction with the usual validations (insufficient funds reject it, except on account types allowed to go negative). Deleting a recurring series removes its future occurrences; confirmed occurrences remain as transactions.
+- **Changes:** FR-PLN-004, FR-PLN-005, BR-PLN-007, BR-PLN-008.
+
+### DEC-022 — Month start day defines calendar months
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L428)
+- **Decision:** The month start day (default 1) defines every calendar-month period: "this month" and month navigation in filters, monthly budgets and monthly groupings in statistics. Rolling periods (7 days, 30 days, 12 weeks, 6 months, 1 year, 5 years) are not affected. When the day does not exist in a month, the period starts on that month's last day.
+- **Changes:** FR-SET-005, BR-SET-004, BR-TRX-020, BR-BUD-002.
+
+### DEC-023 — Maximum length on every input
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L444)
+- **Decision:** "Maximum entries" means maximum field lengths: every input has a maximum.
+- **Changes:** FR-XCT-010, BR-XCT-004.
+- **Notes:** Limiting failed login attempts is proposed separately as a security NFR for the technical phase.
+
+### DEC-024 — Multi-word search matches any word
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L64)
+- **Decision:** A search with several words returns records containing any of them; records matching more words come first. Transaction search covers note, category, account, counterparty and tags.
+- **Changes:** BR-XCT-012, BR-TRX-018.
+
+### DEC-025 — Goals have a currency and linked savings accounts
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L162-172)
+- **Decision:** Goals have a currency. Savings accounts can be linked to a goal; the amount already saved is computed from the linked accounts' balances converted to the goal currency. A savings account can be linked to at most one goal.
+- **Changes:** FR-GOL-001, FR-GOL-003, BR-GOL-002, BR-GOL-003.
+- **Notes:** Goals without linked accounts are covered by Q-GOL-001.
+
+### DEC-026 — Gross and net income
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L214)
+- **Decision:** An income transaction can optionally record its gross amount; the amount credited to the account is the net. The debt-to-income ratio uses gross income when recorded and net income otherwise, and states which one it used.
+- **Changes:** FR-TRX-012, BR-TRX-023, BR-STA-006.
+
+### DEC-027 — Usernames only link users
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L115, L264, L266, L273)
+- **Decision:** A username serves only to link users (counterparties, shared shopping lists, groups) and cannot be used to look up any information. Linking requires the exact username; other users are never listed or suggested, and nothing is revealed beyond confirming the link.
+- **Changes:** BR-AUT-008, FR-CPT-005, BR-CPT-003.
+
+### DEC-028 — Hide amounts applies to shared images
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L1, L195, L269)
+- **Decision:** When hide amounts is on, a dashboard or statistics card shared as an image also hides its amounts.
+- **Changes:** BR-XCT-011, BR-SET-002.
+
+### DEC-029 — Android only; very fluid animations
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (platform not stated in the source; animations at SRC L446)
+- **Decision:** The client app targets Android only for now. Very fluid animations, comparable to well-known gamified learning apps, are a strong client demand and will be a mandatory quality requirement. A backend is required.
+- **Changes:** UI-XCT-004; UX NFR candidate in the cross-cutting catalog.
+
+### DEC-030 — Transaction status removed
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (statuses at SRC L119 were undefined)
+- **Decision:** Transactions have no status field (reconciled / settled / unsettled). Every transaction affects its account balance when recorded.
+- **Changes:** FR-TRX-001, FR-TRX-002, FR-TRX-003.
+
+### DEC-031 — "Unknown" filter removed
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L82)
+- **Decision:** The "unknown" option is removed from the transaction filter, which keeps none, no transfers and from planned payments.
+- **Changes:** FR-TRX-021, BR-TRX-021.
+
+### DEC-032 — Gauge meanings confirmed
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L123)
+- **Decision:** Receivables gauge = money others owe the user. Payables gauge = money the user owes.
+- **Changes:** FR-HOM-014, FR-STA-022.
+
+### DEC-033 — Credit card interest data comes from the user
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L192)
+- **Decision:** The user enters the real interest data of the card; the app tells the user to check it with their bank if unknown.
+- **Changes:** FR-ACC-011, BR-ACC-010.
+- **Notes:** DEC-044 adds that the app calculates interest and installments from that data.
+
+### DEC-034 — Text limits count spaces
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L28)
+- **Decision:** Every text length limit counts spaces. The account description allows up to 500 characters including spaces, replacing the source's "not counting spaces".
+- **Changes:** BR-ACC-002, BR-XCT-004.
+
+### DEC-035 — Statistics and accounts excluded from statistics
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L56)
+- **Decision:** Statistics consider only accounts not excluded from statistics. A transfer is never income or expense. A transfer between an included and an excluded account changes the included account's balance in balance statistics but does not appear in income, expense or cash-flow figures.
+- **Changes:** FR-ACC-006, BR-STA-001, BR-STA-002.
+
+### DEC-036 — Debt currency and due-date extensions
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L188, L191)
+- **Decision:** A debt has its own currency, by default the currency of the selected account. A debt record that moves money from or to an account in another currency is converted as in cross-currency transfers. While a debt is active, its due date can be extended any number of times; each change is kept in the debt's history. An overdue debt triggers a notification.
+- **Changes:** FR-DBT-007, FR-DBT-008, BR-DBT-003.
+
+### DEC-037 — Creating the loan or credit card account while borrowing
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L192)
+- **Decision:** When borrowing through a bank loan or a credit card, a user without an account of that type can create it within the same flow, with the type preset, and then continue recording the debt.
+- **Changes:** FR-DBT-003.
+
+### DEC-038 — Budget periods and overspending forecast
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L143, L159)
+- **Decision:** Budget periods are weekly, monthly (following the month start day), yearly and one-time (with start and end dates); "none" is removed. The tendency-to-exceed alert uses a linear projection — spent so far ÷ elapsed days × total days of the period — and fires when the projection exceeds the budget amount and at least 20% of the period has elapsed. Spending in other currencies is converted with the rate of each transaction's date.
+- **Changes:** FR-BUD-006, BR-BUD-002, BR-BUD-005, BR-BUD-006.
+
+### DEC-039 — Gauge card position
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L10 versus L123)
+- **Decision:** The home shows the gauges card first and the accounts card second, both fixed, followed by the movable cards in the user's order.
+- **Changes:** FR-HOM-002.
+
+### DEC-040 — Shopping list sharing
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L264)
+- **Decision:** The owner invites another user by exact username and the invitee must accept. The owner edits the list, manages members and can delete the list; members add, edit, check off and remove items. A member can leave and the owner can revoke access. Deleting the list removes it for every member. Invitations and changes produce notifications.
+- **Changes:** FR-SHP-007, FR-SHP-008, FR-SHP-009, BR-SHP-002, BR-SHP-003, BR-SHP-004.
+
+### DEC-041 — Scope of the email and messages opt-out
+
+- **Date:** 2026-12-06
+- **Decided by:** team (proposed by the team at the user's request)
+- **Answers:** — (SRC L436)
+- **Decision:** The opt-out turns off optional emails and messages (reminders, summaries, news, promotions). Transactional emails (verification, password recovery, email change, security alerts) are always sent. Push notifications follow the notification settings, not this opt-out.
+- **Changes:** FR-SET-008, BR-SET-006, BR-NOT-002.
+
+### DEC-042 — "Promise of payment" removed
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L117)
+- **Decision:** "Promise of payment" is removed from the payment methods.
+- **Changes:** BR-TRX-005.
+
+### DEC-043 — "Unknown income" removed from the ledger
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L223)
+- **Decision:** The income and expense ledger lists income by category; the "unknown income" line is removed.
+- **Changes:** FR-STA-020.
+
+### DEC-044 — The app calculates credit card interest
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** — (SRC L192)
+- **Decision:** The user enters the card's interest rate and rate type; the app calculates interest and installments. Installments apply per purchase or cash advance.
+- **Changes:** FR-ACC-011, FR-ACC-014, FR-TRX-028, FR-TRX-029.
+
+### DEC-045 — Multiple devices, initial debt and alerts on debt accounts
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A user can be signed in on several devices at once; the server is the authority, and an offline transaction that conflicts with data another device already uploaded fails and goes to failed-upload handling. Credit card, loan and mortgage accounts take the current debt as initial balance (stored as negative); for credit cards it cannot exceed the credit limit. On credit cards the low alert watches available credit (limit − debt) with a user threshold; on loans and mortgages balance alerts are off by default.
+- **Changes:** FR-AUT-013, BR-XCT-008, BR-ACC-003, BR-ACC-006.
+
+### DEC-046 — Interest and installment engine
+
+- **Date:** 2026-12-06
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Supported rate types are effective annual (EA), monthly effective (MV) and nominal annual compounded monthly (NAMV), all converted to a monthly effective rate. Credit card purchases and cash advances amortize with constant principal; a single installment carries no interest. A new rate applies only to new purchases and advances; existing plans keep their starting rate. A purchase is an expense for its full amount on the card; each installment is a planned payment whose confirmation records a transfer to the card for the principal plus an interest expense in category "Loans, interest". Loan and mortgage accounts use the same engine with fixed installments (French method), with rate, rate type and term.
+- **Changes:** FR-ACC-015, BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-ACC-016.
+
+### DEC-047 — Balances use the rate of the day shown
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-CUR-001
+- **Decision:** Balances and other stocks (overall balance, balance by account or currency, net worth, goal progress) are converted with the rate of the day the value refers to: the latest rate for current values and each day's rate for historical points. Flows keep the transaction date's rate (DEC-006).
+- **Changes:** BR-CUR-006 (new), FR-CUR-006, FR-ACC-013, BR-STA-003, BR-GOL-003.
+
+### DEC-048 — Default currencies
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-CUR-002
+- **Decision:** The currencies available by default are the user's local currency and USD (COP and USD for Colombian users).
+- **Changes:** FR-CUR-002.
+
+### DEC-049 — Credit card payment method tied to credit card accounts
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-TRX-001
+- **Decision:** An expense on a credit card account always has payment method "credit card", and that method is allowed only on credit card accounts.
+- **Changes:** BR-TRX-026 (new), FR-TRX-008.
+
+### DEC-050 — Skipping occurrences
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-PLN-001
+- **Decision:** The user can skip an occurrence of a planned payment; it creates no transaction.
+- **Changes:** FR-PLN-008 (confirmed), BR-PLN-012 (new).
+
+### DEC-051 — Manual amount already saved
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-GOL-001
+- **Decision:** Without linked accounts, the user enters and updates the amount already saved; with linked accounts it is computed.
+- **Changes:** BR-GOL-003 (confirmed).
+
+### DEC-052 — Assets section
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-STA-001
+- **Decision:** The assets section shows net worth as proposed: assets minus liabilities, trend, split by account type and liquidity.
+- **Changes:** FR-STA-021, BR-STA-015 (confirmed).
+
+### DEC-053 — Gauge formulas
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-STA-002
+- **Decision:** The proposed gauge formulas and thresholds are accepted.
+- **Changes:** FR-STA-022, BR-STA-014 (confirmed, formulas written in the rule).
+
+### DEC-054 — Expected income and expenses in the forecast
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-STA-003
+- **Decision:** Expected income and expenses are the 3-month averages of income and expenses not coming from planned payments, scaled to the forecast period.
+- **Changes:** BR-STA-005 (confirmed).
+
+### DEC-055 — App usage reminder
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-NOT-001
+- **Decision:** One reminder at 20:00 device time on days with no recorded transaction.
+- **Changes:** FR-NOT-005, BR-NOT-003 (confirmed).
+
+### DEC-056 — Warranties
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-WAR-001
+- **Decision:** The full warranties proposal is accepted, including expiry reminders, product and store, and up to 3 photos.
+- **Changes:** FR-WAR-002 to FR-WAR-005, BR-WAR-001 to BR-WAR-003 (confirmed).
+
+### DEC-057 — Group sharing in a later release
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-GRP-001
+- **Decision:** The group sharing proposal is accepted, to be released after the core app.
+- **Changes:** FR-GRP-001 to FR-GRP-007, BR-GRP-001 to BR-GRP-005 (confirmed).
+
+### DEC-058 — Default number format
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-SET-001
+- **Decision:** The default number format is the one customary in the user's country.
+- **Changes:** BR-SET-003 (confirmed).
+
+### DEC-059 — Time of offline transactions
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** Q-XCT-001
+- **Decision:** Offline transactions record the device clock corrected by the offset to the server clock measured at the last contact, plus the server's receipt time; times later than the receipt or earlier than the account's latest stored transaction make the upload fail.
+- **Changes:** BR-XCT-007 (confirmed).
+
+### DEC-060 — No photos on warranties
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Warranties do not carry photos; the only photo the app stores is the profile photo (DEC-061).
+- **Changes:** FR-WAR-004 (withdrawn), BR-SET-007 (rewritten).
+- **Notes:** Changes part of DEC-056. The client should be told.
+
+### DEC-061 — Profile photo
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The user can set a profile photo instead of the profile icon. Each user has at most one photo: a new one replaces the previous one.
+- **Changes:** FR-AUT-014, BR-AUT-011 (new); FR-AUT-010, BR-XCT-009, BR-SET-007 (rewritten).
+- **Notes:** Who sees the photo, formats and sizes are team proposals (status assumed).
+
+### DEC-062 — Icons are part of the app
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Every icon (categories, accounts and account types, goals, profile icons and the rest) is included in the app. The app offers a varied catalog of icons for categories. Default categories can be edited by each user, and each user's changes affect only that user.
+- **Changes:** FR-CAT-009, BR-CAT-009, BR-CAT-010, BR-XCT-014 (new); FR-CAT-004 (rewritten).
+- **Notes:** The catalog size is a team proposal (status assumed). Editing default categories was later limited to the icon (DEC-082).
+
+### DEC-063 — Icons follow the theme
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Icons have a neutral and a feminine version and change with the theme. Until the screens phase, feminine versions are identified by a tag; their design is detailed when the screens are built.
+- **Changes:** BR-XCT-015 (new); FR-SET-002, FR-CAT-009, BR-CAT-010 (rewritten).
+
+### DEC-064 — Light, dark or automatic appearance
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The appearance can be light, dark or automatic; automatic follows the mode the phone is using at each moment and is the default.
+- **Changes:** BR-SET-009 (new); FR-SET-001, BR-AUT-010, BR-SET-001 (rewritten).
+
+### DEC-065 — Theme colors
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The neutral theme uses strong colors that contrast with each other; the feminine theme uses pastel colors that contrast with each other. The same colors are used in charts. Each theme has its own light and dark versions.
+- **Changes:** BR-SET-010 (new); FR-SET-002 (rewritten); UI-SET-004 (new).
+- **Notes:** The exact palettes are a team proposal in UI-SET-004, detailed in the screens phase.
+
+### DEC-066 — More theme colors
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Besides the chart colors, each theme gets colors for the rest of the app (backgrounds, surfaces, text, accent, income, expense, warning) in light and dark mode, and a default palette for the colors users choose (accounts, tags, goals, groups).
+- **Changes:** UI-SET-005, UI-SET-006 (new); FR-ACC-003 (rewritten).
+- **Notes:** The values are team proposals, detailed in the screens phase.
+
+### DEC-067 — Text color on chosen colors
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Wherever the user chooses a color, a threshold classifies it as light or strong to decide whether text and icons on it are black or white.
+- **Changes:** BR-XCT-016 (new); FR-ACC-003, FR-TAG-001 (rewritten).
+- **Notes:** The threshold value is a team proposal.
+
+### DEC-068 — White on dark colors, black on light and pastel colors
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Text on dark or strong colors is white; text on light or pastel colors is black. The same rule decides the text color of custom colors chosen with the color picker or typed as a code, with a live preview while choosing; only the color is stored.
+- **Changes:** BR-XCT-016, UI-SET-005 (rewritten).
+- **Notes:** Replaces the threshold of DEC-067 (0.179), which wrote mid-tone colors in black.
+
+### DEC-069 — Text colors chosen per palette color
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Each color of the default palettes has its text color chosen by design; in the neutral palette amber `#f5a400`, yellow `#e7c100` and lime `#8ab700` take white text. Custom colors keep the automatic rule of DEC-068.
+- **Changes:** BR-XCT-016, UI-SET-005 (rewritten).
+- **Notes:** White on these three colors has a contrast of 1.8:1 to 2.4:1, below accessibility recommendations. The feminine palette's text colors are under review.
+
+### DEC-070 — Mostly white text in the feminine palette, to be tested
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** For now, 14 of the 20 feminine palette colors take white text; honey, lemon, pistachio, mint, seafoam and cream keep black. The alternative (white only on plum and berry) is tested with women users once the app is built.
+- **Changes:** UI-SET-005 (rewritten); Q-SET-002 (new, deferred).
+
+### DEC-071 — Averages with fewer than three complete months
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Averages over "the last 3 complete months" use the complete months available when the user has only one or two; with none, the value is not available.
+- **Changes:** BR-STA-005, BR-STA-014 (rewritten).
+- **Notes:** Found while building the rules; the product owner delegated the choice.
+
+### DEC-072 — Sub-periods of trends follow the calendar
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Sub-periods of a trend follow the calendar (weeks from Monday, months from the month start day, years from January 1) and are cut at the limits of the period, so the first and the last can be partial. A period of up to 31 days, such as a 31-day month, is split into days.
+- **Changes:** BR-STA-004 (rewritten).
+- **Notes:** "6 months" gives six sub-periods when today is the last day of a month and seven on other days.
+
+### DEC-073 — Outlook periods include today
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** "Next 7 days" and "next 30 days" start today and include it: today plus the following 6 or 29 days.
+- **Changes:** BR-STA-004 (rewritten).
+- **Notes:** —
+
+### DEC-074 — No late reminder for planned payments
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A planned payment whose reminder day has already passed when it is created or edited sends no reminder for that occurrence.
+- **Changes:** FR-PLN-006 specification (edge case added).
+- **Notes:** Warranties keep their own rule (reminder at once, BR-WAR-003).
+
+### DEC-075 — Budget alert turned on while its condition holds
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A budget alert that the user turns on while its condition is already true notifies once at that moment, and that notification counts as the alert of the current period.
+- **Changes:** BR-BUD-008 (rewritten).
+- **Notes:** —
+
+### DEC-076 — Minimum balance alert on loans and mortgages
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** On loan and mortgage accounts the minimum balance alert is off by default but can be turned on, and it fires once per crossing like on any other account. The database constraint that forbade it was a mistake and is removed.
+- **Changes:** `database/data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged.
+- **Notes:** —
+
+### DEC-077 — Cash advances are transfers from a credit card
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A cash advance is a transfer from a credit card account to another account, with 1 to 48 installments; it is not a transaction type of its own. More than one installment is allowed only on credit card expenses and on transfers whose source is a credit card; with more than one, a constant-principal plan is created whose origin is the transfer.
+- **Changes:** — (confirms FR-TRX-029, BR-TRX-022, BR-ACC-013).
+- **Notes:** —
+
+### DEC-078 — Device clock behind the latest transaction
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** When the corrected device clock is earlier than the latest transaction of an account the new transaction affects, the device records it with the time of that latest transaction: recorded time = the later of (device clock + offset) and the latest recorded time of each affected account. The transaction then goes after it in recording order and is not rejected on upload.
+- **Changes:** BR-XCT-007 (sentence added).
+- **Notes:** The server still rejects an upload whose time is earlier than the latest stored transaction of an account.
+
+### DEC-079 — Sign in with Google
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Users can also sign in with their Google account. The first time, the account is created and the user gives country and local currency; the username is generated as for any registration. A Google account whose email already belongs to a user is linked to that user: one account, two ways to sign in. An email that comes from Google counts as verified. Password recovery does not apply to accounts that only use Google. Deleting the profile of such an account asks to authenticate with Google again.
+- **Changes:** FR-AUT-015, BR-AUT-012 to BR-AUT-016 (new).
+- **Notes:** New requirement, not in the meeting notes; the client is informed (`cliente/novedades-para-el-cliente.md`).
+
+### DEC-080 — Deleting a confirmed installment
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The principal transfer and the interest expense recorded by confirming an installment are one unit. Deleting either of them deletes both and returns the occurrence to pending. It is allowed only when, taken together, they are the latest non-deleted transactions of every account they affect (the paying account and the debt account); on the paying account they count as a pair even though the interest comes after the transfer. One of them cannot be deleted alone. Both still allow changes of note, category and tags (BR-TRX-011).
+- **Changes:** BR-PLN-013 (new); AC-PLN-005-06 to AC-PLN-005-08 (new).
+- **Notes:** Paying an installment from an account in another currency (BR-PLN-010) is left for the general planned payments work, as its first item.
+
+### DEC-081 — Data of the planned payment of an installment plan
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The planned payment generated by an installment plan is named "<account> · <note of the purchase>" for credit card purchases and cash advances, with the category in place of the note when there is no note, and with the account name alone when there is neither; for loans and mortgages it is the account name. The name has at most 30 characters; the part that comes from the purchase is the one cut. Its amount is that of the first installment and its payment method is bank transfer. Every occurrence of a plan is created with the plan, also for long terms; to be reviewed if the data grows.
+- **Changes:** BR-PLN-014 (new); AC-ACC-014-08, AC-ACC-014-09, AC-ACC-015-05 (new).
+- **Notes:** —
+
+### DEC-082 — Default categories: only the icon can be edited
+
+- **Date:** 2026-12-07
+- **Decided by:** team (product owner)
+- **Answers:** —
+- **Decision:** On default categories and subcategories the user can edit only the icon. Their name and nature are fixed, so the name always follows the language. Categories the user created are edited as before (name, nature and icon). Hiding and deleting do not change; deleting stays subject to BR-CAT-004. This replaces the part of DEC-062 that let each user edit every field of a default category.
+- **Changes:** FR-CAT-004, BR-CAT-007 (rewritten); AC-CAT-001-03, AC-CAT-004-01, AC-CAT-004-02, AC-CAT-004-04 (rewritten); AC-CAT-004-05 (new). BR-CAT-009 is unchanged: the icon change affects only that user.
+- **Notes:** It changes what the client asked for in SRC L279; the client is informed (`cliente/novedades-para-el-cliente.md`).
+
+### DEC-083 — Automatic names of installment planned payments; editing a confirmed installment
+
+- **Date:** 2026-12-07
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The name of the planned payment of an installment plan is automatic until the user edits it by hand. While automatic it is written again when the note or the category of the purchase changes and when the user's language changes; once edited by hand it stays. With a default category the name of the catalog in the user's language is used. On the two transactions of a confirmed installment only note, category and tags can change, also while the pair is the latest of its accounts; to pay from another account the pair is deleted and the installment confirmed again.
+- **Changes:** BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new).
+- **Notes:** —

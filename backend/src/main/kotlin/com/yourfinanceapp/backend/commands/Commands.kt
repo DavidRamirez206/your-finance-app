@@ -1,0 +1,59 @@
+package com.yourfinanceapp.backend.commands
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.yourfinanceapp.rules.RuleResult
+import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Instant
+import java.util.UUID
+
+/** One change uploaded by a device (ADR-0002). */
+data class CommandRequest(
+    val commandId: UUID,
+    val type: String,
+    val recordedAt: Instant,
+    val recordedZone: String,
+    val deviceId: UUID? = null,
+    val payload: JsonNode,
+)
+
+/** `accepted` with what the server assigned, or `rejected` with the broken rule. */
+data class CommandResponse(
+    val outcome: String,
+    val replayed: Boolean? = null,
+    val result: Map<String, Any?>? = null,
+    val ruleId: String? = null,
+    val messageKey: String? = null,
+    val details: Map<String, Any?>? = null,
+) {
+    companion object {
+        const val ACCEPTED = "accepted"
+        const val REJECTED = "rejected"
+    }
+}
+
+/** What a handler needs: the user's transaction, who and when. */
+class CommandContext(val db: JdbcClient, val userId: UUID, val request: CommandRequest, val receivedAt: Instant)
+
+/** Handles one command type inside the user's database transaction. */
+interface CommandHandler {
+    val type: String
+
+    /** Applies the change and returns what the server assigned; throws [CommandRejected] on a broken rule. */
+    fun handle(context: CommandContext): Map<String, Any?>
+}
+
+/**
+ * A business rejection: the rule id travels to the device, which shows a translated message
+ * (`error.<rule id>` plus an optional [reason]). [details] carry data to show, never free text.
+ */
+class CommandRejected(val ruleId: String, val reason: String? = null, val details: Map<String, Any?> = emptyMap()) :
+    RuntimeException(ruleId) {
+    val messageKey: String
+        get() = "error." + ruleId.lowercase().replace('-', '_') + (reason?.let { ".$it" } ?: "")
+}
+
+/** The value of a rule check, or the rejection of the command. */
+fun <T> RuleResult<T>.orReject(): T = when (this) {
+    is RuleResult.Ok -> value
+    is RuleResult.Rejected -> throw CommandRejected(violation.ruleId)
+}

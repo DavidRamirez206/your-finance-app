@@ -1,0 +1,278 @@
+# AUT — Authentication & user profile
+
+> Requirements catalog for the authentication and user profile domain.
+> Source: client meeting notes. Line references (`SRC Lnn`) point to that document.
+
+## Scope
+
+Registration, email verification, login, password recovery, sessions, username and the profile data
+(name, email, country, profile icon, language). Appearance and privacy settings are in SET; the local
+currency is in CUR.
+
+## Functional requirements
+
+### FR-AUT-001 — Register
+
+- **Statement:** The user can register with first name, last name, email, password, password confirmation, country and local currency.
+- **Source:** SRC L444, L88; DEC-008
+- **Status:** confirmed
+- **Rules:** BR-AUT-001, BR-AUT-002, BR-AUT-003, BR-AUT-004
+- **Screen notes:** UI-AUT-001
+- **Depends on:** FR-CUR-001
+
+### FR-AUT-002 — Require email verification
+
+- **Statement:** After registration the system shall send a verification email, tell the user to also check the spam folder, and keep the account unable to log in until the email is verified.
+- **Source:** SRC L446
+- **Status:** confirmed
+- **Rules:** BR-AUT-006
+- **Screen notes:** UI-AUT-002
+
+### FR-AUT-003 — Resend the verification email
+
+- **Statement:** The user can request a new verification email for an unverified account.
+- **Source:** SRC L446
+- **Status:** confirmed
+- **Rules:** BR-AUT-005
+
+### FR-AUT-004 — Log in
+
+- **Statement:** The user can log in with email and password, only if the email is verified.
+- **Source:** SRC L446
+- **Status:** confirmed
+- **Rules:** BR-AUT-006
+- **Screen notes:** UI-AUT-001
+
+### FR-AUT-005 — Recover the password
+
+- **Statement:** The user can reset a forgotten password through a link sent to the registered email.
+- **Source:** SRC L446
+- **Status:** assumed
+- **Assumption:** Recovery uses a single-use email link valid for 60 minutes; the new password follows BR-AUT-004.
+- **Rules:** BR-AUT-004
+
+### FR-AUT-006 — Log out
+
+- **Statement:** The user can log out of the current device.
+- **Source:** SRC L277
+- **Status:** confirmed
+
+### FR-AUT-007 — Generate a username
+
+- **Statement:** The system shall generate a unique username for every new user at registration.
+- **Source:** SRC L273
+- **Status:** confirmed
+- **Rules:** BR-AUT-007
+
+### FR-AUT-008 — Edit name and username
+
+- **Statement:** The user can edit first name, last name and username; a new username is accepted only if it is available.
+- **Source:** SRC L273
+- **Status:** confirmed
+- **Rules:** BR-AUT-002, BR-AUT-007
+
+### FR-AUT-009 — Change the email
+
+- **Statement:** The user can change the registered email; the new address takes effect only after it is verified.
+- **Source:** SRC L274
+- **Status:** confirmed
+- **Rules:** BR-AUT-009
+
+### FR-AUT-010 — Choose a profile icon
+
+- **Statement:** The user can choose a profile icon from a set provided by the app; it is shown with the user's name when the user has no profile photo (FR-AUT-014).
+- **Source:** SRC L180, L275; DEC-061
+- **Status:** confirmed
+- **Screen notes:** UI-XCT-003
+
+### FR-AUT-011 — Choose the language
+
+- **Statement:** The user can choose English or Spanish, both before logging in and from the profile. On first launch the app is in English.
+- **Source:** SRC L276, L448
+- **Status:** confirmed
+- **Rules:** BR-AUT-010
+- **Screen notes:** UI-AUT-001
+- **Depends on:** FR-XCT-009
+
+### FR-AUT-012 — Edit the country
+
+- **Statement:** The user can change the country chosen at registration.
+- **Source:** DEC-008
+- **Status:** assumed
+- **Assumption:** The country is profile data like the name; changing it changes defaults only (for example the default number format, BR-SET-003), never existing data.
+
+### FR-AUT-013 — Use several devices at once
+
+- **Statement:** The user can be signed in on several devices at the same time; the server holds the authoritative data.
+- **Source:** DEC-045
+- **Status:** confirmed
+- **Rules:** BR-XCT-008
+
+### FR-AUT-014 — Profile photo
+
+- **Statement:** The user can set a photo from the camera or the gallery as profile picture, replace it, or remove it to go back to the profile icon.
+- **Source:** DEC-061
+- **Status:** assumed
+- **Assumption:** Formats, sizes and who sees the photo are team proposals (BR-AUT-011).
+- **Rules:** BR-AUT-011, BR-XCT-009
+
+### FR-AUT-015 — Sign in with Google
+
+- **Statement:** The user can sign in with their Google account; the first time, the system creates the user's account after asking for country and local currency.
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Rules:** BR-AUT-012, BR-AUT-013, BR-AUT-014, BR-AUT-015, BR-AUT-016
+- **Depends on:** FR-AUT-007, FR-CUR-001
+
+## Business rules
+
+### BR-AUT-001 — Required registration data
+
+- **Rule:** First name, last name, email, password, password confirmation, country and local currency are all required. The email must have a valid format and must not belong to another user (comparison ignores letter case).
+- **On violation:** Registration is rejected and each invalid field is indicated.
+- **Source:** SRC L444; DEC-008
+- **Status:** confirmed
+- **Applies to:** FR-AUT-001
+
+### BR-AUT-002 — Profile field lengths
+
+- **Rule:** First name 1–50 characters; last name 1–50 characters; email up to 254 characters. Spaces count.
+- **On violation:** The value is rejected.
+- **Source:** SRC L444; DEC-023, DEC-034
+- **Status:** assumed
+- **Assumption:** The source requires limits but gives none for these fields; values follow common practice.
+- **Applies to:** FR-AUT-001, FR-AUT-008
+
+### BR-AUT-003 — Password confirmation
+
+- **Rule:** At registration the password must be entered twice and both entries must match.
+- **On violation:** Registration is rejected.
+- **Source:** SRC L444
+- **Status:** confirmed
+- **Applies to:** FR-AUT-001
+
+### BR-AUT-004 — Password policy
+
+- **Rule:** Passwords have 8–64 characters and contain at least one letter and one digit.
+- **On violation:** The password is rejected with the policy shown.
+- **Source:** SRC L444
+- **Status:** assumed
+- **Assumption:** The source asks for input validation but defines no password policy.
+- **Applies to:** FR-AUT-001, FR-AUT-005
+
+### BR-AUT-005 — Verification email resend limits
+
+- **Rule:** A verification email can be resent at most once every 60 seconds and 5 times per hour.
+- **On violation:** The request is refused, showing when it can be retried.
+- **Source:** SRC L446
+- **Status:** assumed
+- **Assumption:** Limits prevent abuse; the source does not set them.
+- **Applies to:** FR-AUT-003
+
+### BR-AUT-006 — Login conditions and error message
+
+- **Rule:** Login succeeds only with a matching email and password and a verified email. Wrong credentials produce the same message whether the email or the password is wrong. Correct credentials on an unverified account produce a message to verify the email, with the option to resend it.
+- **On violation:** Access is denied.
+- **Source:** SRC L446
+- **Status:** confirmed
+- **Applies to:** FR-AUT-002, FR-AUT-004
+
+### BR-AUT-007 — Username format and uniqueness
+
+- **Rule:** A username is unique among all users (comparison ignores letter case), has 3–30 characters, and uses only lowercase letters, digits, dots and underscores. The generated username follows the same rules.
+- **On violation:** The new username is rejected and the current one is kept.
+- **Source:** SRC L273
+- **Status:** assumed
+- **Assumption:** Uniqueness and availability come from the source; the format is a team proposal.
+- **Applies to:** FR-AUT-007, FR-AUT-008
+
+### BR-AUT-008 — Usernames only link users
+
+- **Rule:** A username can be used only to link users (counterparties, shared shopping lists, groups). Linking requires the exact username. The system never lists or suggests other users and reveals nothing about them beyond confirming the link.
+- **On violation:** —
+- **Source:** DEC-027
+- **Status:** confirmed
+- **Applies to:** FR-CPT-005, FR-SHP-007, FR-GRP-002
+
+### BR-AUT-009 — Email change verification
+
+- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user.
+- **On violation:** The change is not applied.
+- **Source:** SRC L274
+- **Status:** confirmed
+- **Applies to:** FR-AUT-009
+
+### BR-AUT-010 — Stored preferences and defaults
+
+- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in.
+- **On violation:** —
+- **Source:** SRC L448; DEC-009, DEC-064
+- **Status:** confirmed
+- **Applies to:** FR-AUT-011, FR-SET-001, FR-SET-002, FR-SET-003
+
+### BR-AUT-011 — One profile photo per user
+
+- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB. The photo is shown to the user on every device and, next to the username, to members of shopping lists the user shares. Removing the photo, or deleting the profile, deletes it.
+- **On violation:** An unsupported or larger image is rejected with an explanation.
+- **Source:** DEC-061
+- **Status:** assumed
+- **Assumption:** One photo per user and replacement are decided (DEC-061); formats, size, resolution and who sees it are team proposals.
+- **Applies to:** FR-AUT-014
+
+### BR-AUT-012 — First sign-in with Google
+
+- **Rule:** The first sign-in with a Google account whose email belongs to no user creates the account. First name, last name and email come from Google; country and local currency are required from the user; there is no password. The username is generated by BR-AUT-007. Until country and local currency are given, the account does not exist and nothing else can be used.
+- **On violation:** The account is not created and the missing data is indicated.
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Applies to:** FR-AUT-015
+
+### BR-AUT-013 — One account per email
+
+- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google.
+- **On violation:** —
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Applies to:** FR-AUT-015
+
+### BR-AUT-014 — Google emails are verified
+
+- **Rule:** An email provided by Google counts as verified; no verification email is sent and BR-AUT-006's verification condition is met.
+- **On violation:** —
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Applies to:** FR-AUT-015, FR-AUT-002
+
+### BR-AUT-015 — No password recovery for Google-only accounts
+
+- **Rule:** Password recovery (FR-AUT-005) applies only to accounts that have a password. An account that only uses Google has none to recover.
+- **On violation:** No recovery email is sent; the answer shown is the same as for any other email (BR-AUT-006).
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Applies to:** FR-AUT-005, FR-AUT-015
+
+### BR-AUT-016 — Re-authentication with Google before deleting the profile
+
+- **Rule:** Where deleting the profile asks for the password again (BR-SET-008), an account that only uses Google authenticates with Google again instead, with the same Google account.
+- **On violation:** The profile is not deleted.
+- **Source:** DEC-079
+- **Status:** confirmed
+- **Applies to:** FR-AUT-015, FR-SET-010
+
+## NFR candidates
+
+| Source | Statement (English) | Likely category |
+|---|---|---|
+| SRC L446 | Wrong credentials must not reveal whether the email or the password failed. | security |
+| SRC L446 | Login only with a verified email; verification can be resent. | security |
+| SRC L444 | Every input is validated and limited in length. | security |
+| SRC L448 | Switching language must not crash the app. | reliability |
+| DEC-023 | Limit failed login attempts (team proposal; not requested by the client). | security |
+
+## Referenced from other domains
+
+| ID | Domain | Why it matters here |
+|---|---|---|
+| FR-CUR-001 | Currencies | The local currency is chosen at registration. |
+| FR-XCT-009 | Cross-cutting | Both languages are available everywhere. |
+| BR-XCT-008 | Cross-cutting | Server authority when several devices are used. |

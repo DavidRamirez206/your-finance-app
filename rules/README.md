@@ -1,0 +1,49 @@
+# rules
+
+Business rules shared by the backend and the Android app (ADR-0007, ADR-0016). Pure Kotlin on the JVM
+(Java 17 bytecode), with no dependency beyond the Kotlin standard library.
+
+```
+./gradlew :rules:test        # run the tests
+./gradlew :rules:publish     # publish com.yourfinanceapp:rules (CI, GitHub Packages)
+```
+
+Checks return `RuleResult`: a value, or the id of the broken rule (for example `BR-ACC-004`), which the
+backend returns in rejections and the app turns into a translated message. Money is `Long` minor units;
+intermediate values are `BigDecimal`, rounded half away from zero only at the end (BR-XCT-003).
+
+## Rule map
+
+| Rules | Code |
+|---|---|
+| BR-TRX-001, BR-CUR-001, BR-XCT-003 | `money/Money.kt` |
+| BR-SET-003, BR-XCT-002, DEC-058 | `money/NumberFormat.kt` |
+| BR-XCT-001, BR-XCT-003 | `money/AmountExpression.kt` |
+| BR-ACC-001, BR-CAT-003, BR-TAG-001 (name keys), BR-XCT-004, BR-AUT-007 | `text/TextRules.kt` |
+| BR-TRX-020, BR-SET-004, BR-HOM-002 | `time/Periods.kt` |
+| BR-PLN-004, BR-PLN-005 | `recurrence/Recurrence.kt` |
+| BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-TRX-022 | `interest/Interest.kt` |
+| BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
+| BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |
+| BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 | `ledger/TransactionRules.kt` |
+| BR-XCT-016, UI-SET-005 | `color/TextOnColor.kt` |
+| Transaction types and origins (BR-DBT-002) | `ledger/Transactions.kt` |
+| BR-CUR-002, BR-CUR-005, BR-CUR-006 (rates by date, cross rates, conversion) | `currency/Currency.kt` |
+| BR-BUD-001 to BR-BUD-008 | `budget/Budgets.kt` |
+| BR-GOL-001 to BR-GOL-004, FR-GOL-006 | `goal/Goals.kt` |
+| BR-DBT-003 to BR-DBT-009, FR-DBT-007 to FR-DBT-009 | `debt/Debts.kt` |
+| BR-HOM-002, BR-STA-004 (period options) | `time/PeriodOptions.kt` |
+| BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |
+| BR-STA-004, BR-STA-011 | `statistics/Trends.kt` |
+| BR-STA-015, FR-STA-004 to FR-STA-006 | `statistics/Balances.kt` |
+| BR-STA-005, FR-STA-007, FR-STA-008 | `statistics/Outlook.kt` |
+| BR-STA-006 to BR-STA-009 | `statistics/Credit.kt` |
+| BR-STA-014 | `statistics/Gauges.kt` |
+| BR-NOT-001 to BR-NOT-003, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |
+| BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
+
+## Tests
+
+Each test is named after the acceptance criterion it proves (`AC-ACC-014-02 …`) or, when a rule has no
+criterion of its own, after the rule. They use the numbers of the specification unchanged. 255 tests
+cover 207 acceptance criteria so far.

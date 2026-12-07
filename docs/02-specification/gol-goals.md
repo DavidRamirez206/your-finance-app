@@ -1,0 +1,341 @@
+# GOL — Goals: specification
+
+> Detailed specification of the goals domain.
+> Requirements: `../01-elicitation/domains/gol-goals.md`.
+
+## 1. Overview
+
+A goal is a savings target with an amount, a currency and a desired date. Its progress comes from the
+savings accounts linked to it or, without linked accounts, from an amount the user maintains.
+
+Depends on: ACC (savings accounts), CUR (conversion), NOT. Shown in HOM.
+
+## 2. Entities
+
+### Goal
+
+| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
+|---|---|---|---|---|---|---|
+| id | Identifier | reference | yes | unique | — | system |
+| owner | User | reference | yes | — | — | system |
+| name | Name | text | yes | 1–30 | — | user |
+| description | Description | text | no | ≤ 500 | empty | user |
+| targetAmount | Target | money | yes | 0.01–999,999,999.99 | — | user |
+| currency | Currency | currency code | yes | user's currencies | local | user |
+| manualSaved | Amount saved, when no account is linked | money | no | 0.00–999,999,999.99 | 0.00 | user |
+| linkedAccounts | Savings accounts | references | no | savings type; each in at most one goal (BR-GOL-002) | none | user |
+| desiredDate | Desired date | date | yes | > creation/edit day (BR-GOL-004) | — | user |
+| color | Color | text | yes | `#RRGGBB` | — | user |
+| icon | Icon | text | yes | app icon set | — | user |
+| reachedNotified | Reached notification sent | boolean | yes | — | false | system |
+
+**Amount already saved** (BR-GOL-003): Σ linked balances converted with the latest rate when accounts
+are linked; manualSaved otherwise.
+
+## 3. States
+
+```mermaid
+stateDiagram-v2
+    [*] --> InProgress: created
+    InProgress --> Reached: saved ≥ target
+    Reached --> InProgress: saved < target
+```
+
+| From | To | Trigger | Guard | Effects |
+|---|---|---|---|---|
+| InProgress | Reached | balance or manual amount change | saved ≥ target | notification once (FR-GOL-006) |
+| Reached | InProgress | saved drops | — | none; the notification is not repeated |
+
+## 4. Domain invariants
+
+- BR-GOL-002 — A savings account belongs to at most one goal.
+- BR-GOL-003 — With linked accounts the saved amount is always computed.
+
+## 5. Events and notifications
+
+| Event | When | Consumed by |
+|---|---|---|
+| GoalReached | first time saved ≥ target | NOT (goals type) |
+
+## 6. Permissions
+
+Private to the owner.
+
+## 7. Functional requirements
+
+### FR-GOL-001 — Create a goal
+
+**Description:** Target, currency, desired date, appearance and optional linked savings accounts.
+
+**Actor:** user · **Trigger:** creating a goal
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user fills the fields; linked accounts are chosen among unlinked savings accounts (BR-GOL-002).
+2. The system validates (BR-GOL-001, BR-GOL-004), asks to confirm (BR-XCT-010) and saves.
+
+**Alternative and error flows**
+- **A1 — Invalid field**: rejected.
+
+**Postconditions**
+- Progress is shown at once.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30 | — | BR-GOL-001 |
+| targetAmount | money | yes | 0.01–999,999,999.99 | — | BR-GOL-001 |
+| currency | currency code | yes | user's | local | BR-GOL-001 |
+| desiredDate | date | yes | > today | — | BR-GOL-004 |
+| color, icon | — | yes | — | — | BR-GOL-001 |
+| linkedAccounts | references | no | unlinked savings accounts | none | BR-GOL-002 |
+
+**Acceptance criteria**
+
+- **AC-GOL-001-01 — Create with linked account (BR-GOL-001, BR-GOL-002)**
+  Given savings account "Trip fund" with 2,000,000.00 COP
+  When the user creates "Japan trip", target 10,000,000.00 COP, desired 2027-06-30, linked to "Trip fund", and confirms
+  Then "Japan trip" shows 2,000,000.00 saved (20%)
+- **AC-GOL-001-02 — Only savings accounts (BR-GOL-002)**
+  Given accounts "Trip fund" (savings) and "Checking"
+  When the user links accounts
+  Then only "Trip fund" is offered
+- **AC-GOL-001-03 — Account already linked (BR-GOL-002)**
+  Given "Trip fund" linked to "Japan trip"
+  When the user creates "Car" and links accounts
+  Then "Trip fund" is not offered
+- **AC-GOL-001-04 — Desired date (BR-GOL-004)**
+  Given today 2026-03-10
+  When the desired date is 2026-03-10
+  Then it is rejected; 2026-03-11 is accepted
+- **AC-GOL-001-05 — Confirmation (BR-XCT-010)**
+  Given a goal filled in
+  When the user declines the confirmation
+  Then nothing is created
+
+**Edge cases**
+- Target 0.00 is rejected.
+
+**Traceability:** FR-GOL-001 · BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-XCT-010 · DEC-025 · SRC L162-172
+
+### FR-GOL-002 — List goals
+
+**Description:** All goals with progress, or a welcome message.
+
+**Actor:** user · **Trigger:** opening goals or the home's goals block
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system lists goals by desired date, showing saved, target and percentage.
+
+**Alternative and error flows**
+- **A1 — None**: welcome message inviting to create one.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-GOL-002-01 — Welcome message**
+  Given a user without goals
+  When they open the goals block
+  Then a welcome message invites them to create a goal
+- **AC-GOL-002-02 — Ordered by desired date**
+  Given goals due 2027-06-30 and 2026-12-31
+  When the list opens
+  Then the 2026-12-31 goal is first
+
+**Edge cases**
+- Reached goals stay listed, marked as reached.
+
+**Traceability:** FR-GOL-002 · SRC L136, L263
+
+### FR-GOL-003 — Goal progress
+
+**Description:** Saved, left and percentage.
+
+**Actor:** system · **Trigger:** balance change, rate refresh, manual amount change
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. With linked accounts, saved = Σ balances converted to the goal currency with the latest rate (BR-GOL-003); without, saved = manualSaved.
+2. The system shows saved, left (≥ 0) and percentage (may exceed 100%).
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| manualSaved | money | no accounts linked | 0.00–999,999,999.99 | 0.00 | BR-GOL-003 |
+
+**Acceptance criteria**
+
+- **AC-GOL-003-01 — Linked accounts with conversion (BR-GOL-003)**
+  Given a COP goal of 10,000,000.00 linked to "Trip fund" 2,000,000.00 COP and "USD savings" 500.00 USD, latest rate 4,000.00
+  When progress is shown
+  Then saved is 4,000,000.00 COP (40%)
+- **AC-GOL-003-02 — Manual amount (BR-GOL-003)**
+  Given a goal without linked accounts
+  When the user sets the amount saved to 1,500,000.00 of 3,000,000.00
+  Then progress is 50%
+- **AC-GOL-003-03 — Manual amount not editable when linked (BR-GOL-003)**
+  Given a goal with a linked account
+  When the user tries to type the amount saved
+  Then it is not editable
+
+**Edge cases**
+- Linking the first account replaces the manual amount; unlinking all returns to the last manual amount.
+- An excluded-from-statistics savings account still counts for its goal.
+
+**Traceability:** FR-GOL-003 · BR-GOL-003 · DEC-025, DEC-047, DEC-051 · SRC L169
+
+### FR-GOL-004 — Edit a goal
+
+**Description:** Any field can change.
+
+**Actor:** user · **Trigger:** editing
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user changes fields; the system validates (BR-GOL-001, BR-GOL-002), asks to confirm (BR-XCT-010) and saves.
+
+**Alternative and error flows**
+- **A1 — Invalid**: rejected.
+
+**Postconditions**
+- Progress recomputed.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| fields of FR-GOL-001 | — | — | same | current | BR-GOL-001, BR-GOL-002 |
+
+**Acceptance criteria**
+
+- **AC-GOL-004-01 — Change target (BR-GOL-001)**
+  Given "Japan trip" at 4,000,000.00 of 10,000,000.00
+  When the target becomes 8,000,000.00 and the user confirms
+  Then progress is 50%
+- **AC-GOL-004-02 — Link an account from another goal (BR-GOL-002)**
+  Given "Trip fund" linked to "Japan trip"
+  When the user edits "Car" to link "Trip fund"
+  Then it is not offered
+- **AC-GOL-004-03 — Cancel (BR-XCT-010)**
+  Given an edit in progress
+  When the user cancels and confirms
+  Then nothing changes
+
+**Edge cases**
+- Lowering the target below the saved amount makes the goal reached.
+
+**Assumptions**
+- Editing is a team proposal.
+
+**Traceability:** FR-GOL-004 · BR-GOL-001, BR-GOL-002, BR-XCT-010 · SRC L263
+
+### FR-GOL-005 — Delete a goal
+
+**Description:** Deleting releases linked accounts without touching them.
+
+**Actor:** user · **Trigger:** deleting
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system asks to confirm (BR-XCT-010) and deletes; linked accounts become free.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- Accounts and balances are unchanged.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| goal | reference | yes | — | — | BR-XCT-010 |
+
+**Acceptance criteria**
+
+- **AC-GOL-005-01 — Accounts released (BR-XCT-010)**
+  Given "Japan trip" linked to "Trip fund"
+  When the user deletes the goal and confirms
+  Then "Trip fund" keeps its balance and can be linked to another goal
+- **AC-GOL-005-02 — Declined (BR-XCT-010)**
+  Given a goal
+  When the user declines the confirmation
+  Then it still exists
+
+**Edge cases**
+- None.
+
+**Assumptions**
+- Deleting is a team proposal.
+
+**Traceability:** FR-GOL-005 · BR-XCT-010 · SRC L263
+
+### FR-GOL-006 — Goal reached notification
+
+**Description:** One notification the first time a goal is reached.
+
+**Actor:** system · **Trigger:** saved ≥ target for the first time
+
+**Preconditions**
+- Goals notification type on.
+
+**Main flow**
+1. When the goal becomes reached and reachedNotified is false, the system notifies and sets it.
+
+**Alternative and error flows**
+- None.
+
+**Postconditions**
+- No repeat notification for that goal.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-GOL-006-01 — Reached once**
+  Given "Car" at 2,950,000.00 of 3,000,000.00, linked to "Car fund"
+  When an income of 50,000.00 enters "Car fund"
+  Then the user is notified that "Car" was reached
+- **AC-GOL-006-02 — Not repeated**
+  Given "Car" reached and notified, then dropping below the target and reaching it again
+  When it is reached again
+  Then no new notification is sent
+
+**Edge cases**
+- A goal created already reached notifies immediately.
+
+**Assumptions**
+- The event is a team proposal.
+
+**Traceability:** FR-GOL-006 · SRC L178
