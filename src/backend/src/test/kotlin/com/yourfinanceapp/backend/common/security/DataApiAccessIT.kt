@@ -77,4 +77,28 @@ class DataApiAccessIT {
         )
         assertEquals("0", public)
     }
+
+    @Test
+    fun `ADR-0022 every security definer function of app has an empty search_path`() {
+        // An owner's-rights function that resolved names through the caller's search_path could be tricked
+        // into running objects the caller created.
+        val loose = privilege(
+            """
+            select coalesce(string_agg(p.proname, ', ' order by p.proname), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'app' and p.prosecdef and not ('search_path=""' = any(coalesce(p.proconfig, '{}')))
+            """,
+        )
+        assertEquals("", loose)
+    }
+
+    @Test
+    fun `ADR-0022 row level security is on for every table of app`() {
+        val open = privilege(
+            """
+            select coalesce(string_agg(c.relname, ', ' order by c.relname), '') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'app' and c.relkind = 'r' and not c.relrowsecurity
+            """,
+        )
+        assertEquals("", open)
+    }
 }
