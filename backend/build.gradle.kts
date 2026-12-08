@@ -49,6 +49,8 @@ tasks.test {
     useJUnitPlatform()
     // Integration tests apply the real schema script to a PostgreSQL container.
     systemProperty("yfa.dataSql", rootProject.file("database/data.sql").absolutePath)
+    // A change to the script runs the tests again.
+    inputs.file(rootProject.file("database/data.sql")).withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
