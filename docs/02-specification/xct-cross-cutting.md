@@ -603,3 +603,31 @@ The queue and its contents belong to the device and user that made the changes.
 - A message about a thing the user named shows that name (for example the account name), never its identifier.
 
 **Traceability:** FR-XCT-011 · BR-XCT-017, BR-XCT-009 · DEC-087 · SRC L446
+
+### FR-XCT-012 — Changes of others reach the device
+
+**Actor:** system · **Trigger:** a change to something shared
+
+**Main flow**
+1. The server tells the other members' devices that there are changes, without text.
+2. Each device downloads the change feed; the screens show the new data.
+
+**Alternative and error flows**
+- **A1 — Notice lost**: the device still syncs on opening, after uploading its changes, and every 12 hours.
+
+**Acceptance criteria**
+
+- **AC-XCT-012-01 — Notice and download (BR-NOT-008)**
+  Given Ana and Luis share the list "Party" and Luis's app is in the background with a connection
+  When Ana adds an item
+  Then Luis's device receives a notice without text and downloads the change without Luis doing anything
+- **AC-XCT-012-02 — No periodic polling (DEC-115)**
+  Given Luis's app is open for an hour and nothing changes
+  When its calls to the server are counted
+  Then it made no periodic change-feed request
+- **AC-XCT-012-03 — Safety net (DEC-115)**
+  Given a notice that never arrived
+  When 12 hours pass in the background, or Luis opens the app
+  Then the device syncs
+
+**Traceability:** FR-XCT-012 · BR-NOT-008 · DEC-115

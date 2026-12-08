@@ -6,8 +6,8 @@
 ## 1. Overview
 
 Counterparties are people the user registers; they act as payer of an income, payee of an expense, or
-the other party of a debt. A counterparty can be linked to another app user by exact username, which
-reveals nothing about that user.
+the other party of a debt. A counterparty can be linked to a friend who uses the app (DEC-108), which
+reveals nothing about that user beyond their public profile.
 
 ## 2. Entities
 
@@ -19,7 +19,7 @@ reveals nothing about that user.
 | owner | User | reference | yes | — | — | system |
 | firstName | First name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
 | lastName | Last name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
-| linkedUser | Linked app user | reference | no | exact username match, not the owner (BR-CPT-003) | none | user |
+| linkedUser | Linked app user | reference | no | a current friend, not the owner (BR-CPT-003) | none | user |
 
 Two counterparties may have the same names (homonyms are allowed).
 
@@ -234,19 +234,19 @@ Each user's counterparties are private; a linked user is not told they were link
 
 ### FR-CPT-005 — Link a counterparty to an app user
 
-**Description:** Exact username links a counterparty to a user; nothing is revealed or shared.
+**Description:** Choosing a friend links a counterparty to a user; nothing is revealed or shared (DEC-108; until then, by exact username).
 
-**Actor:** user · **Trigger:** entering a username
+**Actor:** user · **Trigger:** choosing a friend
 
 **Preconditions**
 - Connectivity.
 
 **Main flow**
-1. The user types the exact username; the system does not suggest or list users (BR-AUT-008).
-2. The server checks it exists and is not the owner (BR-CPT-003) and stores the link.
+1. The user chooses one of their friends (BR-AUT-008).
+2. The server checks the friendship (BR-CPT-003) and stores the link.
 
 **Alternative and error flows**
-- **A1 — No match** (BR-CPT-003): generic message.
+- **A1 — Not a friend any more** (BR-CPT-003): refused.
 
 **Postconditions**
 - The link enables future features (for example group splits); it shares nothing by itself.
@@ -255,14 +255,15 @@ Each user's counterparties are private; a linked user is not told they were link
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| username | text | yes | 3–30, exact | — | BR-AUT-008, BR-CPT-003 |
+| friend | user | yes | a current friend | — | BR-AUT-008, BR-CPT-003 |
 
 **Acceptance criteria**
 
-- **AC-CPT-005-01 — No suggestions (BR-AUT-008)**
-  Given users "ana.p" and "ana.perez"
-  When the user types "ana"
-  Then no user is suggested or listed
+- **Withdrawn: AC-CPT-005-01 — No suggestions** (DEC-108: users are now found through the user search and linked by choosing a friend).
+- **AC-CPT-005-03 — Only friends (BR-CPT-003)**
+  Given Luis is Ana's friend and Marta is not
+  When Ana links her counterparty "Luis G." to a user
+  Then Luis is offered and Marta is not; a request naming Marta is refused
 - **AC-CPT-005-02 — Nothing revealed (BR-CPT-003)**
   Given a successful link to "ana.p"
   When the user looks at the counterparty
@@ -271,4 +272,4 @@ Each user's counterparties are private; a linked user is not told they were link
 **Edge cases**
 - The linked user changing their username keeps the link (it is by user, not by text).
 
-**Traceability:** FR-CPT-005 · BR-AUT-008, BR-CPT-003 · DEC-027 · SRC L115
+**Traceability:** FR-CPT-005 · BR-AUT-008, BR-CPT-003 · DEC-027, DEC-108 · SRC L115
