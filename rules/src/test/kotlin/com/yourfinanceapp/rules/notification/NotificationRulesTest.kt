@@ -172,17 +172,27 @@ class NotificationRulesTest {
     }
 
     @Test
-    fun `AC-NOT-003-04 time in steps of 15 minutes`() {
-        assertTrue(ReminderTimes.check(java.time.LocalTime.of(7, 30)) is RuleResult.Ok)
-        assertEquals("BR-NOT-005", (ReminderTimes.check(java.time.LocalTime.of(7, 40)) as RuleResult.Rejected).violation.ruleId)
-        assertTrue(ReminderTimes.check(java.time.LocalTime.of(23, 45)) is RuleResult.Ok)
+    fun `AC-NOT-003-04 time on the hour`() {
+        val planned = NotificationType.PLANNED_PAYMENTS
+        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(7, 0)) is RuleResult.Ok)
+        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(0, 0)) is RuleResult.Ok)
+        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(23, 0)) is RuleResult.Ok)
+        assertEquals("BR-NOT-005", (ReminderTimes.check(planned, java.time.LocalTime.of(7, 30)) as RuleResult.Rejected).violation.ruleId)
+    }
+
+    @Test
+    fun `AC-NOT-003-05 only scheduled types have a time`() {
+        val scheduled = NotificationType.entries.filter { it.scheduled }.map { it.code }
+        assertEquals(listOf("usage_reminder", "planned_payments", "debts", "warranties"), scheduled)
+        assertEquals("BR-NOT-006", (ReminderTimes.check(NotificationType.ACCOUNTS, java.time.LocalTime.of(7, 0)) as RuleResult.Rejected).violation.ruleId)
     }
 
     @Test
     fun `AC-PLN-006-03 reminder at the chosen time`() {
-        val chosen = java.time.LocalTime.of(7, 30)
-        assertFalse(ReminderTimes.reached(java.time.LocalTime.of(7, 29), chosen))
+        val chosen = java.time.LocalTime.of(7, 0)
+        assertFalse(ReminderTimes.reached(java.time.LocalTime.of(6, 59), chosen))
+        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 0), chosen))
+        // A zone with a half-hour offset sees the hourly run at 07:30: it is sent then.
         assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 30), chosen))
-        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 44), chosen))
     }
 }

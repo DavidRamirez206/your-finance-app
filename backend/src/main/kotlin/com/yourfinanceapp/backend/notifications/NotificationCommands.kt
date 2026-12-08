@@ -57,8 +57,9 @@ class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger
         val known = db.sql("select code from app.notification_type").query(String::class.java).list().toSet()
         if (!known.containsAll(payload.preferences.keys)) throw CommandRejected("BR-NOT-001", "unknown_type")
         for ((code, time) in payload.reminderTimes) {
-            if (NotificationType.entries.firstOrNull { it.code == code }?.defaultTime == null) throw CommandRejected("BR-NOT-005", "not_a_reminder")
-            ReminderTimes.check(time).orReject()
+            val type = NotificationType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-NOT-001", "unknown_type")
+            // BR-NOT-006: only scheduled types have a time; BR-NOT-005: on the hour.
+            ReminderTimes.check(type, time).orReject()
         }
         for ((code, enabled) in payload.preferences) {
             db.sql(
@@ -81,7 +82,7 @@ class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger
     }
 }
 
-/** A type with its state and, for a reminder type, its time (BR-NOT-005). */
+/** A type with its state and, for a scheduled type, its time (BR-NOT-005, BR-NOT-006). */
 data class NotificationPreference(val type: String, val enabled: Boolean, val reminderTime: LocalTime?)
 
 /** A device of the user: [id] identifies the installation, [timeZone] is the device's IANA zone. */

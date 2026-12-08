@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RestController
 /** What the daily job did. */
 data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)
 
-/** What the reminders job did. */
-data class RemindersJobResult(val remindersSent: Int)
+/** What the hourly job did. */
+data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int)
 
 /** Scheduled jobs, called by the scheduler with its token (ADR-0023); never by the app. */
 @RestController
@@ -35,11 +35,15 @@ class JobsController(
         return ResponseEntity.ok(DailyJobResult(rates.ratesStored, rates.datesFetched, rates.transactionsFilled, plannedPaymentsJob.run()))
     }
 
-    /** Every 15 minutes: planned-payment reminders at each user's reminder time and time zone (FR-PLN-006, BR-NOT-005). */
-    @PostMapping("/internal/jobs/reminders")
-    fun reminders(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
+    /**
+     * Every hour on the hour: the scheduled notifications (BR-NOT-006) each user has due at that time of
+     * the user's day (BR-NOT-005). Calling it twice in the same hour sends nothing more.
+     */
+    @PostMapping("/internal/jobs/hourly")
+    fun hourly(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
         if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
-        return ResponseEntity.ok(RemindersJobResult(remindersJob.run()))
+        val sent = remindersJob.run()
+        return ResponseEntity.ok(HourlyJobResult(sent.plannedPayments, sent.usage))
     }
 
     private fun authorized(given: String?): Boolean =

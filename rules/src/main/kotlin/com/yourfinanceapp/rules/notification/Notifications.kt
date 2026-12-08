@@ -9,19 +9,37 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * BR-NOT-001: the notification types, in the order they are listed; all on by default. Reminder types
- * carry their default time (BR-NOT-005).
+ * BR-NOT-006: a scheduled notification is sent at the time the user chose, in the user's time zone; an
+ * event notification is sent when its fact happens, once per crossing.
  */
-enum class NotificationType(val code: String, val enabledByDefault: Boolean = true, val defaultTime: LocalTime? = null) {
-    USAGE_REMINDER("usage_reminder", defaultTime = LocalTime.of(20, 0)),
-    ACCOUNTS("accounts"),
-    UNSYNCED("unsynced"),
-    BUDGETS("budgets"),
-    PLANNED_PAYMENTS("planned_payments", defaultTime = LocalTime.of(9, 0)),
-    DEBTS("debts"),
-    GOALS("goals"),
-    SHARING("sharing"),
-    WARRANTIES("warranties");
+enum class NotificationTiming(val code: String) {
+    SCHEDULED("scheduled"),
+    EVENT("event"),
+}
+
+/**
+ * BR-NOT-001: the notification types, in the order they are listed; all on by default. Each has its
+ * timing (BR-NOT-006); scheduled types carry their default time once their domain defines one (BR-NOT-005).
+ */
+enum class NotificationType(
+    val code: String,
+    val timing: NotificationTiming,
+    val enabledByDefault: Boolean = true,
+    val defaultTime: LocalTime? = null,
+) {
+    USAGE_REMINDER("usage_reminder", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(20, 0)),
+    ACCOUNTS("accounts", NotificationTiming.EVENT),
+    UNSYNCED("unsynced", NotificationTiming.EVENT),
+    BUDGETS("budgets", NotificationTiming.EVENT),
+    PLANNED_PAYMENTS("planned_payments", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
+
+    // The default times of overdue debts and warranty reminders are set when those domains are built.
+    DEBTS("debts", NotificationTiming.SCHEDULED),
+    GOALS("goals", NotificationTiming.EVENT),
+    SHARING("sharing", NotificationTiming.EVENT),
+    WARRANTIES("warranties", NotificationTiming.SCHEDULED);
+
+    val scheduled: Boolean get() = timing == NotificationTiming.SCHEDULED
 
     companion object {
         fun fromCode(code: String): NotificationType = entries.first { it.code == code }
@@ -37,20 +55,18 @@ object Delivery {
 }
 
 /**
- * BR-NOT-005: each reminder type has a time the user chooses, in steps of 15 minutes, in the user's time
- * zone; a reminder is sent once its time of its day has been reached.
+ * BR-NOT-005: each scheduled type has a time the user chooses, on the hour (00:00 to 23:00), in the user's
+ * time zone. The hourly job sends what is due once the time of its day has been reached, so a run that
+ * comes late, or a time zone whose offset is not whole hours, still sends it, and only once.
  */
 object ReminderTimes {
-    const val STEP_MINUTES = 15
+    fun check(type: NotificationType, time: LocalTime): RuleResult<LocalTime> = when {
+        !type.scheduled -> RuleResult.rejected("BR-NOT-006", "only scheduled notifications have a time")
+        time.minute != 0 || time.second != 0 || time.nano != 0 -> RuleResult.rejected("BR-NOT-005", "times go on the hour")
+        else -> RuleResult.ok(time)
+    }
 
-    fun check(time: LocalTime): RuleResult<LocalTime> =
-        if (time.minute % STEP_MINUTES == 0 && time.second == 0 && time.nano == 0) {
-            RuleResult.ok(time)
-        } else {
-            RuleResult.rejected("BR-NOT-005", "reminder times go in steps of 15 minutes")
-        }
-
-    /** Whether [now], local time of the user, has reached the reminder [time]. */
+    /** Whether [now], local time of the user, has reached the [time] of a scheduled type. */
     fun reached(now: LocalTime, time: LocalTime): Boolean = !now.isBefore(time)
 }
 

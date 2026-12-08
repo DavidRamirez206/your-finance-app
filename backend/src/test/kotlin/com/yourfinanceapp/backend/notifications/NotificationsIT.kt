@@ -87,6 +87,8 @@ class NotificationsIT : IntegrationTest() {
         )
     }
 
+    private fun planned(now: Instant): Int = reminders.run(now).plannedPayments
+
     private fun occurrence(user: TestUser, payment: UUID): UUID =
         asUser(user) { it.sql("select id from app.occurrence where planned_payment_id = ?").param(payment).query(UUID::class.java).single() }
 
@@ -95,11 +97,12 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         assertEquals(204, register(user, "phone-1"))
         rent(user, account(user, 500_000_000))
-        // 08:30 in Bogotá: not yet.
-        assertEquals(0, reminders.run(Instant.parse("2026-03-29T13:30:00Z")))
-        assertEquals(1, reminders.run(Instant.parse("2026-03-29T14:00:00Z")))
-        assertEquals(0, reminders.run(Instant.parse("2026-03-29T14:15:00Z")))
-        assertEquals(0, reminders.run(Instant.parse("2026-03-30T14:00:00Z")))
+        // 08:00 in Bogotá: not yet; 09:00 sends it; later runs and a repeated run send nothing more (BR-NOT-006).
+        assertEquals(0, planned(Instant.parse("2026-03-29T13:00:00Z")))
+        assertEquals(1, planned(Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(Instant.parse("2026-03-29T15:00:00Z")))
+        assertEquals(0, planned(Instant.parse("2026-03-30T14:00:00Z")))
         val entry = inbox(user).single()
         assertEquals("planned_payments" to "Planned payment", entry.type to entry.title)
         assertEquals("Rent: $ 1.500.000,00, due on April 1.", entry.body)
@@ -111,19 +114,19 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         val payment = rent(user, account(user, 500_000_000))
         ok(command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence(user, payment), "transactionId" to UUID.randomUUID()), recordedAt = at("2026-03-28")))
-        assertEquals(0, reminders.run(Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(Instant.parse("2026-03-29T14:00:00Z")))
         assertEquals(emptyList(), inbox(user).map { it.type })
     }
 
     @Test
     fun `AC-PLN-006-03 reminder at the chosen time and in the user's time zone`() {
         val user = registerUser()
-        // The device in Madrid makes Madrid the user's zone; 07:30 there is 06:30 UTC on 2026-03-25.
+        // The device in Madrid makes Madrid the user's zone; 07:00 there is 06:00 UTC on 2026-03-25.
         assertEquals(204, register(user, "phone-madrid", zone = "Europe/Madrid"))
-        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:30")), recordedAt = at("2026-03-20")))
+        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:00")), recordedAt = at("2026-03-20")))
         rent(user, account(user, 500_000_000), reminder = "same_day", due = "2026-03-25")
-        assertEquals(0, reminders.run(Instant.parse("2026-03-25T06:15:00Z")))
-        assertEquals(1, reminders.run(Instant.parse("2026-03-25T06:30:00Z")))
+        assertEquals(0, planned(Instant.parse("2026-03-25T05:00:00Z")))
+        assertEquals(1, planned(Instant.parse("2026-03-25T06:00:00Z")))
         assertEquals(1, push.receivedBy("phone-madrid").size)
     }
 
@@ -195,13 +198,82 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-NOT-003-04 time in steps of 15 minutes`() {
+    fun `AC-NOT-003-04 time on the hour`() {
         val user = registerUser()
-        assertEquals("BR-NOT-005", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:40"))).ruleId)
-        assertEquals("BR-NOT-005", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("accounts" to "07:30"))).ruleId)
-        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:30"))))
+        assertEquals("BR-NOT-005", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:30"))).ruleId)
+        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:00"))))
         val planned = preferences(user).first { it.path("type").asText() == "planned_payments" }
-        assertEquals(LocalTime.of(7, 30), LocalTime.parse(planned.path("reminderTime").asText()))
+        assertEquals(LocalTime.of(7, 0), LocalTime.parse(planned.path("reminderTime").asText()))
+    }
+
+    @Test
+    fun `AC-NOT-003-05 only scheduled types have a time`() {
+        val user = registerUser()
+        assertEquals("BR-NOT-006", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("accounts" to "07:00"))).ruleId)
+        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("debts" to "18:00"))))
+        // The database refuses it as well, whatever writes it.
+        val refused = runCatching {
+            asUser(user) { it.sql("update app.notification_preference set remind_at = '07:00' where type = 'budgets'").update() }
+        }
+        assertTrue(refused.exceptionOrNull()?.message.orEmpty().contains("BR-NOT-006"))
+    }
+
+    private fun usageSentTo(user: TestUser): Int = inbox(user).count { it.type == "usage_reminder" }
+
+    @Test
+    fun `AC-NOT-005-01 day without transactions`() {
+        val user = registerUser()
+        assertEquals(204, register(user, "phone-usage"))
+        // 19:00 in Bogotá on 2026-03-10: not yet. 20:00: one reminder; the next hours send nothing more.
+        reminders.run(Instant.parse("2026-03-11T00:00:00Z"))
+        assertEquals(0, usageSentTo(user))
+        reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
+        reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
+        reminders.run(Instant.parse("2026-03-11T02:00:00Z"))
+        val entry = inbox(user).single()
+        assertEquals("Record your day" to "You have not recorded any transaction today.", entry.title to entry.body)
+        assertEquals(listOf("Record your day"), push.receivedBy("phone-usage").map { it.title })
+    }
+
+    @Test
+    fun `AC-NOT-005-02 day with a transaction`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        ok(
+            command(
+                user, "RecordTransaction",
+                mapOf(
+                    "id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 1_000_000, "accountId" to wallet,
+                    "categoryId" to category(user, "food_drinks_restaurant"), "paymentMethod" to "cash",
+                ),
+                // 12:00 in Bogotá on 2026-03-11.
+                recordedAt = Instant.parse("2026-03-11T17:00:00Z"),
+            ),
+        )
+        reminders.run(Instant.parse("2026-03-12T01:00:00Z"))
+        assertEquals(0, usageSentTo(user))
+        // The next day has none: it is reminded.
+        reminders.run(Instant.parse("2026-03-13T01:00:00Z"))
+        assertEquals(1, usageSentTo(user))
+    }
+
+    @Test
+    fun `BR-NOT-005 a time zone with a half-hour offset is reminded at the first run after its time`() {
+        val user = registerUser()
+        assertEquals(204, register(user, "phone-kolkata", zone = "Asia/Kolkata"))
+        // 20:00 in Kolkata is 14:30 UTC; the hourly runs come at 14:00 (19:30 there) and 15:00 (20:30 there).
+        reminders.run(Instant.parse("2026-03-10T14:00:00Z"))
+        assertEquals(0, usageSentTo(user))
+        reminders.run(Instant.parse("2026-03-10T15:00:00Z"))
+        assertEquals(1, usageSentTo(user))
+    }
+
+    @Test
+    fun `BR-NOT-002 usage reminder turned off sends nothing`() {
+        val user = registerUser()
+        ok(command(user, "UpdateNotificationPreferences", mapOf("preferences" to mapOf("usage_reminder" to false))))
+        reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
+        assertEquals(0, usageSentTo(user))
     }
 
     @Test
@@ -267,12 +339,14 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
-    fun `ADR-0023 the reminders job needs the scheduler's token`() {
-        val path = "/internal/jobs/reminders"
+    fun `ADR-0023 the hourly job needs the scheduler's token`() {
+        val path = "/internal/jobs/hourly"
         assertEquals(401, mockMvc.perform(post(path)).andReturn().response.status)
         val answer = mockMvc.perform(post(path).header(JobsController.HEADER, "test-jobs-token")).andReturn().response
         assertEquals(200, answer.status)
-        assertTrue(mapper.readTree(answer.contentAsString).has("remindersSent"))
+        assertTrue(mapper.readTree(answer.contentAsString).has("plannedPaymentReminders"))
+        // The endpoint called every 15 minutes is gone.
+        assertEquals(404, mockMvc.perform(post("/internal/jobs/reminders").header(JobsController.HEADER, "test-jobs-token")).andReturn().response.status)
     }
 
     @Test

@@ -273,7 +273,15 @@ create table if not exists app.notification_type (
 );
 comment on table app.notification_type is 'Notification types (BR-NOT-001); all are on by default.';
 alter table app.notification_type add column if not exists default_remind_at time;
-comment on column app.notification_type.default_remind_at is 'Default time of a reminder type (BR-NOT-005); null for types without a time.';
+comment on column app.notification_type.default_remind_at is 'Default time of a scheduled type (BR-NOT-005); null for event types and for scheduled types whose domain has not set one yet.';
+alter table app.notification_type add column if not exists timing text not null default 'event';
+comment on column app.notification_type.timing is 'BR-NOT-006: scheduled (sent at the time the user chose, in the user''s time zone) or event (sent when the fact happens, once per crossing).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_type_timing' and conrelid = 'app.notification_type'::regclass) then
+    alter table app.notification_type add constraint notification_type_timing check (timing in ('scheduled', 'event'));
+  end if;
+end $$;
 
 create table if not exists app.card_kind (
   code       app.code primary key,
@@ -911,6 +919,8 @@ create table if not exists app.notification (
   version     bigint not null default 0
 );
 comment on table app.notification is 'Inbox (NOT), written in the user''s language by the backend.';
+alter table app.notification add column if not exists dedupe_key text;
+comment on column app.notification.dedupe_key is 'Scheduled notifications: type, local date and item, so a repeated hourly run sends nothing twice (BR-NOT-006).';
 
 create table if not exists app.notification_preference (
   user_id uuid not null references app.app_user (id) on delete cascade,
@@ -919,14 +929,31 @@ create table if not exists app.notification_preference (
   primary key (user_id, type)
 );
 alter table app.notification_preference add column if not exists remind_at time;
-comment on column app.notification_preference.remind_at is 'Time the user chose for a reminder type, in the user''s time zone (BR-NOT-005); null for types without a time.';
+comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, on the hour, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass) then
-    alter table app.notification_preference add constraint notification_preference_remind_step
-      check (remind_at is null or (extract(minute from remind_at)::int % 15 = 0 and extract(second from remind_at) = 0));
+  -- BR-NOT-005 went from steps of 15 minutes to whole hours: the old constraint goes here; the new one is
+  -- added after the catalog data (section of notification types), once chosen times keep only their hour.
+  if exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass
+             and pg_get_constraintdef(oid) like '%15%') then
+    alter table app.notification_preference drop constraint notification_preference_remind_step;
   end if;
 end $$;
+
+-- BR-NOT-006: only scheduled types have a time. A check cannot read the type, so a trigger does.
+create or replace function app.tg_notification_preference_timing() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.remind_at is not null and (select timing from app.notification_type where code = new.type) <> 'scheduled' then
+    raise exception 'BR-NOT-006: only scheduled notification types have a time (%)', new.type using errcode = '23514';
+  end if;
+  return new;
+end $$;
+drop trigger if exists notification_preference_timing on app.notification_preference;
+create trigger notification_preference_timing before insert or update of type, remind_at on app.notification_preference
+  for each row execute function app.tg_notification_preference_timing();
 
 create table if not exists app.command_log (
   command_id  uuid primary key,
@@ -1133,6 +1160,7 @@ create index if not exists debt_user_due_idx              on app.debt (user_id, 
 create index if not exists budget_user_idx                on app.budget (user_id);
 create index if not exists goal_user_idx                  on app.goal (user_id);
 create index if not exists notification_user_created_idx  on app.notification (user_id, created_at desc);
+create unique index if not exists notification_dedupe_idx on app.notification (user_id, dedupe_key) where dedupe_key is not null;
 create index if not exists command_log_received_idx       on app.command_log (received_at);
 create index if not exists tombstone_user_idx             on app.tombstone (user_id, version);
 create index if not exists tombstone_list_idx             on app.tombstone (list_id, version) where list_id is not null;
@@ -1759,22 +1787,37 @@ insert into app.payment_method (code, allowed_for_income, allowed_for_expense, a
 on conflict (code) do update set allowed_for_income = excluded.allowed_for_income, allowed_for_expense = excluded.allowed_for_expense,
   allowed_for_transfer = excluded.allowed_for_transfer, position = excluded.position;
 
-insert into app.notification_type (code, icon, position, default_remind_at) values
-  ('usage_reminder', 'ntf_usage_reminder', 1, '20:00'),
-  ('accounts', 'ntf_accounts', 2, null),
-  ('unsynced', 'ntf_unsynced', 3, null),
-  ('budgets', 'ntf_budgets', 4, null),
-  ('planned_payments', 'ntf_planned_payments', 5, '09:00'),
-  ('debts', 'ntf_debts', 6, null),
-  ('goals', 'ntf_goals', 7, null),
-  ('sharing', 'ntf_sharing', 8, null),
-  ('warranties', 'ntf_warranties', 9, null)
-on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at;
+-- BR-NOT-006: timing of each type. Overdue debts and warranty reminders get their default time with their domain.
+insert into app.notification_type (code, icon, position, default_remind_at, timing) values
+  ('usage_reminder', 'ntf_usage_reminder', 1, '20:00', 'scheduled'),
+  ('accounts', 'ntf_accounts', 2, null, 'event'),
+  ('unsynced', 'ntf_unsynced', 3, null, 'event'),
+  ('budgets', 'ntf_budgets', 4, null, 'event'),
+  ('planned_payments', 'ntf_planned_payments', 5, '09:00', 'scheduled'),
+  ('debts', 'ntf_debts', 6, null, 'scheduled'),
+  ('goals', 'ntf_goals', 7, null, 'event'),
+  ('sharing', 'ntf_sharing', 8, null, 'event'),
+  ('warranties', 'ntf_warranties', 9, null, 'scheduled')
+on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
+  timing = excluded.timing;
 
--- BR-NOT-005: users created before reminder times existed get the defaults.
+-- BR-NOT-005: times chosen in steps of 15 minutes keep their hour; users created before reminder times
+-- existed get the defaults; event types never keep a time (BR-NOT-006).
+update app.notification_preference set remind_at = make_time(extract(hour from remind_at)::int, 0, 0)
+where remind_at is not null and remind_at <> make_time(extract(hour from remind_at)::int, 0, 0);
+update app.notification_preference p set remind_at = null
+from app.notification_type t
+where p.type = t.code and p.remind_at is not null and t.timing = 'event';
 update app.notification_preference p set remind_at = t.default_remind_at
 from app.notification_type t
 where p.type = t.code and p.remind_at is null and t.default_remind_at is not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_step
+      check (remind_at is null or (extract(minute from remind_at) = 0 and extract(second from remind_at) = 0));
+  end if;
+end $$;
 
 insert into app.card_kind (code, has_period, position) values
   ('spending_breakdown', true, 1),

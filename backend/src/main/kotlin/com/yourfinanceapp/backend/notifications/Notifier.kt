@@ -22,8 +22,19 @@ data class Target(val type: String, val id: UUID)
 class Notifier(private val sender: PushSender, private val system: SystemDatabase) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** BR-NOT-002: nothing at all when the type is off. Returns the inbox entry, or null. */
-    fun notify(db: JdbcClient, userId: UUID, type: NotificationType, target: Target?, text: (Reader) -> NotificationText): UUID? {
+    /**
+     * BR-NOT-002: nothing at all when the type is off. A scheduled notification carries a [dedupeKey] (type,
+     * local date, item): when an entry with that key exists, nothing is written or pushed again (BR-NOT-006).
+     * Returns the inbox entry, or null.
+     */
+    fun notify(
+        db: JdbcClient,
+        userId: UUID,
+        type: NotificationType,
+        target: Target?,
+        dedupeKey: String? = null,
+        text: (Reader) -> NotificationText,
+    ): UUID? {
         val enabled = db.sql("select enabled from app.notification_preference where type = ?").param(type.code)
             .query(Boolean::class.java).list().firstOrNull() ?: type.enabledByDefault
         if (!Delivery.shouldDeliver(enabled)) return null
@@ -32,8 +43,13 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
         }.single()
         val content = text(reader)
         val id = UUID.randomUUID()
-        db.sql("insert into app.notification (id, user_id, type, title, body, target_type, target_id) values (?, ?, ?, ?, ?, ?, ?)")
-            .params(id, userId, type.code, content.title, content.body, target?.type, target?.id).update()
+        val written = db.sql(
+            """
+            insert into app.notification (id, user_id, type, title, body, target_type, target_id, dedupe_key) values (?, ?, ?, ?, ?, ?, ?, ?)
+            on conflict (user_id, dedupe_key) where dedupe_key is not null do nothing
+            """,
+        ).params(id, userId, type.code, content.title, content.body, target?.type, target?.id, dedupeKey).update()
+        if (written == 0) return null
         val tokens = db.sql("select push_token from app.device where push_token is not null order by last_seen_at desc")
             .query(String::class.java).list()
         if (tokens.isNotEmpty()) {

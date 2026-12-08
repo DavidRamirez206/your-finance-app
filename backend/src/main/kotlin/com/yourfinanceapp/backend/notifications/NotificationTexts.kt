@@ -41,6 +41,13 @@ object NotificationTexts {
         }
 
     /** FR-PLN-006: [income] for a planned income. */
+    fun usageReminder(reader: Reader): NotificationText =
+        if (reader.spanish) {
+            NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento.")
+        } else {
+            NotificationText("Record your day", "You have not recorded any transaction today.")
+        }
+
     fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, income: Boolean): NotificationText {
         val day = reader.date(dueDate)
         return if (reader.spanish) {
