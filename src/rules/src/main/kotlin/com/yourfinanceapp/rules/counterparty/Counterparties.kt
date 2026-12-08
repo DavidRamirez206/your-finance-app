@@ -11,7 +11,7 @@ data class CounterpartyNames(val firstName: String, val lastName: String) {
     val fullName: String get() = "$firstName $lastName"
 }
 
-/** What a counterparty is referenced by (BR-CPT-004); soft-deleted transactions count. */
+/** What references a counterparty and is not deleted (BR-CPT-004, DEC-093). */
 data class CounterpartyReferences(val transactions: Long = 0, val plannedPayments: List<String> = emptyList(), val debts: Long = 0) {
     val none: Boolean get() = transactions == 0L && plannedPayments.isEmpty() && debts == 0L
 }
@@ -54,5 +54,5 @@ object Counterparties {
 
     /** FR-CPT-002, BR-XCT-012: search by any of the names. */
     fun search(items: List<CounterpartyItem>, query: String): List<CounterpartyItem> =
-        Search.filter(sorted(items), query) { listOf("${it.firstName} ${it.lastName}") }
+        Search.filter(sorted(items), query) { listOf(it.firstName, it.lastName) }
 }

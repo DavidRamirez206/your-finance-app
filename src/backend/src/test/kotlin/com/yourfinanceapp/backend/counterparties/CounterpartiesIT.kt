@@ -169,14 +169,37 @@ class CounterpartiesIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-CPT-004 a deleted transaction still references the counterparty`() {
+    fun `AC-CPT-004-04 only deleted transactions`() {
         val user = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")
-        val expense = record(user, "expense", wallet(user), ana, "food_drinks_groceries")
+        val account = wallet(user)
+        val expense = record(user, "expense", account, ana, "food_drinks_groceries")
+        // While the expense is not deleted, it keeps her in use.
+        assertEquals("BR-CPT-004", command(user, "DeleteCounterparty", mapOf("id" to ana)).ruleId)
         assertEquals("accepted", command(user, "DeleteTransaction", mapOf("id" to expense), recordedAt = tick()).outcome)
-        val answer = command(user, "DeleteCounterparty", mapOf("id" to ana))
-        assertEquals("BR-CPT-004", answer.ruleId)
-        assertEquals(1, answer.body.path("details").path("transactions").asInt())
+        val before = asUser(user) { it.sql("select version from app.transaction where id = ?").param(expense).query(Long::class.java).single() }
+        assertEquals("accepted", command(user, "DeleteCounterparty", mapOf("id" to ana)).outcome)
+        val (counterparty, version) = asUser(user) {
+            it.sql("select counterparty_id, version from app.transaction where id = ?").param(expense)
+                .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getLong(2) }.single()
+        }
+        assertEquals(null, counterparty)
+        // Devices download the expense again, now without a counterparty.
+        assertTrue(version > before)
+    }
+
+    @Test
+    fun `FR-CPT-005 a changed username reaches the owners of linked counterparties`() {
+        val user = registerUser()
+        val other = registerUser()
+        val ana = counterparty(user, "Ana", "Pérez")
+        assertEquals(200, link(user, ana, username(other)).first)
+        val before = feedRow(user, ana).path("version").asLong()
+        val renamed = "renamed_" + username(other).takeLast(6)
+        asUser(other) { it.sql("update app.app_user set username = ? where id = ?").params(renamed, other.id).update() }
+        val row = feedRow(user, ana)
+        assertEquals(renamed, row.path("linked_username").asText())
+        assertTrue(row.path("version").asLong() > before)
     }
 
     @Test

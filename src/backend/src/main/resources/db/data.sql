@@ -1283,6 +1283,20 @@ as $$
   where c.id = p_counterparty_id and c.user_id = app.current_user_id()
 $$;
 
+-- AFTER UPDATE OF username: the counterparties that link this user change too, so the change feed of
+-- their owners brings the new username (FR-CPT-005). Security definer: those rows belong to other users.
+create or replace function app.tg_touch_linked_counterparties()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.username is distinct from old.username then
+    update app.counterparty set updated_at = now() where linked_user_id = new.id;
+  end if;
+  return null;
+end $$;
+create or replace trigger touch_linked_counterparties after update of username on app.app_user
+  for each row execute function app.tg_touch_linked_counterparties();
+
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------

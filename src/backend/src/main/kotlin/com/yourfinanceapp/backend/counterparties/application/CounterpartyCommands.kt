@@ -76,8 +76,8 @@ class DeleteCounterpartyHandler(private val ledger: TransactionLedger) : Command
         val db = context.db
         lock(db, id)
         val references = CounterpartyReferences(
-            // Soft-deleted transactions count too, so the stored history never loses its payer or payee.
-            transactions = db.sql("select count(*) from app.transaction where counterparty_id = ?").param(id).query(Long::class.java).single(),
+            // DEC-093: deleted transactions do not count; deleting the counterparty leaves them without one (on delete set null).
+            transactions = db.sql("select count(*) from app.transaction where counterparty_id = ? and not deleted").param(id).query(Long::class.java).single(),
             plannedPayments = db.sql("select name from app.planned_payment where counterparty_id = ? order by name").param(id).query(String::class.java).list(),
             debts = db.sql("select count(*) from app.debt where counterparty_id = ?").param(id).query(Long::class.java).single(),
         )

@@ -4,6 +4,7 @@ import com.yourfinanceapp.rules.RuleResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class CounterpartyRulesTest {
     private fun rejected(result: RuleResult<*>) = assertIs<RuleResult.Rejected>(result).violation
@@ -63,8 +64,16 @@ class CounterpartyRulesTest {
         )
         // In registry order: by last name.
         assertEquals(listOf("2", "1"), Counterparties.search(items, "ana").map { it.id })
+        assertEquals(listOf("2"), Counterparties.search(items, "ana luis").map { it.id })
         assertEquals(listOf("2"), Counterparties.search(items, "luis ana").map { it.id })
         // By last name, then first name: Ana (Luis Ana), Gómez, Pérez.
         assertEquals(listOf("2", "3", "1"), Counterparties.sorted(items).map { it.id })
+    }
+
+    @Test
+    fun `AC-CPT-004-04 only deleted transactions`() {
+        // The counts hold only references that are not deleted (DEC-093).
+        assertTrue(Counterparties.checkDelete(CounterpartyReferences(transactions = 0)) is com.yourfinanceapp.rules.RuleResult.Ok)
+        assertTrue(Counterparties.checkDelete(CounterpartyReferences(transactions = 1)) is com.yourfinanceapp.rules.RuleResult.Rejected)
     }
 }
