@@ -95,13 +95,13 @@
 | owner | dueño | The member who invites, removes members and changes a shared thing. | DEC-107 | defined |
 | member | miembro | User who accepted an invitation to a shared thing (the owner is one too). | DEC-107 | defined |
 | invitation | invitación | Offer to a friend to join a shared thing: pending, accepted, declined or cancelled. | DEC-107 | defined |
-| approval event | evento de aprobación | Request to take money out of a joint account, voted by the other members. | DEC-105 | defined |
+| — | evento de aprobación | Removed: outflows of joint accounts are not approved. | DEC-105, DEC-117 | removed |
 | contribution | aporte | What a member put into a shared thing (BR-SHR-007). | DEC-105, DEC-112 | defined |
 | friend | amigo | User linked to another by an accepted friend request. | DEC-108 | defined |
 | friend request | solicitud de amistad | Request to become friends: pending until accepted, declined or cancelled. | DEC-108 | defined |
 | block | bloquear | Cut every one-to-one contact with another user. | DEC-109 | defined |
 | report | reportar | Tell the product owner about a user or a message, with a reason. | DEC-109 | defined |
-| terms of use | términos de uso | Rules of the chat and of user content, accepted before the chat. | DEC-109 | undefined in source (Q-SET-003) |
+| terms of use | términos de uso | Rules of the chat and of user content, accepted before the chat. Draft until the client approves it. | DEC-109, DEC-127 | defined |
 | public profile | perfil visible | What other users see of a user: photo, names, username and personal streak. | DEC-108 | defined |
 | chat | chat | Messages between users: one-to-one, free group chat or membership chat. | DEC-110 | defined |
 | membership chat | chat de membresía | The chat of a shared thing, with its members and its events. | DEC-110 | defined |

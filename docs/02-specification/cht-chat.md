@@ -28,7 +28,7 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
 | text | Content | text | yes | 1–1,000 (BR-CHT-001) | — | author |
 | sentAt | Arrival at the server | timestamp | yes | server time | — | system |
 | edited, deleted | Marks | booleans | yes | within 15 minutes (BR-CHT-003) | false | author |
-| event | Approval or membership event shown in the chat | reference | no | membership chats | — | system |
+| event | Event of the shared thing shown in the chat | reference | no | membership chats | — | system |
 
 ## 3. Functional requirements
 
@@ -98,7 +98,7 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
 
 **Main flow**
 1. The members write in it.
-2. The system posts the thing's events: approval requests, votes and outcome, members joining and leaving, owner's changes of amount, split, target or date.
+2. The system posts the thing's events: outflows of a joint account, payments of a shared fixed expense, members joining and leaving, owner's changes of amount, split, target or date.
 
 **Acceptance criteria**
 
@@ -106,16 +106,17 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   Given the joint account "House" of Ana and Luis
   When Marta, not a member, looks for its chat
   Then she cannot see it; when Luis leaves "House", he no longer sees it
-- **AC-CHT-003-02 — Approval event shown (BR-SHR-005)**
-  Given Ana requests an expense from "House"
-  When Luis approves it
-  Then the chat shows the request, Luis's approval and the outcome
+- **Withdrawn: AC-CHT-003-02** — Approval event shown (DEC-117: there are no approvals)
+- **AC-CHT-003-04 — Outflow event shown (BR-ACC-019)**
+  Given the joint account "House" of Ana and Luis
+  When Ana withdraws 50,000.00 to her "Wallet"
+  Then the chat of "House" shows "Ana withdrew 50,000.00 from House", and nobody can vote on it
 - **AC-CHT-003-03 — Ordinary transactions are not posted (FR-NOT-006)**
   Given Luis records a transfer into "House"
   When the members look at the chat
   Then no message about it appears
 
-**Traceability:** FR-CHT-003 · BR-CHT-004, BR-SHR-005 · DEC-105, DEC-110
+**Traceability:** FR-CHT-003 · BR-CHT-004, BR-ACC-019 · DEC-110, DEC-117
 
 ### FR-CHT-004 — Edit or delete a message
 
@@ -172,9 +173,13 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   Given Luis's app is in the background
   When Ana sends him "Hi"
   Then Luis gets a push notification with Ana's name and the text, unless he turned chat notifications off
+- **AC-CHT-006-03 — One connection for every chat (DEC-118)**
+  Given Luis has open a one-to-one chat with Ana, then the group chat "Trip", then the chat of "House"
+  When messages arrive in each while it is open
+  Then each one is delivered live over the same connection
 - **AC-CHT-006-02 — Deleted author (BR-CHT-006)**
   Given Ana wrote to Luis and later deleted her profile
   When Luis opens the chat
   Then her messages remain, with author "Deleted user"
 
-**Traceability:** FR-CHT-006 · BR-CHT-006, BR-CHT-007, BR-NOT-008 · DEC-110
+**Traceability:** FR-CHT-006 · BR-CHT-006, BR-CHT-007, BR-NOT-008 · DEC-110, DEC-118

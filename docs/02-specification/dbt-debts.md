@@ -588,8 +588,12 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given Ana's linked debt of 200,000.00, still the latest transaction of "Wallet"
   When Luis declines
   Then the debt and Ana's movement are deleted and "Wallet" gets the 200,000.00 back
+- **AC-DBT-011-03 — Declined when no longer the latest (BR-DBT-013)**
+  Given Ana's linked debt of 200,000.00 from "Wallet", followed by an expense of hers in "Wallet"
+  When Luis declines
+  Then Ana keeps a lent debt of 200,000.00 with counterparty "Luis" unlinked, "Wallet" does not change, and Ana is told
 
-**Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113 · Q-DBT-001
+**Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-124
 
 ### FR-DBT-012 — Repay a linked debt
 

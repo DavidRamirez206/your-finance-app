@@ -23,16 +23,16 @@
 | Q-SET-002 | Text color on feminine palette colors | minor | client | deferred | UI-SET-005 |
 | Q-XCT-001 | Trustworthy time for offline transactions | important | team | answered | BR-XCT-007, BR-TRX-007 |
 | Q-SET-003 | Legal documents, terms of use and contact address | important | client | open | FR-SET-007, FR-SET-011, FR-SOC-008 |
-| Q-ACC-001 | Incomes recorded directly in a joint account | important | client | open | BR-ACC-019 |
-| Q-ACC-002 | Account types that can be joint | minor | client | open | BR-ACC-018 |
-| Q-ACC-003 | Editing an approved outflow of a joint account | important | client | open | FR-ACC-018 |
-| Q-ACC-004 | Deleting a joint account that has transactions | important | client | open | FR-ACC-021 |
-| Q-DBT-001 | Declining a linked debt whose movement is no longer the latest | important | client | open | BR-DBT-013 |
-| Q-PLN-002 | Remainder of an equal split of a shared fixed expense | minor | client | open | BR-PLN-015 |
-| Q-PLN-003 | Who records the payment of a shared fixed expense | important | client | open | BR-PLN-016 |
+| Q-ACC-001 | Incomes recorded directly in a joint account | important | client | answered | BR-ACC-019 |
+| Q-ACC-002 | Account types that can be joint | minor | client | answered | BR-ACC-018 |
+| Q-ACC-003 | Editing an approved outflow of a joint account | important | client | withdrawn | FR-ACC-018 |
+| Q-ACC-004 | Deleting a joint account that has transactions | important | client | answered | FR-ACC-021 |
+| Q-DBT-001 | Declining a linked debt whose movement is no longer the latest | important | client | answered | BR-DBT-013 |
+| Q-PLN-002 | Remainder of an equal split of a shared fixed expense | minor | client | answered | BR-PLN-015 |
+| Q-PLN-003 | Who records the payment of a shared fixed expense | important | client | answered | BR-PLN-016 |
 
 All questions were answered on 2026-12-07 by accepting their recommended defaults (DEC-047 to DEC-059), except Q-SET-002, deferred to user tests once the app is built.
-Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social and chat decisions (DEC-104 to DEC-115).
+Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting for the client's review). The questions raised by the sharing decisions were answered on 2026-12-08 (DEC-121 to DEC-126).
 
 ## Questions
 
@@ -271,13 +271,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   2. The client hires a lawyer or a policy service to write them, and then provides them with the contact email.
 - **Recommended default:** Option 1 or 2 before the beta; the app shows the documents as provided, in the app's language.
 - **Affects:** FR-SET-007, FR-SET-011, AC-SET-007-01, AC-SET-011-01; FR-SOC-008, BR-SOC-007 (terms of use accepted before the chat, required by the Google Play policy on user-generated content, DEC-109)
-- **Answer:** —
+- **Answer:** Partial (DEC-127): the team prepares drafts of the terms of use and of the privacy policy (Law 1581 of 2012), in Spanish and English, for the client to review with a lawyer. Still open: the client's approval of the final texts and the contact address.
 
 ### Q-ACC-001 — Incomes recorded directly in a joint account
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-105
 - **Context:** DEC-105 says shared incomes and expenses are recorded in a joint account, and also that money enters a joint account only by a transfer from a member's own account. An income recorded directly in the joint account (for example a refund or a shared payment received) satisfies the first sentence and breaks the second.
 - **Impact:** Which transaction types a joint account accepts (BR-ACC-019); contributions (BR-SHR-007) count only transfers today.
@@ -286,13 +286,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   2. Members can record incomes directly in the joint account; an income counts as the contribution of whoever recorded it.
 - **Recommended default:** Option 1, which keeps "money enters only by transfer" literal and contributions simple.
 - **Affects:** BR-ACC-019, BR-SHR-007, FR-ACC-017
-- **Answer:** —
+- **Answer:** DEC-121 — no income is recorded in a joint account; money enters only by transfer.
 
 ### Q-ACC-002 — Account types that can be joint
 
 - **Priority:** minor
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-104
 - **Context:** Joint accounts are "cash, savings, debit or equivalent". The app's types that are not debt accounts are general, cash, checking, savings, bonus, insurance and investment.
 - **Impact:** Which accounts offer sharing (BR-ACC-018).
@@ -301,13 +301,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   2. Only general, cash, checking and savings.
 - **Recommended default:** Option 1.
 - **Affects:** BR-ACC-018
-- **Answer:** —
+- **Answer:** DEC-122 — every account that is not a debt account.
 
 ### Q-ACC-003 — Editing an approved outflow of a joint account
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** withdrawn
 - **Source:** DEC-104, DEC-105
 - **Context:** The author of a joint account transaction can edit it under the latest-transaction rule, and every outflow needs approval. Editing the amount of an outflow after it was approved would move money the members did not approve.
 - **Impact:** FR-ACC-018, BR-SHR-005.
@@ -317,13 +317,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   3. Lowering the amount applies at once; raising it needs approval.
 - **Recommended default:** Option 1.
 - **Affects:** FR-ACC-018, BR-SHR-005
-- **Answer:** —
+- **Answer:** No longer applies: DEC-117 removed approvals; an outflow is edited or deleted under the normal rules (only its author, only when it is the latest).
 
 ### Q-ACC-004 — Deleting a joint account that has transactions
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-104; BR-ACC-009 (D20)
 - **Context:** The owner "can delete" a joint account, telling every member. BR-ACC-009 forbids deleting an account that has transactions, and a joint account holds the transactions of several people, which hold up their contributions and goals.
 - **Impact:** FR-ACC-021; members' history and contributions.
@@ -333,13 +333,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   3. Deleting it turns it into an ordinary account of each member, splitting the balance by contribution.
 - **Recommended default:** Option 1.
 - **Affects:** FR-ACC-021, BR-ACC-009
-- **Answer:** —
+- **Answer:** DEC-123 — it cannot be deleted with transactions; the owner can leave it.
 
 ### Q-DBT-001 — Declining a linked debt whose movement is no longer the latest
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-113; SRC L125-128, L186
 - **Context:** Declining a linked debt deletes it, together with the lender's movement. A debt is a transaction, and only the latest transaction of an account can be deleted. If the lender recorded something else in that account before the friend declined, the movement can no longer be deleted.
 - **Impact:** BR-DBT-013.
@@ -349,13 +349,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   3. The movement is deleted anyway, as an exception to the latest-transaction rule.
 - **Recommended default:** Option 1.
 - **Affects:** BR-DBT-013, FR-DBT-011
-- **Answer:** —
+- **Answer:** DEC-124 — it stays as the lender's ordinary debt, unlinked, and the lender is told.
 
 ### Q-PLN-002 — Remainder of an equal split of a shared fixed expense
 
 - **Priority:** minor
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-114
 - **Context:** 100.00 split in 3 equal parts leaves 0.01 that no part can hold. The shares must add up exactly to the amount.
 - **Impact:** BR-PLN-015.
@@ -364,13 +364,13 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   2. The whole remainder to the owner.
 - **Recommended default:** Option 1.
 - **Affects:** BR-PLN-015
-- **Answer:** —
+- **Answer:** DEC-125 — one cent each by seniority, the owner first.
 
 ### Q-PLN-003 — Who records the payment of a shared fixed expense
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-114
 - **Context:** Each member transfers their share to the joint account, and the expense is paid from the joint account. Somebody must record that payment, and planned payments are confirmed by their owner.
 - **Impact:** BR-PLN-016.
@@ -380,5 +380,5 @@ Open since 2026-12-08: Q-SET-003 and the questions raised by the sharing, social
   3. Any member can confirm it.
 - **Recommended default:** Option 1.
 - **Affects:** BR-PLN-016, FR-PLN-009
-- **Answer:** —
+- **Answer:** DEC-126 — any member records the payment from the joint account.
 

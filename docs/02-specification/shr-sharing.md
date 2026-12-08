@@ -7,8 +7,8 @@
 
 Every shared thing (shopping list, group, joint account, shared goal, shared fixed expense) has an
 owner and members, invites only friends, holds at most 10 people, passes to its longest-standing
-member and survives the deletion of any of its people. Money leaving a joint account is approved by
-the other members through approval events.
+member and survives the deletion of any of its people. Outflows of a joint account are recorded
+directly by any member (DEC-117); nothing is voted.
 
 Depends on: SOC (friends), ACC, NOT, CHT (membership chat), SET (deletion).
 
@@ -31,17 +31,6 @@ Depends on: SOC (friends), ACC, NOT, CHT (membership chat), SET (deletion).
 | invitee | Invited friend | reference | yes | friend of the owner (BR-SHR-003) | — | owner |
 | state | State | enum | yes | pending, accepted, declined, cancelled | pending | system |
 
-### Approval event
-
-| Attribute | Meaning | Type | Required | Constraints | Default | Set by |
-|---|---|---|---|---|---|---|
-| account | Joint account | reference | yes | — | — | requester |
-| requester | Member asking | reference | yes | — | — | system |
-| outflow | The expense or transfer out asked for | transaction data | yes | BR-ACC-019 | — | requester |
-| votes | One per other member | approve / reject | no | once each | — | members |
-| state | State | enum | yes | open, approved, rejected, expired, cancelled, failed | open | system |
-| closesAt | Expiry | timestamp | yes | opened + 72 h | — | system |
-
 ## 3. States
 
 ```mermaid
@@ -53,16 +42,6 @@ stateDiagram-v2
     Accepted --> [*]: member leaves or is removed
 ```
 
-```mermaid
-stateDiagram-v2
-    [*] --> Open: member requests an outflow
-    Open --> Approved: half of the others, rounded up, approve
-    Open --> Rejected: approval no longer reachable
-    Open --> Expired: 72 hours pass
-    Open --> Cancelled: requester cancels
-    Approved --> Recorded: balance and latest-transaction rules pass
-    Approved --> Failed: a rule fails
-```
 
 ## 4. Functional requirements
 
@@ -168,57 +147,16 @@ stateDiagram-v2
 
 ### FR-SHR-004 — Approve money leaving a joint account
 
-**Actor:** member · **Trigger:** recording an expense or a transfer out of a joint account
+**Withdrawn** by DEC-117: outflows of a joint account are recorded directly (FR-ACC-017). Its acceptance
+criteria keep their numbers and no longer apply:
 
-**Preconditions**
-- Connectivity (BR-ACC-020).
-
-**Main flow**
-1. The member fills the outflow; instead of recording it, the system opens an approval event and notifies the other members; it appears in the account's membership chat.
-2. Each other member approves or rejects once.
-3. When the approvals reach half of the other members, rounded up, the server records the outflow at once.
-
-**Alternative and error flows**
-- **A1 — Rejected**: when the approval can no longer be reached, the event ends rejected.
-- **A2 — Expired**: 72 hours after it opened.
-- **A3 — Cancelled**: the requester cancels it while open.
-- **A4 — Failed**: when approved, the balance or the latest-transaction rule fails; nothing is recorded and every member is told.
-
-**Postconditions**
-- Every outcome is notified to the members and shown in the membership chat.
-
-**Acceptance criteria**
-
-- **AC-SHR-004-01 — Approved by half, rounded up (BR-SHR-005)**
-  Given the joint account "House" of Ana, Luis, Marta and Pedro with 500,000.00
-  When Ana requests an expense of 120,000.00 and Luis and Marta approve
-  Then the expense is recorded with author Ana and the balance is 380,000.00
-- **AC-SHR-004-02 — One approval is not enough among three (BR-SHR-005)**
-  Given the same account
-  When Ana requests an outflow and only Luis approves
-  Then it is still open
-- **AC-SHR-004-03 — Rejected when unreachable (BR-SHR-005)**
-  Given the same account
-  When Luis and Marta reject Ana's request
-  Then it ends rejected at once and nothing is recorded
-- **AC-SHR-004-04 — Two people (BR-SHR-005)**
-  Given the joint account "Trip" of Ana and Luis
-  When Ana requests a transfer of 50,000.00 to her wallet and Luis approves
-  Then the transfer is recorded
-- **AC-SHR-004-05 — Expires after 72 hours (BR-SHR-005)**
-  Given a request opened on 10 March at 10:00
-  When nobody votes until 13 March at 10:00
-  Then it ends expired and nothing is recorded
-- **AC-SHR-004-06 — Fails without balance (BR-ACC-004)**
-  Given "House" with 100,000.00 and a request of 80,000.00
-  When Luis, before it is approved, gets approval for 50,000.00, and then Ana's request is approved
-  Then Ana's request ends failed and every member is told
-- **AC-SHR-004-07 — Requester cancels (BR-SHR-005)**
-  Given Ana's open request
-  When she cancels it
-  Then it ends cancelled and nobody can vote any more
-
-**Traceability:** FR-SHR-004 · BR-SHR-005, BR-ACC-019, BR-ACC-004 · DEC-105
+- **Withdrawn: AC-SHR-004-01** — Approved by half, rounded up
+- **Withdrawn: AC-SHR-004-02** — One approval is not enough among three
+- **Withdrawn: AC-SHR-004-03** — Rejected when unreachable
+- **Withdrawn: AC-SHR-004-04** — Two people
+- **Withdrawn: AC-SHR-004-05** — Expires after 72 hours
+- **Withdrawn: AC-SHR-004-06** — Fails without balance
+- **Withdrawn: AC-SHR-004-07** — Requester cancels
 
 ### FR-SHR-005 — Contributions of each member
 
@@ -230,7 +168,7 @@ stateDiagram-v2
 **Acceptance criteria**
 
 - **AC-SHR-005-01 — Joint account (BR-SHR-007)**
-  Given in March Ana transferred 300,000.00 into "House" and requested an expense of 100,000.00, and Luis transferred 200,000.00
+  Given in March Ana transferred 300,000.00 into "House" and recorded an expense of 100,000.00 from it, and Luis transferred 200,000.00
   When a member looks at March's contributions
   Then Ana shows 200,000.00 and Luis 200,000.00
 - **AC-SHR-005-02 — Shopping list (BR-SHR-007)**
@@ -242,7 +180,7 @@ stateDiagram-v2
   When Ana looks at the contributions
   Then "Deleted user" shows 200,000.00
 
-**Traceability:** FR-SHR-005 · BR-SHR-007 · DEC-105, DEC-112
+**Traceability:** FR-SHR-005 · BR-SHR-007 · DEC-105, DEC-112, DEC-127
 
 ### FR-SHR-006 — Shared things when a user deletes data or profile
 

@@ -140,15 +140,15 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-017 — Record transactions in a joint account
 
-- **Statement:** A member of a joint account can record incomes, expenses and transfers in it; each one is saved only when the server confirms it.
-- **Source:** DEC-104, DEC-105
+- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is posted in the membership chat and notified to the other members.
+- **Source:** DEC-104, DEC-105, DEC-117, DEC-121
 - **Status:** confirmed
 - **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021
 
 ### FR-ACC-018 — Edit or delete a joint account transaction
 
-- **Statement:** The author of a transaction of a joint account can edit or delete it, under the latest-transaction rule (Q-ACC-003 for approved outflows).
-- **Source:** DEC-104, DEC-105
+- **Statement:** The author of a transaction of a joint account can edit or delete it, under the latest-transaction rule.
+- **Source:** DEC-104, DEC-117
 - **Status:** confirmed
 - **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-TRX-009
 
@@ -168,10 +168,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-021 — Manage a joint account
 
-- **Statement:** The owner of a joint account can edit it, remove members and delete it, after confirming; deleting tells every member. A member can leave it.
-- **Source:** DEC-104
-- **Status:** open
-- **Blocked by:** Q-ACC-004 (deleting a joint account that has transactions, against BR-ACC-009)
+- **Statement:** The owner of a joint account can edit it, remove members and delete it while nothing references it (BR-ACC-009), after confirming; deleting tells every member. Any member, the owner included, can leave it.
+- **Source:** DEC-104, DEC-123
+- **Status:** confirmed
 - **Rules:** BR-SHR-001, BR-SHR-004, BR-ACC-009
 
 ## Business rules
@@ -328,19 +327,17 @@ that move balances are in TRX; currencies in CUR.
 
 - **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004).
 - **On violation:** Sharing is not offered.
-- **Source:** DEC-104
-- **Status:** assumed
-- **Assumption:** "Cash, savings, debit or equivalent" read as every type that is not a debt account (Q-ACC-002).
+- **Source:** DEC-104, DEC-122
+- **Status:** confirmed
 - **Applies to:** FR-ACC-016
 
 ### BR-ACC-019 — Money in and out of a joint account
 
-- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account. Every outflow (an expense, or a transfer out) is first approved by the other members (BR-SHR-005), except the payments of an approved shared fixed expense (BR-PLN-016).
-- **On violation:** The transaction is not recorded; an outflow opens an approval event instead.
-- **Source:** DEC-105
-- **Status:** open
-- **Blocked by:** Q-ACC-001 (whether an income can be recorded directly in a joint account)
-- **Applies to:** FR-ACC-017, FR-SHR-004
+- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
+- **On violation:** An income in a joint account is not recorded.
+- **Source:** DEC-105, DEC-117, DEC-121
+- **Status:** confirmed
+- **Applies to:** FR-ACC-017
 
 ### BR-ACC-020 — Joint account writes are online and serialized
 

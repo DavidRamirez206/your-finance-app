@@ -73,10 +73,10 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-009 — Shared fixed expense
 
-- **Statement:** The owner of a joint account can create a shared fixed expense: a planned payment charged to that account and split among its members in equal parts or by an amount per person, which takes effect once approved.
-- **Source:** DEC-114, DEC-105
+- **Statement:** The owner of a joint account can create a shared fixed expense: a planned payment charged to that account and split among its members in equal parts or by an amount per person.
+- **Source:** DEC-114, DEC-117
 - **Status:** confirmed
-- **Rules:** BR-PLN-015, BR-PLN-016, BR-SHR-005
+- **Rules:** BR-PLN-015, BR-PLN-016, BR-PLN-017
 
 ### FR-PLN-010 — Pay one's share of a shared fixed expense
 
@@ -217,17 +217,17 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-015 — Shares of a shared fixed expense
 
-- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members (Q-PLN-002 for the remainder of the division). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022).
+- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022).
 - **On violation:** The plan is not saved.
-- **Source:** DEC-114
+- **Source:** DEC-114, DEC-125
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009, FR-PLN-010
 
-### BR-PLN-016 — Approval and payments of the plan
+### BR-PLN-016 — Payments of the plan
 
-- **Rule:** Creating the plan, or changing its amount, opens an approval event (BR-SHR-005); until approved, no share or payment is generated. Once approved, the payment of the expense from the joint account needs no new event while the amount does not change (Q-PLN-003 for who records it).
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat.
 - **On violation:** —
-- **Source:** DEC-105, DEC-114
+- **Source:** DEC-114, DEC-117, DEC-126
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
 

@@ -1,4 +1,4 @@
-# SHR — Sharing: membership, invitations and approvals
+# SHR — Sharing: membership and invitations
 
 > Requirements catalog for the common sharing mechanism.
 > Source: decisions of the product owner (DEC-104 to DEC-115); the client meeting notes do not cover it.
@@ -8,7 +8,7 @@
 One mechanism shared by every shared thing: shopping lists (SHP), groups (GRP), joint accounts (ACC),
 shared goals (GOL) and shared fixed expenses (PLN). A linked debt (DBT) is offered with the same
 invitation states. It covers who belongs, how people are invited, how ownership passes on, the
-approval of money leaving a joint account, the statistics of each member's contributions and what
+the statistics of each member's contributions and what
 happens to shared things when a user deletes their data or their profile.
 
 ## Functional requirements
@@ -38,8 +38,8 @@ happens to shared things when a user deletes their data or their profile.
 
 - **Statement:** A member can request an outflow of a joint account (expense or transfer out); the other members vote to approve or reject it, and the system records it when the approval is reached.
 - **Source:** DEC-105
-- **Status:** confirmed
-- **Rules:** BR-SHR-005, BR-ACC-019
+- **Status:** withdrawn
+- **Reason:** DEC-117: outflows are recorded directly, without approval (FR-ACC-017).
 
 ### FR-SHR-005 — Contributions of each member
 
@@ -94,8 +94,8 @@ happens to shared things when a user deletes their data or their profile.
 - **Rule:** An outflow request is an approval event of the joint account. Every member except the requester votes once; the event is approved with at least half of those members, rounded up (1 of 1, 1 of 2, 2 of 3, 2 of 4), and rejected at once when that can no longer be reached. It expires 72 hours after it is opened; the requester can cancel it while it is open. When approved, the server records the outflow at that moment, under the balance rules (BR-ACC-004) and the latest-transaction rule; if they fail, the event ends as failed and every member is told. The members are notified when it opens and ends, and it appears in the account's membership chat (FR-CHT-003). A shared fixed expense is approved once as a plan, and again when its amount changes; its payments need no event.
 - **On violation:** The outflow is not recorded.
 - **Source:** DEC-105, DEC-114
-- **Status:** confirmed
-- **Applies to:** FR-SHR-004, FR-PLN-009
+- **Status:** withdrawn
+- **Reason:** DEC-117: there are no approval events.
 
 ### BR-SHR-006 — What a deletion hands over
 
@@ -107,11 +107,10 @@ happens to shared things when a user deletes their data or their profile.
 
 ### BR-SHR-007 — Contribution statistics
 
-- **Rule:** For a joint account, a shared goal or a shared fixed expense, a member's contribution is the sum of their transfers into the joint account minus the outflows they requested or recorded from it, in the account's currency, for the selected period. For a shopping list, it is the number of items each member added and the sum of their prices. For a group, it is the shared expenses each member attached and their sum in the local currency. A deleted user's contributions keep counting under "Deleted user".
+- **Rule:** For a joint account, a shared goal or a shared fixed expense, a member's contribution is the sum of their transfers into the joint account minus the outflows they recorded from it, in the account's currency, for the selected period. For a shopping list, it is the number of items each member added and the sum of their prices. For a group, it is the shared expenses each member attached and their sum in the local currency. A deleted user's contributions keep counting under "Deleted user".
 - **On violation:** —
-- **Source:** DEC-105, DEC-112
-- **Status:** assumed
-- **Assumption:** The client asked for "individual contributions" of every shared thing; what counts as a contribution in lists and groups is our proposal.
+- **Source:** DEC-105, DEC-112, DEC-127
+- **Status:** confirmed
 - **Applies to:** FR-SHR-005
 
 ## NFR candidates
@@ -125,5 +124,5 @@ happens to shared things when a user deletes their data or their profile.
 | ID | Domain | Why it matters here |
 |---|---|---|
 | FR-SOC-003 | Social | Friendship is required to invite. |
-| BR-ACC-019 | Accounts | Money leaving a joint account is approved. |
+| BR-ACC-019 | Accounts | Money enters a joint account only by transfer. |
 | FR-CHT-003 | Chat | Events appear in the membership chat. |

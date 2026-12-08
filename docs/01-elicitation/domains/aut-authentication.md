@@ -205,9 +205,8 @@ currency is in CUR.
 
 - **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in. That language becomes the language of the profile created at registration.
 - **On violation:** —
-- **Source:** SRC L448; DEC-009, DEC-064
+- **Source:** SRC L448; DEC-009, DEC-064, DEC-127
 - **Status:** confirmed
-- **Assumption:** The last sentence is ours: without it, a new user who chose Spanish would see the app switch to English after registering. To confirm.
 - **Applies to:** FR-AUT-011, FR-SET-001, FR-SET-002, FR-SET-003
 
 ### BR-AUT-011 — One profile photo per user

@@ -1040,12 +1040,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given Ana's credit card "Visa"
   When she looks for sharing it
   Then it is not offered
+- **AC-ACC-016-04 — Every other type can be joint (BR-ACC-018)**
+  Given Ana's investment account "Fund" and her mortgage "Flat"
+  When she looks for sharing them
+  Then "Fund" can be shared and "Flat" cannot
 - **AC-ACC-016-03 — Never with a group (BR-ACC-018)**
   Given the joint account "House"
   When Ana shares accounts with her group "Family"
   Then "House" is not offered
 
-**Traceability:** FR-ACC-016 · BR-ACC-018, BR-ACC-025, BR-SHR-001 to BR-SHR-003 · DEC-104
+**Traceability:** FR-ACC-016 · BR-ACC-018, BR-ACC-025, BR-SHR-001 to BR-SHR-003 · DEC-104, DEC-122
 
 ### FR-ACC-017 — Record transactions in a joint account
 
@@ -1057,7 +1061,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Main flow**
 1. A member transfers money from one of their accounts into the joint account; it goes straight to the server, not to the outbox.
 2. The device shows it as saved only when the server confirms it; the other members are notified (FR-NOT-006).
-3. An expense or a transfer out opens an approval event instead (FR-SHR-004).
+3. An expense or a transfer out is recorded the same way; it posts an event in the account's membership chat and notifies the other members (BR-ACC-019). Nobody approves it.
 
 **Alternative and error flows**
 - **A1 — Offline**: recording is refused with a notice; the account shows its last copy.
@@ -1077,16 +1081,25 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given Ana's device last saw "House" before Luis's latest transfer
   When Ana's transfer reaches the server after Luis's
   Then if it breaks the latest-transaction or balance rule it is rejected with a clear message and her device refreshes "House"; otherwise it is recorded after Luis's
-- **AC-ACC-017-04 — An expense needs approval (BR-ACC-019)**
-  Given the joint account "House" of Ana and Luis
-  When Ana records an expense of 40,000.00 from it
-  Then no expense is recorded; an approval event is opened (FR-SHR-004)
+- **Withdrawn: AC-ACC-017-04** — An expense needs approval (DEC-117: outflows are not approved)
 - **AC-ACC-017-05 — Not through the outbox (BR-ACC-020)**
   Given Ana records a transfer into "House" online
   When the server answers
   Then her outbox never held it
+- **AC-ACC-017-06 — Outflow recorded directly (BR-ACC-019)**
+  Given the joint account "House" of Ana, Luis and Marta with 500,000.00
+  When Ana records an expense of 120,000.00 from it
+  Then it is recorded at once with author Ana, the balance is 380,000.00, the membership chat shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
+- **AC-ACC-017-07 — No incomes (BR-ACC-019)**
+  Given the joint account "House"
+  When Ana records an income of 50,000.00 in it
+  Then it is refused; she can transfer it from one of her accounts
+- **AC-ACC-017-08 — Outflow without balance (BR-ACC-004)**
+  Given "House" with 100,000.00
+  When Luis records a transfer out of 150,000.00
+  Then it is refused and nothing is posted or notified
 
-**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021 · DEC-104, DEC-105
+**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-121
 
 ### FR-ACC-018 — Edit or delete a joint account transaction
 
@@ -1109,7 +1122,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   When Ana edits the amount of hers
   Then it is refused; she can still change its note
 
-**Traceability:** FR-ACC-018 · BR-ACC-021, BR-TRX-009 · DEC-104 · Q-ACC-003
+**Traceability:** FR-ACC-018 · BR-ACC-021, BR-TRX-009 · DEC-104, DEC-117
 
 ### FR-ACC-019 — A joint account in each member's views
 
@@ -1126,7 +1139,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   When each looks at the total balance
   Then Ana sees 500,000.00 and Luis 450,000.00
 - **AC-ACC-019-02 — Only own transactions in statistics and budgets (BR-ACC-023)**
-  Given in March Ana's approved expense of 80,000.00 "Groceries" from "House" and Luis's of 30,000.00 "Groceries" from "House"
+  Given in March Ana's expense of 80,000.00 "Groceries" from "House" and Luis's of 30,000.00 "Groceries" from "House"
   When each looks at March spending by category and at their "Food" budget
   Then Ana counts 80,000.00 and Luis 30,000.00
 - **AC-ACC-019-03 — Category read-only for others (BR-ACC-021)**
@@ -1158,7 +1171,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Main flow**
 1. The owner edits the account's fields (BR-ACC-008 still applies) and removes members; a member leaves (FR-SHR-003).
-2. Deleting a joint account: pending Q-ACC-004.
+2. The owner deletes it only while nothing references it (BR-ACC-009); every member is told. Otherwise the owner can leave it.
 
 **Acceptance criteria**
 
@@ -1170,5 +1183,13 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given "House" owned by Ana with Luis (oldest) and Marta
   When Ana leaves
   Then Luis owns "House" and Ana no longer sees it
+- **AC-ACC-021-03 — Not deleted with transactions (BR-ACC-009)**
+  Given "House" owned by Ana with transactions of Ana and Luis
+  When Ana tries to delete it
+  Then it is refused, and leaving it is offered
+- **AC-ACC-021-04 — Deleted when unused (BR-ACC-009)**
+  Given "Trip" owned by Ana, shared with Luis, without transactions or references
+  When Ana deletes it after confirming
+  Then it disappears for both and Luis is told
 
-**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009 · DEC-104 · Q-ACC-004
+**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009 · DEC-104, DEC-123

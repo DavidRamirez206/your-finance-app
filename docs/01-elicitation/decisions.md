@@ -1091,3 +1091,99 @@
   - **Device sync:** the app does not poll. It syncs on opening, on receiving the notice, after sending its outbox and, as a safety net, every 12 hours in the background; screens observe the local database.
   - The hourly and daily jobs remain only for notifications at a set time.
 - **Changes:** FR-XCT-012; ADR-0029, ADR-0002, ADR-0012.
+
+### DEC-116 — Technical records of sharing, chat and events accepted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** ADR-0027 to ADR-0030 and the amendments to ADR-0002, ADR-0009, ADR-0012, ADR-0020 and ADR-0022 are accepted, with the adjustments of DEC-117 to DEC-120.
+- **Changes:** ADR-0027 to ADR-0030 (status accepted); ADR-0002, ADR-0009, ADR-0012, ADR-0020, ADR-0022.
+
+### DEC-117 — No approvals: outflows of joint accounts are recorded directly
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-003 (no longer applies)
+- **Decision:** Replaces the approval parts of DEC-105 (half of the other members, 72 hours, automatic execution, cancelling a request) and of DEC-114 (approval of a shared fixed expense plan). Any member records an outflow of a joint account (expense or transfer out) directly, under the normal rules: a connection is needed, the latest-transaction rule applies, and only the author edits or deletes it. Each outflow posts an informative event in the account's membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members; nobody votes or approves anything. A shared fixed expense needs no approval: only its owner changes amount, split or date, and each payment posts its event in the membership chat. Everything else of DEC-105 stays: shared money lives in joint accounts, it enters only by transfer from a member's own account, and contributions are shown per member.
+- **Changes:** FR-SHR-004 and BR-SHR-005 withdrawn; BR-ACC-019, FR-ACC-017, FR-ACC-018, FR-CHT-003, FR-PLN-009, BR-PLN-016; ADR-0027, ADR-0030.
+
+### DEC-118 — Real-time adjustments
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The NOTIFY payload carries only ids (PostgreSQL limits it to 8,000 bytes); the content is read from the database. The same WebSocket serves one-to-one, free group and membership chats. Reporting messages and users also works in group chats (free and membership), as the Google Play policy on user-generated content requires, even though blocking does not affect them.
+- **Changes:** ADR-0028; BR-SOC-006, FR-SOC-007, FR-CHT-006.
+
+### DEC-119 — Joint account activity is its own notification type
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Confirms BR-NOT-008
+- **Decision:** "Activity in joint accounts" is a notification type of its own, on by default, separate from "chat" and "friends"; outflows and shared fixed expense payments are notified through it.
+- **Changes:** BR-NOT-008, FR-NOT-006.
+
+### DEC-120 — Migration of list and group members
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The migration of `list_member` and `grp_member` into the common membership table is idempotent in `data.sql` and runs on the database already created. The data stored in Supabase so far is test data and can be discarded.
+- **Changes:** ADR-0030; `data.sql`.
+
+### DEC-121 — No incomes directly in a joint account
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-001
+- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account.
+- **Changes:** BR-ACC-019.
+
+### DEC-122 — Every account that is not a debt account can be joint
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-002
+- **Decision:** General, cash, checking, savings, bonus, insurance and investment accounts can be joint; credit cards, loans and mortgages cannot.
+- **Changes:** BR-ACC-018.
+
+### DEC-123 — A joint account with transactions cannot be deleted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-004
+- **Decision:** A joint account follows BR-ACC-009: it can be deleted only when nothing references it. Otherwise the owner can leave it, and it passes to the longest-standing member.
+- **Changes:** FR-ACC-021.
+
+### DEC-124 — A declined linked debt that is no longer the latest stays with the lender
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-DBT-001
+- **Decision:** When the friend declines a linked debt and the lender's movement is no longer the latest transaction of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told.
+- **Changes:** BR-DBT-013.
+
+### DEC-125 — Remainder of an equal split
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-002
+- **Decision:** The cents left by an equal split go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33).
+- **Changes:** BR-PLN-015.
+
+### DEC-126 — Any member records the payment of a shared fixed expense
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-003
+- **Decision:** Any member of the joint account can record the payment of an occurrence of a shared fixed expense from the joint account. It is an ordinary outflow (DEC-117) and posts its event in the membership chat.
+- **Changes:** BR-PLN-016.
+
+### DEC-127 — Draft legal documents; assumptions confirmed
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-SET-003 (partially); confirms BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010
+- **Decision:** The team prepares drafts of the terms of use and of the privacy policy (Colombian Law 1581 of 2012 on personal data), in Spanish and English, marked as drafts for the client to review with a lawyer. The terms forbid offensive content and abuse and explain how to report and block. The final texts and the contact address are still the client's (Q-SET-003 stays open). The assumptions BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018 and BR-AUT-010 are confirmed as written.
+- **Changes:** FR-SOC-008, BR-SOC-007, Q-SET-003; BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010.

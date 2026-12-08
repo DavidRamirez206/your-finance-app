@@ -63,10 +63,10 @@ and accepting terms of use are required by the Google Play policy on user-genera
 ### FR-SOC-008 — Accept the terms of use
 
 - **Statement:** The user can use the chat only after accepting the terms of use.
-- **Source:** DEC-109
-- **Status:** open
+- **Source:** DEC-109, DEC-127
+- **Status:** confirmed
 - **Rules:** BR-SOC-007
-- **Blocked by:** Q-SET-003 (the text of the terms of use)
+- **Note:** The text is a draft until the client approves it (Q-SET-003).
 
 ## Business rules
 
@@ -112,9 +112,9 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 ### BR-SOC-006 — Reports
 
-- **Rule:** A report names a user or a message and one reason: spam; harassment or bullying; sexual or violent content; impersonation; other. A text of up to 500 characters is optional, also for "other". A report of a message keeps the message's text as it was when reported, even if it is edited or deleted later. Reports are stored for review by the product owner; the reported user is not told.
+- **Rule:** A report names a user or a message, of any chat (one-to-one, free group or membership), and one reason: spam; harassment or bullying; sexual or violent content; impersonation; other. A text of up to 500 characters is optional, also for "other". A report of a message keeps the message's text as it was when reported, even if it is edited or deleted later. Reports are stored for review by the product owner; the reported user is not told.
 - **On violation:** The report is not saved.
-- **Source:** DEC-109
+- **Source:** DEC-109, DEC-118
 - **Status:** confirmed
 - **Applies to:** FR-SOC-007
 
@@ -122,9 +122,9 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 - **Rule:** The first time the user opens the chat, the terms of use are shown in the app's language and must be accepted; the chat stays unavailable until they are. The acceptance and the version of the terms are stored with the user. A new version of the terms asks again.
 - **On violation:** The chat is not available.
-- **Source:** DEC-109
-- **Status:** open
-- **Blocked by:** Q-SET-003
+- **Source:** DEC-109, DEC-127
+- **Status:** confirmed
+- **Note:** The text is a draft until the client approves it (Q-SET-003).
 - **Applies to:** FR-SOC-008
 
 ## NFR candidates

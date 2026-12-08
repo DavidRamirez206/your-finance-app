@@ -221,8 +221,12 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given Ana reports Luis
   When the report is stored
   Then Luis receives nothing
+- **AC-SOC-007-05 — Group chats too (BR-SOC-006)**
+  Given Ana and Pedro, who are not friends, are in the group chat "Trip"
+  When Ana reports Pedro's message as spam
+  Then the report is stored, although blocking does not change that chat
 
-**Traceability:** FR-SOC-007 · BR-SOC-006 · DEC-109
+**Traceability:** FR-SOC-007 · BR-SOC-006 · DEC-109, DEC-118
 
 ### FR-SOC-008 — Accept the terms of use
 
@@ -242,4 +246,4 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   When version 2 is published
   Then she must accept version 2 before using the chat again
 
-**Traceability:** FR-SOC-008 · BR-SOC-007 · DEC-109 · Q-SET-003
+**Traceability:** FR-SOC-008 · BR-SOC-007 · DEC-109, DEC-127 · Q-SET-003 (final text)

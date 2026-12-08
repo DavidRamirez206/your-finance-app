@@ -30,9 +30,8 @@ chat streak of each pair of friends.
 
 - **Rule:** A day counts when the app, signed in, reaches the server at least once that day, by the server's clock, in the time zone of the user's profile. Offline openings do not count. The current streak is the number of consecutive counted days that ends today, or yesterday when today has not counted yet; a day without counting restarts it at 0. The best streak is the longest run ever. Both numbers are part of the public profile (BR-SOC-002); which days counted is never shown to others.
 - **On violation:** —
-- **Source:** DEC-111
-- **Status:** assumed
-- **Assumption:** Keeping the streak alive until today ends ("or yesterday when today has not counted yet") is our reading of "if a day is missing, it restarts".
+- **Source:** DEC-111, DEC-127
+- **Status:** confirmed
 - **Applies to:** FR-STK-001
 
 ### BR-STK-002 — Chat streak days

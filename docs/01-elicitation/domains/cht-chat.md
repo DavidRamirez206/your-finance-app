@@ -26,10 +26,10 @@ membership chat of each shared thing, where its events also appear.
 
 ### FR-CHT-003 — Membership chat
 
-- **Statement:** The system shall keep one chat per shared thing with its members, where they write and where the thing's events appear: approval requests with their votes and outcome, members joining and leaving, and the owner's changes of amount, split, target or date.
-- **Source:** DEC-105, DEC-110
+- **Statement:** The system shall keep one chat per shared thing with its members, where they write and where the thing's events appear: outflows of a joint account and payments of a shared fixed expense, members joining and leaving, and the owner's changes of amount, split, target or date.
+- **Source:** DEC-110, DEC-117
 - **Status:** confirmed
-- **Rules:** BR-CHT-004, BR-SHR-005
+- **Rules:** BR-CHT-004, BR-ACC-019
 
 ### FR-CHT-004 — Edit or delete a message
 
@@ -122,4 +122,4 @@ membership chat of each shared thing, where its events also appear.
 |---|---|---|
 | BR-SOC-005 | Social | Blocking ends the one-to-one chat. |
 | BR-STK-002 | Streaks | Messages make the chat streak. |
-| BR-SHR-005 | Sharing | Approval events appear in the membership chat. |
+| BR-ACC-019 | Accounts | Outflows of a joint account appear in the membership chat. |

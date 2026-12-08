@@ -301,9 +301,13 @@ Each user sees only their notifications.
   Given Luis turned joint account activity off
   When Ana records a transaction in "House"
   Then Luis gets no push and no inbox entry
+- **AC-NOT-006-04 — Its own type, on by default (BR-NOT-008)**
+  Given Luis never changed his notification preferences and turned chat notifications off
+  When Ana spends 40,000.00 from "House"
+  Then Luis gets the joint account activity notification
 - **AC-NOT-006-03 — Sync notices are not notifications (BR-NOT-008)**
   Given Luis turned every notification type off
   When Ana changes something they share
   Then Luis's device still learns there are changes, and Luis sees nothing
 
-**Traceability:** FR-NOT-006 · BR-NOT-001, BR-NOT-002, BR-NOT-008 · DEC-104, DEC-115
+**Traceability:** FR-NOT-006 · BR-NOT-001, BR-NOT-002, BR-NOT-008 · DEC-104, DEC-115, DEC-117, DEC-119

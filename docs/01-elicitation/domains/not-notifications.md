@@ -118,11 +118,10 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-008 — Notification types of social and sharing
 
-- **Rule:** New event types, on by default and each one can be turned off: joint account activity (FR-NOT-006); friends (requests received and accepted, BR-SOC-003); chat messages (FR-CHT-006). Approval events, invitations and changes of shared things belong to the sharing type. A message that only tells the device to sync (FR-XCT-012) is not a notification: the user never sees it and no preference stops it.
+- **Rule:** New event types, on by default and each one can be turned off: activity in joint accounts (FR-NOT-006: transactions of other members, outflows included, and payments of shared fixed expenses), a type of its own; friends (requests received and accepted, BR-SOC-003); chat messages (FR-CHT-006). Invitations and changes of shared things belong to the sharing type. A message that only tells the device to sync (FR-XCT-012) is not a notification: the user never sees it and no preference stops it.
 - **On violation:** —
-- **Source:** DEC-104, DEC-108, DEC-110, DEC-115
-- **Status:** assumed
-- **Assumption:** Friends and chat as their own types that can be turned off are our proposal.
+- **Source:** DEC-104, DEC-108, DEC-110, DEC-115, DEC-119, DEC-127
+- **Status:** confirmed
 - **Applies to:** FR-NOT-001, FR-NOT-002, FR-NOT-006
 
 ## NFR candidates
