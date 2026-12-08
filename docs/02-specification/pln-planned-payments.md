@@ -532,3 +532,81 @@ Private to the owner.
 - Counting skipped occurrences toward the end is a team proposal.
 
 **Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050
+
+### FR-PLN-009 — Shared fixed expense
+
+**Actor:** owner of a joint account · **Trigger:** creating a shared fixed expense
+
+**Main flow**
+1. The owner sets amount, recurrence and split (equal or amount per person); it takes effect when saved (BR-PLN-016).
+2. Each occurrence gives each member their share (FR-PLN-010), and any member records the payment of the expense from the joint account.
+
+**Acceptance criteria**
+
+- **AC-PLN-009-01 — Equal split (BR-PLN-015)**
+  Given the joint account "House" of Ana, Luis and Marta
+  When Ana creates "Rent" of 1,500,000.00 monthly in equal parts
+  Then each member has a planned transfer of 500,000.00 into "House"
+- **AC-PLN-009-02 — Amount per person must add up (BR-PLN-015)**
+  Given "Rent" of 1,500,000.00
+  When Ana sets 700,000.00, 500,000.00 and 200,000.00
+  Then it is refused; 800,000.00, 500,000.00 and 200,000.00 is accepted
+- **Withdrawn: AC-PLN-009-03** — Nothing before approval (DEC-117: plans are not approved)
+- **AC-PLN-009-04 — Changes by the owner apply forward (BR-PLN-017)**
+  Given "Rent" and Luis's March share already confirmed
+  When Ana changes the amount to 1,800,000.00
+  Then Luis's March payment stays and April's shares are 600,000.00
+- **AC-PLN-009-05 — A member leaves (BR-PLN-017)**
+  Given "Rent" of 1,500,000.00 in equal parts among three
+  When Marta leaves "House"
+  Then from the next occurrence Ana's and Luis's shares are 750,000.00
+- **AC-PLN-009-06 — Remainder by seniority (BR-PLN-015)**
+  Given "Internet" of 100.00 in equal parts among Ana (owner), Luis (joined 1 March) and Marta (joined 5 March)
+  When the shares are calculated
+  Then Ana's is 33.34, Luis's 33.33 and Marta's 33.33
+- **AC-PLN-009-07 — Any member pays the expense (BR-PLN-016)**
+  Given April's "Rent" and "House" with 1,500,000.00
+  When Marta records the payment of 1,500,000.00 from "House"
+  Then it is recorded with author Marta, without approval, and the chat of "House" shows the payment
+- **AC-PLN-009-08 — Only the owner changes it (BR-PLN-017)**
+  Given "Rent" owned by Ana
+  When Luis looks for changing its amount
+  Then it is not offered
+
+**Traceability:** FR-PLN-009 · BR-PLN-015 to BR-PLN-017, BR-ACC-019 · DEC-114, DEC-117, DEC-125, DEC-126
+
+### FR-PLN-010 — Pay one's share of a shared fixed expense
+
+**Actor:** member · **Trigger:** confirming their share
+
+**Preconditions**
+- Connectivity (it is a transfer into a joint account, BR-ACC-020).
+
+**Main flow**
+1. The member confirms the planned transfer from one of their accounts; reminders go only to them.
+
+**Acceptance criteria**
+
+- **AC-PLN-010-01 — Confirm the share (BR-PLN-015)**
+  Given Luis's share of 500,000.00 of "Rent"
+  When he confirms it from "Bank"
+  Then "Bank" lost 500,000.00 and "House" gained 500,000.00 with author Luis
+- **AC-PLN-010-02 — Reminders only to the member (BR-ACC-022)**
+  Given Luis's share due on 1 April with a reminder
+  When the reminder goes out
+  Then only Luis gets it
+
+**Traceability:** FR-PLN-010 · BR-PLN-015, BR-ACC-020, BR-ACC-022 · DEC-114
+
+### FR-PLN-011 — Who paid
+
+**Actor:** member · **Trigger:** looking at a shared fixed expense
+
+**Acceptance criteria**
+
+- **AC-PLN-011-01 — Paid and pending (BR-PLN-015)**
+  Given April's "Rent" with Ana's and Luis's shares confirmed and Marta's pending
+  When any member looks at April
+  Then Ana and Luis show as paid and Marta as pending
+
+**Traceability:** FR-PLN-011 · BR-PLN-015 · DEC-114

@@ -48,11 +48,18 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Status:** confirmed
 - **Rules:** BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007
 
+### FR-NOT-006 — Joint account activity
+
+- **Statement:** The system shall notify the other members of a joint account when a member records a transaction in it: "<member> recorded a transaction in <account>".
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Rules:** BR-NOT-001, BR-NOT-002, BR-NOT-008
+
 ## Business rules
 
 ### BR-NOT-001 — Notification types
 
-- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items), warranties (expiry reminders). All are on by default. Each type is scheduled or event (BR-NOT-006).
+- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations, approval events and changes to shared items), warranties (expiry reminders), joint account activity, friends and chat messages (BR-NOT-008). All are on by default. Each type is scheduled or event (BR-NOT-006).
 - **On violation:** —
 - **Source:** SRC L178; DEC-040, DEC-016, DEC-086
 - **Status:** assumed
@@ -108,6 +115,14 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Status:** assumed
 - **Assumption:** The reminder asks the user to use the app; recording a transaction is using it, whatever happens to that transaction afterwards. Confirmed by the product owner, pending the client.
 - **Applies to:** FR-NOT-005
+
+### BR-NOT-008 — Notification types of social and sharing
+
+- **Rule:** New event types, on by default and each one can be turned off: activity in joint accounts (FR-NOT-006: transactions of other members, outflows included, and payments of shared fixed expenses), a type of its own; friends (requests received and accepted, BR-SOC-003); chat messages (FR-CHT-006). Invitations and changes of shared things belong to the sharing type. A message that only tells the device to sync (FR-XCT-012) is not a notification: the user never sees it and no preference stops it.
+- **On violation:** —
+- **Source:** DEC-104, DEC-108, DEC-110, DEC-115, DEC-119, DEC-127
+- **Status:** confirmed
+- **Applies to:** FR-NOT-001, FR-NOT-002, FR-NOT-006
 
 ## NFR candidates
 

@@ -71,6 +71,27 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Status:** confirmed
 - **Rules:** BR-PLN-012
 
+### FR-PLN-009 — Shared fixed expense
+
+- **Statement:** The owner of a joint account can create a shared fixed expense: a planned payment charged to that account and split among its members in equal parts or by an amount per person.
+- **Source:** DEC-114, DEC-117
+- **Status:** confirmed
+- **Rules:** BR-PLN-015, BR-PLN-016, BR-PLN-017
+
+### FR-PLN-010 — Pay one's share of a shared fixed expense
+
+- **Statement:** Each member receives their share as a planned transfer of their own, from one of their accounts to the joint account, and confirms it.
+- **Source:** DEC-114
+- **Status:** confirmed
+- **Rules:** BR-PLN-015, BR-ACC-020
+
+### FR-PLN-011 — Who paid
+
+- **Statement:** The system shall show every member, for each occurrence of a shared fixed expense, which members already paid their share.
+- **Source:** DEC-114
+- **Status:** confirmed
+- **Rules:** BR-PLN-015
+
 ## Business rules
 
 ### BR-PLN-001 — Required data and limits
@@ -193,6 +214,30 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Status:** assumed
 - **Assumption:** Skipping is decided; counting skipped occurrences toward "after N occurrences" is a team proposal.
 - **Applies to:** FR-PLN-008
+
+### BR-PLN-015 — Shares of a shared fixed expense
+
+- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022).
+- **On violation:** The plan is not saved.
+- **Source:** DEC-114, DEC-125
+- **Status:** confirmed
+- **Applies to:** FR-PLN-009, FR-PLN-010
+
+### BR-PLN-016 — Payments of the plan
+
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat.
+- **On violation:** —
+- **Source:** DEC-114, DEC-117, DEC-126
+- **Status:** confirmed
+- **Applies to:** FR-PLN-009
+
+### BR-PLN-017 — Changes and departures
+
+- **Rule:** Only the owner changes amount, split, recurrence or date; changes apply from the next occurrence and every member is told. When a member leaves or deletes their data, an equal split is recalculated among the remaining members, and an amount-per-person share passes to the owner, who can adjust it. Shares already confirmed do not change.
+- **On violation:** —
+- **Source:** DEC-114
+- **Status:** confirmed
+- **Applies to:** FR-PLN-009
 
 ## NFR candidates
 

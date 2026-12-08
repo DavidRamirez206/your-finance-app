@@ -53,8 +53,8 @@ transactions.
 
 ### FR-SHP-007 — Invite a member
 
-- **Statement:** The owner can invite another user to a list by entering that user's exact username.
-- **Source:** SRC L264; DEC-027, DEC-040
+- **Statement:** The owner can invite friends to a list, with the common invitation mechanism (FR-SHR-001).
+- **Source:** SRC L264; DEC-027, DEC-040, DEC-107
 - **Status:** confirmed
 - **Rules:** BR-AUT-008, BR-SHP-002, BR-SHP-004
 

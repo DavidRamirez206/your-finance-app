@@ -964,3 +964,226 @@
 - **Decision:** When the new email is verified the identity provider ends every session of the user, on every device; this is accepted. Before the change is confirmed the user is warned: "When you confirm the new email, you will be signed out on all your devices." (Spanish: "Cuando confirmes el correo nuevo, se cerrará tu sesión en todos tus dispositivos.")
 - **Changes:** FR-AUT-009 (main flow), BR-AUT-009; AC-AUT-009-03 (new).
 
+
+### DEC-104 — Joint accounts
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** An account that is not a debt account can be shared as a joint account: several users record transactions in it.
+  - **Membership:** the owner invites friends (DEC-107, DEC-108), who accept or decline; an existing account can be shared, after a warning that members will see its whole history. At most 10 people counting the owner; no limit on how many joint accounts a user takes part in. The owner invites, removes members, edits the account and can delete it (everyone is told). Members record transactions and can leave. When the owner leaves or deletes their user, the longest-standing member inherits it; when one person is left, it becomes that person's ordinary account. A joint account is never shared with a group.
+  - **Transactions:** recording, editing or deleting a transaction of a joint account needs a connection, transfers from or to it and confirming planned payments charged to it included. The operation goes straight to the server, not to the outbox, and shows as saved only when the server confirms it. Offline the account can be read from the last copy; trying to record shows a clear notice. The server serializes writes with a lock per account id, in the same fixed order as lists and groups, and applies the latest-transaction rule; when another member recorded first it answers with a clear error and the app refreshes.
+  - **Authors:** each transaction keeps its author; only the author edits or deletes it, always under the latest-transaction rule. Category and payment method are the author's; other members see them read-only (name, icon, color). Planned payments on a joint account belong to whoever creates them, and only that person gets their reminders.
+  - **Views:** the account appears in every member's account list and its balance counts in each member's total. Each member's statistics and budgets count only the transactions that member recorded. Each member sets their own minimum and maximum balance alerts. A new event alert "<member> recorded a transaction in <account>" is on by default and can be turned off per user.
+  - **Deleted member:** the joint account goes on for the others. The member's transactions stay, because they hold up the balance, with author "Deleted user" and without category or payment method; amount, date and note are kept.
+- **Changes:** FR-ACC-016 to FR-ACC-021, BR-ACC-018 to BR-ACC-025, FR-NOT-006; ADR-0027.
+
+### DEC-105 — Shared money lives in joint accounts; every outflow is approved
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Shared incomes and expenses are never recorded in personal accounts: they are recorded in a joint account, and money enters it only by a transfer from a member's own account. Every outflow of a joint account (expense or transfer out) needs the approval of at least half of the other members, rounded up (1 of 1, 1 of 2, 2 of 3, 2 of 4); the requester does not vote, and the request is rejected at once when the approval can no longer be reached. The request opens an approval event on the account, which notifies the members and appears in the account's membership chat. An event lasts 72 hours; when approved, the server records the outflow at once under the balance and latest-transaction rules, and when that fails everyone is told; the requester can cancel it while it is open. A shared fixed expense is approved once as a plan (again when its amount changes); its payments then need no new event. Every shared thing shows, as statistics, the individual contributions of each member.
+- **Changes:** BR-ACC-019, FR-SHR-004, FR-SHR-005, BR-SHR-005, BR-SHR-007; ADR-0030.
+
+### DEC-106 — Deleting data or the profile hands shared things over
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** "Delete all data" and "delete profile" treat shared things the same way, in one database transaction; nothing of other people is ever destroyed.
+  - A shopping list, group, joint account, shared goal or shared fixed expense the user owned stays one item for the other members, and the longest-standing member becomes its owner (groups keep budgets and activity); with no members left it is deleted.
+  - Where the user was only a member, they leave; what they contributed (items, activity, transactions) stays, with author "Deleted user" in joint accounts.
+  - Their personal accounts shared with groups (read-only) disappear for the others.
+  - Debts of others with them from split expenses stay as the others' records, without a link to the user.
+  - Pending invitations, sent or received, are cancelled.
+  - Social data (friends, friend requests, blocks, chats, streaks) is deleted only with the profile.
+- **Changes:** FR-SHR-006, BR-SHR-006; BR-SET-007, FR-SET-009, FR-SET-010.
+
+### DEC-107 — One membership and invitation mechanism
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Shopping lists, groups, joint accounts, shared goals and shared fixed expenses use one mechanism: an owner and members; an invitation is pending, accepted, declined or cancelled; at most 10 people counting the owner. Only registered users who are friends of the inviter can be invited. A linked debt is offered to the friend with the same invitation states.
+- **Changes:** FR-SHR-001 to FR-SHR-003, BR-SHR-001 to BR-SHR-004; FR-SHP-007, FR-GRP-002, BR-SHP-002 (size); ADR-0030.
+
+### DEC-108 — Social: search, public profile and friends
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new "Social" section.
+  - **Search:** users by name or username, with the search rule of DEC-092; 20 results per page; at most 30 searches per minute per user; it never shows blocked users nor users who blocked the searcher.
+  - **Public profile:** photo, names, username and the personal streak (current and best); never financial data.
+  - **Friends:** send, cancel, accept and decline friend requests; remove a friend. A declined request can be sent again after 7 days; the sender is not told about the decline.
+  - Only friends chat and share: every invitation to something shared, and linking a counterparty to a user, needs the other person to be a registered user and a friend. This replaces the exact-username linking of DEC-027.
+  - **Ending a friendship:** what is already shared goes on; only the one-to-one chat and new invitations stop. Each person can leave shared things at any time. The chat becomes read-only and its streak ends.
+- **Changes:** FR-SOC-001 to FR-SOC-005, BR-SOC-001 to BR-SOC-004; BR-AUT-008, FR-CPT-005, BR-CPT-003, FR-SHP-007, FR-GRP-002; NFR-PRIV-002.
+
+### DEC-109 — Blocking, reporting and terms of use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Required by the Google Play policy on user-generated content.
+  - **Block:** blocking ends the friendship and leaves no one-to-one chat, requests or search between both. In the group chats both take part in, nothing changes: both still see each other's messages there.
+  - **Report:** users and messages can be reported, with clearly labeled reasons: spam; harassment or bullying; sexual or violent content; impersonation; other (optional text up to 500 characters). Reports are stored in a table the product owner reviews in the database during the beta; a reported message keeps the version that was reported.
+  - **Terms of use:** accepting them before using the chat is required and cannot be skipped. Their text is part of the legal documents asked to the client (Q-SET-003).
+- **Changes:** FR-SOC-006 to FR-SOC-008, BR-SOC-005 to BR-SOC-007; Q-SET-003.
+
+### DEC-110 — Chat
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:**
+  - **Kinds:** one-to-one between friends; free group chats, created by a user with friends of theirs (who need not be friends of each other), at most 10 people counting the creator, who names it, adds and removes people (joining needs no acceptance; people are told) and can leave, the longest-standing member inheriting it; and one membership chat per shared thing, with its members, where the membership's events appear (approval requests with their votes and outcome, members joining and leaving, the owner's changes of amount, split, target or date). Ordinary transactions are only notified, not posted to the chat.
+  - **Content:** text and emoji, 1 to 1,000 characters; no attachments in the beta. At most 30 messages per minute per user, across all chats.
+  - **Editing:** the author can edit or delete a message during 15 minutes; an edited message is marked "edited" and a deleted one shows "Message deleted" to the others; a report keeps the reported version.
+  - **Offline:** a message waits in a queue and is sent on reconnection; for the chat streak it counts on the day it reaches the server.
+  - **Delivery:** live while a chat is open; outside it, by push notification.
+  - **Deleted profile:** the user's messages stay for the others with author "Deleted user"; their friendships, requests, blocks and streaks are deleted.
+- **Changes:** FR-CHT-001 to FR-CHT-006, BR-CHT-001 to BR-CHT-007; ADR-0028.
+
+### DEC-111 — Streaks
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The server validates both streaks with its own time, never the phone's, and computes them when they are asked for, from the recorded days, without a job that walks them.
+  - **Personal:** a day counts when the app, signed in, reaches the server at least once that day, in the time zone of the user's profile; offline openings do not count. A missing day restarts it. The current and the best streak are shown, also to other users on the public profile (the two numbers only, never which days).
+  - **Chat:** per pair of friends, a day counts when both sent at least one message in their one-to-one chat that day; if one does not write, the streak is lost. The pair's days use the Bogotá time zone. Only the two see it. Group chats count for no streak.
+- **Changes:** FR-STK-001, FR-STK-002, BR-STK-001 to BR-STK-003.
+
+### DEC-112 — Shared goals
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared goal is set on a joint account: its progress is the balance of that account, and each member's contribution is the sum of their transfers into it minus the outflows they made from it. Contributing is a transfer to a joint account, so it needs a connection (DEC-104). Every member sees the total and each member's contribution. Only the owner changes name, target or date, and the members are told. When a member leaves or deletes their data, their contributions keep counting, shown with their name or "Deleted user".
+- **Changes:** FR-GOL-007, FR-GOL-008, BR-GOL-005, BR-GOL-006.
+
+### DEC-113 — Linked debts
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The lender creates a debt with a friend; when the friend accepts, it appears to them as a borrowed debt and both see the repayments. Each person records the movement in their own accounts. A repayment is recorded by whoever pays, from their own account; the lender confirms it by choosing the account where it arrives. It counts as a repayment for both from the moment it is recorded; if the lender rejects it, it is reverted for both. After acceptance, amount, currency and due date change only when the other person accepts the change; each person's note is their own. Declining the debt deletes it. Repayments need a connection.
+- **Changes:** FR-DBT-010 to FR-DBT-013, BR-DBT-012 to BR-DBT-014.
+
+### DEC-114 — Shared fixed expenses
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared fixed expense is a planned payment charged to a joint account and split among its members, in equal parts or by an amount per person. Each member gets their share as a planned transfer of their own, from one of their accounts to the joint account, and confirms it (it needs a connection, as every transfer to a joint account); everyone sees who paid. The plan is approved once with an approval event (DEC-105), and again when its amount changes. Only the owner changes amount, split or date; changes apply from the next payment and the members are told. When a member leaves or deletes their data, an equal split is recalculated among the rest and an amount-per-person share passes to the owner, who can adjust it; payments already confirmed do not change.
+- **Changes:** FR-PLN-009 to FR-PLN-011, BR-PLN-015 to BR-PLN-017.
+
+### DEC-115 — Notifications and sync without polling
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:**
+  - **Backend:** services publish domain events after their transaction commits; separate observers create notifications, send pushes and tell open chats.
+  - **Change notices:** when something shared changes, the server sends the other members a push data message without text ("there are changes"), collapsed per user; the device then downloads the change feed. High priority only for chat messages.
+  - **Device sync:** the app does not poll. It syncs on opening, on receiving the notice, after sending its outbox and, as a safety net, every 12 hours in the background; screens observe the local database.
+  - The hourly and daily jobs remain only for notifications at a set time.
+- **Changes:** FR-XCT-012; ADR-0029, ADR-0002, ADR-0012.
+
+### DEC-116 — Technical records of sharing, chat and events accepted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** ADR-0027 to ADR-0030 and the amendments to ADR-0002, ADR-0009, ADR-0012, ADR-0020 and ADR-0022 are accepted, with the adjustments of DEC-117 to DEC-120.
+- **Changes:** ADR-0027 to ADR-0030 (status accepted); ADR-0002, ADR-0009, ADR-0012, ADR-0020, ADR-0022.
+
+### DEC-117 — No approvals: outflows of joint accounts are recorded directly
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-003 (no longer applies)
+- **Decision:** Replaces the approval parts of DEC-105 (half of the other members, 72 hours, automatic execution, cancelling a request) and of DEC-114 (approval of a shared fixed expense plan). Any member records an outflow of a joint account (expense or transfer out) directly, under the normal rules: a connection is needed, the latest-transaction rule applies, and only the author edits or deletes it. Each outflow posts an informative event in the account's membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members; nobody votes or approves anything. A shared fixed expense needs no approval: only its owner changes amount, split or date, and each payment posts its event in the membership chat. Everything else of DEC-105 stays: shared money lives in joint accounts, it enters only by transfer from a member's own account, and contributions are shown per member.
+- **Changes:** FR-SHR-004 and BR-SHR-005 withdrawn; BR-ACC-019, FR-ACC-017, FR-ACC-018, FR-CHT-003, FR-PLN-009, BR-PLN-016; ADR-0027, ADR-0030.
+
+### DEC-118 — Real-time adjustments
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The NOTIFY payload carries only ids (PostgreSQL limits it to 8,000 bytes); the content is read from the database. The same WebSocket serves one-to-one, free group and membership chats. Reporting messages and users also works in group chats (free and membership), as the Google Play policy on user-generated content requires, even though blocking does not affect them.
+- **Changes:** ADR-0028; BR-SOC-006, FR-SOC-007, FR-CHT-006.
+
+### DEC-119 — Joint account activity is its own notification type
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Confirms BR-NOT-008
+- **Decision:** "Activity in joint accounts" is a notification type of its own, on by default, separate from "chat" and "friends"; outflows and shared fixed expense payments are notified through it.
+- **Changes:** BR-NOT-008, FR-NOT-006.
+
+### DEC-120 — Migration of list and group members
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The migration of `list_member` and `grp_member` into the common membership table is idempotent in `data.sql` and runs on the database already created. The data stored in Supabase so far is test data and can be discarded.
+- **Changes:** ADR-0030; `data.sql`.
+
+### DEC-121 — No incomes directly in a joint account
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-001
+- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account.
+- **Changes:** BR-ACC-019.
+
+### DEC-122 — Every account that is not a debt account can be joint
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-002
+- **Decision:** General, cash, checking, savings, bonus, insurance and investment accounts can be joint; credit cards, loans and mortgages cannot.
+- **Changes:** BR-ACC-018.
+
+### DEC-123 — A joint account with transactions cannot be deleted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-004
+- **Decision:** A joint account follows BR-ACC-009: it can be deleted only when nothing references it. Otherwise the owner can leave it, and it passes to the longest-standing member.
+- **Changes:** FR-ACC-021.
+
+### DEC-124 — A declined linked debt that is no longer the latest stays with the lender
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-DBT-001
+- **Decision:** When the friend declines a linked debt and the lender's movement is no longer the latest transaction of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told.
+- **Changes:** BR-DBT-013.
+
+### DEC-125 — Remainder of an equal split
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-002
+- **Decision:** The cents left by an equal split go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33).
+- **Changes:** BR-PLN-015.
+
+### DEC-126 — Any member records the payment of a shared fixed expense
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-003
+- **Decision:** Any member of the joint account can record the payment of an occurrence of a shared fixed expense from the joint account. It is an ordinary outflow (DEC-117) and posts its event in the membership chat.
+- **Changes:** BR-PLN-016.
+
+### DEC-127 — Draft legal documents; assumptions confirmed
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-SET-003 (partially); confirms BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010
+- **Decision:** The team prepares drafts of the terms of use and of the privacy policy (Colombian Law 1581 of 2012 on personal data), in Spanish and English, marked as drafts for the client to review with a lawyer. The terms forbid offensive content and abuse and explain how to report and block. The final texts and the contact address are still the client's (Q-SET-003 stays open). The assumptions BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018 and BR-AUT-010 are confirmed as written.
+- **Changes:** FR-SOC-008, BR-SOC-007, Q-SET-003; BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010.

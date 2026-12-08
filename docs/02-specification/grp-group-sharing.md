@@ -121,7 +121,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 - Connectivity; fewer than 10 members (BR-GRP-004).
 
 **Main flow**
-1. The owner types the exact username (BR-AUT-008); the invitee is notified.
+1. The owner chooses friends (BR-SHR-003); each invitee is notified.
 2. On acceptance the invitee becomes a member (BR-GRP-001).
 
 **Alternative and error flows**
@@ -134,7 +134,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| username | text | yes | exact | — | BR-AUT-008 |
+| friends | users | yes | current friends | — | BR-SHR-003, BR-GRP-004 |
 
 **Acceptance criteria**
 
@@ -146,15 +146,16 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
   Given "Home" with 10 members
   When Ana invites another user
   Then it is refused
-- **AC-GRP-002-03 — No suggestions (BR-AUT-008)**
-  Given Ana typing "lu"
-  When she looks at the field
-  Then no user is suggested
+- **Withdrawn: AC-GRP-002-03 — No suggestions** (DEC-108: the owner chooses among friends).
+- **AC-GRP-002-04 — Only friends (BR-SHR-003)**
+  Given Ana is friends with Luis and not with Marta
+  When she invites people to "Home"
+  Then Luis is offered and Marta is not
 
 **Edge cases**
 - Only the owner invites.
 
-**Traceability:** FR-GRP-002 · BR-AUT-008, BR-GRP-001, BR-GRP-004 · DEC-027, DEC-057 · SRC L266
+**Traceability:** FR-GRP-002 · BR-AUT-008, BR-GRP-001, BR-GRP-004, BR-SHR-003 · DEC-027, DEC-057, DEC-107 · SRC L266
 
 ### FR-GRP-003 — Leave a group or remove members
 

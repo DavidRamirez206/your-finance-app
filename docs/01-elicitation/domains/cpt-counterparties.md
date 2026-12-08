@@ -43,8 +43,8 @@ link to another app user. Debts use the same registry (DBT).
 
 ### FR-CPT-005 — Link a counterparty to an app user
 
-- **Statement:** The user can link a counterparty to another app user by entering that user's exact username.
-- **Source:** SRC L115; DEC-027
+- **Statement:** The user can link a counterparty to another app user by choosing one of their friends.
+- **Source:** SRC L115; DEC-027, DEC-108
 - **Status:** confirmed
 - **Rules:** BR-AUT-008, BR-CPT-003
 
@@ -69,9 +69,9 @@ link to another app user. Debts use the same registry (DBT).
 
 ### BR-CPT-003 — Linking by username
 
-- **Rule:** A username can be saved only if it exactly matches an existing user other than the current one. The link reveals no data of the other user. The link does not share any of the user's data with the other user.
-- **On violation:** The link is refused with a generic message that does not confirm or deny other details.
-- **Source:** DEC-027
+- **Rule:** A counterparty can be linked only to a current friend of the user (BR-SHR-003). The link reveals nothing of the other user beyond their public profile, and shares none of the user's data with them. Ending the friendship keeps the link.
+- **On violation:** The link is refused.
+- **Source:** DEC-027, DEC-108
 - **Status:** confirmed
 - **Applies to:** FR-CPT-001, FR-CPT-003, FR-CPT-005
 
