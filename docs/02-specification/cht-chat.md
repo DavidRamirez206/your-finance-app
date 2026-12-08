@@ -144,20 +144,11 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
 
 ### FR-CHT-005 — Write without a connection
 
-**Actor:** user · **Trigger:** sending offline
+**Withdrawn** (DEC-128): chat actions need a connection (BR-XCT-009).
 
-**Main flow**
-1. The message waits on the device, marked as not sent.
-2. When the connection returns, waiting messages are sent in the order written.
+- **Withdrawn: AC-CHT-005-01** — Sent on reconnection
 
-**Acceptance criteria**
-
-- **AC-CHT-005-01 — Sent on reconnection (BR-CHT-007)**
-  Given Ana offline writes "a" and then "b" at 23:50 Bogotá time
-  When she reconnects at 00:10
-  Then Luis receives "a" before "b", both with time 00:10, and they count for that new day's chat streak
-
-**Traceability:** FR-CHT-005 · BR-CHT-007, BR-STK-002 · DEC-110, DEC-111
+**Traceability:** FR-CHT-005 · BR-CHT-007, BR-XCT-009 · DEC-110, DEC-128
 
 ### FR-CHT-006 — Receive messages
 
@@ -182,4 +173,9 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   When Luis opens the chat
   Then her messages remain, with author "Deleted user"
 
-**Traceability:** FR-CHT-006 · BR-CHT-006, BR-CHT-007, BR-NOT-008 · DEC-110, DEC-118
+- **AC-CHT-006-04 — Read offline, not write (BR-XCT-009)**
+  Given Ana's device holds her chat with Luis and loses its connection
+  When she opens the chat and then tries to send "hola"
+  Then she reads every message already on the device, "hola" is not sent nor kept for later, and she is told a connection is needed
+
+**Traceability:** FR-CHT-006 · BR-CHT-006, BR-CHT-007, BR-NOT-008, BR-XCT-009 · DEC-110, DEC-118, DEC-128

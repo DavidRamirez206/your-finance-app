@@ -70,8 +70,12 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given a result
   When it is shown
   Then it has photo or icon, names and username, and no email, country, balances or friends
+- **AC-SOC-001-07 — Not offline (BR-XCT-009)**
+  Given Ana's device has no connection
+  When she searches "luis"
+  Then nothing is searched and she is told a connection is needed
 
-**Traceability:** FR-SOC-001 · BR-SOC-001, BR-SOC-002 · DEC-108, DEC-092
+**Traceability:** FR-SOC-001 · BR-SOC-001, BR-SOC-002, BR-XCT-009 · DEC-108, DEC-092, DEC-128
 
 ### FR-SOC-002 — See a public profile
 
@@ -90,8 +94,12 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given Luis blocked Ana
   When Ana tries to open his profile
   Then it is not available
+- **AC-SOC-002-03 — Not offline, not even a friend (BR-XCT-009)**
+  Given Luis is Ana's friend, so her device holds his names, and the device has no connection
+  When Ana tries to open Luis's profile
+  Then it is not shown and she is told a connection is needed
 
-**Traceability:** FR-SOC-002 · BR-SOC-002, BR-STK-001 · DEC-108, DEC-111
+**Traceability:** FR-SOC-002 · BR-SOC-002, BR-STK-001, BR-XCT-009 · DEC-108, DEC-111, DEC-128
 
 ### FR-SOC-003 — Send or cancel a friend request
 

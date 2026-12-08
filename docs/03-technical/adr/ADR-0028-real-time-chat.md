@@ -24,8 +24,8 @@ connected to different instances.
   handshake (`Sec-WebSocket-Protocol` subprotocol `bearer.<token>` or the `Authorization` header), never
   in the URL, so it does not reach logs. The server verifies it like any request and blocks
   unverified accounts (BR-AUT-006).
-- **Sending:** messages are posted with `POST /v1/chat/messages` (idempotent by client id, so the offline
-  queue retries safely); the socket only delivers. The server stores the message with its own time
+- **Sending:** messages are posted with `POST /v1/chat/messages` (idempotent by client id, so retrying after
+  a lost answer is safe; nothing is queued offline, since sending needs a connection, DEC-128); the socket only delivers. The server stores the message with its own time
   and, after commit, issues `NOTIFY chat, '<conversation id>:<message id>'`. The payload carries only
   ids, never the text: PostgreSQL limits it to 8,000 bytes (DEC-118).
 - **Fan-out:** each instance keeps one dedicated connection that runs `LISTEN chat`, through a direct

@@ -172,11 +172,10 @@ handling.
 
 ### BR-XCT-009 — Operations that need connectivity
 
-- **Rule:** Registration, login, password recovery, email change, username change, setting or removing the profile photo, invitations and every sharing action, data deletion and refreshing exchange rates require connectivity. Everything else works offline.
-- **On violation:** The operation is not offered offline, with an explanation.
-- **Source:** DEC-014, DEC-061
-- **Status:** assumed
-- **Assumption:** Team proposal; these operations need the server to check other users or to be secure.
+- **Rule:** These operations require connectivity: registration, login, password recovery, email change, username change, setting or removing the profile photo, data deletion, refreshing exchange rates; searching users and opening another user's profile, even one whose public fields the device holds; every friend action (sending, answering or cancelling a request, unfriending, blocking, unblocking, reporting, accepting the terms of use); every chat action (sending, editing or deleting a message, creating or changing a group chat); and every action on a shared thing (invitations, membership, transactions of joint accounts, changes to shared lists, groups, goals and fixed expenses). Offline, the chat messages, friends and shared things already on the device stay readable. Everything else works offline.
+- **On violation:** The operation is refused on the device before anything is sent, with a message saying a connection is needed (BR-XCT-017); nothing is kept to be sent later.
+- **Source:** DEC-014, DEC-061, DEC-128
+- **Status:** confirmed
 - **Applies to:** FR-XCT-005
 
 ### BR-XCT-010 — Confirmation rules

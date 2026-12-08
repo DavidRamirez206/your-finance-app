@@ -66,7 +66,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). |
 | `POST /v1/{kind}/{id}/invitations`, `DELETE /v1/{kind}/{id}/members/{userId}` | Common sharing for every shared thing (FR-SHR-001 to FR-SHR-003). ADR-0030 |
 | `POST /v1/joint-accounts/{id}/transactions` (and edit, delete) | Online writes to joint accounts, outflows included, without approval (FR-ACC-017, DEC-117). ADR-0027 |
-| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat of every kind (FR-CHT-001 to FR-CHT-005). ADR-0028 |
+| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat of every kind (FR-CHT-001 to FR-CHT-004); online only (BR-XCT-009, DEC-128). ADR-0028 |
 | `GET /v1/chat/socket` (WebSocket) | Live delivery while a chat is open (FR-CHT-006). ADR-0028 |
 | `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |

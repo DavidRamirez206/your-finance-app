@@ -1187,3 +1187,11 @@
 - **Answers:** Q-SET-003 (partially); confirms BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010
 - **Decision:** The team prepares drafts of the terms of use and of the privacy policy (Colombian Law 1581 of 2012 on personal data), in Spanish and English, marked as drafts for the client to review with a lawyer. The terms forbid offensive content and abuse and explain how to report and block. The final texts and the contact address are still the client's (Q-SET-003 stays open). The assumptions BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018 and BR-AUT-010 are confirmed as written.
 - **Changes:** FR-SOC-008, BR-SOC-007, Q-SET-003; BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010.
+
+### DEC-128 — Social, chat and shared things need a connection
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Searching users, opening another user's profile, every friend action (requests, answers, cancelling, unfriending, blocking, unblocking, reporting, accepting the terms of use), every chat action (sending, editing or deleting a message, creating or changing a group chat) and every action on shared things need a connection. Offline, the user can still read the chat messages and the shared things already on the device; any of those actions is refused at once with a message saying a connection is needed, and nothing is kept to be sent later. Opening another user's profile and searching are refused offline even when the device holds that user's public fields. This replaces writing chat messages offline (FR-CHT-005, from DEC-110).
+- **Changes:** BR-XCT-009 (confirmed and extended), FR-CHT-005 (withdrawn), BR-CHT-007, AC-CHT-005-01 (withdrawn), AC-SOC-001-07, AC-SOC-002-03, AC-XCT-005-04, AC-CHT-006-04.

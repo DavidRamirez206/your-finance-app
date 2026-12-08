@@ -42,7 +42,8 @@ membership chat of each shared thing, where its events also appear.
 
 - **Statement:** The user can write a message without a connection; it is sent when the connection returns.
 - **Source:** DEC-110
-- **Status:** confirmed
+- **Status:** withdrawn
+- **Reason:** DEC-128: chat actions need a connection; offline, messages can only be read (BR-XCT-009).
 - **Rules:** BR-CHT-007
 
 ### FR-CHT-006 — Receive messages
@@ -104,11 +105,11 @@ membership chat of each shared thing, where its events also appear.
 
 ### BR-CHT-007 — Order and time of messages
 
-- **Rule:** A message gets its time and its place in the chat when it reaches the server, by the server's clock. Messages written offline are sent in the order they were written.
+- **Rule:** A message gets its time and its place in the chat when it reaches the server, by the server's clock. Sending needs a connection (BR-XCT-009); offline, the messages already on the device can be read.
 - **On violation:** —
-- **Source:** DEC-110, DEC-111
+- **Source:** DEC-110, DEC-111, DEC-128
 - **Status:** confirmed
-- **Applies to:** FR-CHT-005, FR-CHT-006
+- **Applies to:** FR-CHT-006
 
 ## NFR candidates
 

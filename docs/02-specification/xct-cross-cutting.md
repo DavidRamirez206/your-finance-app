@@ -316,11 +316,15 @@ The queue and its contents belong to the device and user that made the changes.
   Given an offset of −120 seconds measured at the last contact (device ahead)
   When an expense is recorded offline at device time 10:02:00
   Then it is stored with time 10:00:00
+- **AC-XCT-005-04 — Social and shared actions refused offline (BR-XCT-009)**
+  Given Ana's device has no connection, holds her pending friend request from Luis and her shared list "Party"
+  When she tries to accept the request, to block Luis or to add an item to "Party"
+  Then each is refused at once with a message saying a connection is needed, nothing waits to be sent, and the request and the list stay readable
 
 **Edge cases**
 - Signing out with pending changes asks for confirmation, warning that they will be lost.
 
-**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009 · DEC-014, DEC-059
+**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009 · DEC-014, DEC-059, DEC-128
 
 ### FR-XCT-006 — Upload pending changes
 
