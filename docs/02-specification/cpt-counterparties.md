@@ -126,7 +126,7 @@ Each user's counterparties are private; a linked user is not told they were link
   Then "Ana Pérez" is offered
 - **AC-CPT-002-02 — Search by name (BR-XCT-012)**
   Given "Ana Pérez" and "Luis Ana"
-  When the user searches "ana", and then "luis ana"
+  When the user searches "ana", and then "ana luis"
   Then both are listed the first time and only "Luis Ana" the second
 
 **Edge cases**
@@ -219,6 +219,10 @@ Each user's counterparties are private; a linked user is not told they were link
   Given an unused counterparty
   When the user declines the confirmation
   Then it still exists
+- **AC-CPT-004-04 — Only deleted transactions (BR-CPT-004)**
+  Given "Luis Gómez" referenced only by a deleted expense
+  When the user deletes him and confirms
+  Then he no longer exists and the deleted expense keeps no counterparty
 
 **Edge cases**
 - None.

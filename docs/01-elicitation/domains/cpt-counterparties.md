@@ -77,11 +77,10 @@ link to another app user. Debts use the same registry (DBT).
 
 ### BR-CPT-004 — Counterparties in use cannot be deleted
 
-- **Rule:** A counterparty cannot be deleted while a transaction (including soft-deleted ones), planned payment or debt references it.
+- **Rule:** A counterparty cannot be deleted while a transaction, planned payment or debt that is not deleted references it. Deleted transactions that reference a deleted counterparty keep no counterparty.
 - **On violation:** Deletion is refused, naming what references it.
-- **Source:** DEC-020
-- **Status:** assumed
-- **Assumption:** Extends DEC-020 to counterparties.
+- **Source:** DEC-020, DEC-093
+- **Status:** confirmed
 - **Applies to:** FR-CPT-004
 
 ## NFR candidates
