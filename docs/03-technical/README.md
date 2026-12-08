@@ -62,3 +62,19 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0031 | Code coverage with JaCoCo | accepted |
 
 Totals: 26 accepted.
+
+## Code coverage pending until the real services exist
+
+`./gradlew coverage` measures every class (ADR-0031). The adapters below talk to Firebase itself; the
+tests run against local fakes of the same interfaces (`FakeTokenVerifier`, `FakeIdentityDirectory`,
+`FakeIdentityAccounts`, `FakePushSender`), so the code of these adapters is never run by a test. They
+stay counted as not covered, and get integration tests once a Firebase project for tests exists.
+
+| Class | File | What it does |
+|---|---|---|
+| `FirebaseTokenVerifier` | `common/security/TokenVerifier.kt` | Verifies the ID token of each request |
+| `FirebaseApps` | `common/firebase/FirebaseApps.kt` | Starts the Firebase Admin SDK from `GOOGLE_APPLICATION_CREDENTIALS` |
+| `FirebaseIdentityDirectory` | `profile/infrastructure/PasswordRecovery.kt` | Finds the sign-in methods of an email and sends the recovery email |
+| `FirebaseIdentityAccounts` | `settings/infrastructure/AccountDeletionController.kt` | Deletes the user from Firebase Authentication |
+| `FcmPushSender` | `notifications/infrastructure/FcmPushSender.kt` | Sends data messages through Firebase Cloud Messaging |
+
