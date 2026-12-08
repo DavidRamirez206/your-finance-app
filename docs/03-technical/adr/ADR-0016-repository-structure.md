@@ -37,10 +37,10 @@ Option 2, chosen by the product owner:
 ```
 your-finance-app/                 backend repository (this one)
 ├── settings.gradle.kts           Gradle build with two modules
-├── rules/                        pure Kotlin (JVM) library: money, expressions, periods, recurrence,
+├── src/rules/                    pure Kotlin (JVM) library: money, expressions, periods, recurrence,
 │                                 amortization, balance and latest-transaction checks, statistics formulas
-├── backend/                      Spring Boot service (Cloud Run)
-├── database/                     data.sql: idempotent schema, security and catalogs for Supabase (ADR-0022)
+├── src/backend/                  Spring Boot service (Cloud Run); its src/main/resources/db/data.sql is the
+│                                 only database script: idempotent schema, security and catalogs (ADR-0022)
 ├── docs/                         requirements, specification, technical decisions, API contract
 └── .github/workflows/            CI for rules and backend (ADR-0018)
 
