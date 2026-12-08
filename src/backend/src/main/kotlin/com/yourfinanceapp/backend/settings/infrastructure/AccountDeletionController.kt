@@ -8,6 +8,8 @@ import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
+import com.yourfinanceapp.backend.sharing.application.SharedThingsHandedOver
+import com.yourfinanceapp.backend.sharing.application.SharingCircle
 import com.yourfinanceapp.backend.social.application.SocialCircle
 import com.yourfinanceapp.rules.settings.RecentSignIn
 import jakarta.servlet.http.HttpServletRequest
@@ -77,6 +79,7 @@ class AccountDeletionController(
     private val photos: com.yourfinanceapp.backend.profile.infrastructure.PhotoStorage,
     private val clock: Clock,
     private val circle: SocialCircle,
+    private val sharingCircle: SharingCircle,
     private val events: ApplicationEventPublisher,
 ) {
     @PostMapping("/v1/account-deletion")
@@ -87,14 +90,23 @@ class AccountDeletionController(
             return rejected("BR-SET-008", "sign_in_again", HttpStatus.FORBIDDEN)
         }
         val userId = CurrentUser.of(request)
+        // BR-SHR-006: the members of what is handed over, and the other side of each pending invitation, are
+        // found before the rows go; the deletion waits for every writer of those shared things.
+        val sharing = sharingCircle.of(userId)
         if (scope == DATA) {
-            userTransaction.run(userId) { db -> db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list() }
+            userTransaction.runAfterSharedWriters(userId) { db ->
+                db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list()
+                events.publishEvent(SharedThingsHandedOver(sharing))
+            }
         } else {
             // Found before the rows go; a request or friendship created in between is caught by the safety sync.
             val related = circle.of(userId)
-            val firebaseUid = userTransaction.run(userId) { db ->
+            val firebaseUid = userTransaction.runAfterSharedWriters(userId) { db ->
                 db.sql("select app.delete_own_profile()").query(String::class.java).single()
-                    .also { events.publishEvent(ProfileDeleted(related)) }
+                    .also {
+                        events.publishEvent(ProfileDeleted(related))
+                        events.publishEvent(SharedThingsHandedOver(sharing))
+                    }
             }
             // BR-SET-007: the photo goes with the profile; "delete all data" keeps it.
             try {
