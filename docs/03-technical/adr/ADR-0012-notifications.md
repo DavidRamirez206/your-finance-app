@@ -45,9 +45,8 @@ is chosen with hosting (ADR-0009).
 - **Negative / trade-offs:** reminders for changes still pending upload are computed after upload.
 - **Follow-up work:** notification templates in both languages.
 
-## Amendment proposed on 2026-12-08
+## Amendment accepted on 2026-12-08 (DEC-116)
 
 - Besides visible notifications, the server sends FCM data messages without text to tell devices that
   something shared changed, collapsed per user; chat messages use high priority, everything else normal
-  (ADR-0029, DEC-115). New types: joint account activity, friends and chat (BR-NOT-008). Effective when
-  ADR-0029 is accepted.
+  (ADR-0029, DEC-115). New types: joint account activity, friends and chat (BR-NOT-008).

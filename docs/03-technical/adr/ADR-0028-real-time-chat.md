@@ -1,6 +1,6 @@
 # ADR-0028 — Real time for the chat: WebSocket and PostgreSQL LISTEN/NOTIFY
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-08
 - **Deciders:** product owner
 
@@ -18,17 +18,19 @@ connected to different instances.
 
 ### Option 1 — WebSocket only while a chat is open; fan-out through LISTEN/NOTIFY
 
-- **Connection:** the app opens `wss://…/v1/chat/socket` when a chat is on screen and closes it when the
+- **Connection:** one socket serves every kind of chat: one-to-one, free group and membership
+  (DEC-118). The app opens `wss://…/v1/chat/socket` when a chat is on screen and closes it when the
   user leaves the chat or the app goes to the background. The Firebase ID token travels in the
   handshake (`Sec-WebSocket-Protocol` subprotocol `bearer.<token>` or the `Authorization` header), never
   in the URL, so it does not reach logs. The server verifies it like any request and blocks
   unverified accounts (BR-AUT-006).
 - **Sending:** messages are posted with `POST /v1/chat/messages` (idempotent by client id, so the offline
   queue retries safely); the socket only delivers. The server stores the message with its own time
-  and, after commit, issues `NOTIFY chat, '<conversation id>:<message id>'`.
+  and, after commit, issues `NOTIFY chat, '<conversation id>:<message id>'`. The payload carries only
+  ids, never the text: PostgreSQL limits it to 8,000 bytes (DEC-118).
 - **Fan-out:** each instance keeps one dedicated connection that runs `LISTEN chat`, through a direct
   connection or Supabase's session pooler (the transaction pooler does not support LISTEN). On a
-  notification it reads the message and writes it to the sockets it holds for participants of that
+  notification it reads the message from the database and writes it to the sockets it holds for participants of that
   conversation. Participants without an open socket get a push (ADR-0029).
 - **Limits:** Cloud Run request timeout 3,600 s; the app reconnects with exponential backoff (1 s,
   doubling up to 60 s, with jitter) and downloads missed messages through the change feed on reconnect.
@@ -47,7 +49,7 @@ connected to different instances.
 
 ## Decision
 
-Option 1, proposed on 2026-12-08 as asked by the product owner (DEC-110); waiting for acceptance.
+Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-110), with the adjustments of DEC-117 to DEC-120 (DEC-116).
 
 ## Consequences
 

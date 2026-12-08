@@ -1,6 +1,6 @@
 # ADR-0029 — Domain events, notifications and change notices
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-08
 - **Deciders:** product owner
 
@@ -19,7 +19,7 @@ not be coupled inside every service.
 ### Option 1 — Observer: domain events after commit, three observers, FCM data messages
 
 - **Backend:** services publish domain events (`TransactionRecorded`, `MembershipChanged`,
-  `ApprovalEventChanged`, `MessageSent`, `FriendRequestSent`, …) with Spring's `ApplicationEventPublisher`.
+  `JointAccountOutflowRecorded`, `MessageSent`, `FriendRequestSent`, …) with Spring's `ApplicationEventPublisher`.
   Observers run with `@TransactionalEventListener(phase = AFTER_COMMIT)`, so nothing is announced for
   a transaction that rolled back:
   - **notifications:** creates the inbox entries and visible pushes the preferences allow (BR-NOT-002);
@@ -40,7 +40,7 @@ not be coupled inside every service.
 
 ## Decision
 
-Option 1, proposed on 2026-12-08 as asked by the product owner (DEC-115); waiting for acceptance.
+Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-115), with the adjustments of DEC-117 to DEC-120 (DEC-116).
 
 ## Consequences
 

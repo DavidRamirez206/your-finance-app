@@ -1,6 +1,6 @@
 # ADR-0027 — Joint accounts
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-08
 - **Deciders:** product owner
 
@@ -14,7 +14,7 @@ author's category and payment method, while each user's other data stays private
 
 ## Decision drivers
 
-- BR-ACC-019 to BR-ACC-025, BR-SHR-005, BR-TRX-009, ADR-0002, ADR-0022, NFR-PRIV.
+- BR-ACC-019 to BR-ACC-025, BR-TRX-009, ADR-0002, ADR-0022, NFR-PRIV.
 
 ## Options considered
 
@@ -30,7 +30,10 @@ author's category and payment method, while each user's other data stays private
   shared things (ADR-0002), applies the balance and latest-transaction rules and answers `409` with
   rule `BR-ACC-020` when another member got there first; the device then downloads the change feed.
   A transfer between a personal account and a joint account is one request that takes both locks.
-- **Outflows:** an expense or a transfer out creates an approval event (ADR-0030) instead of a row.
+- **Outflows:** an expense or a transfer out is recorded directly by any member, through the same
+  endpoint and rules; nobody approves it (DEC-117). Incomes are refused (DEC-121). After commit, a
+  domain event posts "<member> spent/withdrew <amount> from <account>" in the account's membership chat
+  and notifies the other members with the joint account activity type (ADR-0029).
 - **Category and payment method: reference, not copy.** The transaction keeps the author's
   `category_id`. Members read it through a read-only view `app.shared_category` (id, name, default
   key, icon, color) restricted to categories used by transactions of joint accounts they belong to;
@@ -56,7 +59,7 @@ author's category and payment method, while each user's other data stays private
 
 ## Decision
 
-Option 1, proposed on 2026-12-08 following DEC-104 and DEC-105; waiting for the product owner's acceptance.
+Option 1, accepted on 2026-12-08 following DEC-104 and DEC-105, with the adjustments of DEC-117 to DEC-120 (DEC-116).
 
 ## Consequences
 

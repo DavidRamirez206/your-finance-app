@@ -102,7 +102,7 @@ Details of Option 1:
 - https://www.powersync.com/
 - https://powersync.com/legal
 - https://docs.powersync.com/client-sdks/orms/kotlin/room.md
-- **Amendment proposed on 2026-12-08 (DEC-104, DEC-115):** writes to joint accounts do not use the outbox:
+- **Amendment accepted on 2026-12-08 (DEC-116) (DEC-104, DEC-115):** writes to joint accounts do not use the outbox:
   they go online to their own endpoints and take the account's lock in the fixed order of shared
   things (ADR-0027, ADR-0030). Devices no longer rely on periodic downloads: they sync on opening, on a
-  change notice, after uploading and every 12 hours (ADR-0029). Effective when those ADRs are accepted.
+  change notice, after uploading and every 12 hours (ADR-0029).

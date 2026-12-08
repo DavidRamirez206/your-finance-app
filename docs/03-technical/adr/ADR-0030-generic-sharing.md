@@ -1,6 +1,6 @@
-# ADR-0030 — Generic sharing: memberships, invitations and approval events
+# ADR-0030 — Generic sharing: memberships and invitations
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-08
 - **Deciders:** product owner
 
@@ -13,7 +13,7 @@ groups already have their own member tables (`list_member`, `grp_member`).
 
 ## Decision drivers
 
-- BR-SHR-001 to BR-SHR-007, BR-SOC-005, ADR-0002 (lock order), ADR-0022 (row level security).
+- BR-SHR-001 to BR-SHR-004, BR-SHR-006, BR-SHR-007, BR-SOC-005, ADR-0002 (lock order), ADR-0022 (row level security).
 
 ## Options considered
 
@@ -23,17 +23,14 @@ groups already have their own member tables (`list_member`, `grp_member`).
   `account`, `goal`, `shared_plan`; `invitation (id, kind, thing_id, inviter_id, invitee_id, state,
   created_at, answered_at)`. A partial unique index keeps one pending invitation per thing and invitee
   and one owner per thing. `list_member` and `grp_member` are migrated into `membership` by `data.sql`
-  and dropped once empty.
+  and dropped once empty. The migration is idempotent and runs on the database already created; the
+  data stored so far is test data and may be discarded (DEC-120).
 - **Checks in the database:** a trigger refuses an invitation when the invitee is not a friend of the
   inviter or either blocked the other, and when members plus pending invitations reach 10.
 - **Security:** `app.is_member(kind, thing_id)` (security definer) backs the policies of every shared
   table; the sharing views of ADR-0022 use it.
 - **Locks:** a write to a shared thing takes the user's lock, then the lock of `(kind, thing_id)` in
   ascending order of kind and id (ADR-0002); the change feed takes the same locks before reading.
-- **Approval events:** `approval_event (id, account_id, requester_id, outflow jsonb, state, closes_at)`
-  and `approval_vote (event_id, user_id, approve)`. Each vote re-evaluates the event in the same
-  transaction; reaching the threshold records the outflow there (ADR-0027). Expiry is evaluated when
-  the event is read or voted, and by the hourly job only to notify (no state is lost if it runs late).
 - **Succession and deletion:** `app.hand_over(user)` is called by `app.delete_own_data()` and
   `app.delete_own_profile()`; it promotes the member with the earliest `joined_at`, deletes things left
   empty, turns a one-person joint account into an ordinary account, cancels invitations, and clears
@@ -47,7 +44,10 @@ groups already have their own member tables (`list_member`, `grp_member`).
 
 ## Decision
 
-Option 1, proposed on 2026-12-08 as asked by the product owner (DEC-107); waiting for acceptance.
+Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-107), with the adjustments of DEC-117 to DEC-120 (DEC-116).
+
+Outflows of joint accounts are not approved (DEC-117): there are no approval tables, thresholds,
+expiries or jobs for them.
 
 ## Consequences
 

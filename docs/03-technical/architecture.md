@@ -60,15 +60,14 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `PUT /v1/counterparties/{id}/link` | Link a counterparty to the user with exactly that username (online only, 30 lookups per hour); any failure gets the same answer, and the change feed shows the linked username, never the other user's id (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
-| `GET /v1/users?q=&page=` | User search: public fields, 20 per page, 30 per minute (FR-SOC-001). *Proposed, ADR-0030* |
-| `GET /v1/users/{id}` | Public profile with the personal streak (FR-SOC-002, FR-STK-001). *Proposed* |
-| `POST /v1/friend-requests`, `POST /v1/friend-requests/{id}/answer`, `DELETE /v1/friend-requests/{id}`, `DELETE /v1/friends/{id}` | Friends (FR-SOC-003 to FR-SOC-005). *Proposed* |
-| `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). *Proposed* |
-| `POST /v1/{kind}/{id}/invitations`, `DELETE /v1/{kind}/{id}/members/{userId}` | Common sharing for every shared thing (FR-SHR-001 to FR-SHR-003). *Proposed, ADR-0030* |
-| `POST /v1/joint-accounts/{id}/transactions` (and edit, delete) | Online writes to joint accounts (FR-ACC-017). *Proposed, ADR-0027* |
-| `POST /v1/approval-events/{id}/votes`, `DELETE /v1/approval-events/{id}` | Vote or cancel an outflow request (FR-SHR-004). *Proposed, ADR-0030* |
-| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat (FR-CHT-001 to FR-CHT-005). *Proposed, ADR-0028* |
-| `GET /v1/chat/socket` (WebSocket) | Live delivery while a chat is open (FR-CHT-006). *Proposed, ADR-0028* |
+| `GET /v1/users?q=&page=` | User search: public fields, 20 per page, 30 per minute (FR-SOC-001). ADR-0030 |
+| `GET /v1/users/{id}` | Public profile with the personal streak (FR-SOC-002, FR-STK-001). |
+| `POST /v1/friend-requests`, `POST /v1/friend-requests/{id}/answer`, `DELETE /v1/friend-requests/{id}`, `DELETE /v1/friends/{id}` | Friends (FR-SOC-003 to FR-SOC-005). |
+| `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). |
+| `POST /v1/{kind}/{id}/invitations`, `DELETE /v1/{kind}/{id}/members/{userId}` | Common sharing for every shared thing (FR-SHR-001 to FR-SHR-003). ADR-0030 |
+| `POST /v1/joint-accounts/{id}/transactions` (and edit, delete) | Online writes to joint accounts, outflows included, without approval (FR-ACC-017, DEC-117). ADR-0027 |
+| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat of every kind (FR-CHT-001 to FR-CHT-005). ADR-0028 |
+| `GET /v1/chat/socket` (WebSocket) | Live delivery while a chat is open (FR-CHT-006). ADR-0028 |
 | `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
