@@ -72,7 +72,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
-| `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
+| `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007), `SetCategoryVisibility` (hiding a category hides its subcategories, BR-CAT-006), `DeleteCategory` (BR-CAT-004) |
 | `counterparties` | `CreateCounterparty`, `UpdateCounterparty`, `UnlinkCounterparty`, `DeleteCounterparty` (FR-CPT-001, FR-CPT-003, FR-CPT-004, BR-CPT-004); `PUT /v1/counterparties/{id}/link`, the exact-username link, 30 lookups per hour (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `debts` | `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement`: debts with persons, whose movements are transactions of origin `debt` without category or payment method (FR-DBT-001 to FR-DBT-009, BR-DBT-010). Borrowing from a bank loan is a transfer from the loan account that generates its fixed-installment plan (BR-DBT-011) |
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |

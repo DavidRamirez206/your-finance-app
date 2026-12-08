@@ -156,3 +156,17 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - `command_log` rows older than 90 days are purged.
 - `notification` rows older than 1 year are purged.
 - The profile photo file is overwritten when it changes and deleted when removed or when the profile is deleted (ADR-0020).
+
+## Search on the device
+
+The app searches its own database (BR-XCT-012, DEC-092): the query is split into fragments with the
+shared `Search.fragments`, and each fragment becomes `like '%fragment%'` over the lowercase, accent-free
+key columns (`account.nameKey`, `category.nameKey`, `counterparty.firstNameKey` and `lastNameKey`,
+`tag.nameKey`, `transaction.noteKey`); a fragment matches when any field matches, and the fragments are
+joined with `and`. The key of a default category follows its name in the app's language.
+
+## Linked usernames
+
+When a user changes the username, a trigger on `app.app_user` touches every counterparty that links
+that user, so the change feed of their owners brings the new `linked_username` (FR-CPT-005).
+
