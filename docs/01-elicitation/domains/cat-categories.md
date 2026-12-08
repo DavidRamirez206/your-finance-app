@@ -97,9 +97,9 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### BR-CAT-003 — Category names
 
-- **Rule:** Names have 1–30 characters with spaces counted, and are unique among siblings of the same type (ignoring letter case and accents). Subcategories of different categories may share a name.
+- **Rule:** Names have 1–30 characters with spaces counted, and are unique among siblings of the same type (ignoring letter case and accents). Subcategories of different categories may share a name. A default sibling counts with both its English and its Spanish name, whatever language the app is in.
 - **On violation:** The category is not saved.
-- **Source:** DEC-023, DEC-034
+- **Source:** DEC-023, DEC-034, DEC-084
 - **Status:** assumed
 - **Assumption:** Length and uniqueness are team proposals.
 - **Applies to:** FR-CAT-002, FR-CAT-003, FR-CAT-004

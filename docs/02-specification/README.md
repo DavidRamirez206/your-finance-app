@@ -16,7 +16,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | TRX | Transactions | specified | 29 / 29 | 100 | 9 | [trx-transactions.md](trx-transactions.md) |
 | CUR | Currencies & exchange rates | specified | 7 / 7 | 17 | 2 | [cur-currencies.md](cur-currencies.md) |
 | XCT | Cross-cutting | specified | 10 / 10 | 28 | 5 | [xct-cross-cutting.md](xct-cross-cutting.md) |
-| CAT | Categories & subcategories | specified | 9 / 9 | 33 | 6 | [cat-categories.md](cat-categories.md) |
+| CAT | Categories & subcategories | specified | 9 / 9 | 34 | 6 | [cat-categories.md](cat-categories.md) |
 | TAG | Tags | specified | 5 / 5 | 14 | 1 | [tag-tags.md](tag-tags.md) |
 | CPT | Counterparties | specified | 5 / 5 | 14 | 2 | [cpt-counterparties.md](cpt-counterparties.md) |
 | DBT | Debts | specified | 9 / 9 | 33 | 3 | [dbt-debts.md](dbt-debts.md) |
@@ -31,7 +31,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | SHP | Shopping lists | specified | 9 / 9 | 22 | 2 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 4 / 4 | 8 | 0 | [war-warranties.md](war-warranties.md) |
 | GRP | Group sharing | specified | 7 / 7 | 20 | 0 | [grp-group-sharing.md](grp-group-sharing.md) |
-| | **Total** | | **198** | **581** | **73** | |
+| | **Total** | | **198** | **582** | **73** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

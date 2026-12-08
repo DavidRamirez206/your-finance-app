@@ -25,6 +25,23 @@ class CategoriesTest {
     }
 
     @Test
+    fun `AC-CAT-003-06 default names count in both languages`() {
+        // Siblings under "Food & drinks": the default "Groceries" / "Comestibles" and the own "Mercado".
+        val keys = Categories.siblingKeys(listOf("Mercado"), listOf("Groceries", "Comestibles"))
+        assertEquals("BR-CAT-003", rule(Categories.checkCreate("comestibles", "none", "i", keys)))
+        assertEquals("BR-CAT-003", rule(Categories.checkCreate("GROCERIES", "none", "i", keys)))
+        assertEquals("BR-CAT-003", rule(Categories.checkCreate("mércado", "none", "i", keys)))
+        assertEquals(NewCategory("Pet food", "need", "i"), assertIs<RuleResult.Ok<NewCategory>>(Categories.checkCreate(" Pet food ", "need", "i", keys)).value)
+        assertEquals("BR-CAT-003", rule(Categories.checkEdit(false, "none", "Comestibles", "none", "i", keys)))
+    }
+
+    @Test
+    fun `AC-CAT-003-02 no third level`() {
+        assertEquals("BR-CAT-002", rule(Categories.checkCreate("Snacks", "none", "i", emptySet(), parentIsTopLevel = false)))
+        assertEquals("BR-CAT-008", rule(Categories.checkCreate("Snacks", "none", "i", emptySet(), parentHasSameType = false)))
+    }
+
+    @Test
     fun `AC-CAT-004-04 only the icon of a default category changes`() {
         val change = assertIs<RuleResult.Ok<CategoryChange>>(Categories.checkEdit(true, "need", null, "need", "cat_transport_bus", siblings)).value
         assertEquals(CategoryChange(null, "need", "cat_transport_bus"), change)
