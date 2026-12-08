@@ -1,0 +1,184 @@
+package com.yourfinanceapp.backend.transactions.application
+
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.rules.ledger.TransactionOrigin
+import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.ledger.Transactions
+import java.time.ZoneOffset
+import java.util.UUID
+import org.springframework.stereotype.Component
+
+private fun TransactionPayload.accountIds(): List<UUID> = listOfNotNull(accountId, sourceAccountId, destinationAccountId)
+
+private fun result(db: org.springframework.jdbc.core.simple.JdbcClient, id: UUID, balances: Map<UUID, Long>): Map<String, Any?> = mapOf(
+    "version" to db.sql("select version from app.transaction where id = ?").param(id).query(Long::class.java).single(),
+    "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+)
+
+/**
+ * Transactions created by other features (debts, planned payments, installments) are changed through
+ * the commands of those features, which keep their own records in step.
+ */
+/** Manual transactions and those of confirmed planned payments, which follow the same rules (BR-TRX-015). */
+private fun requireManual(transaction: StoredTransaction) {
+    if (transaction.origin != TransactionOrigin.MANUAL.code && transaction.origin != TransactionOrigin.PLANNED_PAYMENT.code) {
+        throw CommandRejected("BR-XCT-008", "derived")
+    }
+}
+
+/** FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029: records an income, an expense, a transfer or a cash advance. */
+@Component
+class RecordTransactionHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "RecordTransaction"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, TransactionPayload::class.java)
+        val db = context.db
+        val accounts = ledger.lockAccounts(db, payload.accountIds())
+        val prepared = ledger.prepare(db, payload, accounts)
+        val draft = prepared.draft
+        val recordedAt = context.request.recordedAt
+        val zone = context.request.recordedZone
+        ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
+
+        ledger.insert(db, context.userId, prepared, recordedAt, zone, context.receivedAt)
+        val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
+        ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replacePlan(db, context.userId, prepared, recordedAt, zone)
+        return result(db, payload.id, balances)
+    }
+}
+
+/** FR-TRX-025: changes any field of a transaction that is the latest of every account it affects, except its time. */
+@Component
+class EditTransactionHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "EditTransaction"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, TransactionPayload::class.java)
+        val db = context.db
+        val stored = ledger.lockTransaction(db, payload.id)
+        requireManual(stored)
+        val old = ledger.currentDeltas(db, payload.id)
+        val accounts = ledger.lockAccounts(db, old.keys + payload.accountIds())
+        ledger.requireLatest(db, payload.id, old.keys)
+        val prepared = ledger.prepare(db, payload, accounts)
+        (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
+        val draft = prepared.draft
+        val transfer = draft.type == TransactionType.TRANSFER
+
+        val balances = ledger.replaceEffects(db, context.userId, payload.id, stored.recordedAt, accounts, old, prepared.deltas)
+        // BR-TRX-007: the recorded time never changes.
+        db.sql(
+            """
+            update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
+              destination_account_id = ?, destination_amount_minor = ?, effective_rate = ?, category_id = ?, note = ?,
+              counterparty_id = ?, payment_method = ?, warranty_months = ?, warranty_product = ?, gross_amount_minor = ?,
+              installments = ?, local_rate = ?
+            where id = ?
+            """,
+        ).params(
+            draft.type.code, draft.amountMinor, prepared.currency, if (transfer) null else payload.accountId,
+            if (transfer) payload.sourceAccountId else null, if (transfer) payload.destinationAccountId else null,
+            draft.destinationAmountMinor, ledger.effectiveRate(prepared), payload.categoryId, draft.note, payload.counterpartyId,
+            draft.paymentMethod!!.code, draft.warrantyMonths, prepared.warrantyProduct, draft.grossAmountMinor, draft.installments,
+            ledger.localRate(db, context.userId, prepared.currency, stored.recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()),
+            payload.id,
+        ).update()
+        ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replacePlan(db, context.userId, prepared, stored.recordedAt, stored.recordedZone)
+        return result(db, payload.id, balances)
+    }
+}
+
+/** FR-TRX-026: note, category and tags of any transaction; balances never change. */
+@Component
+class ReclassifyTransactionHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "ReclassifyTransaction"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ReclassifyPayload::class.java)
+        val db = context.db
+        val stored = ledger.lockTransaction(db, payload.id)
+        ledger.requireTags(db, payload.tagIds)
+        val (note, tags) = Transactions.checkReclassification(
+            stored.type, ledger.categoryType(db, payload.categoryId), payload.note, payload.tagIds.map(UUID::toString),
+        ).orReject()
+        db.sql("update app.transaction set note = ?, category_id = ? where id = ?").params(note, payload.categoryId, payload.id).update()
+        ledger.replaceTags(db, context.userId, payload.id, tags)
+        // BR-PLN-014: the planned payment of the purchase's plan is named after its note or category.
+        ledger.mainAccountId(db, payload.id)?.let { plans.rename(db, payload.id, plans.name(db, it, note, payload.categoryId)) }
+        return result(db, payload.id, emptyMap())
+    }
+}
+
+/** FR-TRX-027: soft-deletes a transaction that is the latest of every account it affects. */
+@Component
+class DeleteTransactionHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "DeleteTransaction"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = ledger.payload(context, TransactionIdPayload::class.java).id
+        val db = context.db
+        val stored = ledger.lockTransaction(db, id)
+        if (stored.origin == TransactionOrigin.INSTALLMENT.code) return deleteInstallment(context, id)
+        requireManual(stored)
+        val old = ledger.currentDeltas(db, id)
+        val accounts = ledger.lockAccounts(db, old.keys)
+        ledger.requireLatest(db, id, old.keys)
+        // Deleting an income or the incoming side of a transfer is checked too (BR-TRX-008).
+        val balances = ledger.replaceEffects(db, context.userId, id, stored.recordedAt, accounts, old, emptyMap())
+        db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
+            .params(context.receivedAt.atOffset(ZoneOffset.UTC), id).update()
+        // FR-ACC-014 A2: the plan of a deleted purchase or cash advance is cancelled.
+        plans.cancelForOrigin(db, id)
+        // FR-PLN-005: the occurrence it confirmed is pending again.
+        if (stored.origin == TransactionOrigin.PLANNED_PAYMENT.code) {
+            db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(id).update()
+        }
+        return result(db, id, balances)
+    }
+
+    /**
+     * BR-PLN-013: the principal transfer and the interest expense of a confirmed installment are deleted
+     * together, when together they are the latest of every account they affect; the occurrence is pending again.
+     */
+    private fun deleteInstallment(context: CommandContext, id: UUID): Map<String, Any?> {
+        val db = context.db
+        val occurrenceId = db.sql("select origin_ref from app.transaction where id = ?").param(id).query(UUID::class.java).single()
+        db.sql("select id from app.occurrence where id = ? for update").param(occurrenceId).query(UUID::class.java).list()
+        // In the order they were recorded: the transfer, then the interest.
+        val pair = db.sql("select id from app.transaction where origin = 'installment' and origin_ref = ? and not deleted order by type desc for update")
+            .param(occurrenceId).query(UUID::class.java).list()
+        val deltas = pair.associateWith { ledger.currentDeltas(db, it) }
+        val accountIds = deltas.values.flatMap { it.keys }.toSet()
+        ledger.lockAccounts(db, accountIds)
+        ledger.requireLatestTogether(db, pair.toSet(), accountIds)
+
+        val balances = linkedMapOf<UUID, Long>()
+        for (transactionId in pair.reversed()) {
+            val old = deltas.getValue(transactionId)
+            // Read again: the previous deletion changed the balance of the paying account.
+            val accounts = ledger.lockAccounts(db, old.keys)
+            val recordedAt = ledger.lockTransaction(db, transactionId).recordedAt
+            balances += ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, old, emptyMap())
+            db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
+                .params(context.receivedAt.atOffset(ZoneOffset.UTC), transactionId).update()
+        }
+        db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where id = ?").param(occurrenceId).update()
+        db.sql(
+            """
+            update app.installment_plan set status = 'active' where status = 'completed' and id =
+              (select pp.installment_plan_id from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where o.id = ?)
+            """,
+        ).param(occurrenceId).update()
+        return mapOf(
+            "deleted" to pair,
+            "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+        )
+    }
+}

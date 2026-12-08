@@ -10,7 +10,9 @@ specification in `../02-specification/`.
 | `adr/` | Architecture decision records |
 | `architecture.md` | System context, containers, API, command catalog, key flows |
 | `data-model.md` | Logical model, PostgreSQL tables, invariant enforcement, retention |
-| `../../database/data.sql` | Implementation of the data model for Supabase (ADR-0022) |
+| [`database.md`](database.md) | How to run the database script and how the backend uses its roles |
+| [`security-and-errors.md`](security-and-errors.md) | Security controls and error handling of the backend and the app |
+| `../../src/backend/src/main/resources/db/data.sql` | Implementation of the data model for Supabase (ADR-0022) |
 | `icon-catalog.md` | Icon keys with their feminine versions, category icon themes and default category icons |
 
 ## Stack summary

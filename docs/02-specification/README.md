@@ -20,18 +20,18 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | TAG | Tags | specified | 5 / 5 | 14 | 1 | [tag-tags.md](tag-tags.md) |
 | CPT | Counterparties | specified | 5 / 5 | 14 | 2 | [cpt-counterparties.md](cpt-counterparties.md) |
 | DBT | Debts | specified | 9 / 9 | 33 | 3 | [dbt-debts.md](dbt-debts.md) |
-| PLN | Planned payments & recurrence | specified | 8 / 8 | 36 | 6 | [pln-planned-payments.md](pln-planned-payments.md) |
+| PLN | Planned payments & recurrence | specified | 8 / 8 | 37 | 6 | [pln-planned-payments.md](pln-planned-payments.md) |
 | BUD | Budgets | specified | 7 / 7 | 22 | 4 | [bud-budgets.md](bud-budgets.md) |
 | GOL | Goals | specified | 6 / 6 | 17 | 2 | [gol-goals.md](gol-goals.md) |
 | STA | Statistics & reports | specified | 23 / 23 | 43 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 14 / 14 | 25 | 4 | [hom-home-cards.md](hom-home-cards.md) |
-| NOT | Notifications | specified | 5 / 5 | 9 | 2 | [not-notifications.md](not-notifications.md) |
+| NOT | Notifications | specified | 5 / 5 | 12 | 2 | [not-notifications.md](not-notifications.md) |
 | AUT | Authentication & user profile | specified | 15 / 15 | 42 | 5 | [aut-authentication.md](aut-authentication.md) |
 | SET | Settings, security & privacy | specified | 11 / 11 | 30 | 5 | [set-settings.md](set-settings.md) |
 | SHP | Shopping lists | specified | 9 / 9 | 22 | 2 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 4 / 4 | 8 | 0 | [war-warranties.md](war-warranties.md) |
 | GRP | Group sharing | specified | 7 / 7 | 20 | 0 | [grp-group-sharing.md](grp-group-sharing.md) |
-| | **Total** | | **198** | **583** | **73** | |
+| | **Total** | | **198** | **587** | **73** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

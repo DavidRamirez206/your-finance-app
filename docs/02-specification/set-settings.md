@@ -252,7 +252,8 @@ Private to the owner.
   Then the amount is 1,500.50
 
 **Edge cases**
-- None.
+- Changing the format rewrites no stored data: amounts are stored as whole numbers of cents, never as formatted text, so every calculation is the same before and after the change. Amounts already typed are shown in the new format.
+- Inbox entries written before the change keep the separators they were written with.
 
 **Traceability:** FR-SET-004 · BR-SET-003, BR-XCT-002 · DEC-019, DEC-058 · SRC L427
 

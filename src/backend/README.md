@@ -1,0 +1,109 @@
+# backend
+
+Spring Boot service (ADR-0007, ADR-0009) on Java 21. It applies the checks of the `rules` module and
+then the database constraints; the schema comes only from `src/main/resources/db/data.sql`, applied to
+Supabase by hand (the service never runs it).
+
+```
+./gradlew :backend:test       # integration tests; needs Docker
+./gradlew :backend:bootRun   # configuration from the .env of the repository root
+./gradlew :backend:bootRun --args='--spring.profiles.active=local'   # local PostgreSQL, fake sign-in
+```
+
+## Configuration
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `YFA_DB_URL` | JDBC URL of the PostgreSQL database | — (local profile: `jdbc:postgresql://localhost:5432/yfa`) |
+| `YFA_DB_USER` | Database role of requests | `yfa_backend` |
+| `YFA_DB_PASSWORD` | Its password | — |
+| `YFA_SYSTEM_DB_USER` | Database role of scheduled jobs | `yfa_system` |
+| `YFA_SYSTEM_DB_PASSWORD` | Its password | — |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Path of the Firebase service account key, when the environment has no default credentials | — |
+| `YFA_JOBS_TOKEN` | Secret the scheduler sends in `X-Jobs-Token`; empty refuses every job call | — |
+| `YFA_RATES_URL` | Frankfurter API, version 2 | `https://api.frankfurter.dev/v2` |
+| `YFA_AUTH_MODE` | `firebase` verifies Firebase ID tokens; `fake` trusts the header `X-Test-Firebase-Uid` | `firebase` |
+| `YFA_PUSH_MODE` | `fcm` sends push notifications through Firebase Cloud Messaging with the same service account; `fake` is for tests | `fcm` |
+| `PORT` | HTTP port | `8080` |
+
+Copy `.env.example` to `.env` at the repository root and fill it in: `bootRun` reads that file, which is never committed.
+On Cloud Run the same names are environment variables or secrets of the service. The passwords are
+those given to the two roles after running `data.sql` (`docs/03-technical/database.md`); through the Supabase
+pooler the user name is `<role>.<project ref>`.
+
+`fake` authentication exists for local runs without Firebase and for the tests, which run with the
+profiles `local` and `test`. The `local` profile turns it on when `YFA_AUTH_MODE` is not set. With any
+set of profiles that does not include `local`, a service configured with `fake` refuses to start. At
+start-up the log says which verifier is in use (`Token verifier: firebase` or `Token verifier: fake`). With `firebase`, the service uses the
+application default credentials of its environment; on a developer's machine that is the key file
+`GOOGLE_APPLICATION_CREDENTIALS` points to, kept outside the repository.
+
+To use the app against a backend on the same machine, run it with the `local` profile
+(`./gradlew :backend:bootRun --args='--spring.profiles.active=local'`); it listens on every interface
+at `PORT`. The Android emulator reaches it at `http://10.0.2.2:8080` and a phone on the same network at
+`http://<address of the machine>:8080`.
+
+## Layout
+
+One package per domain; inside it, one package per layer of the clean architecture. The domain layer
+itself is the `rules` module (`com.yourfinanceapp.rules`): entities, calculations and checks in pure
+Kotlin, shared with the app, with no dependency on Spring, the database or Firebase. Tests mirror the
+domain packages.
+
+| Layer | Package | Contents | May depend on |
+|---|---|---|---|
+| Domain | `com.yourfinanceapp.rules.*` (module `rules`) | Rules, validations, calculations | the Kotlin standard library only |
+| Application | `com.yourfinanceapp.backend.<domain>.application` | Use cases: command handlers, scheduled work, and the ports they need (`RateProvider`, `PushSender`) | domain, `common` |
+| Infrastructure | `com.yourfinanceapp.backend.<domain>.infrastructure` | Adapters: HTTP controllers, Frankfurter and BANREP, Firebase Cloud Messaging | application, domain, `common` |
+| Shared infrastructure | `com.yourfinanceapp.backend.common.*` | Security, database access with row level security, the command and change-feed endpoints, the job endpoints, Firebase | domain |
+
+Persistence goes through `JdbcClient` inside each use case, in the transaction `UserTransaction` opens
+with the user set for row level security (ADR-0022): the SQL stays next to the rule it serves.
+
+| Domain package `com.yourfinanceapp.backend.` | Contents |
+|---|---|
+| `common.security` | Token verification, the filter that resolves the signed-in user |
+| `common.db` | `UserTransaction`: every query runs in a transaction that first sets `app.user_id` (ADR-0022). `SystemDatabase`: the `yfa_system` role, for jobs only |
+| `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health` |
+| `common.commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
+| `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
+| `common.jobs` | `POST /internal/jobs/hourly` and `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
+| `common.firebase` | The Firebase Admin app shared by token verification and push delivery |
+| `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
+| `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
+| `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
+| `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
+| `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
+| `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
+| `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
+| `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
+| `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
+
+## Scheduled jobs
+
+| Job | When | Does |
+|---|---|---|
+| `POST /internal/jobs/hourly` | every hour on the hour | Scheduled notifications (BR-NOT-006) each user has due at that time of the user's day (BR-NOT-005): planned-payment reminders and the app usage reminder. Calling it again in the same hour sends nothing more. |
+| `POST /internal/jobs/daily` | once a day | Exchange rates and `local_rate` of transactions (ADR-0005), then the horizon of planned payments (ADR-0024) |
+
+Both need the header `X-Jobs-Token` with the value of `YFA_JOBS_TOKEN` (ADR-0023); without it they answer
+`401`. On a developer machine there is no scheduler: call them by hand while the backend runs.
+
+```
+export $(grep '^YFA_JOBS_TOKEN=' .env)    # from the repository root
+curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/hourly
+curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/daily
+```
+
+The hourly job answers `{"plannedPaymentReminders":n,"usageReminders":n}` and the daily one
+`{"ratesStored":n,"datesFetched":n,"transactionsFilled":n,"occurrencesCreated":n}`.
+
+In the cloud the scheduler is cron-job.org: one job every hour at minute 0 for `/internal/jobs/hourly`
+and one daily job for `/internal/jobs/daily`, both `POST` with the header `X-Jobs-Token`. The token is
+kept in cron-job.org and in the backend's secrets, never in a repository.
+
+## Tests
+
+Integration tests start one PostgreSQL 16 container, apply `db/data.sql` twice and run the
+application against it as `yfa_backend`. Each test registers its own users. Tests are named after the
+acceptance criterion, rule or decision record they prove.

@@ -391,13 +391,13 @@ Private to the owner.
 
 **Description:** Pending occurrences are reminded per the chosen offset.
 
-**Actor:** system · **Trigger:** reminder time reached
+**Actor:** system · **Trigger:** the planned-payment reminder time of the notification settings reached
 
 **Preconditions**
 - Planned payments notification type on.
 
 **Main flow**
-1. At 09:00 device time on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
+1. At the planned-payment reminder time (09:00 by default, BR-NOT-005), in the user's time zone, on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
 
 **Alternative and error flows**
 - None.
@@ -421,15 +421,19 @@ Private to the owner.
   Given that occurrence confirmed on 2026-03-28
   When 2026-03-29 09:00 arrives
   Then no notification is sent
+- **AC-PLN-006-03 — Reminder at the chosen time (BR-NOT-005)**
+  Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
+  When 2026-03-29 07:00 arrives
+  Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
 
 **Edge cases**
 - Reminder "none": nothing is sent.
 - A reminder day that has already passed when the planned payment is created or edited sends nothing for that occurrence (DEC-074).
 
 **Assumptions**
-- The 09:00 delivery time is a team proposal.
+- The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

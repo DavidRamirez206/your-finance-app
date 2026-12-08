@@ -33,7 +33,7 @@ Authentication (ADR-0010) and only the backend talks to the database (ADR-0007),
 
 ## Decision
 
-Option 1, chosen by the product owner. Implemented in `database/data.sql`.
+Option 1, chosen by the product owner. Implemented in `src/backend/src/main/resources/db/data.sql`.
 
 ## Consequences
 
