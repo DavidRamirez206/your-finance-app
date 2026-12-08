@@ -1805,7 +1805,8 @@ revoke insert, update, delete on app.currency, app.account_type, app.transaction
 revoke insert, update, delete, truncate on app.user_directory, app.shared_account, app.shared_transaction
   from yfa_backend, yfa_system;
 
--- No access for PUBLIC or for Supabase's API roles (the schema is not exposed either).
+-- No access for PUBLIC or for the database roles Supabase's Data API runs as (the schema is not
+-- exposed either). These are PostgreSQL roles, not API keys: the backend uses no Data API key.
 revoke all on schema app from public;
 revoke all on all functions in schema app from public;
 do $$

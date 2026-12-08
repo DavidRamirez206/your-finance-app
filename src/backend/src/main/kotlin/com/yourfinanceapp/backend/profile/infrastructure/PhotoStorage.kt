@@ -23,23 +23,25 @@ interface PhotoStorage {
     fun signedLink(userId: UUID, ttl: Duration): String
 }
 
-/** Supabase Storage, private bucket `profile-photos`, through its REST API with the service key. */
+/**
+ * Supabase Storage, private bucket `profile-photos`, through its REST API. The secret API key
+ * (`sb_secret_…`) goes only in the `apikey` header: it is not a JWT, so it is never sent as a bearer token.
+ */
 @Component
 @ConditionalOnProperty(name = ["yfa.photos.mode"], havingValue = "supabase", matchIfMissing = true)
 class SupabasePhotoStorage(
     @Value("\${yfa.photos.supabase-url:}") private val baseUrl: String,
-    @Value("\${yfa.photos.service-key:}") private val serviceKey: String,
+    @Value("\${yfa.photos.secret-key:}") private val secretKey: String,
     private val mapper: ObjectMapper,
 ) : PhotoStorage {
     private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
 
     private fun request(path: String) = HttpRequest.newBuilder(URI.create("${baseUrl.trimEnd('/')}/storage/v1/$path"))
         .timeout(Duration.ofSeconds(15))
-        .header("Authorization", "Bearer $serviceKey")
-        .header("apikey", serviceKey)
+        .header("apikey", secretKey)
 
     private fun send(request: HttpRequest, accept: (Int) -> Boolean = { it in 200..299 }): String {
-        check(baseUrl.isNotBlank() && serviceKey.isNotBlank()) { "photo storage is not configured" }
+        check(baseUrl.isNotBlank() && secretKey.isNotBlank()) { "photo storage is not configured" }
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         check(accept(response.statusCode())) { "photo storage answered ${response.statusCode()}" }
         return response.body()
