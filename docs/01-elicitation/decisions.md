@@ -840,3 +840,21 @@
 - **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-ACC-007-01, AC-TRX-014-01, AC-TRX-014-02, AC-CAT-007-04, AC-CPT-002-02 (rewritten).
 - **Notes:** Replaces the "any word, more matches first" behavior of DEC-024.
 
+### DEC-090 — Borrowing from a bank or a credit card has no debt of its own
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Borrowing through a credit card is a cash advance with installments (FR-TRX-029). Borrowing through a bank loan is a transfer from the loan account to the receiving account, which generates the loan's fixed-installment plan for that amount over the loan's term (FR-ACC-015). Neither creates a debt record: they are followed through the account balance and its plan. The debt lists show debts with persons only.
+- **Changes:** FR-DBT-003 (statement); BR-DBT-011 (new).
+- **Notes:** The specification asked for no due date or currency for these debts, while a debt record needs a due date.
+
+### DEC-091 — Time of the overdue debt notification
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The overdue debt notification is sent at 09:00 by default, in the user's time zone, on the day after the due date; the user can choose another hour as for every scheduled type (BR-NOT-005).
+- **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger).
+- **Notes:** —
+
