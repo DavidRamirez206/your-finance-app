@@ -120,6 +120,23 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(other).query(String::class.java).list().firstOrNull()
             row.set<JsonNode>("other", user?.let(mapper::readTree) ?: mapper.nullNode())
         }
+        // ADR-0030: a membership names its member and an invitation the other person, with public fields
+        // only; an invitation also carries the thing's name, which the invitee cannot read yet (FR-SHR-002).
+        changes.filter { it.table in SHARING }.forEach { change ->
+            val row = change.row as ObjectNode
+            fun id(field: String) = UUID.fromString(row.path(field).asText())
+            val person = if (change.table == "membership") {
+                id("user_id")
+            } else {
+                if (id("invitee_id") == userId) id("inviter_id") else id("invitee_id")
+            }
+            val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(person).query(String::class.java).list().firstOrNull()
+            row.set<JsonNode>(if (change.table == "membership") "member" else "other", user?.let(mapper::readTree) ?: mapper.nullNode())
+            if (change.table == "invitation") {
+                val name = db.sql("select app.thing_name(?, ?)").params(row.path("kind").asText(), id("thing_id")).query(String::class.java).list().firstOrNull()
+                row.put("thing_name", name)
+            }
+        }
         return ChangePage(
             changes = changes,
             tombstones = taken.filterIsInstance<GoneItem>().map { it.tombstone },
@@ -131,5 +148,6 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
     private companion object {
         const val MAX_PAGE = 1_000
         val SOCIAL = setOf("friendship", "friend_request", "user_block")
+        val SHARING = setOf("membership", "invitation")
     }
 }

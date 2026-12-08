@@ -106,14 +106,33 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
 | `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
-| `list_member` | list_id, user_id, state (invited, member), invited_at, joined_at | PK (list_id, user_id) |
 | `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
 | `grp` | id, owner_id, name, color, version | — |
-| `grp_member` | group_id, user_id, role, state (invited, member), invited_at, joined_at | PK (group_id, user_id); 2–10 per group, ≤ 5 groups per user (BR-GRP-004) |
-| `grp_shared_account` | group_id, user_id, account_id | read only for other members (BR-GRP-002) |
+| `grp_shared_account` | group_id, user_id, account_id | read only for other members (BR-GRP-002); removed when its member leaves the group (BR-SHR-006) |
 | `grp_budget`, `grp_budget_period_state` | as `budget`, per group | FR-GRP-005 |
 | `split`, `split_share` | payer, group, expense, mode; member, amount, state | shares add up to the expense at commit (BR-GRP-003) |
 | `grp_activity` | group_id, actor_id, kind, target_id | FR-GRP-007 |
+
+### Generic sharing (SHR, ADR-0030)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `membership` | id, kind (list, group, account, goal, shared_plan), thing_id, user_id, role (owner, member), joined_at, version | unique (kind, thing_id, user_id); one owner per thing; owner, members and pending invitations ≤ 10 (BR-SHR-002); ≤ 5 groups per user (BR-GRP-004) |
+| `invitation` | id, kind, thing_id, inviter_id, invitee_id, state (pending, accepted, declined, cancelled), created_at, answered_at, version | one pending per thing and invitee; only the owner invites, only friends without a block either way (BR-SHR-001, BR-SHR-003); only a pending invitation changes, once |
+
+- A shared thing is a row of the table its kind names (`app.share_table`: list → `shopping_list`, group →
+  `grp`; the other kinds arrive with their domains). Its `owner_id` stays authoritative, and a trigger
+  keeps the owner membership in step with it.
+- A member joins only in the transaction that accepts their invitation (row level security). Joining
+  gives every row of the thing a new version, so the new member's devices download all of it.
+- Leaving (`app.leave`) hands an owner's thing to the member who joined earliest, ties by user id
+  (BR-SHR-004); with nobody left, the thing is deleted. A member who leaves, or is removed, gets
+  tombstones for the membership and for the thing.
+- Deleting all data or the profile first calls `app.hand_over`: every pending invitation sent or received
+  is cancelled and every shared thing is left as above (BR-SHR-006).
+- Invitees see the invitation, never the thing: the change feed adds the thing's name to the invitation
+  (`thing_name`) and the other person's public fields (`other`). Membership rows carry `member`.
+- `list_member` and `grp_member` were moved into these tables by `data.sql`, once (DEC-120).
 
 ### Social (SOC)
 
@@ -133,7 +152,7 @@ change feed carry `other`: the public fields of the other user (BR-SOC-002).
 | Table | Columns | Keys and constraints |
 |---|---|---|
 | `command_log` | command_id, user_id, device_id, type, received_at, outcome, reason | PK command_id (idempotency) |
-| `tombstone` | table_name, row_id, user_id, version | for rows physically removed (deleted categories, tags, budgets…) so devices remove them |
+| `tombstone` | table_name, row_id, user_id, thing_kind, thing_id, version | for rows physically removed (deleted categories, tags, budgets…) so devices remove them; read by `user_id` or, when it names a shared thing, by every member of it |
 
 ### Device-only tables (Room)
 
