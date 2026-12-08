@@ -29,7 +29,8 @@ data class CommandAnswer(val status: Int, val body: JsonNode) {
 /** Base of the integration tests: the real application against PostgreSQL with `data.sql`, as `yfa_backend`. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
+// Fake authentication needs the profile `local`; `test` overrides it where they differ.
+@ActiveProfiles("local", "test")
 abstract class IntegrationTest {
     @Autowired protected lateinit var mockMvc: MockMvc
     @Autowired protected lateinit var mapper: ObjectMapper

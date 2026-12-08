@@ -29,8 +29,10 @@ On Cloud Run the same names are environment variables or secrets of the service.
 those given to the two roles after running `data.sql` (`../database/README.md`); through the Supabase
 pooler the user name is `<role>.<project ref>`.
 
-`fake` authentication exists for tests and for local runs without Firebase: the `test` profile turns it
-on, and the `local` profile does when `YFA_AUTH_MODE` is not set. With `firebase`, the service uses the
+`fake` authentication exists for local runs without Firebase and for the tests, which run with the
+profiles `local` and `test`. The `local` profile turns it on when `YFA_AUTH_MODE` is not set. With any
+set of profiles that does not include `local`, a service configured with `fake` refuses to start. At
+start-up the log says which verifier is in use (`Token verifier: firebase` or `Token verifier: fake`). With `firebase`, the service uses the
 application default credentials of its environment; on a developer's machine that is the key file
 `GOOGLE_APPLICATION_CREDENTIALS` points to, kept outside the repository.
 

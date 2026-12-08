@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuthException
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
 
 /** The signed-in person, as the identity provider knows them (ADR-0010). */
@@ -36,6 +37,10 @@ interface TokenVerifier {
 @Component
 @ConditionalOnProperty(name = ["yfa.auth.mode"], havingValue = "firebase", matchIfMissing = true)
 class FirebaseTokenVerifier : TokenVerifier {
+    init {
+        LoggerFactory.getLogger(javaClass).info("Token verifier: firebase (ID tokens verified with Firebase Authentication)")
+    }
+
     private val auth: FirebaseAuth by lazy {
         val app = FirebaseApp.getApps().firstOrNull()
             ?: FirebaseApp.initializeApp(FirebaseOptions.builder().setCredentials(GoogleCredentials.getApplicationDefault()).build())
@@ -60,14 +65,17 @@ class FirebaseTokenVerifier : TokenVerifier {
 }
 
 /**
- * Local runs and tests only (`yfa.auth.mode=fake`): the header `X-Test-Firebase-Uid` names the caller.
- * Never enable it on a deployed service.
+ * Local runs only (`yfa.auth.mode=fake` with the profile `local`): the header `X-Test-Firebase-Uid` names
+ * the caller. With any set of profiles without `local` the application refuses to start.
  */
 @Component
 @ConditionalOnProperty(name = ["yfa.auth.mode"], havingValue = "fake")
-class FakeTokenVerifier : TokenVerifier {
+class FakeTokenVerifier(environment: Environment) : TokenVerifier {
     init {
-        LoggerFactory.getLogger(javaClass).warn("Fake authentication is active: requests are trusted by header")
+        check(LOCAL_PROFILE in environment.activeProfiles) {
+            "yfa.auth.mode=fake is allowed only with the profile '$LOCAL_PROFILE'; active profiles: ${environment.activeProfiles.toList()}"
+        }
+        LoggerFactory.getLogger(javaClass).warn("Token verifier: fake (profile $LOCAL_PROFILE): requests are trusted by header")
     }
 
     override fun authenticate(request: HttpServletRequest): VerifiedIdentity? {
@@ -82,6 +90,7 @@ class FakeTokenVerifier : TokenVerifier {
     }
 
     companion object {
+        const val LOCAL_PROFILE = "local"
         const val HEADER = "X-Test-Firebase-Uid"
         const val EMAIL_HEADER = "X-Test-Email"
         const val VERIFIED_HEADER = "X-Test-Email-Verified"
