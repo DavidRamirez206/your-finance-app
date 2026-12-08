@@ -1,0 +1,98 @@
+package com.yourfinanceapp.backend.settings.infrastructure
+
+import com.google.firebase.auth.AuthErrorCode
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.common.firebase.FirebaseApps
+import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
+import com.yourfinanceapp.rules.settings.RecentSignIn
+import jakarta.servlet.http.HttpServletRequest
+import java.time.Clock
+import java.util.concurrent.CopyOnWriteArrayList
+import org.slf4j.LoggerFactory
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.core.env.Environment
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.stereotype.Component
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
+
+/** What to delete: `data` (FR-SET-009) or `profile` (FR-SET-010). */
+data class DeletionRequest(val scope: String? = null)
+
+/** Removes sign-in identities from the identity provider (FR-SET-010). */
+interface IdentityAccounts {
+    fun delete(firebaseUid: String)
+}
+
+/** Deletes the Firebase Authentication user, which also ends every session of that user. */
+@Component
+@ConditionalOnProperty(name = ["yfa.auth.mode"], havingValue = "firebase", matchIfMissing = true)
+class FirebaseIdentityAccounts : IdentityAccounts {
+    override fun delete(firebaseUid: String) {
+        try {
+            FirebaseAuth.getInstance(FirebaseApps.default()).deleteUser(firebaseUid)
+        } catch (e: FirebaseAuthException) {
+            // Already gone: nothing left to delete.
+            if (e.authErrorCode != AuthErrorCode.USER_NOT_FOUND) throw e
+        }
+    }
+}
+
+/** Local runs only, with the fake token verifier: remembers the identities it was asked to delete. */
+@Component
+@ConditionalOnProperty(name = ["yfa.auth.mode"], havingValue = "fake")
+class FakeIdentityAccounts(environment: Environment) : IdentityAccounts {
+    init {
+        check(FakeTokenVerifier.LOCAL_PROFILE in environment.activeProfiles)
+    }
+
+    val deleted = CopyOnWriteArrayList<String>()
+
+    override fun delete(firebaseUid: String) {
+        deleted += firebaseUid
+    }
+}
+
+/**
+ * `POST /v1/account-deletion` (ADR-0020): deletes all the user's data, or the profile with it. Accepted
+ * only from a sign-in at most 5 minutes old (BR-SET-008, DEC-094, ADR-0025); online only, so the app
+ * checks connectivity before asking for the password.
+ */
+@RestController
+class AccountDeletionController(
+    private val userTransaction: UserTransaction,
+    private val identities: IdentityAccounts,
+    private val clock: Clock,
+) {
+    @PostMapping("/v1/account-deletion")
+    fun delete(@RequestBody body: DeletionRequest, request: HttpServletRequest): ResponseEntity<Any> {
+        val scope = body.scope
+        if (scope != DATA && scope != PROFILE) return rejected("BR-XCT-008", "scope", HttpStatus.BAD_REQUEST)
+        if (!RecentSignIn.isRecent(CurrentUser.identity(request).signedInAt, clock.instant())) {
+            return rejected("BR-SET-008", "sign_in_again", HttpStatus.FORBIDDEN)
+        }
+        val userId = CurrentUser.of(request)
+        if (scope == DATA) {
+            userTransaction.run(userId) { db -> db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list() }
+        } else {
+            val firebaseUid = userTransaction.run(userId) { db -> db.sql("select app.delete_own_profile()").query(String::class.java).single() }
+            // After the rows are gone: if this fails, the person can sign in again and is asked to register.
+            identities.delete(firebaseUid)
+        }
+        LoggerFactory.getLogger(javaClass).info("account deletion scope={}", scope)
+        return ResponseEntity.noContent().build()
+    }
+
+    private fun rejected(ruleId: String, reason: String, status: HttpStatus): ResponseEntity<Any> =
+        ResponseEntity.status(status).body(mapOf("ruleId" to ruleId, "messageKey" to "error." + ruleId.lowercase().replace('-', '_') + "." + reason))
+
+    private companion object {
+        const val DATA = "data"
+        const val PROFILE = "profile"
+    }
+}

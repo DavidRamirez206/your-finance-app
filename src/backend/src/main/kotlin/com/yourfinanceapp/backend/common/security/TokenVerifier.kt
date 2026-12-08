@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
+import java.time.Instant
 
 /** The signed-in person, as the identity provider knows them (ADR-0010). */
 data class VerifiedIdentity(
@@ -19,6 +20,8 @@ data class VerifiedIdentity(
     /** How the person signed in: `password`, `google.com`… */
     val provider: String = PASSWORD,
     val displayName: String? = null,
+    /** When the person last signed in with their password or Google account (`auth_time`), ADR-0025. */
+    val signedInAt: Instant? = null,
 ) {
     val signedInWithGoogle: Boolean get() = provider == GOOGLE
 
@@ -51,7 +54,8 @@ class FirebaseTokenVerifier : TokenVerifier {
         return try {
             val token = auth.verifyIdToken(header.substring(BEARER.length).trim(), true)
             val provider = (token.claims["firebase"] as? Map<*, *>)?.get("sign_in_provider") as? String
-            VerifiedIdentity(token.uid, token.email, token.isEmailVerified, provider ?: VerifiedIdentity.PASSWORD, token.name)
+            val signedInAt = (token.claims["auth_time"] as? Number)?.let { Instant.ofEpochSecond(it.toLong()) }
+            VerifiedIdentity(token.uid, token.email, token.isEmailVerified, provider ?: VerifiedIdentity.PASSWORD, token.name, signedInAt)
         } catch (e: FirebaseAuthException) {
             // Expired, revoked, malformed or from another project: not signed in.
             if (e.authErrorCode == AuthErrorCode.CERTIFICATE_FETCH_FAILED) throw ServiceUnavailable(e)
@@ -89,6 +93,7 @@ class FakeTokenVerifier(environment: Environment) : TokenVerifier {
             email = request.getHeader(EMAIL_HEADER) ?: "$uid@example.test",
             emailVerified = request.getHeader(VERIFIED_HEADER) != "false",
             provider = request.getHeader(PROVIDER_HEADER) ?: VerifiedIdentity.PASSWORD,
+            signedInAt = request.getHeader(SIGNED_IN_AT_HEADER)?.let(Instant::parse),
         )
     }
 
@@ -98,5 +103,6 @@ class FakeTokenVerifier(environment: Environment) : TokenVerifier {
         const val EMAIL_HEADER = "X-Test-Email"
         const val VERIFIED_HEADER = "X-Test-Email-Verified"
         const val PROVIDER_HEADER = "X-Test-Provider"
+        const val SIGNED_IN_AT_HEADER = "X-Test-Signed-In-At"
     }
 }
