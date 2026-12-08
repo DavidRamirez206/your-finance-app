@@ -155,11 +155,10 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-008 — Deletion safeguards
 
-- **Rule:** Both deletions require connectivity, an explicit confirmation stating that the action cannot be undone, and the user's password. Pending offline transactions are discarded.
+- **Rule:** Both deletions require connectivity, an explicit confirmation stating that the action cannot be undone, and the user's password: the user signs in again with email and password, or chooses the Google account again when they signed in with Google, at most 5 minutes before the deletion (DEC-094). Pending offline transactions are discarded.
 - **On violation:** The deletion does not start.
-- **Source:** SRC L440-441
-- **Status:** assumed
-- **Assumption:** Team proposal; deleting everything must be deliberate.
+- **Source:** SRC L440-441; DEC-094
+- **Status:** confirmed
 - **Applies to:** FR-SET-009, FR-SET-010
 
 ### BR-SET-009 — Automatic appearance follows the device

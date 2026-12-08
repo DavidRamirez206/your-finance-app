@@ -876,3 +876,12 @@
 - **Changes:** BR-CPT-004 (clarified, confirmed); AC-CPT-004-04 (new).
 - **Notes:** Debts and planned payments are removed, not marked as deleted, so only transactions have deleted references.
 
+### DEC-094 — Signing in again stands for the password in deletions
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Deleting all data or the profile asks the user to sign in again just before: with email and password for an account with a password, or by choosing the Google account again for a user who signed in with Google, who has no password. The server accepts the deletion only from a sign-in made at most 5 minutes before (ADR-0025). A wrong password or a cancelled Google sign-in deletes nothing.
+- **Changes:** BR-SET-008 (clarified, confirmed); FR-SET-009, FR-SET-010 (main flow).
+- **Notes:** —
+
