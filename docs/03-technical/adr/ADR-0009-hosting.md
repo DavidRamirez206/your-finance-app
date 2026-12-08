@@ -105,3 +105,10 @@ Verification, recovery and email-change emails are sent by Firebase Authenticati
 - https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps
 - https://supabase.com/pricing
 - https://render.com/docs/free
+
+## Amendment proposed on 2026-12-08
+
+- The chat keeps WebSocket connections open on Cloud Run (ADR-0028): request timeout 3,600 s, higher
+  concurrency per instance, still at most 2 instances. An open socket keeps its instance billed, so the
+  free tier holds only while time spent in open chats stays low; ADR-0019 alerts watch it. Effective when
+  ADR-0028 is accepted.

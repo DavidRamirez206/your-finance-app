@@ -56,3 +56,6 @@ Option 1, accepted by the product owner on 2026-12-07.
   none is used. The app holds no Supabase key.
 - Signed links last 5 minutes and are created by the backend with the same key; reading through a
   signed link needs no key.
+- **Amendment proposed on 2026-12-08 (DEC-106, DEC-108):** the photo is also part of the public profile, so
+  `GET /v1/users/{id}/photo` serves any signed-in user except one blocked either way. Deleting data or
+  the profile hands shared things over instead of destroying them (ADR-0030).
