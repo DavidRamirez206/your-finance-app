@@ -40,6 +40,17 @@ object NotificationTexts {
             NotificationText("Maximum balance reached", balance?.let { "The balance of $account is $it." } ?: "$account reached its maximum balance.")
         }
 
+    /** FR-DBT-008: [lent] when the user lent the money; [amount] is null while amounts are hidden. */
+    fun overdueDebt(reader: Reader, person: String, amount: String?, dueDate: LocalDate, lent: Boolean): NotificationText {
+        val day = reader.date(dueDate)
+        val sum = amount?.let { " $it" } ?: ""
+        return if (reader.spanish) {
+            NotificationText("Deuda vencida", if (lent) "$person debía pagarte$sum el $day." else "Debías pagarle$sum a $person el $day.")
+        } else {
+            NotificationText("Overdue debt", if (lent) "$person was due to pay you$sum on $day." else "You were due to pay $person$sum on $day.")
+        }
+    }
+
     /** FR-NOT-005. */
     fun usageReminder(reader: Reader): NotificationText =
         if (reader.spanish) {

@@ -168,7 +168,7 @@ class NotificationRulesTest {
     @Test
     fun `AC-NOT-003-03 default reminder times`() {
         val times = NotificationType.entries.filter { it.defaultTime != null }.associate { it.code to it.defaultTime.toString() }
-        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00"), times)
+        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00", "debts" to "09:00"), times)
     }
 
     @Test

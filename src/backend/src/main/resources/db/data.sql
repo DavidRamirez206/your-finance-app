@@ -1839,7 +1839,7 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('unsynced', 'ntf_unsynced', 3, null, 'event'),
   ('budgets', 'ntf_budgets', 4, null, 'event'),
   ('planned_payments', 'ntf_planned_payments', 5, '09:00', 'scheduled'),
-  ('debts', 'ntf_debts', 6, null, 'scheduled'),
+  ('debts', 'ntf_debts', 6, '09:00', 'scheduled'),
   ('goals', 'ntf_goals', 7, null, 'event'),
   ('sharing', 'ntf_sharing', 8, null, 'event'),
   ('warranties', 'ntf_warranties', 9, null, 'scheduled')

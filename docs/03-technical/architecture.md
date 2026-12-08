@@ -72,7 +72,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `DeleteTransaction` | FR-TRX-027 |
 | `UnlinkCounterparty` | CPT. Removes the link to a user; works offline |
 | `Create/Update/Delete` Category, Tag, Counterparty | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007) |
-| `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
+| `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |

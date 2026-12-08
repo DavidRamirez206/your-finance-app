@@ -74,6 +74,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
 | `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
 | `counterparties` | `CreateCounterparty`, `UpdateCounterparty`, `UnlinkCounterparty`, `DeleteCounterparty` (FR-CPT-001, FR-CPT-003, FR-CPT-004, BR-CPT-004); `PUT /v1/counterparties/{id}/link`, the exact-username link, 30 lookups per hour (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
+| `debts` | `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement`: debts with persons, whose movements are transactions of origin `debt` without category or payment method (FR-DBT-001 to FR-DBT-009, BR-DBT-010). Borrowing from a bank loan is a transfer from the loan account that generates its fixed-installment plan (BR-DBT-011) |
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
@@ -84,7 +85,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 
 | Job | When | Does |
 |---|---|---|
-| `POST /internal/jobs/hourly` | every hour on the hour | Scheduled notifications (BR-NOT-006) each user has due at that time of the user's day (BR-NOT-005): planned-payment reminders and the app usage reminder. Calling it again in the same hour sends nothing more. |
+| `POST /internal/jobs/hourly` | every hour on the hour | Scheduled notifications (BR-NOT-006) each user has due at that time of the user's day (BR-NOT-005): planned-payment reminders, overdue debts (FR-DBT-008) and the app usage reminder. Calling it again in the same hour sends nothing more. |
 | `POST /internal/jobs/daily` | once a day | Exchange rates and `local_rate` of transactions (ADR-0005), then the horizon of planned payments (ADR-0024) |
 
 Both need the header `X-Jobs-Token` with the value of `YFA_JOBS_TOKEN` (ADR-0023); without it they answer

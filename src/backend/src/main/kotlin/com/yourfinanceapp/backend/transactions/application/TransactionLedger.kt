@@ -346,6 +346,19 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
     fun replacePlan(db: JdbcClient, userId: UUID, prepared: PreparedTransaction, recordedAt: Instant, zone: String) {
         val transactionId = prepared.payload.id
         plans.deleteForOrigin(db, transactionId)
+        // BR-DBT-011: money borrowed from a bank loan is repaid in fixed installments over the loan's term.
+        val main = prepared.mainAccount
+        if (prepared.draft.type == TransactionType.TRANSFER && main.type == AccountType.LOAN) {
+            val term = db.sql("select term_months from app.account where id = ?").param(main.id).query(Int::class.java).single()
+            val monthlyRate = Rates.monthly(main.interestRate!!, main.rateType!!)
+            val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
+            plans.create(
+                db, userId, planId(transactionId), main.id, transactionId, plans.name(db, main.id, prepared.draft.note, null),
+                prepared.draft.amountMinor, monthlyRate, InstallmentPlans.FIXED_INSTALLMENT,
+                start, Amortization.fixedInstallment(prepared.draft.amountMinor, term, monthlyRate, start),
+            )
+            return
+        }
         if (prepared.draft.installments <= 1) return
         val card = prepared.mainAccount
         val monthlyRate = Rates.monthly(card.interestRate!!, card.rateType!!)

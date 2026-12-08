@@ -855,6 +855,6 @@
 - **Decided by:** user (product owner)
 - **Answers:** —
 - **Decision:** The overdue debt notification is sent at 09:00 by default, in the user's time zone, on the day after the due date; the user can choose another hour as for every scheduled type (BR-NOT-005).
-- **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger).
+- **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger); AC-NOT-003-03 (rewritten).
 - **Notes:** —
 

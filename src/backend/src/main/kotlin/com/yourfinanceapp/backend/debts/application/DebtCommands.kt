@@ -1,0 +1,278 @@
+package com.yourfinanceapp.backend.debts.application
+
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.transactions.application.LedgerAccount
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.debt.DebtAction
+import com.yourfinanceapp.rules.debt.DebtKind
+import com.yourfinanceapp.rules.debt.DebtMovement
+import com.yourfinanceapp.rules.debt.DebtSource
+import com.yourfinanceapp.rules.debt.DebtState
+import com.yourfinanceapp.rules.debt.DebtStatus
+import com.yourfinanceapp.rules.debt.Debts
+import com.yourfinanceapp.rules.debt.DueDates
+import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.money.Money
+import com.yourfinanceapp.rules.text.TextLimits
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+
+/**
+ * A debt with a person (FR-DBT-001, FR-DBT-002). [amountMinor] is in the debt's [currency], by default the
+ * account's; when they differ, [accountAmountMinor] is what moves in the account (BR-DBT-003).
+ */
+data class CreateDebtPayload(
+    val id: UUID,
+    val transactionId: UUID,
+    val kind: String,
+    val source: String = "person",
+    val counterpartyId: UUID? = null,
+    val accountId: UUID,
+    val currency: String? = null,
+    val amountMinor: Long,
+    val accountAmountMinor: Long? = null,
+    val dueDate: LocalDate? = null,
+    val note: String? = null,
+    val tagIds: List<UUID> = emptyList(),
+)
+
+/** A repayment or an increase of an active debt (FR-DBT-004). */
+data class DebtRecordPayload(
+    val id: UUID,
+    val debtId: UUID,
+    val transactionId: UUID,
+    val action: String,
+    val accountId: UUID,
+    val amountMinor: Long,
+    val accountAmountMinor: Long? = null,
+    val note: String? = null,
+    val tagIds: List<UUID> = emptyList(),
+)
+
+data class ExtendDueDatePayload(val debtId: UUID, val dueDate: LocalDate)
+
+data class DebtMovementPayload(val transactionId: UUID)
+
+/** A debt read under a row lock. */
+class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val outstandingMinor: Long, val status: DebtStatus, val dueDate: LocalDate, val originTransactionId: UUID?) {
+    val state get() = DebtState(outstandingMinor, status)
+}
+
+/**
+ * What every debt movement shares: it is a transaction of origin `debt`, without category or payment
+ * method (BR-DBT-001, BR-DBT-010), that follows the latest-transaction rule and the balance checks of its
+ * account (BR-DBT-006).
+ */
+@Component
+class DebtMovements(private val ledger: TransactionLedger) {
+    fun lockDebt(db: JdbcClient, id: UUID): StoredDebt =
+        db.sql("select kind, currency, outstanding_minor, status, due_date, origin_transaction_id from app.debt where id = ? for update")
+            .param(id)
+            .query { rs, _ ->
+                StoredDebt(
+                    id, DebtKind.fromCode(rs.getString(1)), rs.getString(2).trim(), rs.getLong(3), DebtStatus.fromCode(rs.getString(4)),
+                    rs.getObject(5, LocalDate::class.java), rs.getObject(6, UUID::class.java),
+                )
+            }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+
+    fun lockAccount(db: JdbcClient, id: UUID): LedgerAccount =
+        ledger.lockAccounts(db, listOf(id))[id] ?: throw CommandRejected("BR-XCT-008", "not_found")
+
+    /** BR-DBT-003: the amount in the account; the device converts with the rate and the user can adjust it. */
+    fun accountAmount(debtCurrency: String, account: LedgerAccount, amountMinor: Long, accountAmountMinor: Long?): Long =
+        if (debtCurrency == account.currency) {
+            amountMinor
+        } else {
+            val converted = accountAmountMinor ?: throw CommandRejected("BR-DBT-003", "account_amount")
+            Money.checkAmount(converted).orReject()
+            converted
+        }
+
+    fun record(
+        context: CommandContext,
+        transactionId: UUID,
+        debtId: UUID,
+        account: LedgerAccount,
+        delta: Long,
+        counterpartyId: UUID?,
+        note: String?,
+        tagIds: List<UUID>,
+    ): Map<UUID, Long> {
+        val db = context.db
+        val recordedAt = context.request.recordedAt
+        val cleanNote = TextLimits.checkOptional(note, TextLimits.NOTE, "BR-XCT-004").orReject()
+        ledger.requireTags(db, tagIds)
+        ledger.requireNotBeforeLatest(db, listOf(account.id), recordedAt)
+        db.sql(
+            """
+            insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, note, counterparty_id, payment_method,
+              recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
+            values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, 'debt', ?)
+            """,
+        ).params(
+            transactionId, context.userId, if (delta < 0) "expense" else "income", kotlin.math.abs(delta), account.currency, account.id,
+            cleanNote, counterpartyId, recordedAt.atOffset(ZoneOffset.UTC), context.request.recordedZone, context.receivedAt.atOffset(ZoneOffset.UTC),
+            ledger.localRate(db, context.userId, account.currency, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), debtId,
+        ).update()
+        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, mapOf(account.id to account), emptyMap(), mapOf(account.id to delta))
+        ledger.replaceTags(db, context.userId, transactionId, tagIds.map(UUID::toString))
+        return balances
+    }
+
+    fun save(db: JdbcClient, debtId: UUID, state: DebtState) {
+        db.sql("update app.debt set outstanding_minor = ?, status = ? where id = ?").params(state.outstandingMinor, state.status.code, debtId).update()
+    }
+
+    fun result(db: JdbcClient, debtId: UUID, balances: Map<UUID, Long>): Map<String, Any?> = mapOf(
+        "version" to (db.sql("select version from app.debt where id = ?").param(debtId).query(Long::class.java).list().firstOrNull()),
+        "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+    )
+
+    fun today(instant: Instant, zone: String): LocalDate =
+        instant.atZone(runCatching { ZoneId.of(zone) }.getOrDefault(ZoneOffset.UTC)).toLocalDate()
+}
+
+/** FR-DBT-001, FR-DBT-002: money lent to or borrowed from a person. */
+@Component
+class CreateDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "CreateDebt"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, CreateDebtPayload::class.java)
+        val db = context.db
+        val kind = DebtKind.entries.firstOrNull { it.code == payload.kind } ?: throw CommandRejected("BR-DBT-009", "kind")
+        val source = DebtSource.entries.firstOrNull { it.code == payload.source } ?: throw CommandRejected("BR-DBT-009", "source")
+        // FR-DBT-003, borrowing through a bank loan or a credit card, is recorded with its account's transactions.
+        if (source != DebtSource.PERSON) throw CommandRejected("BR-DBT-009", "source")
+        val counterpartyKnown = payload.counterpartyId != null &&
+            db.sql("select count(*) from app.counterparty where id = ?").param(payload.counterpartyId).query(Long::class.java).single() > 0
+        val account = movements.lockAccount(db, payload.accountId)
+        Debts.checkDefinition(
+            kind, source, payload.amountMinor, payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone),
+            hasCounterparty = counterpartyKnown, hasAccount = true,
+        ).orReject()
+        // Lending from a credit card is a cash advance, recorded as such and then lent from the receiving account.
+        if (kind == DebtKind.LENT && account.type == AccountType.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "credit_card")
+        val currency = payload.currency?.trim()?.uppercase() ?: account.currency
+        val accountAmount = movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
+        val delta = Debts.accountDelta(kind, DebtMovement.CREATE, accountAmount)
+
+        val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds)
+        val opened = Debts.open(payload.amountMinor)
+        db.sql(
+            """
+            insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id)
+            values (?, ?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+        ).params(
+            payload.id, context.userId, kind.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
+            payload.dueDate, opened.status.code, payload.transactionId,
+        ).update()
+        return movements.result(db, payload.id, balances)
+    }
+}
+
+/** FR-DBT-004: a repayment (at most the outstanding amount, BR-DBT-004) or an increase; at 0 the debt closes (FR-DBT-009). */
+@Component
+class AddDebtRecordHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "AddDebtRecord"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, DebtRecordPayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        val action = DebtAction.entries.firstOrNull { it.code == payload.action } ?: throw CommandRejected("BR-DBT-009", "action")
+        val next = when (val applied = Debts.applyRecord(debt.state, action, payload.amountMinor)) {
+            is RuleResult.Ok -> applied.value
+            is RuleResult.Rejected ->
+                if (applied.violation.ruleId == "BR-DBT-004") {
+                    // The message shows what is still owed.
+                    throw CommandRejected("BR-DBT-004", if (debt.status == DebtStatus.CLOSED) "closed" else "above_outstanding",
+                        mapOf("outstandingMinor" to debt.outstandingMinor, "currency" to debt.currency))
+                } else {
+                    throw CommandRejected(applied.violation.ruleId)
+                }
+        }
+        val account = movements.lockAccount(db, payload.accountId)
+        val accountAmount = movements.accountAmount(debt.currency, account, payload.amountMinor, payload.accountAmountMinor)
+        val movement = if (action == DebtAction.REPAY) DebtMovement.REPAY else DebtMovement.INCREASE
+        val delta = Debts.accountDelta(debt.kind, movement, accountAmount)
+        val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debt.id).query(UUID::class.java).list().firstOrNull()
+
+        val balances = movements.record(context, payload.transactionId, debt.id, account, delta, counterparty, payload.note, payload.tagIds)
+        db.sql(
+            """
+            insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+        ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId).update()
+        movements.save(db, debt.id, next)
+        return movements.result(db, debt.id, balances)
+    }
+}
+
+/** FR-DBT-007: a later due date, any number of times; the previous one stays in the history (BR-DBT-005). */
+@Component
+class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "ExtendDebtDueDate"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ExtendDueDatePayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        if (debt.status != DebtStatus.ACTIVE) throw CommandRejected("BR-DBT-005", "closed")
+        val dates = Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate).orReject()
+        db.sql("insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (?, ?, ?, ?)")
+            .params(context.userId, debt.id, debt.dueDate, dates.current).update()
+        // FR-DBT-008: a new notification can follow the new date.
+        db.sql("update app.debt set due_date = ?, overdue_notified = false where id = ?").params(dates.current, debt.id).update()
+        return movements.result(db, debt.id, emptyMap())
+    }
+}
+
+/**
+ * BR-DBT-001, FR-DBT-009: deletes a debt movement while it is the latest of its account. Deleting a
+ * record undoes it, reopening a debt it closed; deleting the creation deletes the debt, when it has no
+ * records left.
+ */
+@Component
+class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "DeleteDebtMovement"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val transactionId = ledger.payload(context, DebtMovementPayload::class.java).transactionId
+        val db = context.db
+        val stored = ledger.lockTransaction(db, transactionId)
+        if (stored.origin != "debt") throw CommandRejected("BR-XCT-008", "not_found")
+        val debtId = db.sql("select origin_ref from app.transaction where id = ?").param(transactionId).query(UUID::class.java).single()
+        val debt = movements.lockDebt(db, debtId)
+        val old = ledger.currentDeltas(db, transactionId)
+        val accounts = ledger.lockAccounts(db, old.keys)
+        ledger.requireLatest(db, transactionId, old.keys)
+
+        val record = db.sql("select id, action, amount_minor from app.debt_record where transaction_id = ?").param(transactionId)
+            .query { rs, _ -> Triple(rs.getObject(1, UUID::class.java), DebtAction.fromCode(rs.getString(2)), rs.getLong(3)) }.list().firstOrNull()
+        if (record == null) {
+            val records = db.sql("select count(*) from app.debt_record where debt_id = ?").param(debt.id).query(Long::class.java).single()
+            if (records > 0) throw CommandRejected("BR-DBT-001", "has_records", mapOf("records" to records))
+        }
+        val balances = ledger.replaceEffects(db, context.userId, transactionId, stored.recordedAt, accounts, old, emptyMap())
+        db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?").params(context.receivedAt.atOffset(ZoneOffset.UTC), transactionId).update()
+        if (record != null) {
+            db.sql("delete from app.debt_record where id = ?").param(record.first).update()
+            movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
+        } else {
+            db.sql("delete from app.debt where id = ?").param(debt.id).update()
+        }
+        return movements.result(db, debt.id, balances)
+    }
+}

@@ -31,6 +31,8 @@ class NotificationTextsTest {
                     NotificationTexts.usageReminder(reader),
                     NotificationTexts.plannedReminder(reader, "Rent", amount, due, income = false),
                     NotificationTexts.plannedReminder(reader, "Salary", amount, due, income = true),
+                    NotificationTexts.overdueDebt(reader, "Luis Gómez", amount, due, lent = true),
+                    NotificationTexts.overdueDebt(reader, "Ana Pérez", amount, due, lent = false),
                 )
             }
         }
