@@ -367,6 +367,35 @@ class SharingIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-SHR-006-10 all or nothing`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val party = list(ana, "Party")
+        member("list", party, luis)
+        item(ana, party, "Rice")
+        // The deletion fails at its last step, after the hand-over and the deletes.
+        TestDatabase.asOwner(
+            """
+            create function app.test_fail_deletion() returns trigger language plpgsql as ${'$'}${'$'}
+            begin raise exception 'failure halfway'; end ${'$'}${'$'};
+            create trigger test_fail_deletion before update on app.app_user for each row
+              when (new.id = '${ana.id}') execute function app.test_fail_deletion();
+            """,
+        )
+        try {
+            val request = post("/v1/account-deletion").header(FakeTokenVerifier.HEADER, ana.firebaseUid)
+                .header(FakeTokenVerifier.SIGNED_IN_AT_HEADER, Instant.now().minusSeconds(60).toString())
+                .contentType(MediaType.APPLICATION_JSON).content("""{"scope":"data"}""")
+            assertEquals(500, mockMvc.perform(request).andReturn().response.status)
+        } finally {
+            TestDatabase.asOwner("drop trigger test_fail_deletion on app.app_user; drop function app.test_fail_deletion()")
+        }
+        assertEquals(ana.id.toString(), text("select owner_id::text from app.shopping_list where id = '$party'"))
+        assertEquals(2L, count("select count(*) from app.membership where thing_id = '$party'"))
+        assertEquals(1L, count("select count(*) from app.shopping_item where list_id = '$party'"))
+    }
+
+    @Test
     fun `AC-SHR-006-09 friends stay when only the data goes`() {
         val ana = registerUser()
         val luis = registerUser()
