@@ -31,16 +31,9 @@ class CounterpartyRulesTest {
     }
 
     @Test
-    fun `AC-CPT-001-03 unknown username gives the generic answer`() {
-        // Not even a possible username: the same answer as an unknown one.
-        assertEquals("BR-CPT-003", rejected(Counterparties.checkUsername("Ana P!")).ruleId)
-        assertEquals("ana.p", (Counterparties.checkUsername(" Ana.P ") as RuleResult.Ok).value)
-    }
-
-    @Test
-    fun `AC-CPT-003-02 remove link`() {
-        assertEquals(null, (Counterparties.checkUsername("") as RuleResult.Ok).value)
-        assertEquals(null, (Counterparties.checkUsername(null) as RuleResult.Ok).value)
+    fun `BR-CPT-003 only a friend can be linked`() {
+        assertIs<RuleResult.Ok<Unit>>(Counterparties.checkLinkTarget(isFriend = true))
+        assertEquals("BR-CPT-003", rejected(Counterparties.checkLinkTarget(isFriend = false)).ruleId)
     }
 
     @Test
