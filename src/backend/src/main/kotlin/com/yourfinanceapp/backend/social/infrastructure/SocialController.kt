@@ -3,9 +3,10 @@ package com.yourfinanceapp.backend.social.infrastructure
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.social.application.Friends
-import com.yourfinanceapp.backend.social.application.Outcome
+import com.yourfinanceapp.backend.common.web.Outcome
+import com.yourfinanceapp.backend.common.web.Outcomes
 import com.yourfinanceapp.backend.social.application.PublicUser
-import com.yourfinanceapp.backend.social.application.Refusal
+import com.yourfinanceapp.backend.common.web.Refusal
 import jakarta.servlet.http.HttpServletRequest
 import java.util.UUID
 import org.springframework.http.HttpStatus
@@ -122,19 +123,7 @@ class SocialController(private val userTransaction: UserTransaction, private val
         "profileIcon" to user.profileIcon, "photoVersion" to user.photoVersion,
     )
 
-    private fun <T> respond(outcome: Outcome<T>, ok: (T) -> ResponseEntity<Any>): ResponseEntity<Any> = when (outcome) {
-        is Outcome.Done -> ok(outcome.value)
-        is Outcome.Refused -> refusal(outcome.refusal)
-    }
+    private fun <T> respond(outcome: Outcome<T>, ok: (T) -> ResponseEntity<Any>): ResponseEntity<Any> = Outcomes.respond(outcome, ok)
 
-    private fun refusal(refusal: Refusal): ResponseEntity<Any> {
-        val status = when {
-            refusal.notFound -> HttpStatus.NOT_FOUND
-            refusal.reason.startsWith("too_many") -> HttpStatus.TOO_MANY_REQUESTS
-            else -> HttpStatus.UNPROCESSABLE_ENTITY
-        }
-        return ResponseEntity.status(status).body(
-            mapOf("ruleId" to refusal.ruleId, "messageKey" to "error." + refusal.ruleId.lowercase().replace('-', '_') + "." + refusal.reason),
-        )
-    }
+    private fun refusal(refusal: Refusal): ResponseEntity<Any> = Outcomes.refusal(refusal)
 }

@@ -1,5 +1,8 @@
 package com.yourfinanceapp.backend.social.application
 
+import com.yourfinanceapp.backend.common.web.Outcome
+import com.yourfinanceapp.backend.common.web.done
+import com.yourfinanceapp.backend.common.web.refused
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.social.FriendRequestContext
 import com.yourfinanceapp.rules.social.FriendRequests
@@ -29,20 +32,6 @@ data class SearchPage(val users: List<PublicUser>, val more: Boolean)
 
 /** How the current user stands with another one, with the pending request when there is one. */
 data class Relation(val state: String, val requestId: UUID?)
-
-/** A step that did not happen: the rule and the reason the app translates; [notFound] when nothing exists. */
-data class Refusal(val ruleId: String, val reason: String, val notFound: Boolean = false)
-
-/** The outcome of a social step. */
-sealed interface Outcome<out T> {
-    data class Done<T>(val value: T) : Outcome<T>
-
-    data class Refused(val refusal: Refusal) : Outcome<Nothing>
-}
-
-private fun <T> done(value: T): Outcome<T> = Outcome.Done(value)
-
-private fun refused(ruleId: String, reason: String, notFound: Boolean = false): Outcome<Nothing> = Outcome.Refused(Refusal(ruleId, reason, notFound))
 
 /**
  * Search, profiles, friend requests, friends, blocks, reports and terms of use (FR-SOC-001 to FR-SOC-008).
@@ -179,16 +168,11 @@ class Friends(
             where state = 'pending' and ((sender_id = ? and receiver_id = ?) or (sender_id = ? and receiver_id = ?))
             """,
         ).params(userId, other, other, userId).update()
+        // Pending invitations to shared things between them, either way (ADR-0030).
         db.sql(
             """
-            delete from app.list_member m using app.shopping_list l
-            where m.list_id = l.id and m.state = 'invited' and ((l.owner_id = ? and m.user_id = ?) or (l.owner_id = ? and m.user_id = ?))
-            """,
-        ).params(userId, other, other, userId).update()
-        db.sql(
-            """
-            delete from app.grp_member m using app.grp g
-            where m.group_id = g.id and m.state = 'invited' and ((g.owner_id = ? and m.user_id = ?) or (g.owner_id = ? and m.user_id = ?))
+            update app.invitation set state = 'cancelled', answered_at = now()
+            where state = 'pending' and ((inviter_id = ? and invitee_id = ?) or (inviter_id = ? and invitee_id = ?))
             """,
         ).params(userId, other, other, userId).update()
         events.publishEvent(UserBlocked(userId, other))

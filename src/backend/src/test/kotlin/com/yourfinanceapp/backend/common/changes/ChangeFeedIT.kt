@@ -133,7 +133,7 @@ class ChangeFeedIT : IntegrationTest() {
         asUser(ana) { db ->
             db.sql("insert into app.shopping_list (id, owner_id, name, currency) values (?, ?, 'Market', 'COP')").params(list, ana.id).update()
         }
-        TestDatabase.asOwner("insert into app.list_member (list_id, user_id, state, joined_at) values ('$list', '${luis.id}', 'member', now())")
+        TestDatabase.asOwner("insert into app.membership (kind, thing_id, user_id) values ('list', '$list', '${luis.id}')")
         val start = all(luis).third
 
         fun addItem(user: TestUser, id: UUID, name: String, beforeCommit: () -> Unit = {}) = userTransaction.run(user.id, shared = listOf(list)) { db ->

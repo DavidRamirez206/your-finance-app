@@ -56,6 +56,27 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account.")
         else NotificationText("Transaction in $account", "$member recorded a transaction in $account.")
 
+    /** FR-SHR-001: [person] invited the user to [thing], a shared thing of [kind]. */
+    fun invitationReceived(reader: Reader, person: String, kind: String, thing: String): NotificationText =
+        if (reader.spanish) {
+            NotificationText("Invitación", "$person te invitó a ${KIND_ES[kind] ?: "compartir"} $thing.")
+        } else {
+            NotificationText("Invitation", "$person invited you to ${KIND_EN[kind] ?: "share"} $thing.")
+        }
+
+    /** FR-SHR-002: [person] accepted the invitation to [thing]. */
+    fun invitationAccepted(reader: Reader, person: String, thing: String): NotificationText =
+        if (reader.spanish) NotificationText("Nuevo miembro", "$person se unió a $thing.") else NotificationText("New member", "$person joined $thing.")
+
+    private val KIND_EN = mapOf(
+        "list" to "the shopping list", "group" to "the group", "account" to "the joint account",
+        "goal" to "the shared goal", "shared_plan" to "the shared fixed expense",
+    )
+    private val KIND_ES = mapOf(
+        "list" to "la lista de compras", "group" to "el grupo", "account" to "la cuenta conjunta",
+        "goal" to "la meta compartida", "shared_plan" to "el gasto fijo compartido",
+    )
+
     /** BR-SOC-003: a friend request arrived from [person]. */
     fun friendRequestReceived(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo.") else NotificationText("Friend request", "$person wants to be your friend.")

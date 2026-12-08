@@ -114,7 +114,8 @@ begin
   perform app.ensure_domain('occurrence_state', 'text', $c$value in ('pending', 'confirmed', 'skipped')$c$);
   perform app.ensure_domain('budget_period',    'text', $c$value in ('weekly', 'monthly', 'yearly', 'one_time')$c$);
   perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
-  perform app.ensure_domain('membership_state', 'text', $c$value in ('invited', 'member')$c$);
+  perform app.ensure_domain('share_kind',       'text', $c$value in ('list', 'group', 'account', 'goal', 'shared_plan')$c$);
+  perform app.ensure_domain('invitation_state', 'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('group_role',       'text', $c$value in ('owner', 'member')$c$);
   perform app.ensure_domain('split_mode',       'text', $c$value in ('equal', 'amounts', 'percentages')$c$);
   perform app.ensure_domain('share_state',      'text', $c$value in ('pending', 'accepted', 'declined')$c$);
@@ -180,7 +181,8 @@ begin
 end $$;
 
 -- AFTER DELETE: leave a tombstone so devices remove the row.
--- Arguments: owner column (user_id or owner_id), scope ('none', 'list' or 'group'), scope column.
+-- Arguments: owner column (user_id or owner_id), scope ('none' or the kind of shared thing, ADR-0030), scope column.
+-- A scoped tombstone reaches every member of that shared thing.
 create or replace function app.tg_record_tombstone()
 returns trigger
 language plpgsql
@@ -190,13 +192,13 @@ as $$
 declare
   v_old jsonb := to_jsonb(old);
 begin
-  insert into app.tombstone (table_name, row_id, user_id, list_id, group_id, version)
+  insert into app.tombstone (table_name, row_id, user_id, thing_kind, thing_id, version)
   values (
     tg_table_name,
     (v_old ->> 'id')::uuid,
     (v_old ->> tg_argv[0])::uuid,
-    case when tg_argv[1] = 'list'  then (v_old ->> tg_argv[2])::uuid end,
-    case when tg_argv[1] = 'group' then (v_old ->> tg_argv[2])::uuid end,
+    case when tg_argv[1] <> 'none' then tg_argv[1] end,
+    case when tg_argv[1] <> 'none' then (v_old ->> tg_argv[2])::uuid end,
     nextval('app.change_seq')
   );
   return null;
@@ -1013,14 +1015,26 @@ create table if not exists app.tombstone (
   table_name varchar(63) not null,
   row_id     uuid not null,
   user_id    uuid,
-  list_id    uuid,
-  group_id   uuid,
+  thing_kind app.code,
+  thing_id   uuid,
   deleted_at timestamptz not null default now()
 );
 comment on table app.tombstone is 'Rows physically deleted, so devices remove them through the change feed. Purged after 90 days.';
+-- ADR-0030: the scope of a tombstone is any shared thing; it replaces the list and group columns.
+alter table app.tombstone add column if not exists thing_kind app.code;
+alter table app.tombstone add column if not exists thing_id uuid;
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'tombstone' and column_name = 'list_id') then
+    update app.tombstone set thing_kind = 'list', thing_id = list_id where list_id is not null;
+    update app.tombstone set thing_kind = 'group', thing_id = group_id where group_id is not null;
+    -- Its read policy goes with the columns and is created again in section 19.
+    alter table app.tombstone drop column list_id cascade, drop column group_id cascade;
+  end if;
+end $$;
 
 -- -----------------------------------------------------------------------------
--- 13. Shopping lists (shared by username)
+-- 13. Shopping lists (shared with friends through memberships, section 14b)
 -- -----------------------------------------------------------------------------
 create table if not exists app.shopping_list (
   id          uuid primary key,
@@ -1032,17 +1046,6 @@ create table if not exists app.shopping_list (
   updated_at  timestamptz not null default now(),
   version     bigint not null default 0
 );
-
-create table if not exists app.list_member (
-  list_id    uuid not null references app.shopping_list (id) on delete cascade,
-  user_id    uuid not null references app.app_user (id) on delete cascade,
-  state      app.membership_state not null default 'invited',
-  invited_at timestamptz not null default now(),
-  joined_at  timestamptz,
-  primary key (list_id, user_id),
-  constraint list_member_joined check ((state = 'member') = (joined_at is not null))
-);
-comment on table app.list_member is 'Invitations and members of a list (FR-SHP-007 to FR-SHP-009); the owner is not stored here.';
 
 create table if not exists app.shopping_item (
   id          uuid primary key,
@@ -1059,29 +1062,15 @@ create table if not exists app.shopping_item (
 -- -----------------------------------------------------------------------------
 -- 14. Group sharing
 -- -----------------------------------------------------------------------------
-create table if not exists app.grp_member (
-  group_id   uuid not null references app.grp (id) on delete cascade,
-  user_id    uuid not null references app.app_user (id) on delete cascade,
-  role       app.group_role not null default 'member',
-  state      app.membership_state not null default 'invited',
-  invited_at timestamptz not null default now(),
-  joined_at  timestamptz,
-  primary key (group_id, user_id),
-  constraint grp_member_joined check ((state = 'member') = (joined_at is not null)),
-  constraint grp_member_owner_joined check (role = 'member' or state = 'member')
-);
-comment on table app.grp_member is 'Owner and members of a group, 2 to 10 people; a user belongs to at most 5 groups (BR-GRP-004).';
-
 create table if not exists app.grp_shared_account (
   group_id   uuid not null references app.grp (id) on delete cascade,
   user_id    uuid not null,
   account_id uuid not null,
   created_at timestamptz not null default now(),
   primary key (group_id, account_id),
-  constraint grp_shared_account_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade,
-  constraint grp_shared_account_member_fk foreign key (group_id, user_id) references app.grp_member (group_id, user_id) on delete cascade
+  constraint grp_shared_account_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade
 );
-comment on table app.grp_shared_account is 'Accounts a member shares with a group, read-only for the others (FR-GRP-004, BR-GRP-002, BR-GRP-005).';
+comment on table app.grp_shared_account is 'Accounts a member shares with a group, read-only for the others (FR-GRP-004, BR-GRP-002, BR-GRP-005); they leave with the member.';
 
 create table if not exists app.grp_budget (
   id             uuid primary key,
@@ -1223,6 +1212,78 @@ create table if not exists app.user_report (
 );
 comment on table app.user_report is 'Reports of users and messages (BR-SOC-006), reviewed by the product owner in Supabase (DEC-109). reported_text keeps a message as it was when reported.';
 
+-- -----------------------------------------------------------------------------
+-- 14b. Generic sharing: memberships and invitations (SHR, ADR-0030)
+-- -----------------------------------------------------------------------------
+-- One table of members and one of invitations for every kind of shared thing. A shared thing is a row
+-- of the table its kind names (app.share_table); its owner column and its owner membership move together.
+create table if not exists app.membership (
+  id         uuid primary key default gen_random_uuid(),
+  kind       app.share_kind not null,
+  thing_id   uuid not null,
+  user_id    uuid not null references app.app_user (id) on delete cascade,
+  role       app.group_role not null default 'member',
+  joined_at  timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  version    bigint not null default 0,
+  constraint membership_once unique (kind, thing_id, user_id)
+);
+comment on table app.membership is 'Owner and members of every shared thing (BR-SHR-001); joined_at orders the succession (BR-SHR-004).';
+
+create table if not exists app.invitation (
+  id          uuid primary key,
+  kind        app.share_kind not null,
+  thing_id    uuid not null,
+  inviter_id  uuid not null references app.app_user (id) on delete cascade,
+  invitee_id  uuid not null references app.app_user (id) on delete cascade,
+  state       app.invitation_state not null default 'pending',
+  created_at  timestamptz not null default now(),
+  answered_at timestamptz,
+  updated_at  timestamptz not null default now(),
+  version     bigint not null default 0,
+  constraint invitation_answered check ((state = 'pending') = (answered_at is null)),
+  constraint invitation_not_self check (inviter_id <> invitee_id)
+);
+comment on table app.invitation is 'Invitations of friends to shared things (FR-SHR-001, FR-SHR-002); only a pending one changes, once.';
+
+-- DEC-120: list_member and grp_member move into the tables above, once; their data is test data.
+do $$
+begin
+  -- Read the old member tables; section 20 creates it again.
+  drop view if exists app.user_directory;
+  if to_regclass('app.list_member') is not null then
+    insert into app.invitation (id, kind, thing_id, inviter_id, invitee_id, state, created_at)
+    select gen_random_uuid(), 'list', m.list_id, l.owner_id, m.user_id, 'pending', m.invited_at
+    from app.list_member m join app.shopping_list l on l.id = m.list_id
+    where m.state = 'invited' and m.user_id <> l.owner_id;
+    insert into app.membership (kind, thing_id, user_id, role, joined_at)
+    select 'list', m.list_id, m.user_id, 'member', m.joined_at from app.list_member m where m.state = 'member'
+    on conflict (kind, thing_id, user_id) do nothing;
+    drop table app.list_member;
+  end if;
+  if to_regclass('app.grp_member') is not null then
+    alter table app.grp_shared_account drop constraint if exists grp_shared_account_member_fk;
+    insert into app.invitation (id, kind, thing_id, inviter_id, invitee_id, state, created_at)
+    select gen_random_uuid(), 'group', m.group_id, g.owner_id, m.user_id, 'pending', m.invited_at
+    from app.grp_member m join app.grp g on g.id = m.group_id
+    where m.state = 'invited' and m.user_id <> g.owner_id;
+    insert into app.membership (kind, thing_id, user_id, role, joined_at)
+    select 'group', m.group_id, m.user_id, m.role, m.joined_at from app.grp_member m where m.state = 'member'
+    on conflict (kind, thing_id, user_id) do nothing;
+    drop table app.grp_member;
+  end if;
+  drop domain if exists app.membership_state;
+end $$;
+
+-- Every list and group has its owner as a membership with role owner.
+insert into app.membership (kind, thing_id, user_id, role, joined_at)
+select 'list', l.id, l.owner_id, 'owner', l.created_at from app.shopping_list l
+on conflict (kind, thing_id, user_id) do nothing;
+insert into app.membership (kind, thing_id, user_id, role, joined_at)
+select 'group', g.id, g.owner_id, 'owner', g.created_at from app.grp g
+on conflict (kind, thing_id, user_id) do nothing;
+
 -- Foreign keys without a delete action ("cannot delete what is in use", BR-ACC-009, BR-CAT-004, BR-TAG-002…)
 -- are checked at commit, so deleting a whole profile can cascade through every path first.
 do $$
@@ -1270,11 +1331,14 @@ create index if not exists notification_user_created_idx  on app.notification (u
 create unique index if not exists notification_dedupe_idx on app.notification (user_id, dedupe_key) where dedupe_key is not null;
 create index if not exists command_log_received_idx       on app.command_log (received_at);
 create index if not exists tombstone_user_idx             on app.tombstone (user_id, version);
-create index if not exists tombstone_list_idx             on app.tombstone (list_id, version) where list_id is not null;
-create index if not exists tombstone_group_idx            on app.tombstone (group_id, version) where group_id is not null;
-create index if not exists list_member_user_idx           on app.list_member (user_id);
+create index if not exists tombstone_thing_idx            on app.tombstone (thing_kind, thing_id, version) where thing_id is not null;
 create index if not exists shopping_item_list_idx         on app.shopping_item (list_id);
-create index if not exists grp_member_user_idx            on app.grp_member (user_id);
+create index if not exists membership_user_idx            on app.membership (user_id, kind);
+create unique index if not exists membership_one_owner    on app.membership (kind, thing_id) where role = 'owner';
+create index if not exists invitation_thing_idx           on app.invitation (kind, thing_id, state);
+create index if not exists invitation_invitee_idx         on app.invitation (invitee_id, state);
+create index if not exists invitation_inviter_idx         on app.invitation (inviter_id, state);
+create unique index if not exists invitation_one_pending  on app.invitation (kind, thing_id, invitee_id) where state = 'pending';
 create index if not exists grp_shared_account_user_idx    on app.grp_shared_account (user_id);
 create index if not exists split_share_user_idx           on app.split_share (user_id);
 create index if not exists grp_activity_group_idx         on app.grp_activity (group_id, created_at desc);
@@ -1295,37 +1359,241 @@ end $$;
 -- -----------------------------------------------------------------------------
 -- 16. Membership helpers (used by policies and views; bypass RLS on purpose, read only)
 -- -----------------------------------------------------------------------------
+-- ADR-0030: whether the current user is a member (the owner included) or the owner of a shared thing.
+create or replace function app.is_member(p_kind text, p_thing_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.membership m
+                 where m.kind = p_kind and m.thing_id = p_thing_id and m.user_id = app.current_user_id())
+$$;
+
+create or replace function app.is_owner(p_kind text, p_thing_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.membership m
+                 where m.kind = p_kind and m.thing_id = p_thing_id and m.user_id = app.current_user_id() and m.role = 'owner')
+$$;
+
+-- The names the policies of lists and groups use.
 create or replace function app.is_list_owner(p_list_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from app.shopping_list l where l.id = p_list_id and l.owner_id = app.current_user_id()) $$;
+as $$ select app.is_owner('list', p_list_id) $$;
 
 create or replace function app.is_list_member(p_list_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $$
-  select app.is_list_owner(p_list_id) or exists (
-    select 1 from app.list_member m
-    where m.list_id = p_list_id and m.user_id = app.current_user_id() and m.state = 'member')
-$$;
-
-create or replace function app.is_list_invitee(p_list_id uuid)
-returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from app.list_member m where m.list_id = p_list_id and m.user_id = app.current_user_id()) $$;
+as $$ select app.is_member('list', p_list_id) $$;
 
 create or replace function app.is_group_owner(p_group_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from app.grp g where g.id = p_group_id and g.owner_id = app.current_user_id()) $$;
+as $$ select app.is_owner('group', p_group_id) $$;
 
 create or replace function app.is_group_member(p_group_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $$
-  select exists (
-    select 1 from app.grp_member m
-    where m.group_id = p_group_id and m.user_id = app.current_user_id() and m.state = 'member')
-$$;
+as $$ select app.is_member('group', p_group_id) $$;
 
-create or replace function app.is_group_invitee(p_group_id uuid)
-returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from app.grp_member m where m.group_id = p_group_id and m.user_id = app.current_user_id()) $$;
+-- The table and owner column of each kind of shared thing; null for kinds whose domain is not built yet.
+create or replace function app.share_table(p_kind text)
+returns text language sql immutable set search_path = ''
+as $$ select case p_kind when 'list' then 'shopping_list' when 'group' then 'grp' end $$;
+
+-- The name of a shared thing, for the people who take part in it or are invited to it (FR-SHR-002).
+create or replace function app.thing_name(p_kind text, p_thing_id uuid)
+returns text language plpgsql stable security definer set search_path = ''
+as $$
+declare v_name text;
+begin
+  if app.share_table(p_kind) is null
+     or not (app.is_member(p_kind, p_thing_id) or exists (
+       select 1 from app.invitation i
+       where i.kind = p_kind and i.thing_id = p_thing_id and app.current_user_id() in (i.inviter_id, i.invitee_id))) then
+    return null;
+  end if;
+  execute format('select name::text from app.%I where id = $1', app.share_table(p_kind)) into v_name using p_thing_id;
+  return v_name;
+end $$;
+
+-- Rows of a shared thing get a new version, so a member who just joined downloads all of them, whatever
+-- their own cursor (ADR-0002, ADR-0030).
+create or replace function app.touch_thing(p_kind text, p_thing_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  update app.membership set updated_at = now() where kind = p_kind and thing_id = p_thing_id;
+  update app.invitation set updated_at = now() where kind = p_kind and thing_id = p_thing_id and state = 'pending';
+  if p_kind = 'list' then
+    update app.shopping_list set updated_at = now() where id = p_thing_id;
+    update app.shopping_item set updated_at = now() where list_id = p_thing_id;
+  elsif p_kind = 'group' then
+    update app.grp set updated_at = now() where id = p_thing_id;
+    update app.grp_budget set updated_at = now() where group_id = p_thing_id;
+    update app.grp_activity set updated_at = now() where group_id = p_thing_id;
+    update app.split set updated_at = now() where group_id = p_thing_id;
+  end if;
+end $$;
+
+-- BR-SHR-004: p_user leaves a shared thing. An owner hands it to the member who joined earliest (ties by
+-- user id); with nobody left, the thing is deleted. What the user contributed stays.
+create or replace function app.leave_thing(p_user uuid, p_kind text, p_thing_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_role text;
+  v_next uuid;
+  v_table text := app.share_table(p_kind);
+begin
+  select role into v_role from app.membership
+  where kind = p_kind and thing_id = p_thing_id and user_id = p_user for update;
+  if v_role is null then
+    return;
+  end if;
+  if v_role = 'owner' then
+    select user_id into v_next from app.membership
+    where kind = p_kind and thing_id = p_thing_id and role = 'member'
+    order by joined_at, user_id limit 1;
+    if v_next is null then
+      -- The thing's delete trigger removes its memberships and invitations.
+      execute format('delete from app.%I where id = $1', v_table) using p_thing_id;
+      return;
+    end if;
+    -- The owner column moves; its trigger moves the owner role (one owner at every moment).
+    execute format('update app.%I set owner_id = $1 where id = $2', v_table) using v_next, p_thing_id;
+  end if;
+  delete from app.membership where kind = p_kind and thing_id = p_thing_id and user_id = p_user;
+end $$;
+
+-- FR-SHR-003: the current user leaves; the backend calls it.
+create or replace function app.leave(p_kind text, p_thing_id uuid)
+returns void language sql security definer set search_path = ''
+as $$ select app.leave_thing(app.current_user_id(), p_kind, p_thing_id) $$;
+
+-- BR-SHR-006: before a user's data or profile goes, every shared thing is handed over or left, and every
+-- pending invitation the user sent or received is cancelled. In the caller's transaction.
+create or replace function app.hand_over(p_user uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  update app.invitation set state = 'cancelled', answered_at = now()
+  where state = 'pending' and (inviter_id = p_user or invitee_id = p_user);
+  for r in select kind, thing_id from app.membership where user_id = p_user order by kind, thing_id loop
+    perform app.leave_thing(p_user, r.kind, r.thing_id);
+  end loop;
+end $$;
+
+-- AFTER INSERT OR UPDATE OF owner_id on a shared thing: its owner membership follows the owner column.
+-- Argument: the kind.
+create or replace function app.tg_owner_membership()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.owner_id is not distinct from old.owner_id then
+    return null;
+  end if;
+  update app.membership set role = 'member'
+  where kind = tg_argv[0] and thing_id = new.id and role = 'owner' and user_id <> new.owner_id;
+  insert into app.membership (kind, thing_id, user_id, role, joined_at)
+  values (tg_argv[0], new.id, new.owner_id, 'owner', now())
+  on conflict (kind, thing_id, user_id) do update set role = 'owner';
+  return null;
+end $$;
+
+-- AFTER DELETE of a shared thing: its memberships and invitations go with it. Argument: the kind.
+create or replace function app.tg_thing_deleted()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.membership where kind = tg_argv[0] and thing_id = old.id;
+  delete from app.invitation where kind = tg_argv[0] and thing_id = old.id;
+  return null;
+end $$;
+
+-- BEFORE INSERT OR UPDATE of a membership: the thing exists, and a user belongs to at most 5 groups (BR-GRP-004).
+create or replace function app.tg_check_membership()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_exists boolean;
+begin
+  if app.share_table(new.kind) is null then
+    raise exception 'shared % things are not available yet', new.kind using errcode = 'check_violation';
+  end if;
+  execute format('select exists (select 1 from app.%I where id = $1)', app.share_table(new.kind)) into v_exists using new.thing_id;
+  if not v_exists then
+    raise exception 'the shared thing does not exist' using errcode = 'foreign_key_violation';
+  end if;
+  if new.kind = 'group' and (select count(*) from app.membership m
+                             where m.user_id = new.user_id and m.kind = 'group' and m.id <> new.id) >= 5 then
+    raise exception 'a user belongs to at most 5 groups (BR-GRP-004)' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+
+-- AFTER INSERT of a membership: a new member downloads everything of the thing.
+create or replace function app.tg_membership_joined()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.role = 'member' then
+    perform app.touch_thing(new.kind, new.thing_id);
+  end if;
+  return null;
+end $$;
+
+-- AFTER DELETE of a membership: the other members drop the membership, the person who left drops the
+-- thing (its children follow on the device), and accounts they shared with a group leave it.
+create or replace function app.tg_membership_removed()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into app.tombstone (table_name, row_id, user_id, thing_kind, thing_id, version)
+  values ('membership', old.id, old.user_id, old.kind, old.thing_id, nextval('app.change_seq'));
+  if app.share_table(old.kind) is not null then
+    insert into app.tombstone (table_name, row_id, user_id, version)
+    values (app.share_table(old.kind), old.thing_id, old.user_id, nextval('app.change_seq'));
+  end if;
+  if old.kind = 'group' then
+    delete from app.grp_shared_account where group_id = old.thing_id and user_id = old.user_id;
+  end if;
+  return null;
+end $$;
+
+-- BEFORE INSERT OR UPDATE of an invitation (BR-SHR-001 to BR-SHR-003): the inviter owns the thing and
+-- invites a friend, with no block either way, who is not a member; members plus pending invitations stay
+-- within 10. Only a pending invitation changes: the invitee accepts or declines, either side cancels.
+create or replace function app.tg_check_invitation()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    if old.state <> 'pending' or new.kind <> old.kind or new.thing_id <> old.thing_id
+       or new.inviter_id <> old.inviter_id or new.invitee_id <> old.invitee_id then
+      raise exception 'only a pending invitation changes, once (BR-SHR-001)' using errcode = 'check_violation';
+    end if;
+    if new.state in ('accepted', 'declined') and app.current_user_id() is distinct from old.invitee_id then
+      raise exception 'only the invitee answers (BR-SHR-001)' using errcode = 'check_violation';
+    end if;
+    return new;
+  end if;
+  if new.state <> 'pending' then
+    raise exception 'an invitation starts pending (BR-SHR-001)' using errcode = 'check_violation';
+  end if;
+  if not exists (select 1 from app.membership m
+                 where m.kind = new.kind and m.thing_id = new.thing_id and m.user_id = new.inviter_id and m.role = 'owner') then
+    raise exception 'only the owner invites (BR-SHR-001)' using errcode = 'check_violation';
+  end if;
+  if not exists (select 1 from app.friendship f
+                 where f.user_low = least(new.inviter_id, new.invitee_id) and f.user_high = greatest(new.inviter_id, new.invitee_id))
+     or app.is_blocked_between(new.inviter_id, new.invitee_id) then
+    raise exception 'only friends are invited (BR-SHR-003)' using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from app.membership m where m.kind = new.kind and m.thing_id = new.thing_id and m.user_id = new.invitee_id) then
+    raise exception 'already a member (BR-SHR-001)' using errcode = 'check_violation';
+  end if;
+  if (select count(*) from app.membership m where m.kind = new.kind and m.thing_id = new.thing_id)
+     + (select count(*) from app.invitation i where i.kind = new.kind and i.thing_id = new.thing_id and i.state = 'pending') >= 10 then
+    raise exception 'at most 10 people (BR-SHR-002)' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
 
 create or replace function app.is_split_payer(p_split_id uuid)
 returns boolean language sql stable security definer set search_path = ''
@@ -1378,7 +1646,15 @@ as $$
     or exists (select 1 from app.friend_request r
                where (r.sender_id = app.current_user_id() and r.receiver_id = p_user)
                   or (r.receiver_id = app.current_user_id() and r.sender_id = p_user))
-    or exists (select 1 from app.user_block b where b.blocker_id = app.current_user_id() and b.blocked_id = p_user))
+    or exists (select 1 from app.user_block b where b.blocker_id = app.current_user_id() and b.blocked_id = p_user)
+    -- ADR-0030: people the current user shares a thing with, or has an invitation with.
+    or exists (select 1 from app.membership m
+               where m.user_id = p_user and app.is_member(m.kind, m.thing_id))
+    or exists (select 1 from app.invitation i
+               where (i.inviter_id = app.current_user_id() and i.invitee_id = p_user)
+                  or (i.invitee_id = app.current_user_id() and i.inviter_id = p_user)
+                  -- Members see who is invited to their thing.
+                  or (i.invitee_id = p_user and i.state = 'pending' and app.is_member(i.kind, i.thing_id))))
 $$;
 
 -- BR-SOC-001: users whose first name, last name or username contains every fragment (already lowercase and
@@ -1477,7 +1753,7 @@ create or replace trigger touch_linked_counterparties after update of username o
 -- FR-SET-009, BR-SET-007 (ADR-0020): deletes the financial data of the current user, deleted rows
 -- included, and restores the default categories. Kept: profile, photo, preferences, currencies, devices,
 -- home cards and notification preferences. Every deleted row leaves a tombstone, so devices remove it.
--- Security definer: groups and shopping lists the user owns are deleted for their members too.
+-- Security definer: shared things are handed over first (BR-SHR-006), so nothing of other people goes.
 create or replace function app.delete_own_data()
 returns void language plpgsql security definer set search_path = ''
 as $$
@@ -1488,8 +1764,7 @@ begin
   if v_user is null then
     raise exception 'no current user';
   end if;
-  delete from app.grp where owner_id = v_user;
-  delete from app.shopping_list where owner_id = v_user;
+  perform app.hand_over(v_user);
   for r in
     select c.table_name from information_schema.columns c
     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
@@ -1518,6 +1793,8 @@ begin
   if v_user is null then
     raise exception 'no current user';
   end if;
+  -- BR-SHR-006: shared things pass to their members before the cascade.
+  perform app.hand_over(v_user);
   delete from app.app_user where id = v_user returning firebase_uid into v_uid;
   return v_uid;
 end $$;
@@ -1684,8 +1961,6 @@ begin
       ('home_card', 'app_user', 'id', 'user_id'),
       ('home_account', 'app_user', 'id', 'user_id'),
       ('notification_preference', 'app_user', 'id', 'user_id'),
-      ('list_member', 'shopping_list', 'id', 'list_id'),
-      ('grp_member', 'grp', 'id', 'group_id'),
       ('grp_shared_account', 'grp', 'id', 'group_id')
     ) as v(child, parent, parent_key, child_key)
   loop
@@ -1703,9 +1978,7 @@ begin
     select * from (values
       ('transaction_tag', 'transaction_id', 3, ''),          -- BR-TRX-006
       ('planned_payment_tag', 'planned_payment_id', 3, ''),  -- BR-PLN
-      ('home_account', 'user_id', 3, ''),                    -- BR-HOM-001
-      ('grp_member', 'group_id', 10, ''),                    -- BR-GRP-004, invitations included
-      ('grp_member', 'user_id', 5, $q$state = 'member'$q$)   -- BR-GRP-004
+      ('home_account', 'user_id', 3, '')                     -- BR-HOM-001
     ) as v(table_name, fk, max_rows, extra)
   loop
     execute format('create or replace trigger %I before insert or update on app.%I
@@ -1713,6 +1986,28 @@ begin
                    'max_rows_' || r.fk, r.table_name, r.fk, r.max_rows, r.extra);
   end loop;
 end $$;
+
+-- ADR-0030: shared things, their owner membership, their members and their invitations.
+do $$
+declare r record;
+begin
+  for r in select * from (values ('shopping_list', 'list'), ('grp', 'group')) as v(table_name, kind) loop
+    execute format('create or replace trigger owner_membership after insert or update of owner_id on app.%I
+                    for each row execute function app.tg_owner_membership(%L)', r.table_name, r.kind);
+    execute format('create or replace trigger thing_deleted after delete on app.%I
+                    for each row execute function app.tg_thing_deleted(%L)', r.table_name, r.kind);
+  end loop;
+end $$;
+create or replace trigger check_membership before insert or update on app.membership
+  for each row execute function app.tg_check_membership();
+create or replace trigger membership_joined after insert on app.membership
+  for each row execute function app.tg_membership_joined();
+create or replace trigger membership_removed after delete on app.membership
+  for each row execute function app.tg_membership_removed();
+create or replace trigger check_invitation before insert or update on app.invitation
+  for each row execute function app.tg_check_invitation();
+create or replace trigger record_tombstone after delete on app.invitation
+  for each row execute function app.tg_record_pair_tombstone('inviter_id', 'invitee_id');
 
 create or replace trigger check_parent before insert or update of parent_id, type on app.category
   for each row execute function app.tg_check_category_parent();
@@ -1808,47 +2103,50 @@ begin
   -- Profile: own row only; registration inserts the row whose id was set as app.user_id.
   perform app.set_policy('app_user', 'backend_own', 'all', 'yfa_backend', 'id = app.current_user_id()', 'id = app.current_user_id()');
 
-  -- Tombstones: own rows and those of lists and groups the user takes part in.
+  -- Tombstones: own rows and those of the shared things the user is a member of.
   perform app.set_policy('tombstone', 'backend_read', 'select', 'yfa_backend',
-    'user_id = app.current_user_id() or (list_id is not null and (app.is_list_member(list_id) or app.is_list_invitee(list_id)))
-     or (group_id is not null and (app.is_group_member(group_id) or app.is_group_invitee(group_id)))');
+    'user_id = app.current_user_id() or (thing_id is not null and app.is_member(thing_kind, thing_id))');
 
-  -- Shopping lists (BR-SHP-002): owner edits the list; members edit items; invitees see the list.
+  -- Memberships (ADR-0030): seen by the members of the thing; a member joins only in the transaction that
+  -- accepts their invitation (an old acceptance does not bring back a removed member); a member leaves, or
+  -- the owner removes a member. The owner leaves through app.leave.
+  perform app.set_policy('membership', 'backend_read', 'select', 'yfa_backend',
+    'user_id = app.current_user_id() or app.is_member(kind, thing_id)');
+  perform app.set_policy('membership', 'backend_join', 'insert', 'yfa_backend', null,
+    'user_id = app.current_user_id() and role = ''member'' and exists (select 1 from app.invitation i
+       where i.kind = membership.kind and i.thing_id = membership.thing_id and i.invitee_id = app.current_user_id() and i.state = ''accepted'' and i.answered_at = now())');
+  perform app.set_policy('membership', 'backend_leave_or_remove', 'delete', 'yfa_backend',
+    'role = ''member'' and (user_id = app.current_user_id() or app.is_owner(kind, thing_id))');
+
+  -- Invitations (BR-SHR-001): seen by both people and by the members; the owner invites and cancels,
+  -- the invitee answers (the trigger checks which change each may make).
+  perform app.set_policy('invitation', 'backend_read', 'select', 'yfa_backend',
+    'app.current_user_id() in (inviter_id, invitee_id) or app.is_member(kind, thing_id)');
+  perform app.set_policy('invitation', 'backend_invite', 'insert', 'yfa_backend', null,
+    'inviter_id = app.current_user_id() and app.is_owner(kind, thing_id)');
+  perform app.set_policy('invitation', 'backend_answer_or_cancel', 'update', 'yfa_backend',
+    'app.current_user_id() in (inviter_id, invitee_id)', 'app.current_user_id() in (inviter_id, invitee_id)');
+
+  -- Shopping lists (BR-SHP-002): the owner edits the list; members edit items. An invitee sees only the
+  -- invitation, with the list's name (FR-SHR-002).
   perform app.set_policy('shopping_list', 'backend_read', 'select', 'yfa_backend',
-    'owner_id = app.current_user_id() or app.is_list_invitee(id)');
+    'owner_id = app.current_user_id() or app.is_list_member(id)');
   perform app.set_policy('shopping_list', 'backend_insert', 'insert', 'yfa_backend', null, 'owner_id = app.current_user_id()');
   perform app.set_policy('shopping_list', 'backend_update', 'update', 'yfa_backend',
     'owner_id = app.current_user_id()', 'owner_id = app.current_user_id()');
   perform app.set_policy('shopping_list', 'backend_delete', 'delete', 'yfa_backend', 'owner_id = app.current_user_id()');
-
-  perform app.set_policy('list_member', 'backend_read', 'select', 'yfa_backend',
-    'user_id = app.current_user_id() or app.is_list_member(list_id)');
-  perform app.set_policy('list_member', 'backend_invite', 'insert', 'yfa_backend', null,
-    'app.is_list_owner(list_id) and state = ''invited''');
-  perform app.set_policy('list_member', 'backend_answer', 'update', 'yfa_backend',
-    'user_id = app.current_user_id()', 'user_id = app.current_user_id()');
-  perform app.set_policy('list_member', 'backend_leave_or_revoke', 'delete', 'yfa_backend',
-    'user_id = app.current_user_id() or app.is_list_owner(list_id)');
 
   perform app.set_policy('shopping_item', 'backend_members', 'all', 'yfa_backend',
     'app.is_list_member(list_id)', 'app.is_list_member(list_id)');
 
   -- Groups (BR-GRP-001, BR-GRP-002).
   perform app.set_policy('grp', 'backend_read', 'select', 'yfa_backend',
-    'owner_id = app.current_user_id() or app.is_group_invitee(id)');
+    'owner_id = app.current_user_id() or app.is_group_member(id)');
   perform app.set_policy('grp', 'backend_insert', 'insert', 'yfa_backend', null, 'owner_id = app.current_user_id()');
-  perform app.set_policy('grp', 'backend_update', 'update', 'yfa_backend', 'app.is_group_owner(id)', 'app.is_group_member(id)');
+  -- The owner edits the group but cannot give it away: ownership moves only by succession (BR-SHR-004).
+  perform app.set_policy('grp', 'backend_update', 'update', 'yfa_backend',
+    'owner_id = app.current_user_id()', 'owner_id = app.current_user_id()');
   perform app.set_policy('grp', 'backend_delete', 'delete', 'yfa_backend', 'owner_id = app.current_user_id()');
-
-  perform app.set_policy('grp_member', 'backend_read', 'select', 'yfa_backend',
-    'user_id = app.current_user_id() or app.is_group_member(group_id)');
-  perform app.set_policy('grp_member', 'backend_invite', 'insert', 'yfa_backend', null,
-    'app.is_group_owner(group_id) and (state = ''invited'' or user_id = app.current_user_id())');
-  perform app.set_policy('grp_member', 'backend_update', 'update', 'yfa_backend',
-    'user_id = app.current_user_id() or app.is_group_owner(group_id)',
-    'user_id = app.current_user_id() or app.is_group_owner(group_id)');
-  perform app.set_policy('grp_member', 'backend_leave_or_remove', 'delete', 'yfa_backend',
-    'user_id = app.current_user_id() or app.is_group_owner(group_id)');
 
   perform app.set_policy('grp_shared_account', 'backend_read', 'select', 'yfa_backend', 'app.is_group_member(group_id)');
   perform app.set_policy('grp_shared_account', 'backend_share', 'insert', 'yfa_backend', null,
@@ -1900,13 +2198,15 @@ create or replace view app.user_directory as
 select u.id, u.username, u.first_name, u.last_name, u.profile_icon, u.profile_photo_version
 from app.app_user u
 where u.id = app.current_user_id()
-   or exists (select 1 from app.shopping_list l
-              left join app.list_member m on m.list_id = l.id
-              where (l.owner_id = u.id or m.user_id = u.id)
-                and (app.is_list_member(l.id) or app.is_list_invitee(l.id)))
-   or exists (select 1 from app.grp_member m
-              where m.user_id = u.id and (app.is_group_member(m.group_id) or app.is_group_invitee(m.group_id)));
-comment on view app.user_directory is 'People visible to the current user: list and group companions; photo at profile-photos/{id}.webp (BR-AUT-011).';
+   or exists (select 1 from app.membership m where m.user_id = u.id and app.is_member(m.kind, m.thing_id))
+   or exists (select 1 from app.invitation i
+              where (i.inviter_id = u.id and i.invitee_id = app.current_user_id())
+                 or (i.invitee_id = u.id and app.is_member(i.kind, i.thing_id)));
+comment on view app.user_directory is 'People visible to the current user: companions in shared things and invitations; photo at profile-photos/{id}.webp (BR-AUT-011).';
+
+-- Replaced by memberships and invitations (ADR-0030); no policy or view uses them any more.
+drop function if exists app.is_list_invitee(uuid);
+drop function if exists app.is_group_invitee(uuid);
 
 -- Accounts other members share with the user's groups (read only, BR-GRP-002).
 create or replace view app.shared_account as
@@ -1999,6 +2299,10 @@ revoke execute on function app.set_policy(text, text, text, text, text, text) fr
 -- acting for a signed-in user, calls them; the scheduled jobs never do.
 revoke execute on function app.is_blocked_between(uuid, uuid), app.is_friend(uuid), app.public_user(uuid),
   app.related_user(uuid), app.search_users(text[], integer, integer), app.username_of(uuid) from yfa_system;
+-- Sharing steps that act for any user run only inside other functions (deletions, app.leave), never
+-- called directly (ADR-0030).
+revoke execute on function app.hand_over(uuid), app.leave_thing(uuid, text, uuid), app.touch_thing(text, uuid)
+  from yfa_backend, yfa_system;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;
 -- Views read other users' rows with the owner's rights, so they are strictly read only.

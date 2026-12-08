@@ -243,12 +243,12 @@ class SocialIT : IntegrationTest() {
         val pending = requestId(request(marta, ana))
         val list = UUID.randomUUID()
         TestDatabase.asOwner("insert into app.shopping_list (id, owner_id, name, currency) values ('$list', '${ana.id}', 'Party', 'COP')")
-        TestDatabase.asOwner("insert into app.list_member (list_id, user_id, state) values ('$list', '${luis.id}', 'invited')")
+        TestDatabase.asOwner("insert into app.invitation (id, kind, thing_id, inviter_id, invitee_id) values (gen_random_uuid(), 'list', '$list', '${ana.id}', '${luis.id}')")
         assertEquals(204, call(ana, put("/v1/blocks/${luis.id}")).status)
         assertEquals(204, call(ana, put("/v1/blocks/${marta.id}")).status)
         assertTrue(feedRows(ana, "friendship").isEmpty())
         assertEquals("cancelled", feedRows(marta, "friend_request").single { it.path("id").asText() == pending }.path("state").asText())
-        val invited = asUser(ana) { it.sql("select count(*) from app.list_member where list_id = ?").param(list).query(Long::class.java).single() }
+        val invited = asUser(ana) { it.sql("select count(*) from app.invitation where thing_id = ? and state = 'pending'").param(list).query(Long::class.java).single() }
         assertEquals(0L, invited)
         assertEquals("error.br_soc_003.unavailable", ruleOf(request(luis, ana)))
         assertEquals("error.br_soc_003.unavailable", ruleOf(request(ana, luis)))

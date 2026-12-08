@@ -21,9 +21,9 @@ class UserTransaction(private val jdbc: JdbcClient, transactionManager: Platform
     /**
      * Runs [block] as [userId]. One transaction at a time per user: versions of a user's rows are committed
      * in order, so the change feed never skips a row that commits late. A transaction that writes rows of
-     * shopping lists or groups names them in [shared] and is also serialized with every other writer of
-     * each of them. The order is fixed, so two transactions cannot wait for each other: the user first,
-     * then the lists and groups by id.
+     * shared things (ADR-0030) names them in [shared] and is also serialized with every other writer of each
+     * of them. The order is fixed, so two transactions cannot wait for each other: the user first,
+     * then the shared things by id.
      */
     fun <T> run(userId: UUID, shared: Collection<UUID> = emptyList(), block: (JdbcClient) -> T): T {
         val result = template.execute {
@@ -38,12 +38,27 @@ class UserTransaction(private val jdbc: JdbcClient, transactionManager: Platform
     /**
      * Runs [block] as [userId] while writing rows that [userId] and [other] both see (a friend request, a
      * friendship). Both users are locked in ascending order, which keeps the lock order of [run]: users
-     * first, then lists and groups.
+     * first, then shared things.
      */
     fun <T> runForPair(userId: UUID, other: UUID, block: (JdbcClient) -> T): T {
         val result = template.execute {
             jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
             listOf(userId, other).distinct().sorted().forEach { lock(jdbc, it) }
+            Holder(block(jdbc))
+        }
+        return result!!.value
+    }
+
+    /**
+     * Runs [block] as [userId] while writing rows that other users see without being members yet (an
+     * invitation reaches its invitee): [userId] and [others] are locked in ascending order, then [shared]
+     * by id, the order every other transaction keeps.
+     */
+    fun <T> runLocking(userId: UUID, others: Collection<UUID>, shared: Collection<UUID>, block: (JdbcClient) -> T): T {
+        val result = template.execute {
+            jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
+            (others + userId).distinct().sorted().forEach { lock(jdbc, it) }
+            shared.distinct().sorted().forEach { lock(jdbc, it) }
             Holder(block(jdbc))
         }
         return result!!.value
@@ -63,14 +78,15 @@ class UserTransaction(private val jdbc: JdbcClient, transactionManager: Platform
     }
 
     /**
-     * Runs [block] as [userId] after waiting for every writer of the lists and groups the user takes part
-     * in, as the change feed needs: what it reads is everything committed up to the versions it returns.
+     * Runs [block] as [userId] after waiting for every writer of the shared things the user is a member of,
+     * as the change feed needs: what it reads is everything committed up to the versions it returns.
      */
     fun <T> runAfterSharedWriters(userId: UUID, block: (JdbcClient) -> T): T {
         val result = template.execute {
             jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
             lock(jdbc, userId)
-            jdbc.sql("select id from app.shopping_list union select id from app.grp").query(UUID::class.java).list()
+            // Every shared thing the user is a member of (ADR-0030), visible through row level security.
+            jdbc.sql("select distinct thing_id from app.membership where user_id = app.current_user_id()").query(UUID::class.java).list()
                 .sorted().forEach { lock(jdbc, it) }
             Holder(block(jdbc))
         }

@@ -245,7 +245,7 @@ class AuthenticationIT : IntegrationTest() {
         putPhoto(ana, webp())
         val list = UUID.randomUUID()
         TestDatabase.asOwner("insert into app.shopping_list (id, owner_id, name, currency) values ('$list', '${ana.id}', 'Market', 'COP')")
-        TestDatabase.asOwner("insert into app.list_member (list_id, user_id, state, joined_at) values ('$list', '${luis.id}', 'member', now())")
+        TestDatabase.asOwner("insert into app.membership (kind, thing_id, user_id) values ('list', '$list', '${luis.id}')")
         assertEquals(200, call(luis, get("/v1/users/${ana.id}/photo")).status)
         // Part of the public profile since DEC-108.
         assertEquals(200, call(stranger, get("/v1/users/${ana.id}/photo")).status)
