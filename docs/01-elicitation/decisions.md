@@ -1235,3 +1235,11 @@
 - **Answers:** —
 - **Decision:** Texts are normalized to NFC and trimmed before they are checked, compared and stored; lengths are counted in code points, the same on the device, the server and the database; cuts end at a whole grapheme (BR-XCT-019). Forbidden characters are an explicit list checked code point by code point, so emoji sequences (joiner, presentation selector, keycap, skin tones, regional indicators, tag flags) are accepted; names refuse line breaks and invisible characters outside emoji sequences (BR-XCT-020). Code detection (BR-XCT-018) also folds full-width letters, on a copy that is never stored, and lets through texts such as "<3" and "</3". A null character is a bad request, never a server error. Descriptions accept line breaks, like notes (assumption of the team). The shared test cases are kept in the rules module's test fixtures, used by the rules, the backend and the app.
 - **Changes:** BR-XCT-004, BR-XCT-018, BR-XCT-019 (new), BR-XCT-020 (new), AC-XCT-010-03 to AC-XCT-010-12 (new).
+
+### DEC-134 — Profile photo: content, privacy, orientation, size and access
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The type of the picked file comes only from its content; a picture named with another picture's type is still a picture (this replaces the "declared type" wording of DEC-132), and a file that is not an image is refused. AVIF is refused with the format message. The source may have up to 200,000,000 pixels (a phone's largest photo), checked from its header before decoding; it is decoded reduced. The stored photo stays 512 × 512 WebP of at most 1 MB (ADR-0020), in sRGB, upright by its EXIF orientation, without EXIF or XMP, still (first frame of an animation), with transparency kept. The server refuses animated WebP and WebP with metadata. The photo store is private and the server refuses uploads when it is not; cached copies are keyed by the photo's version. HEIC on a phone older than Android 9 has a message of its own.
+- **Changes:** BR-AUT-011, AC-AUT-014-07 to AC-AUT-014-18 (new), UI-XCT-010.

@@ -90,6 +90,22 @@ class InputSafetyIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-AUT-014-11 the server refuses an animated WebP or one with EXIF or XMP, sent without the app`() {
+        val ana = registerUser()
+        fun put(bytes: ByteArray) = mockMvc.perform(put("/v1/profile/photo").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType("image/webp").content(bytes)).andReturn().response
+        val samples = com.yourfinanceapp.rules.auth.WebpSamples
+        val animated = put(samples.vp8x(512, 512, flags = 0x02))
+        assertEquals(422, animated.status)
+        assertEquals(true, animated.contentAsString.contains("error.br_aut_011.animated"))
+        val gps = put(samples.vp8x(512, 512, 0, samples.chunk("EXIF", "GPSLatitude 4.65 N".toByteArray())))
+        assertEquals(422, gps.status)
+        assertEquals(true, gps.contentAsString.contains("error.br_aut_011.metadata"))
+        assertEquals(422, put(samples.vp8x(512, 512, flags = 0x04)).status)
+        // Nothing was stored.
+        assertEquals(null, asUser(ana) { it.sql("select profile_photo_version::text from app.app_user where id = ?").param(ana.id).query(String::class.java).list().single() })
+    }
+
+    @Test
     fun `DEC-132 XML is never read - an XML body, even with an external entity, is refused before any work`() {
         val ana = registerUser()
         val xxe = """<?xml version="1.0"?><!DOCTYPE c [<!ENTITY x SYSTEM "file:///etc/passwd">]><c><type>CreateTag</type><name>&x;</name></c>"""
@@ -113,13 +129,11 @@ class InputSafetyIT : IntegrationTest() {
         // Declared as WebP but it is not one.
         val fake = mockMvc.perform(put("/v1/profile/photo").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType("image/webp").content(svg)).andReturn().response
         assertEquals(422, fake.status)
-        // A real WebP header followed by a script.
-        val rest = "WEBP".toByteArray() + "VP8X".toByteArray() + ByteArray(8) + byteArrayOf(-1, 1, 0, -1, 1, 0) + ByteArray(100)
-        val size = rest.size
-        val webp = "RIFF".toByteArray() + byteArrayOf(size.toByte(), (size shr 8).toByte(), 0, 0) + rest
-        val appended = mockMvc.perform(put("/v1/profile/photo").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType("image/webp").content(webp + script.toByteArray())).andReturn().response
-        assertEquals(422, appended.status)
-        val clean = mockMvc.perform(put("/v1/profile/photo").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType("image/webp").content(webp)).andReturn().response
-        assertEquals(200, clean.status)
+        fun put(bytes: ByteArray) = mockMvc.perform(put("/v1/profile/photo").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType("image/webp").content(bytes)).andReturn().response
+        val webp = com.yourfinanceapp.rules.auth.WebpSamples.stored()
+        // A real WebP followed by a script, and a WebP whose RIFF length lies.
+        assertEquals(422, put(webp + script.toByteArray()).status)
+        assertEquals(422, put(webp.copyOf().also { it[4] = (it[4] + 2).toByte() }).status)
+        assertEquals(200, put(webp).status)
     }
 }

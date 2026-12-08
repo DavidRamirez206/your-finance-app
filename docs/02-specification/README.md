@@ -26,7 +26,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | STA | Statistics & reports | specified | 23 / 23 | 43 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 14 / 14 | 25 | 4 | [hom-home-cards.md](hom-home-cards.md) |
 | NOT | Notifications | specified | 6 / 6 | 16 | 2 | [not-notifications.md](not-notifications.md) |
-| AUT | Authentication & user profile | specified | 15 / 15 | 45 | 4 | [aut-authentication.md](aut-authentication.md) |
+| AUT | Authentication & user profile | specified | 15 / 15 | 57 | 4 | [aut-authentication.md](aut-authentication.md) |
 | SET | Settings, security & privacy | specified | 11 / 11 | 30 | 5 | [set-settings.md](set-settings.md) |
 | SHP | Shopping lists | specified | 9 / 9 | 22 | 2 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 5 / 5 | 8 | 0 | [war-warranties.md](war-warranties.md) |
@@ -35,7 +35,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | CHT | Chat | specified | 6 / 6 | 18 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 2 / 2 | 10 | 0 | [stk-streaks.md](stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 / 6 | 26 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **239** | **749** | **72** | |
+| | **Total** | | **239** | **761** | **72** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

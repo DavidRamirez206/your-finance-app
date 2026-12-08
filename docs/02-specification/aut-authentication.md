@@ -688,6 +688,55 @@ A user sees and edits only their own profile.
   Given Ana has a profile photo, Marta is a stranger to her and Ana blocked Pedro
   When Marta and Pedro look for Ana's photo
   Then Marta sees it and Pedro does not
+- **AC-AUT-014-07 — The content decides (BR-AUT-011)**
+  Given an HTML page or an SVG renamed to ".jpg", and a PNG the picker calls JPEG
+  When each is chosen as the photo
+  Then the first two are refused as not being an image, and the PNG is accepted
+- **AC-AUT-014-08 — HEIC and AVIF (BR-AUT-011)**
+  Given a HEIC photo and an AVIF image
+  When each is chosen on Android 9 or later, and the HEIC on Android 8
+  Then the HEIC is accepted on Android 9, refused on Android 8 with the message that the format is not supported on that phone, and the AVIF is refused as a format not accepted
+- **AC-AUT-014-09 — WebP with a false length (BR-AUT-011)**
+  Given a WebP whose RIFF length is not its size, or with bytes after the picture
+  When it is chosen on the device or sent to the server
+  Then it is refused
+- **AC-AUT-014-10 — Giant image (BR-AUT-011)**
+  Given a file of less than 100 bytes that declares 30,000 × 30,000 pixels, and a photo of 16,320 × 12,240
+  When each is chosen
+  Then the first is refused without being decoded and the app keeps running; the second is accepted and decoded reduced
+- **AC-AUT-014-11 — What the server stores (BR-AUT-011)**
+  Given a WebP that is animated, or carries EXIF or XMP, or is not 512 × 512, sent without the app
+  When the server receives it
+  Then it is refused with its reason and nothing is stored
+- **AC-AUT-014-12 — Private store and versioned copies (BR-AUT-011)**
+  Given the photo store was made public
+  When a photo is uploaded
+  Then the upload is refused
+  And given Ana replaces her photo twice, each copy kept on a device is keyed by a different version
+- **AC-AUT-014-13 — Weight (BR-AUT-011)**
+  Given a picture that does not compress
+  When it is encoded
+  Then the quality is lowered in steps until it weighs at most 1 MB, and if it cannot, the message says the photo could not be made light enough and nothing is sent
+- **AC-AUT-014-14 — No location leaves the phone (BR-AUT-011)**
+  Given a photo whose EXIF data has GPS coordinates and the phone model
+  When it is set as the profile photo
+  Then the file uploaded has no EXIF or XMP data
+- **AC-AUT-014-15 — Upright (BR-AUT-011)**
+  Given photos stored rotated 90°, 180° and 270° and one mirrored, each with its EXIF orientation
+  When each is set as the profile photo
+  Then the stored photo shows upright and unmirrored
+- **AC-AUT-014-16 — Transparency (BR-AUT-011)**
+  Given a PNG with transparent areas
+  When it is set as the profile photo
+  Then the stored photo keeps them transparent
+- **AC-AUT-014-17 — Animations (BR-AUT-011)**
+  Given an animated WebP or an animated PNG
+  When it is set as the profile photo
+  Then the stored photo is its first frame, still
+- **AC-AUT-014-18 — Colors (BR-AUT-011)**
+  Given a photo in Display P3
+  When it is set as the profile photo
+  Then the stored photo is in sRGB with its colors converted
 
 **Edge cases**
 - Deleting the profile deletes the photo (BR-SET-007); "delete all data" keeps it.

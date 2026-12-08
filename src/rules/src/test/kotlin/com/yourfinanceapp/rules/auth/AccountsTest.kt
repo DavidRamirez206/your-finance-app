@@ -81,20 +81,6 @@ class AccountsTest {
     }
 
     @Test
-    fun `AC-AUT-014-03 too large`() {
-        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkSource("image/jpeg", 12L * 1024 * 1024, 34, Headers.jpeg)))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/jpeg", 10L * 1024 * 1024, 34, Headers.jpeg))
-    }
-
-    @Test
-    fun `BR-AUT-011 formats and HEIC from Android 9`() {
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/heic", 1000, 28, Headers.heic))
-        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/heic", 1000, 27, Headers.heic)))
-        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/gif", 1000, 34, Headers.gif)))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/png", 1000, 26, Headers.png))
-    }
-
-    @Test
     fun `DEC-100 the photo is placed by dragging it in the circle`() {
         // A landscape photo of 4000 × 3000: the circle shows a square of 3000, centered at first.
         assertEquals(Square(500, 0, 3000), ProfilePhotos.centered(4000, 3000))
@@ -106,66 +92,76 @@ class AccountsTest {
         assertEquals(Square(0, 700, 1080), ProfilePhotos.crop(1080, 1920, left = 300, top = 700))
     }
 
+
     @Test
-    fun `BR-AUT-011 the stored photo is a WebP of 512 by 512`() {
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512)))
+    fun `AC-AUT-014-03 too large`() {
+        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkSource(12L * 1024 * 1024, 34, Headers.jpeg)))
+        assertEquals("image/jpeg", assertIs<RuleResult.Ok<String>>(ProfilePhotos.checkSource(10L * 1024 * 1024, 34, Headers.jpeg)).value)
+    }
+
+    @Test
+    fun `AC-AUT-014-07 the content decides the type, never the name or the declared type`() {
+        // A script, an SVG or an HTML page renamed to .jpg.
+        for (fake in listOf("<script>alert(1)</script>", "<?xml version=\"1.0\"?><svg/>", "<!DOCTYPE html><html>", "")) {
+            assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource(1000, 34, fake.toByteArray())))
+        }
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource(1000, 34, Headers.gif)))
+        assertEquals("image/png", assertIs<RuleResult.Ok<String>>(ProfilePhotos.checkSource(1000, 26, Headers.png)).value)
+        assertEquals("image/webp", assertIs<RuleResult.Ok<String>>(ProfilePhotos.checkSource(WebpSamples.stored().size.toLong(), 34, WebpSamples.stored())).value)
+    }
+
+    @Test
+    fun `AC-AUT-014-08 HEIC by its brands, from Android 9, and AVIF refused`() {
+        assertEquals("image/heic", ProfilePhotos.sniff(Headers.heic))
+        assertEquals("image/heic", ProfilePhotos.sniff(Headers.ftyp("mif1", "heic")))
+        assertEquals("image/avif", ProfilePhotos.sniff(Headers.ftyp("mif1", "avif")))
+        assertEquals("image/avif", ProfilePhotos.sniff(Headers.ftyp("avif", "mif1")))
+        assertEquals(null, ProfilePhotos.sniff(Headers.ftyp("isom", "mp41")))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource(1000, 28, Headers.heic))
+        assertEquals("BR-AUT-011" to "unsupported_device", rejected(ProfilePhotos.checkSource(1000, 27, Headers.heic)))
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource(1000, 34, Headers.ftyp("mif1", "avif"))))
+    }
+
+    @Test
+    fun `AC-AUT-014-09 a WebP whose RIFF length is not its size is refused, on the device and on the server`() {
+        val photo = WebpSamples.stored()
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource(photo.size + 10L, 34, photo)))
+        val lying = photo.copyOf().also { it[4] = (it[4] + 2).toByte() }
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(lying)))
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(photo + "<script>alert(1)</script>".toByteArray())))
+        // Chunks that do not fill the file (a length that runs past the end).
+        val broken = WebpSamples.riff(WebpSamples.chunk("VP8X", ByteArray(10)).also { it[4] = 40 })
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(broken)))
+        assertEquals(null, ProfilePhotos.chunks(WebpSamples.riff()))
+    }
+
+    @Test
+    fun `AC-AUT-014-10 a giant image is refused before decoding, and big photos are decoded reduced`() {
+        assertEquals("BR-AUT-011" to "pixels", rejected(ProfilePhotos.checkPixels(30_000, 30_000)))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkPixels(16_320, 12_240)) // a 200 MP phone photo
+        assertEquals("BR-AUT-011" to "pixels", rejected(ProfilePhotos.checkPixels(16_321, 12_255)))
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkPixels(0, 10)))
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkPixels(10, -1)))
+        assertEquals(1, ProfilePhotos.sampleSize(1000, 800))
+        assertEquals(2, ProfilePhotos.sampleSize(2048, 1024))
+        assertEquals(16, ProfilePhotos.sampleSize(16_320, 12_240))
+        assertEquals(1, ProfilePhotos.sampleSize(300, 300))
+    }
+
+    @Test
+    fun `AC-AUT-014-11 the server stores only a still 512 by 512 WebP without metadata`() {
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkStored(WebpSamples.stored()))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, flags = 0x10)))
         assertEquals("BR-AUT-011" to "dimensions", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(640, 512))))
         assertEquals(512 to 512, ProfilePhotos.webpSize(WebpSamples.vp8l(512, 512)))
         assertEquals(512 to 512, ProfilePhotos.webpSize(WebpSamples.vp8(512, 512)))
         assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(ByteArray(100))))
-        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512) + ByteArray(1024 * 1024))))
-    }
-
-    @Test
-    fun `DEC-132 nothing travels appended to the stored photo`() {
-        val script = "<script>alert(1)</script>".toByteArray()
-        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512) + script)))
-    }
-
-    @Test
-    fun `DEC-132 the content of the picked file must be an image of the declared type`() {
-        // A script, an SVG or an HTML page named as a picture.
-        for (fake in listOf("<script>alert(1)</script>", "<?xml version=\"1.0\"?><svg/>", "<!DOCTYPE html><html>")) {
-            assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/jpeg", 1000, 34, fake.toByteArray())))
-        }
-        // A real PNG declared as JPEG, and a HEIC declared as HEIF (the same family).
-        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/jpeg", 1000, 34, Headers.png)))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/heif", 1000, 34, Headers.heic))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/webp", 1000, 34, WebpSamples.vp8x(10, 10)))
-        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/png", 1000, 34, ByteArray(0))))
-    }
-}
-
-/** First bytes of each accepted picture type. */
-object Headers {
-    val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(28)
-    val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(24)
-    val heic = ByteArray(4) + "ftypheic".toByteArray() + ByteArray(20)
-    val gif = "GIF89a".toByteArray() + ByteArray(26)
-}
-
-/** Headers of WebP images, enough to read their size. */
-object WebpSamples {
-    /** The RIFF length covers everything after its own field, as in a real file. */
-    private fun riff(chunk: String, body: ByteArray): ByteArray {
-        val rest = "WEBP".toByteArray() + chunk.toByteArray() + ByteArray(4) + body
-        return "RIFF".toByteArray() + le32(rest.size) + rest
-    }
-
-    private fun le32(v: Int) = byteArrayOf((v and 0xFF).toByte(), (v shr 8 and 0xFF).toByte(), (v shr 16 and 0xFF).toByte(), (v shr 24 and 0xFF).toByte())
-
-    private fun le24(v: Int) = byteArrayOf((v and 0xFF).toByte(), (v shr 8 and 0xFF).toByte(), (v shr 16 and 0xFF).toByte())
-
-    fun vp8x(width: Int, height: Int) = riff("VP8X", ByteArray(4) + le24(width - 1) + le24(height - 1) + ByteArray(8))
-
-    fun vp8(width: Int, height: Int) = riff(
-        "VP8 ",
-        ByteArray(3) + byteArrayOf(0x9D.toByte(), 0x01, 0x2A) +
-            byteArrayOf((width and 0xFF).toByte(), (width shr 8).toByte(), (height and 0xFF).toByte(), (height shr 8).toByte()) + ByteArray(8),
-    )
-
-    fun vp8l(width: Int, height: Int): ByteArray {
-        val bits = (width - 1) or ((height - 1) shl 14)
-        return riff("VP8L", byteArrayOf(0x2F, (bits and 0xFF).toByte(), (bits shr 8 and 0xFF).toByte(), (bits shr 16 and 0xFF).toByte(), (bits shr 24 and 0xFF).toByte()) + ByteArray(8))
+        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkStored(WebpSamples.stored() + ByteArray(1024 * 1024))))
+        assertEquals("BR-AUT-011" to "animated", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, flags = 0x02))))
+        assertEquals("BR-AUT-011" to "animated", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, 0, WebpSamples.chunk("ANIM", ByteArray(6))))))
+        assertEquals("BR-AUT-011" to "metadata", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, flags = 0x08))))
+        assertEquals("BR-AUT-011" to "metadata", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, flags = 0x04))))
+        assertEquals("BR-AUT-011" to "metadata", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, 0, WebpSamples.chunk("EXIF", "GPS 4.6N".toByteArray())))))
+        assertEquals("BR-AUT-011" to "metadata", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512, 0, WebpSamples.chunk("XMP ", "<x/>".toByteArray())))))
     }
 }

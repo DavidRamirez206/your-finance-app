@@ -96,27 +96,50 @@ object ProfilePhotos {
     const val SOURCE_MAX_BYTES = 10L * 1024 * 1024
     const val STORED_MAX_BYTES = 1024 * 1024
     const val SIDE = 512
-    private val alwaysDecoded = setOf("image/jpeg", "image/png", "image/webp")
+
+    /** DEC-134: larger images are refused before they are decoded; 200 MP still takes a phone's largest photo. */
+    const val MAX_SOURCE_PIXELS = 200_000_000L
+
+    /** Bytes read from the start of the picked file to know what it is. */
+    const val HEADER_BYTES = 64
+
     private const val HEIC_FROM_SDK = 28
+    private val heicBrands = setOf("heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1")
+    private val avifBrands = setOf("avif", "avis")
 
     /**
-     * BR-AUT-011: the image picked on the device, before it is cropped and reduced. [header] is the start of
-     * the file (at least [HEADER_BYTES]); its signature must be an image of the declared type (DEC-132), so a
-     * file named as a picture that is something else is refused.
+     * BR-AUT-011 (DEC-132, DEC-134): the image picked on the device, before it is decoded. What it is comes
+     * from its content ([header], the first [HEADER_BYTES] bytes), never from the type or the extension the
+     * picker gives: JPEG, PNG, WebP, or HEIC from Android 9. AVIF and anything else is refused.
      */
-    fun checkSource(mimeType: String?, sizeBytes: Long, androidSdk: Int, header: ByteArray): RuleResult<Unit> {
-        val type = mimeType?.lowercase()
-        val supported = type in alwaysDecoded || (type in setOf("image/heic", "image/heif") && androidSdk >= HEIC_FROM_SDK)
-        val actual = sniff(header)
+    fun checkSource(sizeBytes: Long, androidSdk: Int, header: ByteArray): RuleResult<String> {
+        val actual = sniff(header) ?: return RuleResult.rejected("BR-AUT-011", "content")
         return when {
-            !supported -> RuleResult.rejected("BR-AUT-011", "format")
-            actual == null || family(actual) != family(type!!) -> RuleResult.rejected("BR-AUT-011", "content")
+            actual == "image/avif" -> RuleResult.rejected("BR-AUT-011", "format")
+            actual == "image/heic" && androidSdk < HEIC_FROM_SDK -> RuleResult.rejected("BR-AUT-011", "unsupported_device")
+            actual == "image/webp" && riffLength(header)?.let { it + 8 != sizeBytes } != false -> RuleResult.rejected("BR-AUT-011", "content")
             sizeBytes > SOURCE_MAX_BYTES -> RuleResult.rejected("BR-AUT-011", "size")
-            else -> RuleResult.ok(Unit)
+            else -> RuleResult.ok(actual)
         }
     }
 
-    const val HEADER_BYTES = 32
+    /** DEC-134: the pixels an image declares, read before decoding it, so a small file cannot claim a giant image. */
+    fun checkPixels(width: Int, height: Int): RuleResult<Unit> = when {
+        width <= 0 || height <= 0 -> RuleResult.rejected("BR-AUT-011", "content")
+        width.toLong() * height > MAX_SOURCE_PIXELS -> RuleResult.rejected("BR-AUT-011", "pixels")
+        else -> RuleResult.ok(Unit)
+    }
+
+    /**
+     * How much to reduce while decoding: the largest power of two that still leaves the shorter side at
+     * least [SIDE], so the photo is never decoded at full size and never upscaled because of it.
+     */
+    fun sampleSize(width: Int, height: Int): Int {
+        val shorter = minOf(width, height)
+        var sample = 1
+        while (shorter / (sample * 2) >= SIDE) sample *= 2
+        return sample
+    }
 
     /** The image type a file's first bytes show, whatever its name or declared type; null when none of ours. */
     fun sniff(header: ByteArray): String? {
@@ -126,25 +149,63 @@ object ProfilePhotos {
             u(0) == 0xFF && u(1) == 0xD8 && u(2) == 0xFF -> "image/jpeg"
             listOf(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A).withIndex().all { (i, b) -> u(i) == b } -> "image/png"
             text(0) == "RIFF" && text(8) == "WEBP" -> "image/webp"
-            text(4) == "ftyp" && text(8) in setOf("heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1") -> "image/heic"
+            text(4) == "ftyp" -> {
+                // HEIC has no fixed first bytes: an `ftyp` box with its brands. `mif1` is shared with AVIF,
+                // so any AVIF brand among the compatible ones makes it AVIF.
+                val boxEnd = minOf(be32(header, 0).toInt().coerceAtLeast(16), header.size)
+                val brands = listOf(text(8)) + (16 until boxEnd step 4).map { text(it) }
+                when {
+                    brands.any { it in avifBrands } -> "image/avif"
+                    brands.any { it in heicBrands } -> "image/heic"
+                    else -> null
+                }
+            }
             else -> null
         }
     }
 
-    private fun family(type: String) = if (type == "image/heif") "image/heic" else type
-
     /**
-     * What the server stores: a WebP image of 512 × 512 pixels, at most 1 MB, and nothing after it: the
-     * RIFF length covers the whole file, so no other content can travel appended to the picture (DEC-132).
+     * What the server stores (BR-AUT-011, DEC-132, DEC-134): a still WebP image of 512 × 512 pixels, at most
+     * 1 MB, without metadata. Read from its header and chunks, never decoded:
+     * - the RIFF length covers the whole file and the chunks fill it exactly, so nothing travels appended;
+     * - no animation (`ANIM`, `ANMF` or the VP8X animation flag);
+     * - no EXIF or XMP (location, phone model, date), neither as chunks nor as VP8X flags.
      */
     fun checkStored(bytes: ByteArray): RuleResult<Unit> {
         if (bytes.size > STORED_MAX_BYTES) return RuleResult.rejected("BR-AUT-011", "size")
         val size = webpSize(bytes) ?: return RuleResult.rejected("BR-AUT-011", "format")
-        val riff = (bytes[4].toLong() and 0xFF) or ((bytes[5].toLong() and 0xFF) shl 8) or
-            ((bytes[6].toLong() and 0xFF) shl 16) or ((bytes[7].toLong() and 0xFF) shl 24)
-        if (riff + 8 != bytes.size.toLong()) return RuleResult.rejected("BR-AUT-011", "format")
+        if (riffLength(bytes) != bytes.size.toLong() - 8) return RuleResult.rejected("BR-AUT-011", "format")
+        val chunks = chunks(bytes) ?: return RuleResult.rejected("BR-AUT-011", "format")
+        if (chunks.any { it == "ANIM" || it == "ANMF" }) return RuleResult.rejected("BR-AUT-011", "animated")
+        if (chunks.any { it == "EXIF" || it == "XMP " }) return RuleResult.rejected("BR-AUT-011", "metadata")
+        if (chunks.first() == "VP8X") {
+            val flags = bytes[20].toInt()
+            if (flags and 0x02 != 0) return RuleResult.rejected("BR-AUT-011", "animated")
+            if (flags and 0x0C != 0) return RuleResult.rejected("BR-AUT-011", "metadata")
+        }
         return if (size == SIDE to SIDE) RuleResult.ok(Unit) else RuleResult.rejected("BR-AUT-011", "dimensions")
     }
+
+    /** The chunk names of a WebP file, or null when the chunks do not fill the file exactly. */
+    fun chunks(bytes: ByteArray): List<String>? {
+        val names = mutableListOf<String>()
+        var at = 12
+        while (at + 8 <= bytes.size) {
+            names += String(bytes, at, 4, Charsets.US_ASCII)
+            val length = le32(bytes, at + 4)
+            at += 8 + (length + (length and 1)).toInt().also { if (it < 0) return null }
+            if (at.toLong() > bytes.size) return null
+        }
+        return names.takeIf { at == bytes.size && it.isNotEmpty() }
+    }
+
+    private fun riffLength(bytes: ByteArray): Long? = if (bytes.size >= 8) le32(bytes, 4) else null
+
+    private fun le32(b: ByteArray, at: Int): Long =
+        (b[at].toLong() and 0xFF) or ((b[at + 1].toLong() and 0xFF) shl 8) or ((b[at + 2].toLong() and 0xFF) shl 16) or ((b[at + 3].toLong() and 0xFF) shl 24)
+
+    private fun be32(b: ByteArray, at: Int): Long =
+        if (b.size < at + 4) 0 else ((b[at].toLong() and 0xFF) shl 24) or ((b[at + 1].toLong() and 0xFF) shl 16) or ((b[at + 2].toLong() and 0xFF) shl 8) or (b[at + 3].toLong() and 0xFF)
 
     /**
      * DEC-100: the square of the source image that shows in the circular frame. The side is the shorter

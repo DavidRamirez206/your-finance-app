@@ -47,7 +47,25 @@ class SupabasePhotoStorage(
         return response.body()
     }
 
+    /**
+     * DEC-134: the bucket must be private, or anyone with a user id could read the photo without a session.
+     * Checked once, before the first upload; a public (or unknown) bucket refuses uploads: fail closed.
+     */
+    @Volatile private var verifiedPrivate = false
+
+    fun bucketIsPrivate(): Boolean {
+        val answer = send(request("bucket/$BUCKET").GET().build())
+        return mapper.readTree(answer).path("public").let { it.isBoolean && !it.asBoolean() }
+    }
+
+    private fun requirePrivate() {
+        if (verifiedPrivate) return
+        check(bucketIsPrivate()) { "photo bucket is not private" }
+        verifiedPrivate = true
+    }
+
     override fun put(userId: UUID, webp: ByteArray) {
+        requirePrivate()
         send(request("object/$BUCKET/$userId.webp").header("Content-Type", "image/webp").header("x-upsert", "true").POST(HttpRequest.BodyPublishers.ofByteArray(webp)).build())
     }
 
