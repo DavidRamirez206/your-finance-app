@@ -46,3 +46,5 @@ stay out of the repository (see [`src/backend/README.md`](src/backend/README.md)
 - Money is integer minor units; never binary floating point (ADR-0003).
 - Every requirement, rule and test carries its id (`FR-…`, `BR-…`, `AC-…`), so coverage can be traced
   from the specification to the tests.
+- Code coverage (ADR-0031): `./gradlew coverage` runs the tests of `rules` and `backend` (Docker needed)
+  and writes `build/reports/jacoco/index.html`.

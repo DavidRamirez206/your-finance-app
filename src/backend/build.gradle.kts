@@ -1,5 +1,6 @@
 // Backend service (ADR-0007, ADR-0009): Spring Boot on Java 21, schema only from src/main/resources/db/data.sql.
 plugins {
+    jacoco
     kotlin("jvm")
     kotlin("plugin.spring")
     id("org.springframework.boot")
@@ -54,5 +55,18 @@ tasks.test {
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// ADR-0031: code coverage of the tests; this module's report is in build/reports/jacoco/test/html/index.html.
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.test)
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
     }
 }
