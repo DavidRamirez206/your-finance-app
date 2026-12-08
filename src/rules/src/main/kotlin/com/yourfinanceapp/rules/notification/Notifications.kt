@@ -37,6 +37,9 @@ enum class NotificationType(
     DEBTS("debts", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
     GOALS("goals", NotificationTiming.EVENT),
     SHARING("sharing", NotificationTiming.EVENT),
+
+    // BR-NOT-008 (DEC-119): friend requests received and accepted.
+    FRIENDS("friends", NotificationTiming.EVENT),
     WARRANTIES("warranties", NotificationTiming.SCHEDULED);
 
     val scheduled: Boolean get() = timing == NotificationTiming.SCHEDULED

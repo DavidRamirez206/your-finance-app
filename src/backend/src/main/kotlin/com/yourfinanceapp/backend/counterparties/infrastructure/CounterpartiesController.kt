@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 
-data class LinkRequest(val username: String? = null)
+data class LinkRequest(val userId: UUID? = null)
 
 /** FR-CPT-005: linking needs the server, so it is a direct call and not an uploaded command (BR-XCT-009). */
 @RestController
@@ -22,7 +22,7 @@ class CounterpartiesController(private val userTransaction: UserTransaction, pri
     @PutMapping("/v1/counterparties/{id}/link")
     fun link(@PathVariable id: UUID, @RequestBody body: LinkRequest, request: HttpServletRequest): ResponseEntity<Any> {
         val userId = CurrentUser.of(request)
-        return when (val outcome = userTransaction.run(userId) { db -> links.link(db, userId, id, body.username) }) {
+        return when (val outcome = userTransaction.run(userId) { db -> links.link(db, userId, id, body.userId) }) {
             is LinkOutcome.Linked -> ResponseEntity.ok(mapOf("username" to outcome.username, "version" to outcome.version))
             is LinkOutcome.Refused -> ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(
                 mapOf(

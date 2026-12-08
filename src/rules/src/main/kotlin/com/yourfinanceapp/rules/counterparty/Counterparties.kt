@@ -4,7 +4,6 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.Search
 import com.yourfinanceapp.rules.text.TextKey
 import com.yourfinanceapp.rules.text.TextLimits
-import com.yourfinanceapp.rules.text.Usernames
 
 /** The names of a counterparty, trimmed (BR-CPT-001). */
 data class CounterpartyNames(val firstName: String, val lastName: String) {
@@ -35,14 +34,11 @@ object Counterparties {
     }
 
     /**
-     * BR-CPT-003, BR-AUT-008: the username to link, normalized as stored, or null to remove the link. A text
-     * that cannot be a username is refused with the same answer as an unknown one, so nothing is revealed.
+     * BR-CPT-003 (DEC-108): a counterparty links only a current friend, chosen from the friends list. Anything
+     * else gets one answer, so nothing is revealed about other users.
      */
-    fun checkUsername(username: String?): RuleResult<String?> {
-        val text = username?.trim()?.lowercase().orEmpty()
-        if (text.isEmpty()) return RuleResult.ok(null)
-        return if (Usernames.isValid(text)) RuleResult.ok(text) else RuleResult.rejected("BR-CPT-003", "no_match")
-    }
+    fun checkLinkTarget(isFriend: Boolean): RuleResult<Unit> =
+        if (isFriend) RuleResult.ok(Unit) else RuleResult.rejected("BR-CPT-003", "not_friend")
 
     /** BR-CPT-004: a counterparty something references cannot be deleted; the answer names what. */
     fun checkDelete(references: CounterpartyReferences): RuleResult<Unit> =

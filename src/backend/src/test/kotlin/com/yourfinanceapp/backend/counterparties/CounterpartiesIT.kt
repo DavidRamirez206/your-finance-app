@@ -32,10 +32,10 @@ class CounterpartiesIT : IntegrationTest() {
     private fun username(user: TestUser): String =
         asUser(user) { it.sql("select username from app.app_user where id = ?").param(user.id).query(String::class.java).single() }
 
-    private fun link(user: TestUser, id: UUID, username: String?): Pair<Int, JsonNode> {
+    private fun link(user: TestUser, id: UUID, friend: TestUser?): Pair<Int, JsonNode> {
         val response = mockMvc.perform(
             put("/v1/counterparties/$id/link").header(FakeTokenVerifier.HEADER, user.firebaseUid)
-                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(mapOf("username" to username))),
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(mapOf("userId" to friend?.id))),
         ).andReturn().response
         return response.status to mapper.readTree(response.contentAsString.ifEmpty { "{}" })
     }
@@ -92,22 +92,6 @@ class CounterpartiesIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-CPT-001-03 unknown username`() {
-        val user = registerUser()
-        val other = registerUser()
-        val ana = counterparty(user, "Ana", "Pérez")
-        val unknown = link(user, ana, "ana.p")
-        assertEquals(422, unknown.first)
-        assertEquals("BR-CPT-003", unknown.second.path("ruleId").asText())
-        assertEquals("error.br_cpt_003.no_match", unknown.second.path("messageKey").asText())
-        // The user's own username and a text that cannot be one get the very same answer.
-        assertEquals(unknown.second, link(user, ana, username(user)).second)
-        assertEquals(unknown.second, link(user, ana, "Ana P!").second)
-        // An existing user is linked.
-        assertEquals(200, link(user, ana, username(other).uppercase()).first)
-    }
-
-    @Test
     fun `AC-CPT-002-01 same registry for both roles`() {
         val user = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")
@@ -136,7 +120,8 @@ class CounterpartiesIT : IntegrationTest() {
         val user = registerUser()
         val other = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")
-        assertEquals(200, link(user, ana, username(other)).first)
+        befriend(user, other)
+        assertEquals(200, link(user, ana, other).first)
         assertEquals(username(other), feedRow(user, ana).path("linked_username").asText())
         assertEquals("accepted", command(user, "UnlinkCounterparty", mapOf("id" to ana)).outcome)
         assertTrue(feedRow(user, ana).path("linked_username").isNull)
@@ -193,7 +178,8 @@ class CounterpartiesIT : IntegrationTest() {
         val user = registerUser()
         val other = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")
-        assertEquals(200, link(user, ana, username(other)).first)
+        befriend(user, other)
+        assertEquals(200, link(user, ana, other).first)
         val before = feedRow(user, ana).path("version").asLong()
         val renamed = "renamed_" + username(other).takeLast(6)
         asUser(other) { it.sql("update app.app_user set username = ? where id = ?").params(renamed, other.id).update() }
@@ -203,15 +189,20 @@ class CounterpartiesIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-CPT-005-01 no suggestions`() {
+    fun `AC-CPT-005-03 only friends`() {
         val user = registerUser()
-        val other = registerUser()
-        val ana = counterparty(user, "Ana", "Pérez")
-        // Only the exact username links: a beginning of it does not.
-        assertEquals("error.br_cpt_003.no_match", link(user, ana, username(other).take(5)).second.path("messageKey").asText())
-        // No endpoint lists or suggests users.
-        val search = mockMvc.perform(get("/v1/users?query=" + username(other).take(5)).header(FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response
-        assertEquals(404, search.status)
+        val friend = registerUser()
+        val stranger = registerUser()
+        befriend(user, friend)
+        val ana = counterparty(user, "Luis", "G.")
+        // A stranger, the user and nobody get the same answer.
+        val refused = link(user, ana, stranger)
+        assertEquals(422, refused.first)
+        assertEquals("error.br_cpt_003.not_friend", refused.second.path("messageKey").asText())
+        assertEquals(refused.second, link(user, ana, user).second)
+        assertEquals(refused.second, link(user, ana, null).second)
+        assertNull(asUser(user) { it.sql("select linked_user_id from app.counterparty where id = ?").param(ana).query(UUID::class.java).list().firstOrNull() })
+        assertEquals(200, link(user, ana, friend).first)
     }
 
     @Test
@@ -219,7 +210,8 @@ class CounterpartiesIT : IntegrationTest() {
         val user = registerUser()
         val other = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")
-        val (status, body) = link(user, ana, username(other))
+        befriend(user, other)
+        val (status, body) = link(user, ana, other)
         assertEquals(200, status)
         assertEquals(setOf("username", "version"), body.fieldNames().asSequence().toSet())
         val row = feedRow(user, ana)
@@ -229,14 +221,5 @@ class CounterpartiesIT : IntegrationTest() {
         // The other user is not told: nothing of this counterparty reaches their feed.
         val theirs = mockMvc.perform(get("/v1/changes?since=0&limit=1000").header(FakeTokenVerifier.HEADER, other.firebaseUid)).andReturn().response
         assertFalse(theirs.contentAsString.contains(ana.toString()))
-    }
-
-    @Test
-    fun `NFR-PRIV-002 at most 30 username lookups per hour`() {
-        val user = registerUser()
-        val ana = counterparty(user, "Ana", "Pérez")
-        repeat(30) { assertEquals("error.br_cpt_003.no_match", link(user, ana, "nobody.$it").second.path("messageKey").asText()) }
-        assertEquals("error.br_cpt_003.too_many_attempts", link(user, ana, "nobody.31").second.path("messageKey").asText())
-        assertNull(asUser(user) { it.sql("select linked_user_id from app.counterparty where id = ?").param(ana).query(UUID::class.java).list().firstOrNull() })
     }
 }

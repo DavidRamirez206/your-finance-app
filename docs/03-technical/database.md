@@ -20,6 +20,18 @@ the type of an existing column or dropping a column still needs an explicit migr
    alter role yfa_system  with password '<another strong password>';
    ```
 
+3. Check in the Supabase dashboard, Project Settings → Data API: `app` must not be in "Exposed schemas"
+   (the default list is `public` and `graphql_public`). The script also takes every privilege on `app`
+   away from `PUBLIC`, `anon`, `authenticated` and `service_role` on each run, so a schema exposed by
+   mistake returns nothing; the test `DataApiAccessIT` proves it.
+
+## Who may call the functions
+
+Every function of `app` that runs with the owner's rights (`security definer`) has a fixed, empty
+`search_path`. No function is executable by `PUBLIC` or the Data API roles. The social functions
+(`is_blocked_between`, `is_friend`, `public_user`, `related_user`, `search_users`, `username_of`) are
+executable by `yfa_backend` only; the scheduled jobs (`yfa_system`) never call them.
+
 ## How the backend uses it
 
 | Role | Used for | Rows visible |

@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.yourfinanceapp"
-version = "0.1.0"
+version = "0.2.0"
 
 java {
     // Java 17 bytecode so the Android app can use the library.

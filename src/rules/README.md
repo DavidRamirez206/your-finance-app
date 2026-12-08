@@ -49,6 +49,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-STA-014 | `statistics/Gauges.kt` |
 | BR-NOT-001 to BR-NOT-003, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
+| BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
 
 ## Tests
 

@@ -4,6 +4,7 @@ import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
@@ -13,6 +14,9 @@ import org.springframework.transaction.support.TransactionTemplate
 @Component
 class UserTransaction(private val jdbc: JdbcClient, transactionManager: PlatformTransactionManager) {
     private val template = TransactionTemplate(transactionManager)
+    private val separate = TransactionTemplate(transactionManager).apply {
+        propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+    }
 
     /**
      * Runs [block] as [userId]. One transaction at a time per user: versions of a user's rows are committed
@@ -26,6 +30,33 @@ class UserTransaction(private val jdbc: JdbcClient, transactionManager: Platform
             jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
             lock(jdbc, userId)
             shared.distinct().sorted().forEach { lock(jdbc, it) }
+            Holder(block(jdbc))
+        }
+        return result!!.value
+    }
+
+    /**
+     * Runs [block] as [userId] while writing rows that [userId] and [other] both see (a friend request, a
+     * friendship). Both users are locked in ascending order, which keeps the lock order of [run]: users
+     * first, then lists and groups.
+     */
+    fun <T> runForPair(userId: UUID, other: UUID, block: (JdbcClient) -> T): T {
+        val result = template.execute {
+            jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
+            listOf(userId, other).distinct().sorted().forEach { lock(jdbc, it) }
+            Holder(block(jdbc))
+        }
+        return result!!.value
+    }
+
+    /**
+     * Runs [block] as [userId] in a transaction of its own, even when called while another transaction is
+     * bound, as observers of committed changes are (ADR-0029).
+     */
+    fun <T> runSeparately(userId: UUID, block: (JdbcClient) -> T): T {
+        val result = separate.execute {
+            jdbc.sql("select set_config('app.user_id', ?, true)").param(userId.toString()).query(String::class.java).single()
+            lock(jdbc, userId)
             Holder(block(jdbc))
         }
         return result!!.value

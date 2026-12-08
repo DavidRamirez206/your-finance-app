@@ -51,6 +51,14 @@ object NotificationTexts {
         }
     }
 
+    /** BR-SOC-003: a friend request arrived from [person]. */
+    fun friendRequestReceived(reader: Reader, person: String): NotificationText =
+        if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo.") else NotificationText("Friend request", "$person wants to be your friend.")
+
+    /** BR-SOC-003: [person] accepted the user's friend request. */
+    fun friendRequestAccepted(reader: Reader, person: String): NotificationText =
+        if (reader.spanish) NotificationText("Nuevo amigo", "$person aceptó tu solicitud de amistad.") else NotificationText("New friend", "$person accepted your friend request.")
+
     /** FR-NOT-005. */
     fun usageReminder(reader: Reader): NotificationText =
         if (reader.spanish) {

@@ -79,10 +79,7 @@ Each user's counterparties are private; a linked user is not told they were link
   Given a new counterparty "Ana"
   When the last name is empty
   Then it is rejected
-- **AC-CPT-001-03 — Unknown username (BR-CPT-003)**
-  Given no user "ana.p"
-  When the user enters "ana.p"
-  Then a generic message says the link could not be made, without stating whether the user exists in other ways
+- **Withdrawn: AC-CPT-001-03** — Unknown username (DEC-108: a counterparty links a friend chosen from the friends list, never a typed username)
 - **AC-CPT-001-04 — Confirmation (BR-XCT-010)**
   Given a counterparty filled in
   When the user declines the confirmation

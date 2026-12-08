@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.notifications.application.RemindersJob
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.FakePushSender
 import com.yourfinanceapp.backend.support.IntegrationTest
+import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
 import java.time.Instant
 import java.time.LocalTime
@@ -189,13 +190,30 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         val listed = preferences(user)
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "warranties"),
+            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "friends", "warranties"),
             listed.map { it.path("type").asText() },
         )
         assertTrue(listed.all { it.path("enabled").asBoolean() })
         // AC-NOT-003-03: default times; only reminder types have one.
         val times = listed.filter { !it.path("reminderTime").isMissingNode }.associate { it.path("type").asText() to LocalTime.parse(it.path("reminderTime").asText()) }
         assertEquals(mapOf("usage_reminder" to LocalTime.of(20, 0), "planned_payments" to LocalTime.of(9, 0), "debts" to LocalTime.of(9, 0)), times)
+    }
+
+    @Test
+    fun `BR-NOT-001 preferences belong to the type, not to its position in the catalog`() {
+        val user = registerUser()
+        ok(command(user, "UpdateNotificationPreferences", mapOf("preferences" to mapOf("warranties" to false))))
+        val before = TestDatabase.queryAsOwner("select position from app.notification_type where code = 'warranties'")
+        // The catalog is reordered, as when a new type is inserted before an existing one.
+        TestDatabase.asOwner("update app.notification_type set position = position + 100")
+        try {
+            val states = preferences(user).associate { it.path("type").asText() to it.path("enabled").asBoolean() }
+            assertEquals(false, states["warranties"])
+            assertTrue(states.filterKeys { it != "warranties" }.values.all { it })
+        } finally {
+            TestDatabase.asOwner("update app.notification_type set position = position - 100")
+        }
+        assertEquals(before, TestDatabase.queryAsOwner("select position from app.notification_type where code = 'warranties'"))
     }
 
     @Test
