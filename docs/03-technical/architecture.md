@@ -54,7 +54,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
 | `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
 | `POST /v1/devices` | Register a push token and the device time zone |
-| `GET /v1/rates?dates=…` | Exchange rates for given dates (latest when omitted) |
+| `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
 | `POST /internal/jobs/{name}` | Scheduled jobs; callable only by the scheduler's service identity |
@@ -72,7 +72,8 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
-| `UpdatePreferences`, `UpdateHomeLayout`, `UpdateNotificationPreferences` | SET, HOM, NOT |
+| `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
+| `UpdatePreferences` (language, local currency), `UpdateHomeLayout`, `UpdateNotificationPreferences` | SET, FR-CUR-007, HOM, NOT |
 | `Create/Update/Delete` ShoppingList, item operations | SHP |
 | `MarkNotificationsRead` | NOT |
 

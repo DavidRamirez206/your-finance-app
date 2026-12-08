@@ -1,13 +1,13 @@
 package com.yourfinanceapp.backend.support
 
-import com.yourfinanceapp.backend.rates.FrankfurterRateProvider
-import com.yourfinanceapp.backend.rates.ProviderRate
-import com.yourfinanceapp.backend.rates.RateProvider
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.stereotype.Component
+import com.yourfinanceapp.backend.currencies.FrankfurterRateProvider
+import com.yourfinanceapp.backend.currencies.ProviderRate
+import com.yourfinanceapp.backend.currencies.RateProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.TreeMap
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Component
 
 /**
  * Stands in for Frankfurter in tests: answers from the rates a test gives it and records what was asked.

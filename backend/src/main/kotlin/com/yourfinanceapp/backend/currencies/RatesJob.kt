@@ -1,14 +1,14 @@
-package com.yourfinanceapp.backend.rates
+package com.yourfinanceapp.backend.currencies
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.rules.currency.RateTable
-import org.slf4j.LoggerFactory
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.UUID
+import org.slf4j.LoggerFactory
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
 
 /** What one run of the job did. */
 data class RatesJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int)
@@ -88,6 +88,20 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
             .query { rs, _ -> rs.getString(1).trim() to rs.getBigDecimal(2) }.list().toMap()
     }
 
+    /**
+     * FR-CUR-003: makes sure [currency] has a rate from the last [MAX_AGE_DAYS] days, asking the provider
+     * when it has none. False when no rate can be obtained.
+     */
+    fun ensureLatest(currency: String, today: LocalDate): Boolean {
+        if (currency == "USD") return true
+        val recent = system.run { db ->
+            db.sql("select count(*) from app.exchange_rate where currency = ? and rate_date >= ?").params(currency, today.minusDays(MAX_AGE_DAYS))
+                .query(Long::class.java).single()
+        }
+        if (recent > 0) return true
+        return store(provider.latest(listOf(currency))) > 0
+    }
+
     private fun store(rates: List<ProviderRate>): Int {
         if (rates.isEmpty()) return 0
         return system.run { db ->
@@ -105,6 +119,7 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
 
     companion object {
         const val RATE_SCALE = 12
+        const val MAX_AGE_DAYS = 7L
         const val MAX_DATES_PER_RUN = 60
         const val MAX_TRANSACTIONS_PER_RUN = 5_000
     }

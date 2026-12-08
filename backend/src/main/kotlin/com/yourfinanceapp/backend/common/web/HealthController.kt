@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.health
+package com.yourfinanceapp.backend.common.web
 
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController

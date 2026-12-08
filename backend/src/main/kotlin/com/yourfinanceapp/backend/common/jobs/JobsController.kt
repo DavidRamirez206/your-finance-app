@@ -1,14 +1,14 @@
-package com.yourfinanceapp.backend.jobs
+package com.yourfinanceapp.backend.common.jobs
 
+import com.yourfinanceapp.backend.currencies.RatesJob
 import com.yourfinanceapp.backend.planned.PlannedPaymentsJob
-import com.yourfinanceapp.backend.rates.RatesJob
+import java.security.MessageDigest
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
-import java.security.MessageDigest
 
 /** What the daily job did. */
 data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)

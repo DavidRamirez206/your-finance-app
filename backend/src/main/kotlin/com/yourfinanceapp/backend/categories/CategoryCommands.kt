@@ -1,15 +1,15 @@
 package com.yourfinanceapp.backend.categories
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.orReject
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.InstallmentPlans
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.transactions.TransactionLedger
 import com.yourfinanceapp.rules.category.Categories
+import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
-import java.util.UUID
 
 /** The category as the user left it; a default one is sent without a name. */
 data class CategoryPayload(val id: UUID, val name: String? = null, val nature: String, val icon: String)

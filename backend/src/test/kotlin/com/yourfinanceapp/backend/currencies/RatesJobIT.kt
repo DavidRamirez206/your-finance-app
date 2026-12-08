@@ -1,13 +1,10 @@
-package com.yourfinanceapp.backend.rates
+package com.yourfinanceapp.backend.currencies
 
-import com.yourfinanceapp.backend.jobs.JobsController
+import com.yourfinanceapp.backend.common.jobs.JobsController
 import com.yourfinanceapp.backend.support.FakeRateProvider
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
-import org.junit.jupiter.api.BeforeEach
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -15,6 +12,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 /** The daily exchange-rate job (ADR-0005, BR-CUR-002), with a fake provider in place of Frankfurter. */
 class RatesJobIT : IntegrationTest() {

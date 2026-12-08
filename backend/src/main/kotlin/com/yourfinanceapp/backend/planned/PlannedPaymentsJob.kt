@@ -2,11 +2,11 @@ package com.yourfinanceapp.backend.planned
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.LocalDate
 import java.util.UUID
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /** ADR-0024: the daily completion of the occurrences of recurring planned payments, one user at a time. */
 @Service

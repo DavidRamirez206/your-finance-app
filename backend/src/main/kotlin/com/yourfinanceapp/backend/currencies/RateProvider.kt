@@ -1,14 +1,14 @@
-package com.yourfinanceapp.backend.rates
+package com.yourfinanceapp.backend.currencies
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.math.BigDecimal
+import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
-import java.math.BigDecimal
-import java.time.LocalDate
 
 /**
  * One rate: units of [currency] per 1 USD. [date] is the day its provider published it, which can be

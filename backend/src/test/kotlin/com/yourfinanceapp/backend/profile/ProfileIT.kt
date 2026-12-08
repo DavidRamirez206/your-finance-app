@@ -3,13 +3,13 @@ package com.yourfinanceapp.backend.profile
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.IntegrationTest
-import org.springframework.http.MediaType
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 /** `POST /v1/profile` and `GET /v1/profile`: completing the registration (FR-AUT-001, FR-AUT-007, FR-AUT-015). */
 class ProfileIT : IntegrationTest() {
@@ -32,7 +32,7 @@ class ProfileIT : IntegrationTest() {
     private val colombia = mapOf("country" to "CO", "localCurrency" to "COP")
 
     @Test
-    fun `AC-AUT-015-01 first sign-in creates the account`() {
+    fun `AC-AUT-015-01 and AC-CUR-001-01 first sign-in creates the account with its local currency`() {
         val person = Person()
         val who = names()
         val (status, profile) = register(person, who + colombia)
@@ -52,7 +52,7 @@ class ProfileIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-AUT-015-02 country and local currency required`() {
+    fun `AC-AUT-015-02 and AC-CUR-001-02 country and local currency required`() {
         val person = Person()
         val (status, answer) = register(person, names() + mapOf("country" to "CO"))
         assertEquals(422, status)

@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.changes
+package com.yourfinanceapp.backend.common.changes
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -6,11 +6,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import jakarta.servlet.http.HttpServletRequest
+import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.util.UUID
 
 /** A row created or changed after the cursor, with the columns of its table. */
 data class Change(val table: String, val version: Long, val row: JsonNode)

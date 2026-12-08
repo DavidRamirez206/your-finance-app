@@ -1,16 +1,16 @@
-package com.yourfinanceapp.backend.transactions.application
+package com.yourfinanceapp.backend.transactions
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.orReject
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.InstallmentPlans
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
-import org.springframework.stereotype.Component
 import java.time.ZoneOffset
 import java.util.UUID
+import org.springframework.stereotype.Component
 
 private fun TransactionPayload.accountIds(): List<UUID> = listOfNotNull(accountId, sourceAccountId, destinationAccountId)
 

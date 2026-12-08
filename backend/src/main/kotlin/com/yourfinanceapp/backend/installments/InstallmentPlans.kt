@@ -1,15 +1,15 @@
 package com.yourfinanceapp.backend.installments
 
-import com.yourfinanceapp.rules.planned.OccurrenceIds
-import com.yourfinanceapp.backend.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
 import com.yourfinanceapp.rules.interest.PlanNames
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Component
+import com.yourfinanceapp.rules.planned.OccurrenceIds
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
 
 /**
  * Installment plans and the planned payment each one produces (FR-ACC-014, FR-ACC-015, BR-PLN-011): one

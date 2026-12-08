@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.commands
+package com.yourfinanceapp.backend.common.commands
 
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import jakarta.servlet.http.HttpServletRequest

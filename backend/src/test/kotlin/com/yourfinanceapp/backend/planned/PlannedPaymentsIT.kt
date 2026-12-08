@@ -3,7 +3,6 @@ package com.yourfinanceapp.backend.planned
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
-import org.springframework.beans.factory.annotation.Autowired
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -11,6 +10,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.springframework.beans.factory.annotation.Autowired
 
 /** Planned payments: create, edit, delete, confirm and skip (PLN), and their occurrences (ADR-0024). */
 class PlannedPaymentsIT : IntegrationTest() {

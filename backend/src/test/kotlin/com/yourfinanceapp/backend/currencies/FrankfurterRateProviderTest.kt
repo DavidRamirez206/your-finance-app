@@ -1,5 +1,10 @@
-package com.yourfinanceapp.backend.rates
+package com.yourfinanceapp.backend.currencies
 
+import java.math.BigDecimal
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.client.MockRestServiceServer
@@ -7,11 +12,6 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
-import java.math.BigDecimal
-import java.time.LocalDate
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** The requests sent to Frankfurter version 2 and how its answers are read (ADR-0005); no network involved. */
 class FrankfurterRateProviderTest {

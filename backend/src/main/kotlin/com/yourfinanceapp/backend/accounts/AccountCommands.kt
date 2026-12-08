@@ -1,25 +1,25 @@
-package com.yourfinanceapp.backend.accounts.application
+package com.yourfinanceapp.backend.accounts
 
-import com.yourfinanceapp.backend.installments.InstallmentPlans
-import com.yourfinanceapp.rules.interest.Amortization
-import com.yourfinanceapp.rules.interest.Rates
-import java.time.LocalDate
-import java.time.ZoneId
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.MalformedPayload
-import com.yourfinanceapp.backend.commands.orReject
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.MalformedPayload
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.installments.InstallmentPlans
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.RateType
+import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
-import java.math.BigDecimal
-import java.util.UUID
 
 /** Payload of `CreateAccount` and `UpdateAccount`: the whole account as the user left it. */
 data class AccountPayload(

@@ -1,11 +1,10 @@
-package com.yourfinanceapp.backend.changes
+package com.yourfinanceapp.backend.common.changes
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -14,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** `GET /v1/changes` (ADR-0002): rows and tombstones after a cursor, only the user's own. */
 class ChangeFeedIT : IntegrationTest() {
