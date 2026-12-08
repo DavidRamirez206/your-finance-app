@@ -90,7 +90,8 @@ class FakeTokenVerifier(environment: Environment) : TokenVerifier {
         if (uid.isEmpty()) return null
         return VerifiedIdentity(
             firebaseUid = uid,
-            email = request.getHeader(EMAIL_HEADER) ?: "$uid@example.test",
+            // No header: a default email; an empty header: an identity without email.
+            email = request.getHeader(EMAIL_HEADER).let { if (it == null) "$uid@example.test" else it.ifEmpty { null } },
             emailVerified = request.getHeader(VERIFIED_HEADER) != "false",
             provider = request.getHeader(PROVIDER_HEADER) ?: VerifiedIdentity.PASSWORD,
             signedInAt = request.getHeader(SIGNED_IN_AT_HEADER)?.let(Instant::parse),
