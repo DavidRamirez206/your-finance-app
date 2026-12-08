@@ -320,11 +320,19 @@ The queue and its contents belong to the device and user that made the changes.
   Given Ana's device has no connection, holds her pending friend request from Luis and her shared list "Party"
   When she tries to accept the request, to block Luis or to add an item to "Party"
   Then each is refused at once with a message saying a connection is needed, nothing waits to be sent, and the request and the list stay readable
+- **AC-XCT-005-05 — Key of the local data lost (BR-XCT-021)**
+  Given a device whose key of the local data was invalidated or deleted, with 2 changes waiting to be uploaded
+  When the app starts
+  Then it does not close, the local data is created again and downloaded from the server, the 2 changes are lost and the user is told so
+- **AC-XCT-005-06 — Local data protected with another key (BR-XCT-021)**
+  Given local data that does not open with the key the device has
+  When the app starts
+  Then the same happens as in AC-XCT-005-05
 
 **Edge cases**
 - Signing out with pending changes asks for confirmation, warning that they will be lost.
 
-**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009 · DEC-014, DEC-059, DEC-128
+**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009, BR-XCT-021 · DEC-014, DEC-059, DEC-128, DEC-135
 
 ### FR-XCT-006 — Upload pending changes
 

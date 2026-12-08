@@ -38,8 +38,8 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | SHP | Shopping lists | specified | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
-| SET | Settings, security & privacy | specified | 11 | 10 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 12 | 20 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| SET | Settings, security & privacy | specified | 11 | 11 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
+| XCT | Cross-cutting | specified | 12 | 21 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 8 | 7 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | specified | 6 | 7 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | specified | 2 | 3 | 0 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |

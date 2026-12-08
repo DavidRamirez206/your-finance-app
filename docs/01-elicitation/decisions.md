@@ -1243,3 +1243,12 @@
 - **Answers:** —
 - **Decision:** The type of the picked file comes only from its content; a picture named with another picture's type is still a picture (this replaces the "declared type" wording of DEC-132), and a file that is not an image is refused. AVIF is refused with the format message. The source may have up to 200,000,000 pixels (a phone's largest photo), checked from its header before decoding; it is decoded reduced. The stored photo stays 512 × 512 WebP of at most 1 MB (ADR-0020), in sRGB, upright by its EXIF orientation, without EXIF or XMP, still (first frame of an animation), with transparency kept. The server refuses animated WebP and WebP with metadata. The photo store is private and the server refuses uploads when it is not; cached copies are keyed by the photo's version. HEIC on a phone older than Android 9 has a message of its own.
 - **Changes:** BR-AUT-011, AC-AUT-014-07 to AC-AUT-014-18 (new), UI-XCT-010.
+
+### DEC-135 — Device keys that can no longer be read
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** When the device can no longer read the key of its local database (the platform keystore invalidated or deleted it) or the local database does not open with the key it has (it was encrypted with another one), the app does not close: it deletes the local database, creates a new one and downloads everything again from the server. Changes still waiting to be uploaded are lost, and the user is told so with a clear message. When the key that protects the app lock can no longer be read, the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (which turns the lock off); a message says the lock must be set again. Nobody opens the app without signing in.
+- **Changes:** BR-XCT-021, BR-SET-011, AC-XCT-005-05, AC-XCT-005-06, AC-SET-006-04 (new).
+

@@ -177,6 +177,14 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 - **Assumption:** Strong and pastel colors are decided (DEC-065); fixed order, fixed-meaning colors and the palettes in UI-SET-004 are team proposals.
 - **Applies to:** FR-SET-002
 
+### BR-SET-011 — App lock that can no longer be read
+
+- **Rule:** When the PIN of the app lock stored on the device can no longer be read (its key was invalidated or deleted by the device), the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (BR-SET-005), which turns the lock off. The app never opens without the PIN, the fingerprint or a new sign-in.
+- **On violation:** Access is denied; the user is told that the lock must be set again after signing in.
+- **Source:** DEC-135
+- **Status:** confirmed
+- **Applies to:** FR-SET-006
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |

@@ -267,6 +267,14 @@ handling.
 - **Status:** confirmed
 - **Applies to:** FR-XCT-010; every FR that stores a text written by the user
 
+### BR-XCT-021 — Local data that can no longer be opened
+
+- **Rule:** When the key of the local data on the device can no longer be read (invalidated or deleted by the device) or the local data does not open with it (it was protected with another key), the app keeps running: the local data is deleted, created again empty and downloaded again from the server. Changes that were still waiting to be uploaded are lost.
+- **On violation:** —; the user is told that the data on this device was downloaded again and that changes not yet uploaded were lost.
+- **Source:** DEC-135
+- **Status:** confirmed
+- **Applies to:** FR-XCT-005, FR-XCT-006
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |
