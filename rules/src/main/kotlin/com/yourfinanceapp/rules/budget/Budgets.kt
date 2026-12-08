@@ -184,9 +184,10 @@ object Budgets {
     }
 
     /**
-     * BR-BUD-007 and BR-BUD-008: each alert notifies when its condition holds, the alert is on and it
-     * has not fired in this period; when the condition stops holding, the alert can fire once more.
-     * An alert turned on while its condition already holds notifies then, as that period's alert.
+     * BR-BUD-007 and BR-BUD-008: each alert notifies when its condition becomes true while the alert is
+     * on, once per crossing (BR-NOT-006); when the condition stops holding, the alert can fire once more.
+     * The state follows the condition also while the alert is off, so an alert turned on while its
+     * condition already holds stays fired without notifying.
      */
     fun evaluateAlerts(
         amountMinor: Long,
@@ -197,11 +198,11 @@ object Budgets {
         exceededAlert: Boolean,
         state: BudgetAlertState,
     ): BudgetAlertOutcome {
-        val atRisk = tendencyAlert && projection(amountMinor, spentMinor, period, today).atRisk
-        val exceeded = exceededAlert && spentMinor > amountMinor
+        val atRisk = projection(amountMinor, spentMinor, period, today).atRisk
+        val exceeded = spentMinor > amountMinor
         return BudgetAlertOutcome(
-            notifyTendency = atRisk && !state.tendencyFired,
-            notifyExceeded = exceeded && !state.exceededFired,
+            notifyTendency = tendencyAlert && atRisk && !state.tendencyFired,
+            notifyExceeded = exceededAlert && exceeded && !state.exceededFired,
             state = BudgetAlertState(tendencyFired = atRisk, exceededFired = exceeded),
         )
     }

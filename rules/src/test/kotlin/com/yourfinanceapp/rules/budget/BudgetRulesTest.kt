@@ -288,12 +288,16 @@ class BudgetRulesTest {
     }
 
     @Test
-    fun `BR-BUD-008 an alert turned on while its condition holds notifies once for that period`() {
+    fun `BR-BUD-008 an alert turned on while its condition holds stays fired without notifying`() {
         val whileOff = Budgets.evaluateAlerts(80_000_000, 90_000_000, april, d("2026-04-10"), false, false, BudgetAlertState())
         val turnedOn = Budgets.evaluateAlerts(80_000_000, 90_000_000, april, d("2026-04-10"), false, true, whileOff.state)
-        assertTrue(turnedOn.notifyExceeded)
+        assertFalse(turnedOn.notifyExceeded)
+        assertTrue(turnedOn.state.exceededFired)
         val later = Budgets.evaluateAlerts(80_000_000, 95_000_000, april, d("2026-04-11"), false, true, turnedOn.state)
         assertFalse(later.notifyExceeded)
+        // Back under the amount and over it again: the next crossing notifies.
+        val under = Budgets.evaluateAlerts(80_000_000, 70_000_000, april, d("2026-04-12"), false, true, later.state)
+        assertTrue(Budgets.evaluateAlerts(80_000_000, 85_000_000, april, d("2026-04-13"), false, true, under.state).notifyExceeded)
     }
 
     @Test
@@ -303,7 +307,7 @@ class BudgetRulesTest {
         )
         assertFalse(outcome.notifyTendency)
         assertFalse(outcome.notifyExceeded)
-        assertEquals(BudgetAlertState(), outcome.state)
+        assertEquals(BudgetAlertState(tendencyFired = true, exceededFired = true), outcome.state)
     }
 
     // ---- FR-BUD-007 ----
