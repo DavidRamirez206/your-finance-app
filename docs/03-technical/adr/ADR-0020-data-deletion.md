@@ -43,3 +43,10 @@ Option 1, accepted by the product owner on 2026-12-07.
 
 - **Positive:** deletion is simple and complete; storage use is bounded by the number of users.
 - **Negative / trade-offs:** the backend handles photo bytes (small, infrequent).
+
+## Implementation notes
+
+- `PUT /v1/profile/photo` accepts only a WebP image of 512 × 512 pixels of at most 1 MB; anything else is
+  rejected with BR-AUT-011. The 10 MB limit of BR-AUT-011 applies to the source image on the device.
+- HEIC sources are decoded only on Android 9 or later (DEC-099).
+

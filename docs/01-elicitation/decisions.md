@@ -885,3 +885,48 @@
 - **Changes:** BR-SET-008 (clarified, confirmed); FR-SET-009, FR-SET-010 (main flow).
 - **Notes:** —
 
+### DEC-095 — What "delete all data" removes and keeps, in detail
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Besides the list of BR-SET-007, "delete all data" removes the notifications in the inbox, the accounts chosen for the home and the record of uploaded changes; it keeps the added currencies, the home cards and the notification preferences.
+- **Changes:** BR-SET-007 (confirmed).
+- **Notes:** —
+
+### DEC-096 — Only references that are not deleted keep a tag in use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A tag is in use while a transaction that is not deleted, a planned payment or a budget references it. Deleting a tag referenced only by deleted transactions is allowed; those transactions lose the tag.
+- **Changes:** BR-TAG-002 (clarified, confirmed); FR-TAG-004 (edge case); AC-TAG-004-04 (new).
+- **Notes:** Same treatment as counterparties (DEC-093). Planned payments and budgets are removed, not marked as deleted. Categories keep counting deleted transactions (BR-CAT-004).
+
+### DEC-097 — Verification links and resend limits with Firebase
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The verification link is valid for as long as the identity service sets (ADR-0010), not a fixed 24 hours. The resend limits of BR-AUT-005 (once every 60 seconds, 5 per hour) are applied by the app on each device, on top of the identity service's own quotas.
+- **Changes:** FR-AUT-002 (validity), BR-AUT-005 (where it applies).
+- **Notes:** —
+
+### DEC-098 — Password recovery only for accounts with a password
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recovery requests go through the server, which sends the recovery email only to accounts that have a password; the answer is the same for every email (ADR-0026).
+- **Changes:** BR-AUT-015 (confirmed); FR-AUT-005 (main flow).
+- **Notes:** —
+
+### DEC-099 — HEIC photos from Android 9
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A HEIC source image is accepted as profile photo on Android 9 or later; on earlier versions it is rejected with the explanation of BR-AUT-011. JPEG, PNG and WebP are accepted on every supported version. The server accepts only the processed WebP of 512 × 512 pixels, at most 1 MB.
+- **Changes:** BR-AUT-011 (clarified).
+- **Notes:** —
+

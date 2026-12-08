@@ -49,7 +49,7 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Effects |
 |---|---|---|---|---|
 | — | Unverified | registration confirmed | BR-AUT-001 to BR-AUT-004 | verification email sent |
-| Unverified | Verified | valid link | link not expired (24 hours) | login allowed |
+| Unverified | Verified | valid link | link not expired (DEC-097) | login allowed |
 | — | Verified | first sign-in with Google completed | BR-AUT-012 | account created without a verification email (BR-AUT-014) |
 | Unverified | Verified | sign-in with Google using the same email | BR-AUT-013 | accounts linked |
 
@@ -141,7 +141,7 @@ A user sees and edits only their own profile.
 - None.
 
 **Main flow**
-1. The system sends an email with a single-use link valid for 24 hours and tells the user to also check spam.
+1. The system sends an email with a single-use link, valid for as long as the identity service sets (DEC-097), and tells the user to also check spam.
 2. Using the link verifies the email.
 
 **Alternative and error flows**
@@ -154,7 +154,7 @@ A user sees and edits only their own profile.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| link | token | yes | single use, 24 hours | — | BR-AUT-006 |
+| link | token | yes | single use, validity of the identity service | — | BR-AUT-006 |
 
 **Acceptance criteria**
 
@@ -163,7 +163,7 @@ A user sees and edits only their own profile.
   When she logs in with correct credentials
   Then access is denied with a message to verify the email and an option to resend it
 - **AC-AUT-002-02 — Verified (BR-AUT-006)**
-  Given Ana uses the link within 24 hours
+  Given Ana uses the link while it is valid
   When she logs in
   Then access is granted
 
@@ -171,9 +171,9 @@ A user sees and edits only their own profile.
 - A used link cannot be used again.
 
 **Assumptions**
-- The 24-hour validity is a team proposal.
+- The validity is the identity service's (DEC-097).
 
-**Traceability:** FR-AUT-002 · BR-AUT-006 · SRC L446
+**Traceability:** FR-AUT-002 · BR-AUT-006 · DEC-097 · SRC L446
 
 ### FR-AUT-003 — Resend the verification email
 
