@@ -14,4 +14,10 @@ data class Push(
 interface PushSender {
     /** Sends [push] to every token; returns the tokens the push service says no longer exist. */
     fun send(tokens: List<String>, push: Push): Set<String>
+
+    /**
+     * Tells the devices of one user to download, without any text (ADR-0029, BR-NOT-008); messages with the
+     * same [collapseKey] replace each other while waiting. Returns the tokens that no longer exist.
+     */
+    fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String>
 }

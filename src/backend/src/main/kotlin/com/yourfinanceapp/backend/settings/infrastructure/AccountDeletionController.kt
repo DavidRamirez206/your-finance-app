@@ -4,15 +4,19 @@ import com.google.firebase.auth.AuthErrorCode
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
+import com.yourfinanceapp.backend.social.application.SocialCircle
 import com.yourfinanceapp.rules.settings.RecentSignIn
 import jakarta.servlet.http.HttpServletRequest
 import java.time.Clock
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.env.Environment
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -23,6 +27,9 @@ import org.springframework.web.bind.annotation.RestController
 
 /** What to delete: `data` (FR-SET-009) or `profile` (FR-SET-010). */
 data class DeletionRequest(val scope: String? = null)
+
+/** A profile was deleted: the users who saw it in their social rows get its tombstones (BR-SET-007). */
+data class ProfileDeleted(override val affectedUsers: Set<UUID>) : ChangesForOthers
 
 /** Removes sign-in identities from the identity provider (FR-SET-010). */
 interface IdentityAccounts {
@@ -69,6 +76,8 @@ class AccountDeletionController(
     private val identities: IdentityAccounts,
     private val photos: com.yourfinanceapp.backend.profile.infrastructure.PhotoStorage,
     private val clock: Clock,
+    private val circle: SocialCircle,
+    private val events: ApplicationEventPublisher,
 ) {
     @PostMapping("/v1/account-deletion")
     fun delete(@RequestBody body: DeletionRequest, request: HttpServletRequest): ResponseEntity<Any> {
@@ -81,7 +90,12 @@ class AccountDeletionController(
         if (scope == DATA) {
             userTransaction.run(userId) { db -> db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list() }
         } else {
-            val firebaseUid = userTransaction.run(userId) { db -> db.sql("select app.delete_own_profile()").query(String::class.java).single() }
+            // Found before the rows go; a request or friendship created in between is caught by the safety sync.
+            val related = circle.of(userId)
+            val firebaseUid = userTransaction.run(userId) { db ->
+                db.sql("select app.delete_own_profile()").query(String::class.java).single()
+                    .also { events.publishEvent(ProfileDeleted(related)) }
+            }
             // BR-SET-007: the photo goes with the profile; "delete all data" keeps it.
             try {
                 photos.delete(userId)

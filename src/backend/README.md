@@ -73,6 +73,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
 | `common.jobs` | `POST /internal/jobs/hourly` and `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
 | `common.firebase` | The Firebase Admin app shared by token verification and push delivery |
+| `common.events` | `ChangesForOthers` and `ChangeNotices`: after commit, a data message tells the other affected users' devices to download (ADR-0029) |
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |

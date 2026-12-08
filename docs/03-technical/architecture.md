@@ -251,6 +251,16 @@ raised by the device itself when an upload stops (FR-XCT-007). Every notificatio
 inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
 the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
 
+Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
+implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,
+`ChangeNotices` sends each of them one FCM data message `{"type":"changes"}` without text, normal
+priority, `collapse_key` = the user's id, valid for 12 hours. It is not a notification: no preference
+stops it and nothing reaches the inbox (BR-NOT-008). The app answers it with its usual download; it also
+downloads when opened, after uploading its outbox and every 12 hours, and never polls. Today the social
+events use it (requests sent, answered or cancelled, friendships ended, blocks, public profile changes,
+deleted profiles); sharing, joint accounts and chat join with their domains. A notice lost because the
+instance stopped right after the commit is repaired by the next opening or the 12-hour sync.
+
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
 under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the

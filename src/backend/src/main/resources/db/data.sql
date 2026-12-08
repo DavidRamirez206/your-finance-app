@@ -2112,8 +2112,9 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('debts', 'ntf_debts', 6, '09:00', 'scheduled'),
   ('goals', 'ntf_goals', 7, null, 'event'),
   ('sharing', 'ntf_sharing', 8, null, 'event'),
-  ('friends', 'ntf_friends', 9, null, 'event'),
-  ('warranties', 'ntf_warranties', 10, null, 'scheduled')
+  ('joint_account_activity', 'ntf_joint_account_activity', 9, null, 'event'),
+  ('friends', 'ntf_friends', 10, null, 'event'),
+  ('warranties', 'ntf_warranties', 11, null, 'scheduled')
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 
@@ -2348,6 +2349,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('ntf_debts', 'notification_type', null),
   ('ntf_goals', 'notification_type', null),
   ('ntf_sharing', 'notification_type', null),
+  ('ntf_joint_account_activity', 'notification_type', null),
   ('ntf_friends', 'notification_type', null),
   ('ntf_warranties', 'notification_type', null),
   ('act_add', 'action', null),

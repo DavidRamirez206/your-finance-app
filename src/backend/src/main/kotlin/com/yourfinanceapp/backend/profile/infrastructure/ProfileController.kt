@@ -2,11 +2,13 @@ package com.yourfinanceapp.backend.profile.infrastructure
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.backend.profile.application.PublicProfileChanged
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.TextLimits
 import com.yourfinanceapp.rules.text.Usernames
 import jakarta.servlet.http.HttpServletRequest
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -46,7 +48,7 @@ data class UsernameRequest(val username: String? = null)
  * identity provider already knows who they are; this creates the app user with the default data.
  */
 @RestController
-class ProfileController(private val userTransaction: UserTransaction) {
+class ProfileController(private val userTransaction: UserTransaction, private val events: ApplicationEventPublisher) {
 
     @GetMapping("/v1/profile")
     fun get(request: HttpServletRequest): ProfileResponse {
@@ -72,7 +74,9 @@ class ProfileController(private val userTransaction: UserTransaction) {
             when (checked) {
                 is RuleResult.Rejected -> rejected("BR-AUT-007", "username")
                 is RuleResult.Ok -> try {
-                    db.sql("update app.app_user set username = ? where id = app.current_user_id()").param(checked.value).update()
+                    val changed = db.sql("update app.app_user set username = ? where id = app.current_user_id() and username is distinct from ?")
+                        .params(checked.value, checked.value).update()
+                    if (changed > 0) events.publishEvent(PublicProfileChanged(CurrentUser.of(request)))
                     ResponseEntity.ok(read(db))
                 } catch (e: DuplicateKeyException) {
                     rejected("BR-AUT-007", "username")
