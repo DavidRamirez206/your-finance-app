@@ -57,6 +57,7 @@ at `PORT`. The Android emulator reaches it at `http://10.0.2.2:8080` and a phone
 | `settings` | `UpdatePreferences`: the language so far; automatic names follow it (BR-PLN-014) |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` of a planned payment; the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015); `ConfirmOccurrence` for installments (BR-ACC-016) |
+| `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004) |
 | `rates` | Exchange-rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates with their source and fills `local_rate` |
 | `jobs` | `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
 | `health` | `GET /health` |
