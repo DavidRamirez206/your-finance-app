@@ -100,6 +100,20 @@ class AuthenticationIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-AUT-011-02 the language chosen before signing in becomes the profile's`() {
+        val person = "uid-" + UUID.randomUUID()
+        val body = """{"firstName":"Ana","lastName":"Pérez","country":"CO","localCurrency":"COP","language":"es"}"""
+        val created = mockMvc.perform(
+            post("/v1/profile").header(FakeTokenVerifier.HEADER, person).header(FakeTokenVerifier.EMAIL_HEADER, "$person@example.com")
+                .header(FakeTokenVerifier.VERIFIED_HEADER, "true").header(FakeTokenVerifier.PROVIDER_HEADER, "password")
+                .contentType(MediaType.APPLICATION_JSON).content(body),
+        ).andReturn().response
+        assertEquals(201, created.status)
+        val id = UUID.fromString(json(created).path("id").asText())
+        assertEquals("es", asUser(TestUser(id, person)) { it.sql("select language from app.app_user where id = ?").param(id).query(String::class.java).single() })
+    }
+
+    @Test
     fun `AC-AUT-008-01 taken`() {
         val luis = registerUser()
         val ana = registerUser()

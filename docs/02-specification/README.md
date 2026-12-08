@@ -26,12 +26,12 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | STA | Statistics & reports | specified | 23 / 23 | 43 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 14 / 14 | 25 | 4 | [hom-home-cards.md](hom-home-cards.md) |
 | NOT | Notifications | specified | 5 / 5 | 12 | 2 | [not-notifications.md](not-notifications.md) |
-| AUT | Authentication & user profile | specified | 15 / 15 | 42 | 5 | [aut-authentication.md](aut-authentication.md) |
+| AUT | Authentication & user profile | specified | 15 / 15 | 44 | 5 | [aut-authentication.md](aut-authentication.md) |
 | SET | Settings, security & privacy | specified | 11 / 11 | 30 | 5 | [set-settings.md](set-settings.md) |
 | SHP | Shopping lists | specified | 9 / 9 | 22 | 2 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 4 / 4 | 8 | 0 | [war-warranties.md](war-warranties.md) |
 | GRP | Group sharing | specified | 7 / 7 | 20 | 0 | [grp-group-sharing.md](grp-group-sharing.md) |
-| | **Total** | | **199** | **600** | **73** | |
+| | **Total** | | **199** | **602** | **73** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

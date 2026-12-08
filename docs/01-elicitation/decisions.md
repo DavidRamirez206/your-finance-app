@@ -939,3 +939,28 @@
 - **Changes:** FR-AUT-014 (main flow); UI-AUT-003 (new).
 - **Notes:** The stored image stays square; the circle is how it is shown.
 
+### DEC-101 — Linking Google to an unverified registration drops the password, with a notice
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a Google sign-in takes over an account that was registered with a password and never verified, the identity provider removes the password; this is accepted. At that moment the user is told: "Your account now signs in with Google; the previous password no longer works." (Spanish: "Tu cuenta ahora entra con Google; la contraseña anterior ya no sirve.")
+- **Changes:** BR-AUT-013; AC-AUT-015-09 (new).
+- **Notes:** The app recognizes the case when the Google sign-in reaches an existing account that has no profile yet and no password any more.
+
+### DEC-102 — The password policy is the identity provider's
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Passwords have at least 8 characters and at least one digit, the policy configured in the identity provider, which also applies on its password recovery page. No letter is required. The maximum of 64 characters applies only to the app's own forms (registration). No custom recovery page.
+- **Changes:** BR-AUT-004 (confirmed).
+
+### DEC-103 — Changing the email ends every session, with a warning first
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the new email is verified the identity provider ends every session of the user, on every device; this is accepted. Before the change is confirmed the user is warned: "When you confirm the new email, you will be signed out on all your devices." (Spanish: "Cuando confirmes el correo nuevo, se cerrará tu sesión en todos tus dispositivos.")
+- **Changes:** FR-AUT-009 (main flow), BR-AUT-009; AC-AUT-009-03 (new).
+

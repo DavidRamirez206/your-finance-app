@@ -153,11 +153,10 @@ currency is in CUR.
 
 ### BR-AUT-004 — Password policy
 
-- **Rule:** Passwords have 8–64 characters and contain at least one letter and one digit.
+- **Rule:** Passwords have at least 8 characters and contain at least one digit. The app's registration also limits them to 64 characters; the identity provider's recovery page applies its own maximum.
 - **On violation:** The password is rejected with the policy shown.
-- **Source:** SRC L444
-- **Status:** assumed
-- **Assumption:** The source asks for input validation but defines no password policy.
+- **Source:** SRC L444; DEC-102
+- **Status:** confirmed
 - **Applies to:** FR-AUT-001, FR-AUT-005
 
 ### BR-AUT-005 — Verification email resend limits
@@ -195,18 +194,19 @@ currency is in CUR.
 
 ### BR-AUT-009 — Email change verification
 
-- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user.
+- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user. Verifying it ends every session of the user, and the user is warned of this before confirming the change (DEC-103).
 - **On violation:** The change is not applied.
-- **Source:** SRC L274
+- **Source:** SRC L274; DEC-103
 - **Status:** confirmed
 - **Applies to:** FR-AUT-009
 
 ### BR-AUT-010 — Stored preferences and defaults
 
-- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in.
+- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in. That language becomes the language of the profile created at registration.
 - **On violation:** —
 - **Source:** SRC L448; DEC-009, DEC-064
 - **Status:** confirmed
+- **Assumption:** The last sentence is ours: without it, a new user who chose Spanish would see the app switch to English after registering. To confirm.
 - **Applies to:** FR-AUT-011, FR-SET-001, FR-SET-002, FR-SET-003
 
 ### BR-AUT-011 — One profile photo per user
@@ -228,9 +228,9 @@ currency is in CUR.
 
 ### BR-AUT-013 — One account per email
 
-- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google.
+- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google. When that email was never verified, the identity provider removes the password: the user signs in only with Google from then on and is told so at that moment (DEC-101).
 - **On violation:** —
-- **Source:** DEC-079
+- **Source:** DEC-079, DEC-101
 - **Status:** confirmed
 - **Applies to:** FR-AUT-015
 

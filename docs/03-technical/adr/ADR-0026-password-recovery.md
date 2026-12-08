@@ -40,3 +40,9 @@ Option 1, accepted by the product owner on 2026-12-08.
 - **Positive:** recovery follows the rules without handling passwords in the backend.
 - **Negative / trade-offs:** the backend needs the project's Web API key (`FIREBASE_WEB_API_KEY`, outside
   the repositories) to call Identity Toolkit.
+
+## Implementation notes
+
+- The limit of 5 requests per address and hour is counted in the memory of each backend instance: a
+  restart resets it, and with several instances each counts its own. Accepted for the beta, which runs
+  at most 2 instances (Cloud Run maximum); with more traffic the count moves to the database.

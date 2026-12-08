@@ -37,10 +37,12 @@ object Credentials {
         }
     }
 
-    /** BR-AUT-004: 8–64 characters with at least one letter and one digit. */
+    /**
+     * BR-AUT-004, DEC-102: at least 8 characters with at least one digit, the identity provider's policy;
+     * the 64-character maximum applies to the app's own forms.
+     */
     fun checkPassword(password: String): RuleResult<String> = when {
         password.length !in PASSWORD_MIN..PASSWORD_MAX -> RuleResult.rejected("BR-AUT-004", "length")
-        password.none { it.isLetter() } -> RuleResult.rejected("BR-AUT-004", "letter")
         password.none { it.isDigit() } -> RuleResult.rejected("BR-AUT-004", "digit")
         else -> RuleResult.ok(password)
     }

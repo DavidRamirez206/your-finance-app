@@ -44,7 +44,8 @@ class AccountsTest {
     fun `AC-AUT-001-05 weak password`() {
         assertEquals("BR-AUT-004" to "digit", rejected(Credentials.checkPassword("abcdefgh")))
         assertIs<RuleResult.Ok<*>>(Credentials.checkPassword("abcdefg1"))
-        assertEquals("BR-AUT-004" to "letter", rejected(Credentials.checkPassword("12345678")))
+        // DEC-102: no letter is required.
+        assertIs<RuleResult.Ok<*>>(Credentials.checkPassword("12345678"))
         assertEquals("BR-AUT-004" to "length", rejected(Credentials.checkPassword("a1".repeat(33))))
     }
 

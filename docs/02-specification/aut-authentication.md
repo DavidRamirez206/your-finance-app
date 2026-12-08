@@ -97,7 +97,7 @@ A user sees and edits only their own profile.
 |---|---|---|---|---|---|
 | firstName, lastName | text | yes | 1–50 | — | BR-AUT-002 |
 | email | text | yes | valid, ≤ 254, unique | — | BR-AUT-001 |
-| password, confirmation | secret | yes | 8–64, letter and digit; equal | — | BR-AUT-003, BR-AUT-004 |
+| password, confirmation | secret | yes | 8–64, at least one digit; equal | — | BR-AUT-003, BR-AUT-004 |
 | country, localCurrency | codes | yes | — | — | BR-AUT-001 |
 
 **Acceptance criteria**
@@ -121,7 +121,7 @@ A user sees and edits only their own profile.
 - **AC-AUT-001-05 — Weak password (BR-AUT-004)**
   Given password "abcdefgh"
   When it is submitted
-  Then it is rejected for missing a digit; "abcdefg1" is accepted
+  Then it is rejected for missing a digit; "abcdefg1" and "12345678" are accepted (DEC-102)
 
 **Edge cases**
 - Emails differing only in letter case are the same email.
@@ -129,7 +129,7 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Length limits and password policy are team proposals.
 
-**Traceability:** FR-AUT-001 · BR-AUT-001, BR-AUT-002, BR-AUT-003, BR-AUT-004 · DEC-008 · SRC L444
+**Traceability:** FR-AUT-001 · BR-AUT-001, BR-AUT-002, BR-AUT-003, BR-AUT-004 · DEC-008, DEC-102 · SRC L444
 
 ### FR-AUT-002 — Require email verification
 
@@ -443,7 +443,7 @@ A user sees and edits only their own profile.
 - Connectivity.
 
 **Main flow**
-1. The user enters a new email; the system checks it is unused and sends a verification link to it (BR-AUT-009).
+1. The user enters a new email; the system warns that verifying it will end the session on every device (DEC-103) and, once the user confirms, checks it is unused and sends a verification link to it (BR-AUT-009).
 2. On verification, the new email replaces the old one; a security notice goes to the old address.
 
 **Alternative and error flows**
@@ -468,11 +468,15 @@ A user sees and edits only their own profile.
   Given she verifies the new email
   When she logs in with "ana@example.com"
   Then access is denied, and "ana.new@example.com" works
+- **AC-AUT-009-03 — Warned before every session ends (BR-AUT-009)**
+  Given Ana signed in on a phone and a tablet
+  When she asks to change her email to "ana.new@example.com"
+  Then before anything is sent she is told "When you confirm the new email, you will be signed out on all your devices." ("Cuando confirmes el correo nuevo, se cerrará tu sesión en todos tus dispositivos."); declining sends nothing
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-AUT-009 · BR-AUT-009 · SRC L274
+**Traceability:** FR-AUT-009 · BR-AUT-009 · DEC-103 · SRC L274
 
 ### FR-AUT-010 — Choose a profile icon
 
@@ -755,6 +759,10 @@ A user sees and edits only their own profile.
   Given a user "ana.perez" exists
   When another Ana Pérez signs in with Google for the first time and completes the data
   Then her username is "ana.perez2"
+- **AC-AUT-015-09 — Told that the password no longer works (BR-AUT-013)**
+  Given Ana registered with "ana@gmail.com" and a password and never verified the email
+  When she signs in with the Google account "ana@gmail.com"
+  Then she is told "Your account now signs in with Google; the previous password no longer works." ("Tu cuenta ahora entra con Google; la contraseña anterior ya no sirve."), and signing in with the old password fails with the usual message
 
 **Edge cases**
 - A Google account without a family name: the last name is asked together with country and local currency (BR-AUT-002 requires it).
@@ -764,4 +772,4 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Proposing the names from Google and letting the user correct them before the account is created is a team proposal.
 
-**Traceability:** FR-AUT-015 · BR-AUT-012 to BR-AUT-016, BR-AUT-007, BR-AUT-002 · DEC-079
+**Traceability:** FR-AUT-015 · BR-AUT-012 to BR-AUT-016, BR-AUT-007, BR-AUT-002 · DEC-079, DEC-101

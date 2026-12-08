@@ -23,6 +23,8 @@ data class RegistrationRequest(
     val country: String? = null,
     val localCurrency: String? = null,
     val numberFormat: String? = null,
+    /** BR-AUT-010: the language chosen on the device before signing in; English otherwise. */
+    val language: String? = null,
 )
 
 data class ProfileResponse(
@@ -96,6 +98,8 @@ class ProfileController(private val userTransaction: UserTransaction) {
         val currency = body.localCurrency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return rejected(dataRule, "localCurrency")
         val numberFormat = body.numberFormat ?: DEFAULT_NUMBER_FORMAT
         if (numberFormat !in NUMBER_FORMATS) return rejected("BR-SET-003", "numberFormat")
+        val language = body.language ?: "en"
+        if (language !in LANGUAGES) return rejected("BR-XCT-008", "language")
 
         val userId = UUID.randomUUID()
         return try {
@@ -108,10 +112,10 @@ class ProfileController(private val userTransaction: UserTransaction) {
                 }
                 db.sql(
                     """
-                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format, language)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat).update()
+                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat, language).update()
                 db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
                 read(db)
             } ?: return rejected(dataRule, "localCurrency")
@@ -143,6 +147,7 @@ class ProfileController(private val userTransaction: UserTransaction) {
     private companion object {
         val COUNTRY = Regex("[A-Z]{2}")
         val NUMBER_FORMATS = setOf("comma_dot", "dot_comma")
+        val LANGUAGES = setOf("en", "es")
         const val DEFAULT_NUMBER_FORMAT = "comma_dot"
     }
 }
