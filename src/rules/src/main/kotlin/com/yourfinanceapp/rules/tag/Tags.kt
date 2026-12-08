@@ -9,8 +9,8 @@ import com.yourfinanceapp.rules.text.TextLimits
 data class TagFields(val name: String, val color: String)
 
 /**
- * What references a tag (BR-TAG-002): transactions, deleted ones included, planned payments, and the
- * names of the budgets whose scope includes it.
+ * What references a tag (BR-TAG-002, DEC-096): transactions that are not deleted, planned payments, and
+ * the names of the budgets whose scope includes it. Deleted transactions do not count.
  */
 data class TagReferences(val transactions: Long, val plannedPayments: Long, val budgetNames: List<String>) {
     val inUse: Boolean get() = transactions > 0 || plannedPayments > 0 || budgetNames.isNotEmpty()

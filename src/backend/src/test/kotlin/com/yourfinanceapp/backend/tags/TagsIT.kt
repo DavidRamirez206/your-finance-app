@@ -6,6 +6,7 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Tags on the server (FR-TAG-001 to FR-TAG-005). */
 class TagsIT : IntegrationTest() {
@@ -105,14 +106,28 @@ class TagsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-TAG-002 a deleted transaction keeps the tag in use`() {
+    fun `BR-TAG-002 a transaction that is not deleted keeps the tag in use`() {
+        val user = registerUser()
+        val trip = tag(user, "Trip")
+        expense(user, wallet(user), listOf(trip))
+        val refused = command(user, "DeleteTag", mapOf("id" to trip))
+        assertEquals("BR-TAG-002", refused.ruleId)
+        assertEquals(1, refused.body.path("details").path("transactions").asInt(), refused.body.toString())
+    }
+
+    @Test
+    fun `AC-TAG-004-04 only deleted transactions`() {
         val user = registerUser()
         val trip = tag(user, "Trip")
         val expense = expense(user, wallet(user), listOf(trip))
         assertEquals("accepted", command(user, "DeleteTransaction", mapOf("id" to expense), recordedAt = tick()).outcome)
-        val refused = command(user, "DeleteTag", mapOf("id" to trip))
-        assertEquals("BR-TAG-002", refused.ruleId)
-        assertEquals(1, refused.body.path("details").path("transactions").asInt(), refused.body.toString())
+        fun version() = asUser(user) { it.sql("select version from app.transaction where id = ?").param(expense).query(Long::class.java).single() }
+        val before = version()
+        assertEquals("accepted", command(user, "DeleteTag", mapOf("id" to trip)).outcome)
+        assertEquals(emptyList(), names(user))
+        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.transaction_tag where transaction_id = ?").param(expense).query(Long::class.java).single() })
+        // The deleted expense changed: devices download it again without the tag.
+        assertTrue(version() > before)
     }
 
     @Test
