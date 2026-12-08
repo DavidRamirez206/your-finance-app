@@ -351,6 +351,14 @@ create table if not exists app.device (
 );
 comment on table app.device is 'Devices of a user: push token (ADR-0012), time zone for reminders, clock offset (ADR-0004).';
 
+-- Exact username lookups of each user, to slow down guessing (NFR-PRIV-002: 30 per hour). Not synced.
+create table if not exists app.username_lookup (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references app.app_user (id) on delete cascade,
+  looked_at  timestamptz not null default now()
+);
+comment on table app.username_lookup is 'Exact username lookups per user, counted to limit them (NFR-PRIV-002); rows older than a day are removed.';
+
 create table if not exists app.user_currency (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   code       app.currency_code not null references app.currency (code),
@@ -1140,6 +1148,7 @@ end $$;
 -- 15. Indexes
 -- -----------------------------------------------------------------------------
 create index if not exists device_user_idx                on app.device (user_id);
+create index if not exists username_lookup_user_idx       on app.username_lookup (user_id, looked_at);
 create index if not exists category_user_parent_idx       on app.category (user_id, parent_id);
 create unique index if not exists category_name_unique    on app.category (user_id, type, coalesce(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), name_key) where name_key is not null;
 create index if not exists counterparty_user_name_idx     on app.counterparty (user_id, name_key);
@@ -1240,6 +1249,15 @@ as $$ select u.id from app.app_user u where u.firebase_uid = p_firebase_uid $$;
 create or replace function app.user_id_for_username(p_username text)
 returns uuid language sql stable security definer set search_path = ''
 as $$ select u.id from app.app_user u where u.username = lower(btrim(p_username)) and u.id <> app.current_user_id() $$;
+
+-- Username of the user a counterparty of the current user links (FR-CPT-005); nothing for anyone else's.
+-- The link is by user, so a changed username shows the new one (BR-CPT-003).
+create or replace function app.linked_username(p_counterparty_id uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select u.username from app.counterparty c join app.app_user u on u.id = c.linked_user_id
+  where c.id = p_counterparty_id and c.user_id = app.current_user_id()
+$$;
 
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
@@ -1509,7 +1527,7 @@ begin
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
                                'goal', 'goal_account', 'home_card', 'home_account', 'notification',
-                               'notification_preference', 'command_log']) as t loop
+                               'notification_preference', 'command_log', 'username_lookup']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);
   end loop;
 
