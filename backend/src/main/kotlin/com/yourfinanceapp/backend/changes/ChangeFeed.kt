@@ -86,9 +86,13 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         val taken = items.take(size)
         val changes = taken.filterIsInstance<RowItem>().map { it.change }
         // A transaction travels with the set of its tags, which has no version of its own.
-        changes.filter { it.table == "transaction" }.forEach { change ->
-            val tags = db.sql("select tag_id::text from app.transaction_tag where transaction_id = ?::uuid order by 1")
-                .param(change.row.path("id").asText()).query(String::class.java).list()
+        // So does a planned payment.
+        val tagQueries = mapOf(
+            "transaction" to "select tag_id::text from app.transaction_tag where transaction_id = ?::uuid order by 1",
+            "planned_payment" to "select tag_id::text from app.planned_payment_tag where planned_payment_id = ?::uuid order by 1",
+        )
+        changes.filter { it.table in tagQueries }.forEach { change ->
+            val tags = db.sql(tagQueries.getValue(change.table)).param(change.row.path("id").asText()).query(String::class.java).list()
             (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
         }
         return ChangePage(

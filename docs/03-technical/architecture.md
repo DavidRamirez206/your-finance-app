@@ -195,7 +195,7 @@ A plan has one planned payment (`installment_plan_id`) and one occurrence per in
 principal and interest; all occurrences are created with the plan, also for long terms. The ids of
 the plan, its planned payment and its occurrences are derived from the origin (the purchase, or the
 account for a loan or mortgage), so a device knows them before uploading. The payload of
-`ConfirmOccurrence` is `{occurrenceId, payingAccountId, transferId, interestId}`, plus
+For an installment, `ConfirmOccurrence` is `{occurrenceId, payingAccountId, transferId, interestId}`, plus
 `paidPrincipalMinor` and `paidInterestMinor` when the paying account has another currency (BR-PLN-010); both transactions
 have origin `installment` and the occurrence as `origin_ref`. The plan of a loan or mortgage is
 recalculated while the account has no transactions and removed with the account.
@@ -204,6 +204,13 @@ Deleting either transaction of a confirmed installment (`DeleteTransaction`) del
 the occurrence to pending, when together they are the latest of every account they affect (BR-PLN-013).
 The device creates the same planned payment and occurrences offline, with the same ids, and the
 server's rows replace them on download.
+
+Any other planned payment is confirmed with `{occurrenceId, transactionId, amountMinor?}`: the backend
+records an income or expense with origin `planned_payment` and the occurrence as `origin_ref`; the
+amount is required when the account's currency differs from the planned one, and the occurrence keeps
+the rate it implies (BR-PLN-010). Deleting that transaction returns the occurrence to pending.
+Occurrences of planned payments exist up to a 12-month horizon, with ids derived from the planned
+payment and the date, so device and server create the same rows (ADR-0024).
 
 ### 4.4 Hourly job
 

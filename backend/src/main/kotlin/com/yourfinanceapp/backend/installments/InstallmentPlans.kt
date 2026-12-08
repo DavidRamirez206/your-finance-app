@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.installments
 
+import com.yourfinanceapp.rules.planned.OccurrenceIds
 import com.yourfinanceapp.backend.commands.CommandRejected
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
@@ -52,7 +53,7 @@ class InstallmentPlans {
         ).params(paymentId, userId, name, category, accountId, first.principalMinor + first.interestMinor, currency, first.dueDate, planId).update()
 
         for (installment in installments) {
-            val occurrenceId = occurrenceId(planId, installment.number)
+            val occurrenceId = UUID.fromString(OccurrenceIds.of(paymentId.toString(), installment.dueDate))
             db.sql("insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor) values (?, ?, ?, ?, ?, ?)")
                 .params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor).update()
             db.sql("insert into app.installment (user_id, plan_id, number, due_date, principal_minor, interest_minor, occurrence_id) values (?, ?, ?, ?, ?, ?, ?)")
@@ -128,6 +129,5 @@ class InstallmentPlans {
         fun planId(transactionId: UUID): UUID = UUID.fromString(PlanIds.forTransaction(transactionId.toString()))
         fun accountPlanId(accountId: UUID): UUID = UUID.fromString(PlanIds.forAccount(accountId.toString()))
         fun plannedPaymentId(planId: UUID): UUID = UUID.fromString(PlanIds.payment(planId.toString()))
-        fun occurrenceId(planId: UUID, number: Int): UUID = UUID.fromString(PlanIds.occurrence(planId.toString(), number))
     }
 }
