@@ -112,6 +112,13 @@ class SocialIT : IntegrationTest() {
         val refused = search(searcher, "one more")
         assertEquals(429, refused.status)
         assertEquals("error.br_soc_001.too_many_searches", ruleOf(refused))
+        // Per user: someone else still searches.
+        assertEquals(200, search(registerUser(), "x").status)
+        // An empty query asks nothing and does not count.
+        assertEquals(200, search(searcher, "   ").status)
+        // A minute later the searcher can search again.
+        TestDatabase.asOwner("update app.user_search set searched_at = searched_at - interval '61 seconds' where user_id = '${searcher.id}'")
+        assertEquals(200, search(searcher, "again").status)
     }
 
     @Test

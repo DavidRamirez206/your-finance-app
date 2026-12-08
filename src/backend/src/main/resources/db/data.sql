@@ -1995,6 +1995,10 @@ revoke all on function app.set_policy(text, text, text, text, text, text) from p
 grant execute on all functions in schema app to yfa_backend, yfa_system;
 revoke execute on function app.ensure_domain(text, text, text) from yfa_backend, yfa_system;
 revoke execute on function app.set_policy(text, text, text, text, text, text) from yfa_backend, yfa_system;
+-- Social functions (SOC) read other users' public fields with the owner's rights: only the backend,
+-- acting for a signed-in user, calls them; the scheduled jobs never do.
+revoke execute on function app.is_blocked_between(uuid, uuid), app.is_friend(uuid), app.public_user(uuid),
+  app.related_user(uuid), app.search_users(text[], integer, integer), app.username_of(uuid) from yfa_system;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;
 -- Views read other users' rows with the owner's rights, so they are strictly read only.
