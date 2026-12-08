@@ -25,8 +25,8 @@ conversations.
 
 ### FR-GRP-002 — Invite members
 
-- **Statement:** The owner can invite users by exact username; each invitee accepts or declines.
-- **Source:** SRC L266; DEC-016, DEC-057, DEC-027
+- **Statement:** The owner can invite friends; each invitee accepts or declines (FR-SHR-001, FR-SHR-002).
+- **Source:** SRC L266; DEC-016, DEC-057, DEC-027, DEC-107
 - **Status:** confirmed
 - **Rules:** BR-AUT-008, BR-GRP-001, BR-GRP-004
 
@@ -39,7 +39,7 @@ conversations.
 
 ### FR-GRP-004 — Share accounts with a group
 
-- **Statement:** A member can share selected accounts of their own with a group; the other members can see those accounts' balances and transactions but never change them.
+- **Statement:** A member can share selected accounts of their own with a group, never a joint account (BR-ACC-018); the other members can see those accounts' balances and transactions but never change them.
 - **Source:** SRC L266; DEC-016, DEC-057
 - **Status:** confirmed
 - **Rules:** BR-GRP-002, BR-GRP-005

@@ -8,7 +8,7 @@
 | transaction | movimiento, registro | A recorded movement of money: income, expense or transfer. Debt records and confirmed planned payments are transactions too. | SRC L95, L125, L186, L194 | defined |
 | income | ingreso | Transaction that adds money to one account. | SRC L99 | defined |
 | expense | gasto | Transaction that takes money out of one account. | SRC L99 | defined |
-| transfer | transferencia (entre cuentas) | Transaction that moves money between two different accounts of the same user. Never counted as income or expense. | SRC L109; DEC-035 | defined |
+| transfer | transferencia (entre cuentas) | Transaction that moves money between two different accounts of the same user, or between an account of the user and a joint account they are a member of. Never counted as income or expense. | SRC L109; DEC-035, DEC-105 | defined |
 | cash advance | avance | Transfer from a credit card account to another account; it can be repaid in installments. | SRC L192; DEC-044 | defined |
 | payment method | tipo de pago | How a transaction was paid: cash, bank transfer, debit card, credit card, mobile payment or web payment. | SRC L117; DEC-042 | defined |
 | bank transfer | transferencia bancaria | A payment method. Never shortened to "transfer", which is a transaction type. | SRC L117 | defined |
@@ -90,3 +90,24 @@
 | — | estado: conciliado / liquidado / no liquidado | Removed. | SRC L119; DEC-030 | removed |
 | — | promesa de pago | Removed. | SRC L117; DEC-042 | removed |
 | — | desconocido (filtro), ingreso desconocido | Removed. | SRC L82, L223; DEC-031, DEC-043 | removed |
+| joint account | cuenta conjunta | Account in which several users, its members, record transactions; shared money lives only there. | DEC-104, DEC-105 | defined |
+| shared thing | cosa compartida | Shopping list, group, joint account, shared goal or shared fixed expense: anything with an owner, members and invitations. | DEC-107 | defined |
+| owner | dueño | The member who invites, removes members and changes a shared thing. | DEC-107 | defined |
+| member | miembro | User who accepted an invitation to a shared thing (the owner is one too). | DEC-107 | defined |
+| invitation | invitación | Offer to a friend to join a shared thing: pending, accepted, declined or cancelled. | DEC-107 | defined |
+| approval event | evento de aprobación | Request to take money out of a joint account, voted by the other members. | DEC-105 | defined |
+| contribution | aporte | What a member put into a shared thing (BR-SHR-007). | DEC-105, DEC-112 | defined |
+| friend | amigo | User linked to another by an accepted friend request. | DEC-108 | defined |
+| friend request | solicitud de amistad | Request to become friends: pending until accepted, declined or cancelled. | DEC-108 | defined |
+| block | bloquear | Cut every one-to-one contact with another user. | DEC-109 | defined |
+| report | reportar | Tell the product owner about a user or a message, with a reason. | DEC-109 | defined |
+| terms of use | términos de uso | Rules of the chat and of user content, accepted before the chat. | DEC-109 | undefined in source (Q-SET-003) |
+| public profile | perfil visible | What other users see of a user: photo, names, username and personal streak. | DEC-108 | defined |
+| chat | chat | Messages between users: one-to-one, free group chat or membership chat. | DEC-110 | defined |
+| membership chat | chat de membresía | The chat of a shared thing, with its members and its events. | DEC-110 | defined |
+| deleted user | usuario eliminado | Author shown for what a user who deleted their profile or data left in shared things. | DEC-104, DEC-110 | defined |
+| personal streak | racha personal | Consecutive days on which the user's app reached the server. | DEC-111 | defined |
+| chat streak | racha de chat | Consecutive days on which two friends both wrote in their one-to-one chat. | DEC-111 | defined |
+| shared goal | meta compartida | Goal set on a joint account. | DEC-112 | defined |
+| linked debt | deuda vinculada | Lent debt of a user joined to the borrowed debt of a friend. | DEC-113 | defined |
+| shared fixed expense | gasto fijo compartido | Planned payment charged to a joint account and split among its members. | DEC-114 | defined |

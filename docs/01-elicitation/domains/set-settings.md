@@ -146,9 +146,9 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-007 — What deletion removes
 
-- **Rule:** "Delete all data" removes the inbox notifications, the accounts chosen for the home, the record of uploaded changes, accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences, the added currencies, the home cards and the notification preferences (DEC-095). "Delete profile" removes all of that plus the profile and the profile photo, and ends every session.
+- **Rule:** "Delete all data" removes the inbox notifications, the accounts chosen for the home, the record of uploaded changes, accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences, the added currencies, the home cards and the notification preferences (DEC-095). "Delete profile" removes all of that plus the profile and the profile photo, and ends every session. Shared things are handed over, not destroyed (BR-SHR-006); friends, friend requests, blocks, chats and streaks are removed only with the profile.
 - **On violation:** —
-- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061, DEC-095
+- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061, DEC-095, DEC-106
 - **Status:** confirmed
 - **Applies to:** FR-SET-009, FR-SET-010
 

@@ -186,10 +186,11 @@ currency is in CUR.
 
 ### BR-AUT-008 — Usernames only link users
 
-- **Rule:** A username can be used only to link users (counterparties, shared shopping lists, groups). Linking requires the exact username. The system never lists or suggests other users and reveals nothing about them beyond confirming the link.
+- **Rule:** Users find each other only through the user search (BR-SOC-001), which shows public profile fields only (BR-SOC-002). Linking users (counterparties, shared things) is done by choosing among one's friends, never by typing a username. Nothing else lists or suggests users.
 - **On violation:** —
-- **Source:** DEC-027
+- **Source:** DEC-027, DEC-108
 - **Status:** confirmed
+- **Notes:** Until DEC-108, linking required the exact username and no user was ever listed.
 - **Applies to:** FR-CPT-005, FR-SHP-007, FR-GRP-002
 
 ### BR-AUT-009 — Email change verification
@@ -211,9 +212,9 @@ currency is in CUR.
 
 ### BR-AUT-011 — One profile photo per user
 
-- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB; HEIC is accepted on Android 9 or later (DEC-099). The photo is shown to the user on every device and, next to the username, to members of shopping lists the user shares. Removing the photo, or deleting the profile, deletes it.
+- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB; HEIC is accepted on Android 9 or later (DEC-099). The photo is shown to the user on every device and to other users in the public profile (BR-SOC-002), search results, chats and shared things, except to users either way blocked (DEC-108). Removing the photo, or deleting the profile, deletes it.
 - **On violation:** An unsupported or larger image is rejected with an explanation.
-- **Source:** DEC-061, DEC-099
+- **Source:** DEC-061, DEC-099, DEC-108
 - **Status:** assumed
 - **Assumption:** One photo per user and replacement are decided (DEC-061); formats, size, resolution and who sees it are team proposals.
 - **Applies to:** FR-AUT-014

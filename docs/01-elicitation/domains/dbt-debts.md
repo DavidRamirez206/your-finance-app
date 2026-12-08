@@ -81,6 +81,34 @@ loan and credit card interest is in ACC.
 - **Status:** assumed
 - **Assumption:** The source names active and closed debts without saying how one becomes the other.
 
+### FR-DBT-010 — Lend to a friend with a linked debt
+
+- **Statement:** The user can record a lent debt with a friend as a linked debt; the friend receives it to accept or decline.
+- **Source:** DEC-113, DEC-107
+- **Status:** confirmed
+- **Rules:** BR-DBT-012, BR-SHR-003
+
+### FR-DBT-011 — Accept or decline a linked debt
+
+- **Statement:** The friend can accept a linked debt, which then appears to them as a borrowed debt recorded in an account of theirs, or decline it, which deletes it.
+- **Source:** DEC-113
+- **Status:** confirmed
+- **Rules:** BR-DBT-012, BR-DBT-013
+
+### FR-DBT-012 — Repay a linked debt
+
+- **Statement:** The borrower can record a repayment of a linked debt from one of their accounts; the lender confirms it by choosing the account where it arrives, or rejects it.
+- **Source:** DEC-113
+- **Status:** confirmed
+- **Rules:** BR-DBT-014
+
+### FR-DBT-013 — Change a linked debt
+
+- **Statement:** Either person can propose a change of amount, currency or due date of an accepted linked debt; it applies when the other accepts it.
+- **Source:** DEC-113
+- **Status:** confirmed
+- **Rules:** BR-DBT-013
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -174,6 +202,30 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-090
 - **Status:** confirmed
 - **Applies to:** FR-DBT-003, FR-DBT-005, FR-DBT-006
+
+### BR-DBT-012 — Linked debts
+
+- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty.
+- **On violation:** —
+- **Source:** DEC-113, DEC-106
+- **Status:** confirmed
+- **Applies to:** FR-DBT-010 to FR-DBT-013
+
+### BR-DBT-013 — Accepting, declining and changing
+
+- **Rule:** Accepting asks the borrower for the account where the money arrived and records it there. Declining deletes the debt and the lender's movement (Q-DBT-001 when that movement is no longer the latest of its account). A change of amount, currency or due date is pending until the other accepts it, and then applies to both under the latest-transaction rule; declined, nothing changes.
+- **On violation:** The change is not applied.
+- **Source:** DEC-113
+- **Status:** confirmed
+- **Applies to:** FR-DBT-011, FR-DBT-013
+
+### BR-DBT-014 — Repayments of a linked debt
+
+- **Rule:** The borrower records a repayment from their own account; it needs a connection. It counts as a repayment for both from that moment. The lender confirms it by choosing the account where it arrived, which records the lender's movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005).
+- **On violation:** The repayment is not recorded.
+- **Source:** DEC-113
+- **Status:** confirmed
+- **Applies to:** FR-DBT-012
 
 ## NFR candidates
 

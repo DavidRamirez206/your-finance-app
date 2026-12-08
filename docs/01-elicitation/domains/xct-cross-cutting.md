@@ -92,6 +92,13 @@ handling.
 - **Rules:** BR-XCT-017
 - **Screen notes:** UI-XCT-008
 
+### FR-XCT-012 — Changes of others reach the device
+
+- **Statement:** The system shall bring to a member's device the changes other people make to what they share, without the device asking periodically: the device syncs when the app opens, when the server tells it there are changes, after uploading its own changes and, as a safety net, every 12 hours.
+- **Source:** DEC-115
+- **Status:** confirmed
+- **Rules:** BR-NOT-008
+
 ## Business rules
 
 ### BR-XCT-001 — Evaluating amount expressions
