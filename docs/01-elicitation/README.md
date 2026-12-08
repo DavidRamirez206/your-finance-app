@@ -28,8 +28,8 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | TRX | Transactions | specified | 29 | 26 | 6 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | specified | 9 | 10 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | specified | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
-| CPT | Counterparties | specified | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | specified | 9 | 11 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
+| DBT | Debts | built | 9 | 11 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 8 | 14 | 1 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | specified | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | specified | 6 | 4 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |

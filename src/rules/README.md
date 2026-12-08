@@ -27,7 +27,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |
 | BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 | `ledger/TransactionRules.kt` |
 | BR-XCT-016, UI-SET-005 | `color/TextOnColor.kt` |
-| Transaction types and origins (BR-DBT-002) | `ledger/Transactions.kt` |
+| Transaction types and origins (BR-DBT-002); debt movements take no category (BR-DBT-010) | `ledger/Transactions.kt` |
 | BR-CUR-002, BR-CUR-005, BR-CUR-006 (rates by date, cross rates, conversion) | `currency/Currency.kt` |
 | BR-BUD-001 to BR-BUD-008 | `budget/Budgets.kt` |
 | BR-GOL-001 to BR-GOL-004, FR-GOL-006 | `goal/Goals.kt` |
