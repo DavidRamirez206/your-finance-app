@@ -256,6 +256,7 @@ Private to the owner.
 
 **Edge cases**
 - Changing the recurrence recomputes future dates from the next pending occurrence.
+- An edit that keeps the payment date is accepted even if that date has passed; a changed payment date cannot be earlier than the day of the edit (BR-PLN-002).
 
 **Assumptions**
 - Future-only effect (BR-PLN-009) is a team proposal.
@@ -372,9 +373,14 @@ Private to the owner.
   Given the first installment of AC-ACC-014-01 (principal 400,000.00 COP, interest 24,000.00 COP), the account "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
   When the user confirms it from "Dollars"
   Then 100.00 USD and 6.00 USD are proposed and can be adjusted; accepting them leaves "Dollars" with 894.00 USD and lowers the debt of the card by 400,000.00 COP
+- **AC-PLN-005-11 — Planned amount in another currency (BR-PLN-010)**
+  Given "Hosting" planned at 100.00 USD from "Checking" in COP with 1,000,000.00 and a rate of 4,000 COP per USD
+  When the user confirms it
+  Then 400,000.00 COP is proposed and can be adjusted; accepting it leaves "Checking" with 600,000.00 and keeps the rate used
 
 **Edge cases**
 - Deleting the created transaction returns the occurrence to pending.
+- The note of the created transaction is the planned payment's description or, without one, its name.
 
 **Assumptions**
 - Adjusting the amount at confirmation is a team proposal.

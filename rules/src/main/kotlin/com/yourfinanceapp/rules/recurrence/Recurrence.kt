@@ -64,20 +64,17 @@ object Recurrences {
      * Due dates from [firstDate] (the payment date) on, at most [limit] of them, honoring the end
      * condition. The payment date is the first occurrence.
      */
-    fun occurrences(recurrence: Recurrence, firstDate: LocalDate, limit: Int = 500): List<LocalDate> {
-        val max = when (val end = recurrence.end) {
-            is End.AfterCount -> minOf(end.count, limit)
-            else -> limit
+    fun occurrences(recurrence: Recurrence, firstDate: LocalDate, limit: Int = 500): List<LocalDate> =
+        dates(recurrence, firstDate).take(limit).toList()
+
+    /** Every due date from [firstDate] on, in order, until the end condition (endless for [End.Never]). */
+    fun dates(recurrence: Recurrence, firstDate: LocalDate): Sequence<LocalDate> {
+        val all = candidates(recurrence.repeat, firstDate)
+        return when (val end = recurrence.end) {
+            is End.AfterCount -> all.take(end.count)
+            is End.Until -> all.takeWhile { !it.isAfter(end.date) }
+            End.Never -> all
         }
-        val until = (recurrence.end as? End.Until)?.date
-        val result = mutableListOf<LocalDate>()
-        val candidates = candidates(recurrence.repeat, firstDate).iterator()
-        while (result.size < max && candidates.hasNext()) {
-            val date = candidates.next()
-            if (until != null && date.isAfter(until)) break
-            result += date
-        }
-        return result
     }
 
     private fun candidates(repeat: Repeat, first: LocalDate): Sequence<LocalDate> = when (repeat) {

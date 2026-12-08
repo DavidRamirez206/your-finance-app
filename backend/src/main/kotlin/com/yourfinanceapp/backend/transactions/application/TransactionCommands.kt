@@ -23,8 +23,11 @@ private fun result(db: org.springframework.jdbc.core.simple.JdbcClient, id: UUID
  * Transactions created by other features (debts, planned payments, installments) are changed through
  * the commands of those features, which keep their own records in step.
  */
+/** Manual transactions and those of confirmed planned payments, which follow the same rules (BR-TRX-015). */
 private fun requireManual(transaction: StoredTransaction) {
-    if (transaction.origin != TransactionOrigin.MANUAL.code) throw CommandRejected("BR-XCT-008", "derived")
+    if (transaction.origin != TransactionOrigin.MANUAL.code && transaction.origin != TransactionOrigin.PLANNED_PAYMENT.code) {
+        throw CommandRejected("BR-XCT-008", "derived")
+    }
 }
 
 /** FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029: records an income, an expense, a transfer or a cash advance. */
@@ -133,6 +136,10 @@ class DeleteTransactionHandler(private val ledger: TransactionLedger, private va
             .params(context.receivedAt.atOffset(ZoneOffset.UTC), id).update()
         // FR-ACC-014 A2: the plan of a deleted purchase or cash advance is cancelled.
         plans.cancelForOrigin(db, id)
+        // FR-PLN-005: the occurrence it confirmed is pending again.
+        if (stored.origin == TransactionOrigin.PLANNED_PAYMENT.code) {
+            db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(id).update()
+        }
         return result(db, id, balances)
     }
 
@@ -162,7 +169,7 @@ class DeleteTransactionHandler(private val ledger: TransactionLedger, private va
             db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
                 .params(context.receivedAt.atOffset(ZoneOffset.UTC), transactionId).update()
         }
-        db.sql("update app.occurrence set state = 'pending', transaction_id = null where id = ?").param(occurrenceId).update()
+        db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where id = ?").param(occurrenceId).update()
         db.sql(
             """
             update app.installment_plan set status = 'active' where status = 'completed' and id =

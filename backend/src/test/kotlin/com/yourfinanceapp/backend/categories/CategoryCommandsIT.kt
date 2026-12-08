@@ -49,6 +49,40 @@ class CategoryCommandsIT : IntegrationTest() {
         assertEquals("Rides", row(user, rides).name)
     }
 
+    private fun create(user: TestUser, name: String, parent: UUID? = null, type: String? = "expense", nature: String = "none", id: UUID = UUID.randomUUID()) =
+        command(user, "CreateCategory", mapOf("id" to id, "parentId" to parent, "type" to type.takeIf { parent == null }, "name" to name, "nature" to nature, "icon" to "cat_food_groceries"))
+
+    @Test
+    fun `AC-CAT-002-02 duplicate ignoring case and accents`() {
+        val user = registerUser()
+        assertEquals("accepted", create(user, "Vivienda propia").outcome)
+        assertEquals("BR-CAT-003", create(user, "VIVÍENDA PROPIA").ruleId)
+        // AC-CAT-002-03: the same name in the other type.
+        assertEquals("accepted", create(user, "Vivienda propia", type = "income").outcome)
+        // AC-CAT-002-01: nature none unless chosen.
+        val pets = UUID.randomUUID()
+        assertEquals("accepted", create(user, "Pets care", id = pets).outcome)
+        assertEquals("none", row(user, pets).nature)
+    }
+
+    @Test
+    fun `AC-CAT-003-06 default names count in both languages`() {
+        val user = registerUser()
+        // The user's language is English.
+        val food = defaultId(user, "food_drinks")
+        assertEquals("BR-CAT-003", create(user, "comestibles", food).ruleId)
+        assertEquals("BR-CAT-003", create(user, "GROCERIES", food).ruleId)
+        // AC-CAT-003-01: a subcategory takes the type of its category.
+        val snacks = UUID.randomUUID()
+        assertEquals("accepted", create(user, "Snacks", food, nature = "want", id = snacks).outcome)
+        assertEquals(listOf("Snacks", "want"), row(user, snacks).let { listOf(it.name, it.nature) })
+        // AC-CAT-003-02: no third level. AC-CAT-003-03: the same name under another parent.
+        assertEquals("BR-CAT-002", create(user, "Chips", snacks).ruleId)
+        assertEquals("accepted", create(user, "Snacks", defaultId(user, "transportation")).outcome)
+        // Renaming follows the same rule.
+        assertEquals("BR-CAT-003", update(user, snacks, "Comestibles", "want", "cat_food_groceries").ruleId)
+    }
+
     @Test
     fun `AC-CAT-004-04 only this user's copy`() {
         val ana = registerUser()

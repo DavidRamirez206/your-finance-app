@@ -687,6 +687,16 @@ create table if not exists app.occurrence (
   constraint occurrence_confirmed check ((state = 'confirmed') = (transaction_id is not null))
 );
 
+-- BR-PLN-010: the rate used when the account that paid has another currency than the planned amount.
+alter table app.occurrence add column if not exists effective_rate app.fx_rate;
+comment on column app.occurrence.effective_rate is 'Units of the planned currency per unit of the paying account''s currency, when they differ (BR-PLN-010); for an installment, the rate of its interest expense. Set only while confirmed.';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'occurrence_rate_when_confirmed' and conrelid = 'app.occurrence'::regclass) then
+    alter table app.occurrence add constraint occurrence_rate_when_confirmed check (effective_rate is null or state = 'confirmed');
+  end if;
+end $$;
+
 create table if not exists app.installment (
   user_id         uuid not null,
   plan_id         uuid not null,

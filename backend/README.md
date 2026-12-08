@@ -29,8 +29,10 @@ On Cloud Run the same names are environment variables or secrets of the service.
 those given to the two roles after running `data.sql` (`../database/README.md`); through the Supabase
 pooler the user name is `<role>.<project ref>`.
 
-`fake` authentication exists for tests and for local runs without Firebase: the `test` profile turns it
-on, and the `local` profile does when `YFA_AUTH_MODE` is not set. With `firebase`, the service uses the
+`fake` authentication exists for local runs without Firebase and for the tests, which run with the
+profiles `local` and `test`. The `local` profile turns it on when `YFA_AUTH_MODE` is not set. With any
+set of profiles that does not include `local`, a service configured with `fake` refuses to start. At
+start-up the log says which verifier is in use (`Token verifier: firebase` or `Token verifier: fake`). With `firebase`, the service uses the
 application default credentials of its environment; on a developer's machine that is the key file
 `GOOGLE_APPLICATION_CREDENTIALS` points to, kept outside the repository.
 
@@ -53,6 +55,7 @@ at `PORT`. The Android emulator reaches it at `http://10.0.2.2:8080` and a phone
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances, installment plans) |
 | `categories` | `UpdateCategory` (FR-CAT-004, BR-CAT-007) |
 | `settings` | `UpdatePreferences`: the language so far; automatic names follow it (BR-PLN-014) |
+| `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` of a planned payment; the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015); `ConfirmOccurrence` for installments (BR-ACC-016) |
 | `rates` | Exchange-rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates with their source and fills `local_rate` |
 | `jobs` | `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |

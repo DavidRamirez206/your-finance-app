@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.installments
 
+import com.yourfinanceapp.rules.planned.OccurrenceIds
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
@@ -95,7 +96,7 @@ class InstallmentPlansIT : IntegrationTest() {
             ).params(planId, card, planId).query(Boolean::class.java).single()
         }
         assertTrue(linked)
-        assertEquals(InstallmentPlans.occurrenceId(planId, 1), found.first().id)
+        assertEquals(UUID.fromString(OccurrenceIds.of(InstallmentPlans.plannedPaymentId(planId).toString(), found.first().due)), found.first().id)
     }
 
     @Test
@@ -191,6 +192,36 @@ class InstallmentPlansIT : IntegrationTest() {
         }
         assertEquals("10000:40000000", stored)
         assertEquals("confirmed", occurrences(user, card).first().state)
+        // The rate of the interest is kept with the occurrence: 24,000.00 COP for 6.00 USD.
+        val rate = asUser(user) { it.sql("select effective_rate from app.occurrence where id = ?").param(first.id).query(java.math.BigDecimal::class.java).single() }
+        assertEquals(0, java.math.BigDecimal("4000").compareTo(rate))
+    }
+
+    @Test
+    fun `AC-PLN-003-03 installment locked`() {
+        val user = registerUser()
+        val card = visa(user)
+        purchase(user, card)
+        val row = asUser(user) { db ->
+            db.sql("select id, category_id, amount_minor, payment_date from app.planned_payment where account_id = ?").param(card)
+                .query { rs, _ -> listOf(rs.getObject(1), rs.getObject(2), rs.getLong(3), rs.getObject(4).toString()) }.single()
+        }
+        fun update(amount: Long, name: String) = command(
+            user, "UpdatePlannedPayment",
+            mapOf(
+                "id" to row[0], "type" to "expense", "name" to name, "categoryId" to row[1], "accountId" to card, "amountMinor" to amount,
+                "currency" to "COP", "paymentMethod" to "bank_transfer", "paymentDate" to row[3], "reminder" to "one_day",
+            ),
+            recordedAt = tick(),
+        )
+        assertEquals("BR-PLN-011", update(row[2] as Long + 100, "Visa · Restaurant, fast food").ruleId)
+        assertEquals("BR-PLN-011", command(user, "DeletePlannedPayment", mapOf("id" to row[0]), recordedAt = tick()).ruleId)
+        // The name, the reminder and the tags can change; a name the user writes stays (BR-PLN-014).
+        val answer = update(row[2] as Long, "My laptop")
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        val stored = asUser(user) { it.sql("select name || ':' || name_auto from app.planned_payment where id = ?").param(row[0]).query(String::class.java).single() }
+        assertEquals("My laptop:false", stored)
+        assertEquals(3, occurrences(user, card).size)
     }
 
     @Test

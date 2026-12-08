@@ -89,6 +89,7 @@
 | DEC-081 | 2026-12-07 | team | — | BR-PLN-014 (new); AC-ACC-014-08, AC-ACC-014-09, AC-ACC-015-05 (new) |
 | DEC-082 | 2026-12-07 | team (product owner) | — | FR-CAT-004, BR-CAT-007 (rewritten); AC-CAT-001-03, AC-CAT-004-01, AC-CAT-004-02, AC-CAT-004-04 (rewritten); AC-CAT-004-05 (new). BR-CAT-009 is unchanged: the icon change affects only that user |
 | DEC-083 | 2026-12-07 | team | — | BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new) |
+| DEC-084 | 2026-12-07 | team (product owner) | — | BR-CAT-003 (clarified); AC-CAT-003-06 (new) |
 
 ### DEC-001 — Negative balances only for credit card, loan and mortgage accounts
 
@@ -780,4 +781,13 @@
 - **Answers:** —
 - **Decision:** The name of the planned payment of an installment plan is automatic until the user edits it by hand. While automatic it is written again when the note or the category of the purchase changes and when the user's language changes; once edited by hand it stays. With a default category the name of the catalog in the user's language is used. On the two transactions of a confirmed installment only note, category and tags can change, also while the pair is the latest of its accounts; to pay from another account the pair is deleted and the installment confirmed again.
 - **Changes:** BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new).
+- **Notes:** —
+
+### DEC-084 — Names of own categories against default names in both languages
+
+- **Date:** 2026-12-07
+- **Decided by:** team (product owner)
+- **Answers:** —
+- **Decision:** The name of a category or subcategory the user creates or renames is checked against the names of the default entries of the same type and level (same parent) in English and in Spanish, ignoring letter case and accents. "Comestibles" is rejected next to the default "Groceries" also while the app is in English, so switching the language never shows two entries with the same name.
+- **Changes:** BR-CAT-003 (clarified); AC-CAT-003-06 (new).
 - **Notes:** —

@@ -219,6 +219,10 @@ Each user's categories are private.
   Given a subcategory being created
   When the user declines the confirmation
   Then nothing is created
+- **AC-CAT-003-06 — Default names count in both languages (BR-CAT-003)**
+  Given the app in English and the default subcategory "Groceries" ("Comestibles" in Spanish) under "Food & drinks"
+  When the user creates the subcategory "comestibles" under "Food & drinks"
+  Then it is rejected
 
 **Edge cases**
 - Creating a subcategory under a hidden category creates it hidden.

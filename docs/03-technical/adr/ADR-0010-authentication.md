@@ -65,6 +65,9 @@ creates the profile (names, country, local currency, username).
 - Deleting the profile of an account that only uses Google re-authenticates with Google (BR-AUT-016).
 - The app's Firebase configuration (`google-services.json`) and the service account key of the backend
   stay outside the repositories.
+- The backend logs at start-up which token verifier it uses (firebase or fake), without credentials. The
+  fake verifier, which trusts a request header, starts only with the profile `local`; configured under
+  any other profiles, the service does not start.
 
 ## References
 

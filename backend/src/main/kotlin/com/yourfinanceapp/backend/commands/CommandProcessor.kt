@@ -107,6 +107,7 @@ class CommandProcessor(
             "account_currency_fk" to ("FR-CUR-002" to null),
             "category_default_unnamed" to ("BR-CAT-007" to null),
             "category_default_fixed" to ("BR-CAT-007" to null),
+            "planned_payment_currency_fk" to ("FR-CUR-002" to null),
         )
 
         /** `CreateAccount` → `create_account`, the form stored in the command log. */
