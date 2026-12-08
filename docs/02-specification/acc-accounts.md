@@ -536,9 +536,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Acceptance criteria**
 
-- **AC-ACC-007-01 — The typed text as a whole (BR-XCT-012)**
+- **AC-ACC-007-01 — Every fragment (BR-XCT-012)**
   Given accounts "Bank savings", "Wallet" and "Bank checking"
-  When the user searches "bank ch"
+  When the user searches "ch bank"
   Then only "Bank checking" is listed
 - **AC-ACC-007-02 — Case and accents ignored (BR-XCT-012)**
   Given an account "Ahórros"

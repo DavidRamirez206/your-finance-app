@@ -799,7 +799,7 @@ a group (later release) are read-only for other members.
 - None.
 
 **Main flow**
-1. The user types; on each change the system matches the typed text (BR-XCT-012) against each field of BR-TRX-018, combined with the active filters.
+1. The user types; on each change the system lists the transactions in which every fragment of the query (BR-XCT-012) is found in some field of BR-TRX-018, combined with the active filters.
 2. Results keep BR-TRX-025 order.
 
 **Alternative and error flows**
@@ -816,10 +816,10 @@ a group (later release) are read-only for other members.
 
 **Acceptance criteria**
 
-- **AC-TRX-014-01 — The typed text as a whole (BR-XCT-012)**
-  Given expenses with notes "taxi airport", "airport taxi" and "coffee"
-  When the user searches "taxi air"
-  Then only "taxi airport" is listed
+- **AC-TRX-014-01 — Fragments across fields (BR-XCT-012)**
+  Given an expense with note "taxi" and tag "Airport", an expense with note "taxi" and no tags, and one with note "coffee"
+  When the user searches "air taxi"
+  Then only the first expense is listed
 - **AC-TRX-014-02 — History order kept (BR-XCT-012, BR-TRX-025)**
   Given an expense with note "taxi airport" recorded before one with note "taxi"
   When the user searches "taxi"
@@ -837,7 +837,7 @@ a group (later release) are read-only for other members.
 - Accents and case ignored ("cafe" finds "Café").
 - Amount values are not searched.
 
-**Traceability:** FR-TRX-014 · BR-TRX-018, BR-XCT-012 · DEC-024 · SRC L64, L450
+**Traceability:** FR-TRX-014 · BR-TRX-018, BR-XCT-012 · DEC-024, DEC-092 · SRC L64, L450
 
 ### FR-TRX-015 — Show the running balance
 

@@ -190,9 +190,9 @@ handling.
 
 ### BR-XCT-012 — Search matching
 
-- **Rule:** A result matches when one of its searched texts contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. An empty query matches everything. Results keep the list's own order. Results refresh as the user types.
+- **Rule:** The query is split into fragments at spaces; repeated spaces and empty fragments are ignored. A result matches when every fragment is contained, as a substring ignoring letter case and accents, in at least one of its searched texts; fragments may appear in any order and in different texts. A query of one character already searches; a query without fragments matches everything. Results keep the list's own order and refresh as the user types.
 - **On violation:** —
-- **Source:** SRC L64, L450; DEC-024, DEC-089
+- **Source:** SRC L64, L450; DEC-024, DEC-092
 - **Status:** confirmed
 - **Applies to:** FR-XCT-003, FR-TRX-014, FR-ACC-007, FR-TAG-002, FR-CPT-002, FR-PLN-002
 

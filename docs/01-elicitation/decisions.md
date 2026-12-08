@@ -289,7 +289,7 @@
 - **Answers:** — (SRC L64)
 - **Decision:** A search with several words returns records containing any of them; records matching more words come first. Transaction search covers note, category, account, counterparty and tags.
 - **Changes:** BR-XCT-012, BR-TRX-018.
-- **Notes:** The matching of several words was replaced by DEC-089 (the typed text as a whole); the searched fields stay.
+- **Notes:** The matching of several words was replaced by DEC-089 and then by DEC-092 (every fragment, in any order and field); the searched fields stay.
 
 ### DEC-025 — Goals have a currency and linked savings accounts
 
@@ -838,7 +838,7 @@
 - **Answers:** —
 - **Decision:** A search lists the records whose searched text contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. "luis go" finds "Luis Gómez" but not "Gómez Luis" nor "Luis Ana". Results keep the list's own order. Each searched field is matched on its own (a counterparty by its full name).
 - **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-ACC-007-01, AC-TRX-014-01, AC-TRX-014-02, AC-CAT-007-04, AC-CPT-002-02 (rewritten).
-- **Notes:** Replaces the "any word, more matches first" behavior of DEC-024.
+- **Notes:** Replaces the "any word, more matches first" behavior of DEC-024. Replaced by DEC-092.
 
 ### DEC-090 — Borrowing from a bank or a credit card has no debt of its own
 
@@ -857,4 +857,22 @@
 - **Decision:** The overdue debt notification is sent at 09:00 by default, in the user's time zone, on the day after the due date; the user can choose another hour as for every scheduled type (BR-NOT-005).
 - **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger); AC-NOT-003-03 (rewritten).
 - **Notes:** —
+
+### DEC-092 — Search by fragments, all of them required
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** — (SRC L450)
+- **Decision:** The query is split into fragments at spaces; repeated spaces and empty fragments are ignored. Each fragment is looked for as a substring anywhere in the searched texts, ignoring letter case and accents ("ak" finds "Akira", "Takeaway" and "Breakfast"; "cafe" finds "Café"). A result must contain every fragment (and, not or), in any order, and each fragment may be found in a different one of the fields that search covers. One character is enough to search. Results refresh as the user types and keep the list's own order.
+- **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-XCT-003-02, AC-ACC-007-01, AC-TRX-014-01, AC-CAT-007-04, AC-CPT-002-02 (rewritten); AC-XCT-003-03, AC-XCT-003-04, AC-XCT-003-05 (new).
+- **Notes:** Replaces DEC-089 (the typed text as a whole) and the matching of DEC-024 (any word); the fields searched by DEC-024 stay. Client informed in Spanish, since the request asked for any of the words.
+
+### DEC-093 — Only references that are not deleted keep a counterparty in use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A counterparty is in use while a transaction, debt or planned payment that is not deleted references it. Deleting a counterparty referenced only by deleted transactions is allowed; those transactions keep no counterparty.
+- **Changes:** BR-CPT-004 (clarified, confirmed); AC-CPT-004-04 (new).
+- **Notes:** Debts and planned payments are removed, not marked as deleted, so only transactions have deleted references.
 

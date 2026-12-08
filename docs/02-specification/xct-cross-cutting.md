@@ -191,7 +191,7 @@ The queue and its contents belong to the device and user that made the changes.
 - None.
 
 **Main flow**
-1. On each change of the query the system lists the items containing the query as typed, ignoring case and accents (BR-XCT-012).
+1. On each change of the query the system splits it into fragments at spaces and lists the items that contain every fragment in any of their searched texts, ignoring case and accents (BR-XCT-012).
 2. Items keep the list's own order.
 
 **Alternative and error flows**
@@ -208,19 +208,32 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-003-01 — The typed text as a whole (BR-XCT-012)**
-  Given tags "Family trip", "Trip family" and "Trip"
-  When the user types "family  trip"
-  Then only "Family trip" is listed
+- **AC-XCT-003-01 — Fragment anywhere in the text (BR-XCT-012)**
+  Given tags "Akira", "Takeaway", "Breakfast" and "Trip"
+  When the user types "ak"
+  Then "Akira", "Takeaway" and "Breakfast" are listed and "Trip" is not
 - **AC-XCT-003-02 — Accents and case ignored (BR-XCT-012)**
-  Given a category "Educación"
-  When the user types "EDUCACION"
-  Then "Educación" is listed
+  Given a tag "cafe" and a category "Educación"
+  When the user types "CAFÉ", and then "EDUCACION"
+  Then "cafe" is listed the first time and "Educación" the second
+- **AC-XCT-003-03 — Every fragment, in any order (BR-XCT-012)**
+  Given tags "Takeaway Ljubljana", "Takeaway" and "Ljubljana"
+  When the user types "ak lj", and then "lj ak"
+  Then only "Takeaway Ljubljana" is listed both times
+- **AC-XCT-003-04 — Repeated spaces ignored (BR-XCT-012)**
+  Given the tags of AC-XCT-003-03
+  When the user types "ak  lj" with two spaces, or " ak lj "
+  Then only "Takeaway Ljubljana" is listed
+- **AC-XCT-003-05 — A fragment without matches (BR-XCT-012)**
+  Given the tags of AC-XCT-003-03
+  When the user types "ak zz"
+  Then nothing is listed and the empty state says so
 
 **Edge cases**
 - Query of only spaces behaves as empty.
+- One character already searches.
 
-**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024, DEC-089 · SRC L450
+**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024, DEC-092 · SRC L450
 
 ### FR-XCT-004 — Share as image
 

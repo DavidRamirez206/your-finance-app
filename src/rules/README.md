@@ -32,7 +32,10 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-BUD-001 to BR-BUD-008 | `budget/Budgets.kt` |
 | BR-GOL-001 to BR-GOL-004, FR-GOL-006 | `goal/Goals.kt` |
 | BR-CPT-001, BR-CPT-003, BR-CPT-004, FR-CPT-002 | `counterparty/Counterparties.kt` |
-| BR-XCT-012 (search matching) | `text/Search.kt` |
+| BR-XCT-012 (search by fragments, DEC-092) | `text/Search.kt` |
+| FR-TRX-013 to FR-TRX-024: period filters, kind filter, running balance account, allowed actions (BR-TRX-017, BR-TRX-019 to BR-TRX-021) | `ledger/History.kt` |
+| BR-CAT-004 to BR-CAT-006: deletion, most frequent, visibility | `category/Categories.kt` |
+| BR-CAT-010, BR-XCT-015: icon catalog and its feminine versions | `icon/IconCatalog.kt` |
 | BR-DBT-003 to BR-DBT-009, FR-DBT-007 to FR-DBT-009 | `debt/Debts.kt` |
 | BR-HOM-002, BR-STA-004 (period options) | `time/PeriodOptions.kt` |
 | BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |

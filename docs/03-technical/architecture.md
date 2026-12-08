@@ -71,7 +71,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
 | `UnlinkCounterparty` | CPT. Removes the link to a user; works offline |
-| `Create/Update/Delete` Category, Tag, Counterparty | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007) |
+| `Create/Update/Delete` Category, Tag, Counterparty; `SetCategoryVisibility` | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007). A counterparty is in use only by references that are not deleted (DEC-093) |
 | `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
