@@ -158,6 +158,15 @@ loan and credit card interest is in ACC.
 - **Status:** confirmed
 - **Applies to:** FR-DBT-001, FR-DBT-002
 
+### BR-DBT-010 — Debt movements have no category or payment method
+
+- **Rule:** The transactions of a debt (origin debt: creation, repayment and increase) have no category and no payment method, because they are neither income nor expense (BR-DBT-002). On a debt movement that is no longer the latest of its accounts only note and tags can change (BR-TRX-011), and a category can never be given to it. Every other income and expense still requires both.
+- **On violation:** The change is rejected.
+- **Source:** DEC-088
+- **Status:** assumed
+- **Assumption:** Proposed by the team and approved by the product owner; the client has not described categories or payment methods for debts.
+- **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004, FR-TRX-026
+
 ## NFR candidates
 
 None found in the source for this domain.

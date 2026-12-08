@@ -29,7 +29,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CAT | Categories & subcategories | specified | 9 | 10 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | specified | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | specified | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | specified | 9 | 9 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| DBT | Debts | specified | 9 | 10 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 8 | 14 | 1 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | specified | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | specified | 6 | 4 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
@@ -40,7 +40,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 10 | 6 | 0 (0) | [set-settings.md](domains/set-settings.md) |
 | XCT | Cross-cutting | specified | 11 | 17 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
-| | **Total** | | **200** | **184** | **48** | **0 (0)** | |
+| | **Total** | | **200** | **185** | **48** | **0 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

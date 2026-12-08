@@ -821,3 +821,12 @@
 - **Changes:** FR-XCT-011, BR-XCT-017 (new); UI-XCT-008 (new); UI-XCT-004 (related).
 - **Notes:** A client demand relayed by the product owner, linked to the demand for fluid animations (DEC-029, SRC L446).
 
+### DEC-088 — Debt movements without category or payment method
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Transactions with origin debt (creating a debt, repaying it, increasing it) carry no category and no payment method, since they are neither income nor expense (BR-DBT-002). On an older debt movement only note and tags can change and a category cannot be assigned. The exception is tied to the origin: any other income or expense still requires a category and a payment method.
+- **Changes:** BR-DBT-010 (new, assumed); AC-DBT-001-08, AC-DBT-004-07, AC-TRX-013-04, AC-TRX-026-04 (new).
+- **Notes:** The specification of debts asked for neither, while the database required both on every income and expense.
+

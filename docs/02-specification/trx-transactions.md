@@ -776,6 +776,10 @@ a group (later release) are read-only for other members.
   Given a deleted expense
   When the history is opened
   Then it is not listed
+- **AC-TRX-013-04 — Movements without category (BR-DBT-010)**
+  Given a debt loan without category and an expense in "Groceries"
+  When the user opens the history and searches "groceries"
+  Then the loan is listed in the history without a category and the search lists only the expense
 
 **Edge cases**
 - Pending (not yet uploaded) transactions are listed and marked as pending (FR-XCT-006).
@@ -1391,6 +1395,10 @@ a group (later release) are read-only for other members.
   Given a note change in progress
   When the user cancels and confirms the cancellation
   Then the note is unchanged
+- **AC-TRX-026-04 — No category on a debt movement (BR-DBT-010)**
+  Given a debt repayment that is not the latest of its account
+  When the user tries to give it the category "Groceries"
+  Then it is rejected and the repayment keeps no category
 
 **Edge cases**
 - Reclassifying across natures moves the expense between "must", "need" and "want" statistics.

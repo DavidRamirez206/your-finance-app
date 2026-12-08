@@ -143,6 +143,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | BR-XCT-005 — ordered uploads | The device sends one command at a time; `command_log` makes retries idempotent |
 | BR-XCT-007 — plausible offline time | Handler compares `recorded_at` with `received_at` and with the latest entry of each account |
 | BR-DBT-002 — debts neutral | `origin = debt` transactions are excluded from income/expense aggregates by the statistics queries and by budget progress |
+| BR-DBT-010 — no category or payment method on debt movements | `transaction_shape` and `transaction_payment_method` checks: category and payment method are required when `origin <> 'debt'` and null when `origin = 'debt'` |
 | BR-ACC-009, BR-CAT-004, BR-TAG-002, BR-CPT-004 — no deletion in use | Foreign keys without cascade; the handler reports which references block the deletion |
 | BR-GOL-002 — one goal per savings account | Unique constraint on `goal_account.account_id` |
 | BR-HOM-004 — a card once | Primary key (user_id, kind) on `home_card` |

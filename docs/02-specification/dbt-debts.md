@@ -143,6 +143,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a loan filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-001-08 — No category or payment method (BR-DBT-010)**
+  Given the loan of AC-DBT-001-01
+  When it is recorded
+  Then its transaction has no category and no payment method
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -315,6 +319,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a record filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-004-07 — Old record: note and tags only (BR-DBT-010, BR-TRX-011)**
+  Given a repayment that is no longer the latest of its account
+  When the user changes its note and tags and confirms
+  Then they are saved; giving it a category is rejected
 
 **Edge cases**
 - Records on a closed debt are not possible; deleting the closing record reopens it first.
