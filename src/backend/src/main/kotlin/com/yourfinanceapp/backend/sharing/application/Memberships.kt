@@ -45,6 +45,7 @@ class Memberships(private val events: ApplicationEventPublisher) {
         val members = members(db, thing)
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
         val owner = isOwner(db, thing)
+        val now = db.sql("select now()").query(java.sql.Timestamp::class.java).single().toInstant()
         var people = members.size + db.sql("select count(*) from app.invitation where kind = ? and thing_id = ? and state = 'pending'")
             .params(thing.kind, thing.id).query(Int::class.java).single()
         for (invitee in invitees.distinct()) {
@@ -56,8 +57,11 @@ class Memberships(private val events: ApplicationEventPublisher) {
                 alreadyInvited = db.sql("select exists (select 1 from app.invitation where kind = ? and thing_id = ? and invitee_id = ? and state = 'pending')")
                     .params(thing.kind, thing.id, invitee).query(Boolean::class.java).single(),
                 people = people,
+                lastDeclinedAt = db.sql(
+                    "select max(answered_at) from app.invitation where kind = ? and thing_id = ? and invitee_id = ? and state = 'declined'",
+                ).params(thing.kind, thing.id, invitee).query(java.sql.Timestamp::class.java).optional().orElse(null)?.toInstant(),
             )
-            (Rules.checkInvite(context) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
+            (Rules.checkInvite(context, now) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
             people++
         }
         val ids = invitees.distinct().map { invitee ->

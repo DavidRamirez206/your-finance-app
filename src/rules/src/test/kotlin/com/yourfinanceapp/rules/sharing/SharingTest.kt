@@ -8,14 +8,40 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class SharingTest {
+    private val now = Instant.parse("2026-03-08T15:00:00Z")
+
     private val fine = InvitationContext(inviterIsOwner = true, toSelf = false, isFriend = true, blockedEitherWay = false, alreadyMember = false, alreadyInvited = false, people = 1)
 
     private fun refused(context: InvitationContext): Pair<String, String> =
-        assertIs<RuleResult.Rejected>(Memberships.checkInvite(context)).violation.let { it.ruleId to it.detail }
+        assertIs<RuleResult.Rejected>(Memberships.checkInvite(context, now)).violation.let { it.ruleId to it.detail }
+
+    @Test
+    fun `AC-SHR-002-04 seven days after a decline`() {
+        // Declined on 1 March at 10:00 in Bogotá (15:00 UTC).
+        val declined = fine.copy(lastDeclinedAt = Instant.parse("2026-03-01T15:00:00Z"))
+        assertEquals("BR-SHR-008" to "declined_recently", assertIs<RuleResult.Rejected>(Memberships.checkInvite(declined, now.minusSeconds(60))).violation.let { it.ruleId to it.detail })
+        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(declined, now))
+        // Unknown on the device: the server decides.
+        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(fine, now))
+    }
+
+    @Test
+    fun `AC-SHR-002-03 the inviter sees it closed`() {
+        assertEquals("closed", Memberships.visibleState("declined", viewerIsInvitee = false))
+        assertEquals("declined", Memberships.visibleState("declined", viewerIsInvitee = true))
+        assertEquals("accepted", Memberships.visibleState("accepted", viewerIsInvitee = false))
+    }
+
+    @Test
+    fun `AC-SHR-003-04 warning to the last person`() {
+        assertEquals(LeaveWarning(2), Memberships.leaveWarning("ana", listOf("ana" to "owner"), 2))
+        assertNull(Memberships.leaveWarning("ana", listOf("ana" to "owner", "luis" to "member"), 2))
+        assertNull(Memberships.leaveWarning("luis", listOf("ana" to "owner"), 0))
+    }
 
     @Test
     fun `AC-SHR-001-01 only friends are invited`() {
-        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(fine))
+        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(fine, now))
         assertEquals("BR-SHR-003" to "not_friend", refused(fine.copy(isFriend = false)))
     }
 
@@ -23,7 +49,7 @@ class SharingTest {
     fun `AC-SHR-001-02 ten people at most`() {
         // The owner, 7 members and 2 pending invitations.
         assertEquals("BR-SHR-002" to "full", refused(fine.copy(people = 10)))
-        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(fine.copy(people = 9)))
+        assertIs<RuleResult.Ok<Unit>>(Memberships.checkInvite(fine.copy(people = 9), now))
     }
 
     @Test

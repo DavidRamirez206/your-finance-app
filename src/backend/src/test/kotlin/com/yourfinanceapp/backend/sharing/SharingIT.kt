@@ -90,6 +90,16 @@ class SharingIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-120 one source of members after the migration`() {
+        // data.sql ran twice: the old tables are gone and nothing in the schema reads them.
+        assertNull(text("to_regclass('app.list_member')"))
+        assertNull(text("to_regclass('app.grp_member')"))
+        assertEquals(0L, count("select count(*) from pg_views where schemaname = 'app' and definition ~ '\\m(list_member|grp_member)\\M'"))
+        assertEquals(0L, count("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.prosrc ~ '\\m(list_member|grp_member)\\M'"))
+        assertEquals(0L, count("select count(*) from pg_policies where schemaname = 'app' and (qual ~ '\\m(list_member|grp_member)\\M' or with_check ~ '\\m(list_member|grp_member)\\M')"))
+    }
+
+    @Test
     fun `AC-SHR-001-01 only friends are invited`() {
         val ana = registerUser()
         val luis = registerUser()
@@ -189,8 +199,60 @@ class SharingIT : IntegrationTest() {
         assertEquals(204, answer(luis, id, accept = false).status)
         assertTrue(feedRows(luis, "shopping_list").isEmpty())
         assertEquals("error.br_shr_001.not_pending", messageKey(answer(luis, id, accept = true)))
-        // A declined invitation can be followed by a new one.
+    }
+
+    @Test
+    fun `AC-SHR-002-03 the inviter sees it closed`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val marta = registerUser()
+        befriend(ana, luis)
+        val party = list(ana, "Party")
+        member("list", party, marta)
+        val id = invitationIds(invite(ana, "list", party, luis)).single()
+        assertEquals(204, answer(luis, id, accept = false).status)
+        for (viewer in listOf(ana, marta)) {
+            val row = feedRows(viewer, "invitation").single { it.path("id").asText() == id }
+            assertEquals("closed", row.path("state").asText())
+            assertTrue(row.path("answered_at").isNull)
+        }
+        assertEquals("declined", feedRows(luis, "invitation").single { it.path("id").asText() == id }.path("state").asText())
+    }
+
+    @Test
+    fun `AC-SHR-002-04 seven days after a decline`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        befriend(ana, luis)
+        val party = list(ana, "Party")
+        val id = invitationIds(invite(ana, "list", party, luis)).single()
+        assertEquals(204, answer(luis, id, accept = false).status)
+        TestDatabase.asOwner("set session_replication_role = replica; update app.invitation set answered_at = now() - interval '7 days' + interval '1 minute' where id = '$id'")
+        assertEquals("error.br_shr_008.declined_recently", messageKey(invite(ana, "list", party, luis)))
+        // The database refuses it too, whoever writes.
+        assertTrue(runCatching {
+            asUser(ana) { it.sql("insert into app.invitation (id, kind, thing_id, inviter_id, invitee_id) values (gen_random_uuid(), 'list', ?, ?, ?)").params(party, ana.id, luis.id).update() }
+        }.isFailure)
+        // Another list is not held back.
+        assertEquals(201, invite(ana, "list", list(ana, "Trip"), luis).status)
+        TestDatabase.asOwner("set session_replication_role = replica; update app.invitation set answered_at = now() - interval '7 days' where id = '$id'")
         assertEquals(201, invite(ana, "list", party, luis).status)
+    }
+
+    @Test
+    fun `AC-SHR-002-05 invitation no longer available`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        befriend(ana, luis)
+        val party = list(ana, "Party")
+        val id = invitationIds(invite(ana, "list", party, luis)).single()
+        assertEquals(204, call(ana, delete("/v1/memberships/list/$party")).status)
+        for (accept in listOf(true, false)) {
+            val answered = answer(luis, id, accept)
+            assertEquals(404, answered.status)
+            assertEquals("error.br_shr_001.not_found", messageKey(answered))
+        }
+        assertEquals(listOf(id), tombstones(luis, "invitation"))
     }
 
     @Test
@@ -361,7 +423,11 @@ class SharingIT : IntegrationTest() {
         member("list", party, registerUser())
         val sent = invitationIds(invite(ana, "list", party, luis)).single()
         val received = invitationIds(invite(marta, "list", list(marta, "Trip"), ana)).single()
+        // Without members, "Solo" goes with its pending invitation (DEC-129).
+        val alone = invitationIds(invite(ana, "list", list(ana, "Solo"), luis)).single()
         deleteAccount(ana, "data")
+        assertEquals(0L, count("select count(*) from app.invitation where id = '$alone'"))
+        assertEquals(404, answer(luis, alone, accept = true).status)
         assertEquals("cancelled", text("select state from app.invitation where id = '$sent'"))
         assertEquals("cancelled", text("select state from app.invitation where id = '$received'"))
     }

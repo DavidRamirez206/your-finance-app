@@ -1558,7 +1558,8 @@ end $$;
 
 -- BEFORE INSERT OR UPDATE of an invitation (BR-SHR-001 to BR-SHR-003): the inviter owns the thing and
 -- invites a friend, with no block either way, who is not a member; members plus pending invitations stay
--- within 10. Only a pending invitation changes: the invitee accepts or declines, either side cancels.
+-- within 10, and who declined less than 7 days ago waits (BR-SHR-008). Only a pending invitation changes:
+-- the invitee accepts or declines, either side cancels.
 create or replace function app.tg_check_invitation()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -1587,6 +1588,11 @@ begin
   end if;
   if exists (select 1 from app.membership m where m.kind = new.kind and m.thing_id = new.thing_id and m.user_id = new.invitee_id) then
     raise exception 'already a member (BR-SHR-001)' using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from app.invitation i
+             where i.kind = new.kind and i.thing_id = new.thing_id and i.invitee_id = new.invitee_id
+               and i.state = 'declined' and i.answered_at > now() - interval '7 days') then
+    raise exception 'declined less than 7 days ago (BR-SHR-008)' using errcode = 'check_violation';
   end if;
   if (select count(*) from app.membership m where m.kind = new.kind and m.thing_id = new.thing_id)
      + (select count(*) from app.invitation i where i.kind = new.kind and i.thing_id = new.thing_id and i.state = 'pending') >= 10 then

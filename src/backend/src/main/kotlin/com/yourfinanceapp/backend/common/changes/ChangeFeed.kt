@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.common.changes
 
+import com.yourfinanceapp.rules.sharing.Memberships
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -133,6 +134,12 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(person).query(String::class.java).list().firstOrNull()
             row.set<JsonNode>(if (change.table == "membership") "member" else "other", user?.let(mapper::readTree) ?: mapper.nullNode())
             if (change.table == "invitation") {
+                // BR-SHR-008: only the invitee sees a decline; everyone else sees the invitation closed.
+                val visible = Memberships.visibleState(row.path("state").asText(), viewerIsInvitee = id("invitee_id") == userId)
+                if (visible != row.path("state").asText()) {
+                    row.put("state", visible)
+                    row.putNull("answered_at")
+                }
                 val name = db.sql("select app.thing_name(?, ?)").params(row.path("kind").asText(), id("thing_id")).query(String::class.java).list().firstOrNull()
                 row.put("thing_name", name)
             }
