@@ -67,4 +67,34 @@ class FrankfurterRateProviderTest {
         assertTrue(provider.latest(listOf("USD")).isEmpty())
         server.verify()
     }
+
+    @Test
+    fun `ADR-0005 rows without a date, of a currency not asked for, or with a rate not above zero are ignored`() {
+        server.expect(requestTo("$base&quotes=EUR"))
+            .andRespond(
+                json(
+                    """[{"quote":"EUR","rate":0.9},{"date":"2026-12-07","quote":"GBP","rate":0.8},{"date":"2026-12-07","rate":0.8},
+                    {"date":"2026-12-07","quote":"EUR","rate":0},{"date":"2026-12-07","quote":"EUR","rate":-1},{"date":"2026-12-07","quote":"EUR"},
+                    {"date":"2026-12-07","quote":"EUR","rate":0.92,"extra":"ignored"}]""",
+                ),
+            )
+        assertEquals(listOf(BigDecimal("0.92")), provider.latest(listOf("EUR")).map { it.unitsPerUsd })
+        server.verify()
+    }
+
+    @Test
+    fun `ADR-0005 a past date that has no rate in a week gives none, and an empty answer is not an error`() {
+        for (back in 0..FrankfurterRateProvider.MAX_DAYS_BACK) {
+            server.expect(requestTo("$base&quotes=EUR&date=${LocalDate.parse("2026-03-23").minusDays(back.toLong())}")).andRespond(json("[]"))
+        }
+        assertTrue(provider.on(LocalDate.parse("2026-03-23"), listOf("EUR")).isEmpty())
+        server.verify()
+    }
+
+    @Test
+    fun `NFR-REL-002 an answer that is not a list of rates yields no rates`() {
+        server.expect(requestTo("$base&quotes=EUR")).andRespond(json("""{"message":"not found"}"""))
+        assertTrue(provider.latest(listOf("EUR")).isEmpty())
+        server.verify()
+    }
 }
