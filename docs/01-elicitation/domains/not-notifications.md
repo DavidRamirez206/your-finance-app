@@ -27,10 +27,10 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-003 — Notification preferences
 
-- **Statement:** The user can turn each notification type on or off.
-- **Source:** SRC L176-178, L424
+- **Statement:** The user can turn each notification type on or off, and choose the time of each scheduled type.
+- **Source:** SRC L176-178, L424; DEC-085, DEC-086
 - **Status:** confirmed
-- **Rules:** BR-NOT-001, BR-NOT-002
+- **Rules:** BR-NOT-001, BR-NOT-002, BR-NOT-005, BR-NOT-006
 - **Screen notes:** UI-NOT-001
 
 ### FR-NOT-004 — Push notifications
@@ -44,17 +44,17 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 ### FR-NOT-005 — App usage reminder
 
 - **Statement:** The system shall remind the user to use the app.
-- **Source:** SRC L178; DEC-055
+- **Source:** SRC L178; DEC-055, DEC-086
 - **Status:** confirmed
-- **Rules:** BR-NOT-003
+- **Rules:** BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007
 
 ## Business rules
 
 ### BR-NOT-001 — Notification types
 
-- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items), warranties (expiry reminders). All are on by default.
+- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items), warranties (expiry reminders). All are on by default. Each type is scheduled or event (BR-NOT-006).
 - **On violation:** —
-- **Source:** SRC L178; DEC-040, DEC-016
+- **Source:** SRC L178; DEC-040, DEC-016, DEC-086
 - **Status:** assumed
 - **Assumption:** The source lists most types and allows more; "sharing", "warranties" and the defaults are team proposals.
 - **Applies to:** FR-NOT-003
@@ -70,7 +70,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-003 — App usage reminder rule
 
-- **Rule:** If no transaction has been recorded by 20:00 device time on a day, the user receives one reminder that day.
+- **Rule:** If no transaction has been recorded by the app usage reminder time on a day (20:00 by default, BR-NOT-005), in the user's time zone, the user receives one reminder that day.
 - **On violation:** —
 - **Source:** SRC L178; DEC-055
 - **Status:** confirmed
@@ -83,6 +83,31 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Source:** SRC L176
 - **Status:** confirmed
 - **Applies to:** FR-NOT-001
+
+### BR-NOT-005 — Times of scheduled notifications
+
+- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00 and app usage reminder 20:00 by default. Times are on the hour, 00:00 to 23:00 (24 choices), and apply in the user's time zone. Every hour on the hour the system sends what each user has due once its time has been reached that day, so a time zone whose offset is not whole hours receives it at the first hourly run after its time. Nothing is sent twice for the same user, type, local date and item.
+- **On violation:** the time is not saved.
+- **Source:** DEC-085
+- **Status:** confirmed
+- **Applies to:** FR-NOT-003, FR-NOT-005, FR-PLN-006
+
+### BR-NOT-006 — Scheduled and event notifications
+
+- **Rule:** Scheduled types are sent at the time of BR-NOT-005: planned payments, app usage reminder, warranties and debts. Event types are sent when their fact happens, once per crossing of their condition: accounts (minimum and maximum balance), budgets (tendency and exceeded), goals, sharing and unsynced transactions. An event alert turned on while its condition already holds stays fired without notifying, and notifies at the next crossing. Only scheduled types have a time.
+- **On violation:** a time for an event type is not saved.
+- **Source:** DEC-086
+- **Status:** confirmed
+- **Applies to:** FR-NOT-003, FR-NOT-004, FR-NOT-005, FR-ACC-004, FR-ACC-005, FR-BUD-006, FR-BUD-007, FR-XCT-007
+
+### BR-NOT-007 — Deleted transactions count for the app usage reminder
+
+- **Rule:** For BR-NOT-003, a transaction recorded on a day counts as recorded that day even if it is deleted later, the same day or after.
+- **On violation:** —
+- **Source:** DEC-055; product owner, 2026-12-07
+- **Status:** assumed
+- **Assumption:** The reminder asks the user to use the app; recording a transaction is using it, whatever happens to that transaction afterwards. Confirmed by the product owner, pending the client.
+- **Applies to:** FR-NOT-005
 
 ## NFR candidates
 

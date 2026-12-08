@@ -256,6 +256,7 @@ Private to the owner.
 
 **Edge cases**
 - Changing the recurrence recomputes future dates from the next pending occurrence.
+- An edit that keeps the payment date is accepted even if that date has passed; a changed payment date cannot be earlier than the day of the edit (BR-PLN-002).
 
 **Assumptions**
 - Future-only effect (BR-PLN-009) is a team proposal.
@@ -372,9 +373,14 @@ Private to the owner.
   Given the first installment of AC-ACC-014-01 (principal 400,000.00 COP, interest 24,000.00 COP), the account "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
   When the user confirms it from "Dollars"
   Then 100.00 USD and 6.00 USD are proposed and can be adjusted; accepting them leaves "Dollars" with 894.00 USD and lowers the debt of the card by 400,000.00 COP
+- **AC-PLN-005-11 — Planned amount in another currency (BR-PLN-010)**
+  Given "Hosting" planned at 100.00 USD from "Checking" in COP with 1,000,000.00 and a rate of 4,000 COP per USD
+  When the user confirms it
+  Then 400,000.00 COP is proposed and can be adjusted; accepting it leaves "Checking" with 600,000.00 and keeps the rate used
 
 **Edge cases**
 - Deleting the created transaction returns the occurrence to pending.
+- The note of the created transaction is the planned payment's description or, without one, its name.
 
 **Assumptions**
 - Adjusting the amount at confirmation is a team proposal.
@@ -385,13 +391,13 @@ Private to the owner.
 
 **Description:** Pending occurrences are reminded per the chosen offset.
 
-**Actor:** system · **Trigger:** reminder time reached
+**Actor:** system · **Trigger:** the planned-payment reminder time of the notification settings reached
 
 **Preconditions**
 - Planned payments notification type on.
 
 **Main flow**
-1. At 09:00 device time on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
+1. At the planned-payment reminder time (09:00 by default, BR-NOT-005), in the user's time zone, on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
 
 **Alternative and error flows**
 - None.
@@ -415,15 +421,19 @@ Private to the owner.
   Given that occurrence confirmed on 2026-03-28
   When 2026-03-29 09:00 arrives
   Then no notification is sent
+- **AC-PLN-006-03 — Reminder at the chosen time (BR-NOT-005)**
+  Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
+  When 2026-03-29 07:00 arrives
+  Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
 
 **Edge cases**
 - Reminder "none": nothing is sent.
 - A reminder day that has already passed when the planned payment is created or edited sends nothing for that occurrence (DEC-074).
 
 **Assumptions**
-- The 09:00 delivery time is a team proposal.
+- The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

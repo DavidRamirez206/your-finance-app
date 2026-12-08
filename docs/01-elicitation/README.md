@@ -24,7 +24,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | AUT | Authentication & user profile | specified | 15 | 16 | 2 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 14 | 6 | 8 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
 | ACC | Accounts | specified | 15 | 17 | 4 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
-| CUR | Currencies & exchange rates | specified | 7 | 6 | 1 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
+| CUR | Currencies & exchange rates | built | 7 | 6 | 1 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
 | TRX | Transactions | specified | 29 | 26 | 6 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | specified | 9 | 10 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | specified | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
@@ -34,13 +34,13 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | BUD | Budgets | specified | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | specified | 6 | 4 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 23 | 15 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
-| NOT | Notifications | specified | 5 | 4 | 1 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
+| NOT | Notifications | specified | 5 | 7 | 2 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
 | SHP | Shopping lists | specified | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 10 | 6 | 0 (0) | [set-settings.md](domains/set-settings.md) |
 | XCT | Cross-cutting | specified | 10 | 16 | 7 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
-| | **Total** | | **199** | **180** | **46** | **0 (0)** | |
+| | **Total** | | **199** | **183** | **47** | **0 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

@@ -1,0 +1,73 @@
+package com.yourfinanceapp.backend.notifications.infrastructure
+
+import com.yourfinanceapp.backend.common.db.SystemDatabase
+import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.common.security.CurrentUser
+import jakarta.servlet.http.HttpServletRequest
+import java.time.DateTimeException
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.UUID
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
+
+/** A type with its state and, for a scheduled type, its time (BR-NOT-005, BR-NOT-006). */
+data class NotificationPreference(val type: String, val enabled: Boolean, val reminderTime: LocalTime?)
+
+/** A device of the user: [id] identifies the installation, [timeZone] is the device's IANA zone. */
+data class DevicePayload(val id: UUID, val pushToken: String? = null, val timeZone: String)
+
+@RestController
+class NotificationsController(private val users: UserTransaction, private val system: SystemDatabase) {
+    /** BR-NOT-001, BR-NOT-005: every type, in catalog order, with the user's state and reminder time. */
+    @GetMapping("/v1/notification-preferences")
+    fun preferences(request: HttpServletRequest): List<NotificationPreference> = users.run(CurrentUser.of(request)) { db ->
+        db.sql(
+            """
+            select t.code, coalesce(p.enabled, true), coalesce(p.remind_at, t.default_remind_at) from app.notification_type t
+            left join app.notification_preference p on p.type = t.code
+            order by t.position
+            """,
+        ).query { rs, _ -> NotificationPreference(rs.getString(1), rs.getBoolean(2), rs.getObject(3, LocalTime::class.java)) }.list()
+    }
+
+    /**
+     * Registers a device for pushes (ADR-0012) and takes its time zone as the user's, for reminders at
+     * local times. A push token belongs to one user only: a phone that changes of user stops receiving the
+     * previous user's notifications.
+     */
+    @PostMapping("/v1/devices")
+    fun register(@RequestBody device: DevicePayload, request: HttpServletRequest): ResponseEntity<Void> {
+        val userId = CurrentUser.of(request)
+        val zone = try {
+            ZoneId.of(device.timeZone).id.takeIf { it.length <= MAX_ZONE } ?: return ResponseEntity.badRequest().build()
+        } catch (e: DateTimeException) {
+            return ResponseEntity.badRequest().build()
+        }
+        val token = device.pushToken?.takeIf { it.isNotBlank() && it.length <= MAX_TOKEN }
+        // The same installation signed in by another user is another device row.
+        val id = UUID.nameUUIDFromBytes("device:$userId:${device.id}".toByteArray())
+        if (token != null) {
+            system.run { db -> db.sql("update app.device set push_token = null where push_token = ? and user_id <> ?").params(token, userId).update() }
+        }
+        users.run(userId) { db ->
+            db.sql(
+                """
+                insert into app.device (id, user_id, push_token, time_zone) values (?, ?, ?, ?)
+                on conflict (id) do update set push_token = excluded.push_token, time_zone = excluded.time_zone, last_seen_at = now()
+                """,
+            ).params(id, userId, token, zone).update()
+            db.sql("update app.app_user set time_zone = ? where id = ? and time_zone <> ?").params(zone, userId, zone).update()
+        }
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build()
+    }
+
+    private companion object {
+        const val MAX_TOKEN = 4096
+        const val MAX_ZONE = 64
+    }
+}

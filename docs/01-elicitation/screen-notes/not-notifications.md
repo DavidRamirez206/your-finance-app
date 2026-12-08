@@ -9,3 +9,10 @@
 - **Detail:** The bell shows a red dot when there are new notifications. The screen lists notifications, marks unread ones and offers "Mark all as read". A gear icon at the top right opens the notification switches.
 - **Source:** SRC L174-178
 - **Related:** FR-NOT-001, FR-NOT-002, FR-NOT-003
+
+### UI-NOT-002 — Reminder times in the notification settings
+
+- **Where:** Notification settings, next to the switch of each scheduled type.
+- **Detail:** Planned payments and app usage reminder show their time (09:00 and 20:00 by default); choosing it offers the 24 hours, 00:00 to 23:00. Event types show no time.
+- **Source:** DEC-085, DEC-086
+- **Related:** FR-NOT-003, BR-NOT-005, BR-NOT-006

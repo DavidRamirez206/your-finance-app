@@ -1,0 +1,168 @@
+package com.yourfinanceapp.backend.planned.application
+
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.transactions.application.TransactionPayload
+import com.yourfinanceapp.rules.currency.Conversion
+import com.yourfinanceapp.rules.interest.InstallmentPayment
+import com.yourfinanceapp.rules.ledger.PaymentMethod
+import com.yourfinanceapp.rules.ledger.TransactionOrigin
+import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.ledger.Transactions
+import com.yourfinanceapp.rules.planned.PlannedConfirmation
+import java.util.UUID
+import org.springframework.stereotype.Component
+
+/**
+ * The occurrence to confirm. For a planned payment: the id of the transaction and, optionally, the amount
+ * in the account's currency; required when it differs from the planned currency (BR-PLN-010). For an
+ * installment: the account that pays, the ids of the two transactions and, when the paying account has
+ * another currency, the amounts taken from it for the principal and for the interest.
+ */
+data class ConfirmOccurrencePayload(
+    val occurrenceId: UUID,
+    val transactionId: UUID? = null,
+    val amountMinor: Long? = null,
+    val payingAccountId: UUID? = null,
+    val transferId: UUID? = null,
+    val interestId: UUID? = null,
+    val paidPrincipalMinor: Long? = null,
+    val paidInterestMinor: Long? = null,
+)
+
+/**
+ * FR-PLN-005 for installments (BR-ACC-016): the principal is a transfer from the paying account to the
+ * debt account and the interest an expense of the paying account in "Loans, interest". Both follow every
+ * transaction rule (BR-PLN-007) and are recorded together or not at all.
+ */
+@Component
+class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+    override val type = "ConfirmOccurrence"
+
+    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ConfirmOccurrencePayload::class.java)
+        val paymentId = context.db.sql("select planned_payment_id from app.occurrence where id = ?").param(payload.occurrenceId)
+            .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        val payment = store.lock(context.db, paymentId)
+        return if (payment.installmentPlanId == null) confirmPlanned(context, payload, payment) else confirmInstallment(context, payload)
+    }
+
+    /**
+     * FR-PLN-005: records the planned income or expense now (BR-TRX-007), with every rule of a new
+     * transaction (BR-PLN-007), origin "planned payment" (BR-TRX-015), and completes the horizon (ADR-0024).
+     */
+    private fun confirmPlanned(context: CommandContext, payload: ConfirmOccurrencePayload, payment: StoredPlanned): Map<String, Any?> {
+        val db = context.db
+        val transactionId = payload.transactionId ?: throw CommandRejected("BR-XCT-008", "transaction_id")
+        val state = db.sql("select state from app.occurrence where id = ? for update").param(payload.occurrenceId).query(String::class.java).single()
+        if (state != "pending") throw CommandRejected("FR-PLN-005", "not_pending")
+        val recordedAt = context.request.recordedAt
+        val accounts = ledger.lockAccounts(db, listOf(payment.accountId))
+        val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, payment.amountMinor, payload.amountMinor).orReject()
+        val prepared = ledger.prepare(
+            db,
+            TransactionPayload(
+                id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = payment.accountId,
+                categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
+                tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payment.paymentMethod,
+            ),
+            accounts,
+        )
+        ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
+        ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)
+        ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
+        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, emptyMap(), prepared.deltas)
+        db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")
+            .params(transactionId, amount.effectiveRate, payload.occurrenceId).update()
+        store.extend(db, context.userId, payment, store.today(context))
+        return mapOf(
+            "transactionId" to transactionId,
+            "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+        )
+    }
+
+    private fun confirmInstallment(context: CommandContext, payload: ConfirmOccurrencePayload): Map<String, Any?> {
+        val db = context.db
+        val payingAccountId = payload.payingAccountId ?: throw CommandRejected("BR-ACC-016", "paying_account")
+        val transferId = payload.transferId ?: throw CommandRejected("BR-XCT-008", "transfer_id")
+        val interestId = payload.interestId ?: throw CommandRejected("BR-XCT-008", "interest_id")
+        val occurrence = db.sql(
+            """
+            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status
+            from app.occurrence o
+            join app.planned_payment pp on pp.id = o.planned_payment_id
+            join app.installment_plan p on p.id = pp.installment_plan_id
+            where o.id = ? for update of o
+            """,
+        ).param(payload.occurrenceId).query { rs, _ ->
+            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6))
+        }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (occurrence.state != "pending" || occurrence.planStatus != "active") throw CommandRejected("FR-PLN-005", "not_pending")
+
+        val recordedAt = context.request.recordedAt
+        val zone = context.request.recordedZone
+        val balances = linkedMapOf<UUID, Long>()
+
+        var accounts = ledger.lockAccounts(db, listOf(payingAccountId, occurrence.debtAccountId))
+        val paying = accounts.getValue(payingAccountId)
+        // BR-PLN-010: in another currency the device sends the converted amounts, as in a transfer between currencies.
+        val sameCurrency = paying.currency == accounts.getValue(occurrence.debtAccountId).currency
+        val paid = InstallmentPayment.amounts(sameCurrency, occurrence.principalMinor, occurrence.interestMinor, payload.paidPrincipalMinor, payload.paidInterestMinor).orReject()
+
+        val transfer = ledger.prepare(
+            db,
+            TransactionPayload(
+                id = transferId, type = TransactionType.TRANSFER.code, amountMinor = paid.principalMinor,
+                sourceAccountId = payingAccountId, destinationAccountId = occurrence.debtAccountId,
+                destinationAmountMinor = occurrence.principalMinor.takeIf { !sameCurrency },
+                paymentMethod = PaymentMethod.BANK_TRANSFER.code,
+            ),
+            accounts,
+        )
+        ledger.requireNotBeforeLatest(db, transfer.deltas.keys, recordedAt)
+        ledger.insert(db, context.userId, transfer, recordedAt, zone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+        balances += ledger.replaceEffects(db, context.userId, transferId, recordedAt, accounts, emptyMap(), transfer.deltas)
+
+        if (occurrence.interestMinor > 0) {
+            // Read again: the transfer changed the balance and the sequence of the paying account.
+            accounts = ledger.lockAccounts(db, listOf(payingAccountId))
+            val methods = Transactions.paymentMethods(TransactionType.EXPENSE, paying.type)
+            val method = methods.firstOrNull { it == PaymentMethod.BANK_TRANSFER } ?: methods.first()
+            val category = db.sql("select id from app.category where default_key = ?").param(InstallmentPlans.INTEREST_CATEGORY)
+                .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+            val interest = ledger.prepare(
+                db,
+                TransactionPayload(
+                    id = interestId, type = TransactionType.EXPENSE.code, amountMinor = paid.interestMinor,
+                    accountId = payingAccountId, categoryId = category, paymentMethod = method.code,
+                ),
+                accounts,
+            )
+            ledger.insert(db, context.userId, interest, recordedAt, zone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+            balances += ledger.replaceEffects(db, context.userId, interestId, recordedAt, accounts, emptyMap(), interest.deltas)
+        }
+
+        // BR-PLN-010: the rate of the interest paid in another currency; the transfer keeps its own.
+        val interestRate = if (!sameCurrency && paid.interestMinor > 0) Conversion.effectiveRate(paid.interestMinor, occurrence.interestMinor) else null
+        db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?").params(transferId, interestRate, payload.occurrenceId).update()
+        // The plan ends with its last installment.
+        db.sql(
+            """
+            update app.installment_plan set status = 'completed' where id = ? and not exists (
+              select 1 from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id
+              where pp.installment_plan_id = ? and o.state = 'pending')
+            """,
+        ).params(occurrence.planId, occurrence.planId).update()
+        return mapOf(
+            "transferId" to transferId,
+            "interestId" to interestId.takeIf { occurrence.interestMinor > 0 },
+            "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+        )
+    }
+}

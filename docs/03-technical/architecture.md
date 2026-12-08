@@ -25,7 +25,7 @@ flowchart LR
     backend -- push --> fcm
     fcm --> app
     backend -- daily rates --> rates
-    sched -- keep-warm, hourly and daily jobs --> backend
+    sched -- keep-warm, reminders and daily jobs --> backend
 ```
 
 ## 2. Containers
@@ -53,11 +53,12 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/commands` | One command; idempotent by `commandId`; answers `accepted` (with server-assigned sequences and versions) or `rejected` (with a rule id and message key) |
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
 | `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
-| `POST /v1/devices` | Register a push token and the device time zone |
-| `GET /v1/rates?dates=…` | Exchange rates for given dates (latest when omitted) |
+| `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
+| `GET /v1/notification-preferences` | Every notification type with its state and, for scheduled types, its time (BR-NOT-001, BR-NOT-005, BR-NOT-006) |
+| `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
-| `POST /internal/jobs/{name}` | Scheduled jobs; callable only by the scheduler's service identity |
+| `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
 
 ### Command catalog
@@ -72,9 +73,10 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
-| `UpdatePreferences`, `UpdateHomeLayout`, `UpdateNotificationPreferences` | SET, HOM, NOT |
+| `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
+| `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
+| `UpdateNotificationPreferences` (types on or off, reminder times), `MarkNotificationsRead` | FR-NOT-001, FR-NOT-003, BR-NOT-005 |
 | `Create/Update/Delete` ShoppingList, item operations | SHP |
-| `MarkNotificationsRead` | NOT |
 
 Every command carries `commandId`, `recordedAt`, `recordedZone` and the data of the change; the
 handler runs the same `rules` checks as the device.
@@ -195,7 +197,7 @@ A plan has one planned payment (`installment_plan_id`) and one occurrence per in
 principal and interest; all occurrences are created with the plan, also for long terms. The ids of
 the plan, its planned payment and its occurrences are derived from the origin (the purchase, or the
 account for a loan or mortgage), so a device knows them before uploading. The payload of
-`ConfirmOccurrence` is `{occurrenceId, payingAccountId, transferId, interestId}`, plus
+For an installment, `ConfirmOccurrence` is `{occurrenceId, payingAccountId, transferId, interestId}`, plus
 `paidPrincipalMinor` and `paidInterestMinor` when the paying account has another currency (BR-PLN-010); both transactions
 have origin `installment` and the occurrence as `origin_ref`. The plan of a loan or mortgage is
 recalculated while the account has no transactions and removed with the account.
@@ -205,13 +207,35 @@ the occurrence to pending, when together they are the latest of every account th
 The device creates the same planned payment and occurrences offline, with the same ids, and the
 server's rows replace them on download.
 
-### 4.4 Hourly job
+Any other planned payment is confirmed with `{occurrenceId, transactionId, amountMinor?}`: the backend
+records an income or expense with origin `planned_payment` and the occurrence as `origin_ref`; the
+amount is required when the account's currency differs from the planned one, and the occurrence keeps
+the rate it implies (BR-PLN-010). Deleting that transaction returns the occurrence to pending.
+Occurrences of planned payments exist up to a 12-month horizon, with ids derived from the planned
+payment and the date, so device and server create the same rows (ADR-0024).
 
-The scheduler calls `/internal/jobs/hourly`. For each user whose local time (from their device time
-zone) has just reached 09:00, the backend sends planned-payment reminders; at 20:00, the app usage
-reminder if no transaction was recorded that day; at 00:00, overdue debts, budget tendencies for the new
-day and warranty reminders. Each notification is written to the inbox and pushed (ADR-0012). The daily
-job fetches exchange rates (ADR-0005).
+### 4.4 Scheduled jobs and notifications
+
+Two jobs, called by the scheduler with the token of ADR-0023: `POST /internal/jobs/hourly` every hour
+on the hour, and `POST /internal/jobs/daily` once a day. During the beta the scheduler is cron-job.org;
+on a developer machine they are called by hand with `curl` (see the backend README).
+
+The hourly job sends the scheduled notifications (BR-NOT-006). For each user it takes the current time
+in the user's time zone (from the latest registered device, `POST /v1/devices`) and, for each scheduled
+type whose time (BR-NOT-005: on the hour; 09:00 planned payments, 20:00 app usage reminder by default)
+has been reached that local day, sends what is due: the planned-payment reminders of that day
+(FR-PLN-006) and the app usage reminder when the user recorded no transaction that day (FR-NOT-005).
+Every scheduled notification carries a key of type, local date and item (`notification.dedupe_key`,
+unique per user), so a repeated or late run sends nothing twice; a run that comes late still sends what
+is due, and a time zone whose offset is not whole hours receives it at the first run after its time.
+Overdue debts and warranty reminders join this job when their domains are built.
+
+Event notifications (balance alerts, budget alerts, goals, sharing) are raised when the change that
+crosses their condition is processed, once per crossing; turning one on while its condition holds
+leaves it fired without notifying (BR-ACC-006, BR-BUD-008). The unsynced-transactions notification is
+raised by the device itself when an upload stops (FR-XCT-007). Every notification is written to the
+inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
+the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
 
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,

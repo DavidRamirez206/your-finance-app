@@ -61,7 +61,7 @@ A new period resets the state to OnTrack and both alerts to not fired.
 ## 4. Domain invariants
 
 - BR-BUD-004 — Only non-deleted expenses count; transfers and debts never count.
-- BR-BUD-008 — Each alert fires at most once per period unless spending drops back below its condition.
+- BR-BUD-008 — Each alert fires at most once per period unless spending drops back below its condition; an alert turned on while its condition holds stays fired without notifying (BR-NOT-006).
 
 ## 5. Events and notifications
 
@@ -400,6 +400,6 @@ Private to the owner (group budgets come with the later group sharing release).
   Then one new notification is sent
 
 **Edge cases**
-- None.
+- The alert turned on while spent is already above the amount sends nothing; it notifies after spent drops to the amount or below and exceeds it again (BR-BUD-008, BR-NOT-006). The tendency alert behaves the same way.
 
-**Traceability:** FR-BUD-007 · BR-BUD-007, BR-BUD-008 · SRC L160
+**Traceability:** FR-BUD-007 · BR-BUD-007, BR-BUD-008, BR-NOT-006 · DEC-075, DEC-086 · SRC L160

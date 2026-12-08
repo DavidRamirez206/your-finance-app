@@ -52,6 +52,15 @@ Accepted on 2026-12-07: Option 1.
 - **Follow-up work:** Option 2 remains the path if the service ever needs calls it can attribute to a
   Google identity; it can be added next to the header without changing the endpoints.
 
+## Implementation notes
+
+- 2026-12-07, product owner: two jobs, `POST /internal/jobs/hourly` (every hour on the hour: every
+  scheduled notification, BR-NOT-005, BR-NOT-006) and `POST /internal/jobs/daily` (rates and the horizon
+  of planned payments). An earlier job every 15 minutes for reminders was removed.
+- The scheduler is cron-job.org during the beta, sending `X-Jobs-Token`; no Cloud Scheduler and no
+  scheduler inside the service. On a developer machine the jobs are called by hand with `curl`
+  (`src/backend/README.md`).
+
 ## References
 
 - https://docs.cloud.google.com/scheduler/docs/http-target-auth

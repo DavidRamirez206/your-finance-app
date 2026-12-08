@@ -26,6 +26,8 @@
 | initial balance | valor inicial | Balance an account starts with when created. | SRC L28 | defined |
 | minimum balance alert | saldo bajo / saldo mínimo | Notification when an account balance reaches or falls below a threshold. | SRC L50-52; DEC-004 | defined |
 | maximum balance alert | saldo máximo | Notification when an account balance reaches or exceeds a threshold; it does not cap the balance. | SRC L53; DEC-004 | defined |
+| scheduled notification | notificación programada | Notification sent at the time the user chose for its type, in the user's time zone (planned payments, app usage reminder, warranties, debts). | DEC-085, DEC-086 | defined |
+| event notification | notificación de evento | Notification sent when its fact happens, once per crossing of its condition (balance alerts, budgets, goals, sharing, unsynced transactions). | DEC-086 | defined |
 | available credit | cupo disponible | Credit limit minus the current debt of a credit card account. | DEC-045 | defined |
 | credit limit | cupo | Maximum debt allowed on a credit card account. | SRC L212; DEC-018 | defined |
 | excluded from statistics | excluir de las estadísticas | Account setting that leaves the account out of every statistic. | SRC L56; DEC-035 | defined |

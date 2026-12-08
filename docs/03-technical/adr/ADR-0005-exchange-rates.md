@@ -65,6 +65,15 @@ Option 2, used only by the backend:
 - A rate is stored under the day its provider published it. A date without a BANREP rate (weekend or
   holiday) uses the rate of the latest earlier day: the provider answers that way, and when it answers
   nothing the backend asks for the previous days, up to 7.
+- Only the backend calls the provider. The device downloads the offered currencies, the user's ones and
+  their stored rates with `GET /v1/currencies` after every download of changes, asking again from the
+  latest day it holds, and converts with them while offline (BR-CUR-005). Proposed amounts in another
+  currency (transfers, confirmations of planned payments and installments) use the stored rate in force
+  on the day, and the day of that rate travels with the proposal.
+- A transaction's `local_rate` is stored when the command arrives only if rates of its date or later are
+  already stored; otherwise the daily job fills it in, so the rate of an earlier day is never kept as final.
+- `AddCurrency` obtains a rate from the last 7 days before adding the currency; without one the currency is
+  not added (FR-CUR-003 A1).
 
 ## References
 

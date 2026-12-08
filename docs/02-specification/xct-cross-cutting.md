@@ -408,8 +408,9 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Edge cases**
 - A discarded change that other pending changes depend on (for example a discarded account with pending expenses) makes those fail too, each with its reason.
+- The notification is an event notification (BR-NOT-006): one each time a change becomes failed, also after a retry fails again. It is raised on the device, follows the unsynced transactions type (BR-NOT-002), and its inbox entry exists only on that device.
 
-**Traceability:** FR-XCT-007 · BR-XCT-005, BR-XCT-006 · DEC-014
+**Traceability:** FR-XCT-007 · BR-XCT-005, BR-XCT-006, BR-NOT-006 · DEC-014, DEC-086
 
 ### FR-XCT-008 — Contextual help
 

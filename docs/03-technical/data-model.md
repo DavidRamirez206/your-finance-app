@@ -42,7 +42,7 @@ balance (BR-TRX-017) is `balance_after_minor`.
 
 ## 2. Physical model (PostgreSQL)
 
-Implemented in `database/data.sql` (schema `app`, ADR-0022). The tables below summarize it; the script is
+Implemented in `src/backend/src/main/resources/db/data.sql` (schema `app`, ADR-0022). The tables below summarize it; the script is
 the reference for columns and constraints.
 
 Icon columns (`icon`, `profile_icon`) hold the stable keys of icons bundled in the app (ADR-0021).
@@ -90,7 +90,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `debt_record` | id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id | — |
 | `planned_payment` | id, user_id, type, name VARCHAR(30), description VARCHAR(500), category_id, account_id, amount_minor, currency, payment_method, counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every SMALLINT, rec_weekdays SMALLINT (bit mask), rec_monthly_mode, rec_month_day SMALLINT, rec_ordinal SMALLINT, rec_weekday SMALLINT, rec_end, rec_until DATE, rec_count SMALLINT, installment_plan_id, name_auto, version | rec_every 1–99; rec_count 1–99; rec_month_day 1–31 |
 | `planned_payment_tag` | planned_payment_id, tag_id | PK; ≤ 3 |
-| `occurrence` | id, planned_payment_id, due_date, state, transaction_id, principal_minor, interest_minor, reminder_sent, version | unique (planned_payment_id, due_date). Every occurrence of an installment plan is created with the plan (up to 480 for a mortgage); to be reviewed if the data grows (DEC-081) |
+| `occurrence` | id, planned_payment_id, due_date, state, transaction_id, principal_minor, interest_minor, effective_rate, reminder_sent, version | unique (planned_payment_id, due_date); id derived from planned payment and date, rows up to a 12-month horizon (ADR-0024); effective_rate only while confirmed (BR-PLN-010). Every occurrence of an installment plan is created with the plan (up to 480 for a mortgage); to be reviewed if the data grows (DEC-081) |
 | `budget` | id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, version | amount 1–99,999,999,999; one-time requires start ≤ end |
 | `budget_category` / `budget_account` / `budget_tag` | budget_id, ref_id | PK (budget_id, ref_id) |
 | `budget_period_state` | budget_id, period_start, tendency_fired, exceeded_fired | PK (budget_id, period_start) |
@@ -103,8 +103,8 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 |---|---|---|
 | `home_card` | user_id, kind, position, period, version | PK (user_id, kind) (BR-HOM-004) |
 | `home_account` | user_id, account_id, position | PK (user_id, account_id); ≤ 3 per user |
-| `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read | index (user_id, created_at desc) |
-| `notification_preference` | user_id, type, enabled | PK (user_id, type) |
+| `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
+| `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
 | `list_member` | list_id, user_id, state (invited, member), invited_at, joined_at | PK (list_id, user_id) |
 | `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
