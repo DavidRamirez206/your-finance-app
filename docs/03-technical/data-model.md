@@ -115,6 +115,19 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `split`, `split_share` | payer, group, expense, mode; member, amount, state | shares add up to the expense at commit (BR-GRP-003) |
 | `grp_activity` | group_id, actor_id, kind, target_id | FR-GRP-007 |
 
+### Social (SOC)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `friend_request` | id, sender_id, receiver_id, state (pending, accepted, declined, cancelled), created_at, answered_at, version | one pending per pair of users (unique index on the ordered pair); seen by both; the sender's feed shows a decline as `closed` (BR-SOC-003) |
+| `friendship` | id, user_low, user_high, created_at, version | user_low < user_high; unique pair; a deletion leaves a tombstone for each friend |
+| `user_block` | id, blocker_id, blocked_id, version | unique pair; seen only by the blocker (BR-SOC-005) |
+| `user_report` | id, reporter_id, reported_user_id, reported_username, message_id, reported_text, reason, text VARCHAR(500), reviewed_at, review_note | not synced; written by the backend, reviewed in Supabase (BR-SOC-006); survives profile deletions |
+| `user_search` | user_id, searched_at | not synced; 30 searches a minute (BR-SOC-001) |
+
+`app_user` also keeps `chat_terms_version` and `chat_terms_accepted_at` (BR-SOC-007). Friend rows in the
+change feed carry `other`: the public fields of the other user (BR-SOC-002).
+
 ### Sync support
 
 | Table | Columns | Keys and constraints |

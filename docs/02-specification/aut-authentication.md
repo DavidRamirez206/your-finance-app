@@ -684,6 +684,10 @@ A user sees and edits only their own profile.
   Given Ana shares a shopping list with Luis and has a profile photo
   When Luis opens the list's members
   Then he sees Ana's photo next to her username
+- **AC-AUT-014-06 — Public, except for blocked users (BR-AUT-011)**
+  Given Ana has a profile photo, Marta is a stranger to her and Ana blocked Pedro
+  When Marta and Pedro look for Ana's photo
+  Then Marta sees it and Pedro does not
 
 **Edge cases**
 - Deleting the profile deletes the photo (BR-SET-007); "delete all data" keeps it.
@@ -691,7 +695,7 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Formats, the 10 MB limit, the 512 × 512 size and visibility to list members are team proposals.
 
-**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061, DEC-100
+**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061, DEC-100, DEC-108
 
 ### FR-AUT-015 — Sign in with Google
 

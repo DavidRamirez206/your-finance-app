@@ -58,7 +58,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
 | `GET /v1/notification-preferences` | Every notification type with its state and, for scheduled types, its time (BR-NOT-001, BR-NOT-005, BR-NOT-006) |
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
-| `PUT /v1/counterparties/{id}/link` | Link a counterparty to the user with exactly that username (online only, 30 lookups per hour); any failure gets the same answer, and the change feed shows the linked username, never the other user's id (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
+| `PUT /v1/counterparties/{id}/link` | Link a counterparty to a friend, by the friend's id (online only, DEC-108); anyone else gets the same answer, and the change feed shows the linked username (FR-CPT-005, BR-CPT-003) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `GET /v1/users?q=&page=` | User search: public fields, 20 per page, 30 per minute (FR-SOC-001). ADR-0030 |
 | `GET /v1/users/{id}` | Public profile with the personal streak (FR-SOC-002, FR-STK-001). |
