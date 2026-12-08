@@ -32,7 +32,7 @@ service; it only runs with the tests).
   app's `README.md` until tests against those services exist.
 - The goal is at least 95 % of lines and of branches in each repository, reached with tests of behavior;
   no minimum is enforced, the figure is reported, not used to fail a build.
-- The backend's HTML report adds a column with the percentage of covered lines (`gradle/jacoco-lines.js`).
+- The HTML reports of both repositories add a column with the percentage of covered lines (`gradle/jacoco-lines.js`).
 
 ## Consequences
 
