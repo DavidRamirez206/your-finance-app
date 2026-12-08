@@ -150,7 +150,7 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 - **On violation:** —
 - **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061
 - **Status:** assumed
-- **Assumption:** The split between data and profile is decided; the detailed list (including restoring default categories) is a team proposal.
+- **Assumption:** The split between data and profile is decided; the detailed list (including restoring default categories) is a team proposal. Also removed by "delete all data", because they describe the deleted data: notifications in the inbox, the accounts chosen for the home and the record of uploaded changes. Kept as settings: added currencies, home cards and notification preferences.
 - **Applies to:** FR-SET-009, FR-SET-010
 
 ### BR-SET-008 — Deletion safeguards
