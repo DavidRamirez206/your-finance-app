@@ -56,6 +56,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
 | `GET /v1/notification-preferences` | Every notification type with its state and, for scheduled types, its time (BR-NOT-001, BR-NOT-005, BR-NOT-006) |
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
+| `PUT /v1/counterparties/{id}/link` | Link a counterparty to the user with exactly that username (online only, 30 lookups per hour); any failure gets the same answer, and the change feed shows the linked username, never the other user's id (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
@@ -69,8 +70,9 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
+| `UnlinkCounterparty` | CPT. Removes the link to a user; works offline |
 | `Create/Update/Delete` Category, Tag, Counterparty | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007) |
-| `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
+| `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |

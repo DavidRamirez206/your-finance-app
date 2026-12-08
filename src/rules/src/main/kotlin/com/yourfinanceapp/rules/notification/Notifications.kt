@@ -33,8 +33,8 @@ enum class NotificationType(
     BUDGETS("budgets", NotificationTiming.EVENT),
     PLANNED_PAYMENTS("planned_payments", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
 
-    // The default times of overdue debts and warranty reminders are set when those domains are built.
-    DEBTS("debts", NotificationTiming.SCHEDULED),
+    // DEC-091. The default time of warranty reminders is set when that domain is built.
+    DEBTS("debts", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
     GOALS("goals", NotificationTiming.EVENT),
     SHARING("sharing", NotificationTiming.EVENT),
     WARRANTIES("warranties", NotificationTiming.SCHEDULED);

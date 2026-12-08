@@ -51,3 +51,11 @@
 - **Detail:** An "i" icon opens the explanation; form items show a short description.
 - **Source:** SRC L58, L206
 - **Related:** FR-XCT-008, FR-STA-003
+
+### UI-XCT-008 — Messages
+
+- **Where:** Whole app: success messages, errors (also next to the field that is wrong), notices that the server cannot be reached.
+- **Detail:** Messages enter and leave with fluid transitions, in the spirit of UI-XCT-004; never an abrupt dialog for a success. An error on a field is shown next to that field. Waiting for the server never freezes the app.
+- **Source:** DEC-087; SRC L446
+- **Related:** FR-XCT-011, BR-XCT-017, UI-XCT-004
+

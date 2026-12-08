@@ -21,7 +21,7 @@ Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
 | kind | lent or borrowed | enum | yes | — | — | user |
-| source | person, bank loan, credit card | enum | yes | lent is always person | person | user |
+| source | person | enum | yes | bank borrowing has no debt record (BR-DBT-011) | person | system |
 | counterparty | Other party (person source) | reference | person source | from the registry (BR-DBT-007) | — | user |
 | debtAccount | Loan or credit card account (bank sources) | reference | bank sources | loan or credit card | — | user |
 | account | Account money left or entered at creation | reference | yes | — | — | user |
@@ -143,6 +143,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a loan filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-001-08 — No category or payment method (BR-DBT-010)**
+  Given the loan of AC-DBT-001-01
+  When it is recorded
+  Then its transaction has no category and no payment method
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -229,7 +233,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - **A1 — Above available credit** (BR-ACC-004): rejected.
 
 **Postconditions**
-- The loan or card balance decreased by the amount; the plan's installments are planned payments; the debt is tracked through the plan.
+- The loan or card balance decreased by the amount; the plan's installments are planned payments; the debt is followed through the account and its plan, with no debt record (BR-DBT-011).
 
 **Data and validations**
 
@@ -315,6 +319,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a record filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-004-07 — Old record: note and tags only (BR-DBT-010, BR-TRX-011)**
+  Given a repayment that is no longer the latest of its account
+  When the user changes its note and tags and confirms
+  Then they are saved; giving it a category is rejected
 
 **Edge cases**
 - Records on a closed debt are not possible; deleting the closing record reopens it first.
@@ -458,13 +466,13 @@ Debts are private to their owner. Debts created by group splits (later release) 
 
 **Description:** One notification when an active debt passes its due date.
 
-**Actor:** system · **Trigger:** start of the day after the due date, device time zone
+**Actor:** system · **Trigger:** the time chosen for debts (09:00 by default, BR-NOT-005) on the day after the due date, in the user's time zone
 
 **Preconditions**
 - Debts notification type on.
 
 **Main flow**
-1. At the start of the day after the due date, if the debt is still active, the system notifies once.
+1. On the day after the due date, once the time chosen for debts is reached, if the debt is still active, the system notifies once.
 
 **Alternative and error flows**
 - None.

@@ -1,6 +1,8 @@
 package com.yourfinanceapp.backend.notifications.application
 
 import com.yourfinanceapp.backend.common.jobs.isolated
+import com.yourfinanceapp.rules.debt.DebtStatus
+import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.rules.notification.NotificationType
@@ -21,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 
 /** What one run sent. */
-data class RemindersSent(val plannedPayments: Int, val usage: Int)
+data class RemindersSent(val plannedPayments: Int, val usage: Int, val overdueDebts: Int = 0)
 
 /**
  * Scheduled notifications (BR-NOT-006), called by the hourly job. For each user, in the user's time zone,
@@ -38,7 +40,7 @@ class RemindersJob(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private data class Schedule(val userId: UUID, val zone: ZoneId, val plannedAt: LocalTime, val usageAt: LocalTime)
+    private data class Schedule(val userId: UUID, val zone: ZoneId, val plannedAt: LocalTime, val usageAt: LocalTime, val debtsAt: LocalTime)
 
     private data class Due(
         val occurrenceId: UUID,
@@ -53,19 +55,22 @@ class RemindersJob(
         val schedules = system.run { db ->
             db.sql(
                 """
-                select u.id, u.time_zone, p.remind_at, r.remind_at from app.app_user u
+                select u.id, u.time_zone, p.remind_at, r.remind_at, d.remind_at from app.app_user u
                 left join app.notification_preference p on p.user_id = u.id and p.type = ?
                 left join app.notification_preference r on r.user_id = u.id and r.type = ?
+                left join app.notification_preference d on d.user_id = u.id and d.type = ?
                 """,
-            ).params(PLANNED.code, USAGE.code).query { rs, _ ->
+            ).params(PLANNED.code, USAGE.code, DEBTS.code).query { rs, _ ->
                 Schedule(
                     rs.getObject(1, UUID::class.java), zoneOrDefault(rs.getString(2)),
                     rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
+                    rs.getObject(5, LocalTime::class.java) ?: DEBTS.defaultTime!!,
                 )
             }.list()
         }
         var planned = 0
         var usage = 0
+        var overdue = 0
         for (schedule in schedules) {
             val local = now.atZone(schedule.zone)
             if (ReminderTimes.reached(local.toLocalTime(), schedule.plannedAt)) {
@@ -73,12 +78,15 @@ class RemindersJob(
                     users.run(schedule.userId) { db -> remindPlanned(db, schedule.userId, local.toLocalDate()) }
                 }
             }
+            if (ReminderTimes.reached(local.toLocalTime(), schedule.debtsAt)) {
+                overdue += isolated(log, "overdue debts", schedule.userId, 0) { users.run(schedule.userId) { db -> remindOverdue(db, schedule.userId, local.toLocalDate()) } }
+            }
             if (ReminderTimes.reached(local.toLocalTime(), schedule.usageAt)) {
                 usage += isolated(log, "usage reminder", schedule.userId, 0) { users.run(schedule.userId) { db -> remindUsage(db, schedule.userId, local) } }
             }
         }
-        log.info("scheduled notifications users={} planned={} usage={}", schedules.size, planned, usage)
-        return RemindersSent(planned, usage)
+        log.info("scheduled notifications users={} planned={} usage={} overdue={}", schedules.size, planned, usage, overdue)
+        return RemindersSent(planned, usage, overdue)
     }
 
     /** FR-PLN-006: pending occurrences whose reminder day is today (BR-PLN-006). */
@@ -115,6 +123,33 @@ class RemindersJob(
         return sent
     }
 
+    /** FR-DBT-008, BR-DBT-005: one notification for an active debt once its due date has passed. */
+    private fun remindOverdue(db: JdbcClient, userId: UUID, today: LocalDate): Int {
+        class Overdue(val id: UUID, val kind: String, val person: String, val outstandingMinor: Long, val currency: String, val dueDate: LocalDate)
+        val debts = db.sql(
+            """
+            select d.id, d.kind, c.first_name || ' ' || c.last_name, d.outstanding_minor, d.currency, d.due_date
+            from app.debt d join app.counterparty c on c.id = d.counterparty_id
+            where d.status = 'active' and not d.overdue_notified and d.due_date < ?
+            order by d.due_date, d.id
+            """,
+        ).param(today).query { rs, _ ->
+            Overdue(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5).trim(), rs.getObject(6, LocalDate::class.java))
+        }.list()
+        var sent = 0
+        for (debt in debts) {
+            if (!Debts.evaluateOverdue(debt.dueDate, today, DebtStatus.ACTIVE, overdueNotified = false).notify) continue
+            val symbol = notifier.symbol(db, debt.currency)
+            val entry = notifier.notify(db, userId, DEBTS, Target("debt", debt.id), "${DEBTS.code}:${debt.dueDate}:${debt.id}") { reader ->
+                NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol), debt.dueDate, lent = debt.kind == "lent")
+            }
+            if (entry != null) sent++
+            // Marked even when the type is off: that due date's notice is over either way.
+            db.sql("update app.debt set overdue_notified = true where id = ?").param(debt.id).update()
+        }
+        return sent
+    }
+
     /** BR-NOT-003: one reminder on a local day without recorded transactions. */
     private fun remindUsage(db: JdbcClient, userId: UUID, local: ZonedDateTime): Int {
         val day = local.toLocalDate()
@@ -139,5 +174,6 @@ class RemindersJob(
         const val DEFAULT_ZONE = "America/Bogota"
         val PLANNED = NotificationType.PLANNED_PAYMENTS
         val USAGE = NotificationType.USAGE_REMINDER
+        val DEBTS = NotificationType.DEBTS
     }
 }

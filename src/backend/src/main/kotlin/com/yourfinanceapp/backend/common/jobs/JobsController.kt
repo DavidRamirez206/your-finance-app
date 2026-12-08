@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)
 
 /** What the hourly job did. */
-data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int)
+data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int, val overdueDebts: Int)
 
 /** Scheduled jobs, called by the scheduler with its token (ADR-0023); never by the app. */
 @RestController
@@ -43,7 +43,7 @@ class JobsController(
     fun hourly(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
         if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
         val sent = remindersJob.run()
-        return ResponseEntity.ok(HourlyJobResult(sent.plannedPayments, sent.usage))
+        return ResponseEntity.ok(HourlyJobResult(sent.plannedPayments, sent.usage, sent.overdueDebts))
     }
 
     private fun authorized(given: String?): Boolean =

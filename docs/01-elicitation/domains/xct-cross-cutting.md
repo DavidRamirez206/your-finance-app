@@ -84,6 +84,14 @@ handling.
 - **Status:** confirmed
 - **Rules:** BR-XCT-004
 
+### FR-XCT-011 — Understandable messages
+
+- **Statement:** The system shall tell the user the outcome of every change and every failure, including invalid input, with a message in the user's language that describes what happened and, for a failure, what the user can do.
+- **Source:** DEC-087; SRC L446
+- **Status:** confirmed
+- **Rules:** BR-XCT-017
+- **Screen notes:** UI-XCT-008
+
 ## Business rules
 
 ### BR-XCT-001 — Evaluating amount expressions
@@ -182,9 +190,9 @@ handling.
 
 ### BR-XCT-012 — Search matching
 
-- **Rule:** The query is split into words by spaces. A result matches if it contains any of the words, ignoring letter case and accents. Results matching more words come first. Results refresh as the user types.
+- **Rule:** A result matches when one of its searched texts contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. An empty query matches everything. Results keep the list's own order. Results refresh as the user types.
 - **On violation:** —
-- **Source:** SRC L64, L450; DEC-024
+- **Source:** SRC L64, L450; DEC-024, DEC-089
 - **Status:** confirmed
 - **Applies to:** FR-XCT-003, FR-TRX-014, FR-ACC-007, FR-TAG-002, FR-CPT-002, FR-PLN-002
 
@@ -221,6 +229,14 @@ handling.
 - **Assumption:** White on dark and black on light, the live preview, deriving the text color and the palette's chosen text colors are decided (DEC-068, DEC-069); the 0.30 threshold and semibold text are team proposals. For custom colors black text has at least 7:1 contrast and white text at least 3:1. Some palette colors with white text by design (amber, yellow and lime in the neutral palette; most feminine colors, provisionally, Q-SET-002) stay at 1.6:1 to 2.5:1.
 - **Applies to:** FR-ACC-003, FR-TAG-001, FR-GOL-001, FR-GRP-001
 
+### BR-XCT-017 — Content of messages
+
+- **Rule:** A message to the user (notification, success or error) never contains identifiers, rule or error codes, technical names, exception text or values the user cannot interpret; it names things as the user knows them (the account, category or counterparty names, amounts in the user's number format). An invalid input says which field is wrong and why (empty, too long, wrong format, out of range). A change saved on the device is reported as done without waiting for the server. When the server cannot be reached for an operation that needs it (BR-XCT-009), the message says so and that the user can try again; when an unexpected error happens, the message says the change could not be saved and nothing was lost.
+- **On violation:** —
+- **Source:** DEC-087
+- **Status:** confirmed
+- **Applies to:** FR-XCT-011, FR-XCT-007, FR-XCT-010, every FR that saves a change or sends a notification
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |
@@ -232,6 +248,7 @@ handling.
 | SRC L444 | Every input is validated. | security |
 | DEC-014 | Every core operation works offline and syncs later without data loss. | offline, reliability |
 | DEC-029 | Android only for now. | compatibility |
+| DEC-087 | Messages never show identifiers or technical data; a change saved on the device is reported at once, whatever the server's state. | usability, reliability |
 
 ## Referenced from other domains
 

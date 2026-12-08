@@ -30,10 +30,10 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-003 — Borrow through a bank loan or a credit card
 
-- **Statement:** When borrowing from a bank loan or a credit card, the user associates the debt with an existing loan or credit card account, or creates that account within the same flow and then continues. The loan or card balance decreases and the money enters the chosen account; the system generates the installment plan.
-- **Source:** SRC L192; DEC-037, DEC-046
+- **Statement:** When borrowing from a bank loan or a credit card, the user chooses an existing loan or credit card account, or creates that account within the same flow and then continues. The loan or card balance decreases and the money enters the chosen account; the system generates the installment plan. No debt record is created (BR-DBT-011).
+- **Source:** SRC L192; DEC-037, DEC-046, DEC-090
 - **Status:** confirmed
-- **Rules:** BR-DBT-001, BR-DBT-006, BR-ACC-004
+- **Rules:** BR-DBT-001, BR-DBT-006, BR-DBT-011, BR-ACC-004
 - **Depends on:** FR-ACC-001, FR-ACC-014, FR-ACC-015
 - **Notes:** A loan disbursement is recorded as a transfer from the loan account; a credit card cash advance follows FR-TRX-029.
 
@@ -69,8 +69,8 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-008 — Overdue debt notification
 
-- **Statement:** The system shall notify the user when an active debt passes its due date.
-- **Source:** DEC-036
+- **Statement:** The system shall notify the user when an active debt passes its due date, at the time chosen for debts (09:00 by default) on the day after the due date.
+- **Source:** DEC-036, DEC-091
 - **Status:** confirmed
 - **Depends on:** FR-NOT-003
 
@@ -157,6 +157,23 @@ loan and credit card interest is in ACC.
 - **Source:** SRC L191
 - **Status:** confirmed
 - **Applies to:** FR-DBT-001, FR-DBT-002
+
+### BR-DBT-010 — Debt movements have no category or payment method
+
+- **Rule:** The transactions of a debt (origin debt: creation, repayment and increase) have no category and no payment method, because they are neither income nor expense (BR-DBT-002). On a debt movement that is no longer the latest of its accounts only note and tags can change (BR-TRX-011), and a category can never be given to it. Every other income and expense still requires both.
+- **On violation:** The change is rejected.
+- **Source:** DEC-088
+- **Status:** assumed
+- **Assumption:** Proposed by the team and approved by the product owner; the client has not described categories or payment methods for debts.
+- **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004, FR-TRX-026
+
+### BR-DBT-011 — Bank borrowing is followed through its account
+
+- **Rule:** Borrowing through a bank loan is a transfer from the loan account to the receiving account that generates the loan's fixed-installment plan for that amount over the loan's term; borrowing through a credit card is a cash advance with installments (FR-TRX-029). Neither creates a debt record, and the debt lists show debts with persons only.
+- **On violation:** —
+- **Source:** DEC-090
+- **Status:** confirmed
+- **Applies to:** FR-DBT-003, FR-DBT-005, FR-DBT-006
 
 ## NFR candidates
 

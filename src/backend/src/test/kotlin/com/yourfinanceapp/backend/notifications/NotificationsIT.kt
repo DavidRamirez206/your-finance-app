@@ -195,7 +195,7 @@ class NotificationsIT : IntegrationTest() {
         assertTrue(listed.all { it.path("enabled").asBoolean() })
         // AC-NOT-003-03: default times; only reminder types have one.
         val times = listed.filter { !it.path("reminderTime").isMissingNode }.associate { it.path("type").asText() to LocalTime.parse(it.path("reminderTime").asText()) }
-        assertEquals(mapOf("usage_reminder" to LocalTime.of(20, 0), "planned_payments" to LocalTime.of(9, 0)), times)
+        assertEquals(mapOf("usage_reminder" to LocalTime.of(20, 0), "planned_payments" to LocalTime.of(9, 0), "debts" to LocalTime.of(9, 0)), times)
     }
 
     @Test

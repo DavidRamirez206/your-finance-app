@@ -289,6 +289,7 @@
 - **Answers:** — (SRC L64)
 - **Decision:** A search with several words returns records containing any of them; records matching more words come first. Transaction search covers note, category, account, counterparty and tags.
 - **Changes:** BR-XCT-012, BR-TRX-018.
+- **Notes:** The matching of several words was replaced by DEC-089 (the typed text as a whole); the searched fields stay.
 
 ### DEC-025 — Goals have a currency and linked savings accounts
 
@@ -811,3 +812,49 @@
 - **Decision:** Every notification type is either scheduled or event. Scheduled types are sent at the time the user chose, in the user's time zone (BR-NOT-005): planned-payment reminders, the app usage reminder, warranty reminders and overdue debts. Event types are sent when their fact happens, once per crossing: minimum and maximum balance, budget tendency and budget exceeded, goal reached, sharing and unsynced transactions. Turning on an event alert while its condition already holds leaves it fired without notifying. Only scheduled types have a time.
 - **Changes:** BR-NOT-006 (new); BR-NOT-001 (timing of each type); BR-BUD-008 and DEC-075 (an alert turned on while its condition holds no longer notifies); AC-NOT-003-05 (new).
 - **Notes:** Balance alerts already behaved this way (BR-ACC-006).
+
+### DEC-087 — Messages the user can understand
+
+- **Date:** 2026-12-07
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every message the app gives the user (reminders and other notifications, success messages and errors of any kind, including a field filled in wrongly such as an invalid email) says in plain words, in the user's language, what happened and, for an error, what the user can do. No message shows identifiers, rule or error codes, technical names, exception text or any value the user cannot interpret. A change saved on the device is reported as done at once, without waiting for the server, so a slow or unreachable server is not felt; only operations that need the server (BR-XCT-009) wait for it, and then say so in plain words when it cannot be reached. Messages appear and leave with fluid transitions (UI-XCT-008), which are built with the screens.
+- **Changes:** FR-XCT-011, BR-XCT-017 (new); UI-XCT-008 (new); UI-XCT-004 (related).
+- **Notes:** A client demand relayed by the product owner, linked to the demand for fluid animations (DEC-029, SRC L446).
+
+### DEC-088 — Debt movements without category or payment method
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Transactions with origin debt (creating a debt, repaying it, increasing it) carry no category and no payment method, since they are neither income nor expense (BR-DBT-002). On an older debt movement only note and tags can change and a category cannot be assigned. The exception is tied to the origin: any other income or expense still requires a category and a payment method.
+- **Changes:** BR-DBT-010 (new, assumed); AC-DBT-001-08, AC-DBT-004-07, AC-TRX-013-04, AC-TRX-026-04 (new).
+- **Notes:** The specification of debts asked for neither, while the database required both on every income and expense.
+
+### DEC-089 — Search matches the typed text as a whole
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A search lists the records whose searched text contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. "luis go" finds "Luis Gómez" but not "Gómez Luis" nor "Luis Ana". Results keep the list's own order. Each searched field is matched on its own (a counterparty by its full name).
+- **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-ACC-007-01, AC-TRX-014-01, AC-TRX-014-02, AC-CAT-007-04, AC-CPT-002-02 (rewritten).
+- **Notes:** Replaces the "any word, more matches first" behavior of DEC-024.
+
+### DEC-090 — Borrowing from a bank or a credit card has no debt of its own
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Borrowing through a credit card is a cash advance with installments (FR-TRX-029). Borrowing through a bank loan is a transfer from the loan account to the receiving account, which generates the loan's fixed-installment plan for that amount over the loan's term (FR-ACC-015). Neither creates a debt record: they are followed through the account balance and its plan. The debt lists show debts with persons only.
+- **Changes:** FR-DBT-003 (statement); BR-DBT-011 (new).
+- **Notes:** The specification asked for no due date or currency for these debts, while a debt record needs a due date.
+
+### DEC-091 — Time of the overdue debt notification
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The overdue debt notification is sent at 09:00 by default, in the user's time zone, on the day after the due date; the user can choose another hour as for every scheduled type (BR-NOT-005).
+- **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger); AC-NOT-003-03 (rewritten).
+- **Notes:** —
+

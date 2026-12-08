@@ -422,8 +422,8 @@ Each user's categories are private.
   Then nothing is listed
 - **AC-CAT-007-04 — Search (BR-XCT-012)**
   Given expense subcategories "TV, streaming" and "Books, audio, subscriptions"
-  When the user searches "streaming subscriptions"
-  Then both are listed
+  When the user searches "audio, sub"
+  Then only "Books, audio, subscriptions" is listed
 
 **Edge cases**
 - Ties in frequency are ordered by most recent use.

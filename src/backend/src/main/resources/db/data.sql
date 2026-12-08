@@ -351,6 +351,14 @@ create table if not exists app.device (
 );
 comment on table app.device is 'Devices of a user: push token (ADR-0012), time zone for reminders, clock offset (ADR-0004).';
 
+-- Exact username lookups of each user, to slow down guessing (NFR-PRIV-002: 30 per hour). Not synced.
+create table if not exists app.username_lookup (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references app.app_user (id) on delete cascade,
+  looked_at  timestamptz not null default now()
+);
+comment on table app.username_lookup is 'Exact username lookups per user, counted to limit them (NFR-PRIV-002); rows older than a day are removed.';
+
 create table if not exists app.user_currency (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   code       app.currency_code not null references app.currency (code),
@@ -523,7 +531,7 @@ create table if not exists app.transaction (
   note                     app.note_500,
   note_key                 text generated always as (app.normalize_key(note)) stored,
   counterparty_id          uuid,
-  payment_method           app.code not null references app.payment_method (code),
+  payment_method           app.code references app.payment_method (code),
   warranty_months          smallint check (warranty_months between 1 and 120),
   warranty_product         app.name_30,
   warranty_reminder_sent   boolean not null default false,
@@ -553,16 +561,40 @@ create table if not exists app.transaction (
       when 'transfer' then account_id is null and category_id is null
                       and source_account_id is not null and destination_account_id is not null
                       and source_account_id <> destination_account_id
-      else account_id is not null and category_id is not null
+      -- BR-DBT-010: debt movements carry no category; every other income and expense needs one.
+      else account_id is not null and ((origin = 'debt') = (category_id is null))
        and source_account_id is null and destination_account_id is null
        and destination_amount_minor is null and effective_rate is null
     end),
+  -- BR-DBT-010: a payment method on everything but debt movements.
+  constraint transaction_payment_method check ((origin = 'debt') = (payment_method is null)),
   constraint transaction_cross_currency check ((destination_amount_minor is null) = (effective_rate is null)),
   constraint transaction_warranty check ((warranty_months is null and warranty_product is null) or type = 'expense'),
   constraint transaction_gross check (gross_amount_minor is null or (type = 'income' and gross_amount_minor >= amount_minor)),
   constraint transaction_installments check (installments = 1 or type in ('expense', 'transfer')),
   constraint transaction_deleted check (deleted = (deleted_at is not null))
 );
+-- DEC-088 on databases created before it: payment method optional, both checks tied to origin = 'debt'.
+alter table app.transaction alter column payment_method drop not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_payment_method' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_payment_method check ((origin = 'debt') = (payment_method is null));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'transaction_shape' and conrelid = 'app.transaction'::regclass
+                 and pg_get_constraintdef(oid) like '%origin%') then
+    alter table app.transaction drop constraint if exists transaction_shape;
+    alter table app.transaction add constraint transaction_shape check (
+      case type
+        when 'transfer' then account_id is null and category_id is null
+                        and source_account_id is not null and destination_account_id is not null
+                        and source_account_id <> destination_account_id
+        else account_id is not null and ((origin = 'debt') = (category_id is null))
+         and source_account_id is null and destination_account_id is null
+         and destination_amount_minor is null and effective_rate is null
+      end);
+  end if;
+end $$;
 comment on table app.transaction is 'Income, expenses and transfers (TRX). Soft-deleted (BR-TRX-013); times set by the system (BR-TRX-007, BR-XCT-007).';
 
 create table if not exists app.transaction_tag (
@@ -1140,6 +1172,7 @@ end $$;
 -- 15. Indexes
 -- -----------------------------------------------------------------------------
 create index if not exists device_user_idx                on app.device (user_id);
+create index if not exists username_lookup_user_idx       on app.username_lookup (user_id, looked_at);
 create index if not exists category_user_parent_idx       on app.category (user_id, parent_id);
 create unique index if not exists category_name_unique    on app.category (user_id, type, coalesce(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), name_key) where name_key is not null;
 create index if not exists counterparty_user_name_idx     on app.counterparty (user_id, name_key);
@@ -1241,6 +1274,15 @@ create or replace function app.user_id_for_username(p_username text)
 returns uuid language sql stable security definer set search_path = ''
 as $$ select u.id from app.app_user u where u.username = lower(btrim(p_username)) and u.id <> app.current_user_id() $$;
 
+-- Username of the user a counterparty of the current user links (FR-CPT-005); nothing for anyone else's.
+-- The link is by user, so a changed username shows the new one (BR-CPT-003).
+create or replace function app.linked_username(p_counterparty_id uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select u.username from app.counterparty c join app.app_user u on u.id = c.linked_user_id
+  where c.id = p_counterparty_id and c.user_id = app.current_user_id()
+$$;
+
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------
@@ -1279,22 +1321,25 @@ declare
   v_account app.account_type;
   v_category_type text;
 begin
+  -- BR-DBT-010: debt movements have no payment method and no category to check.
+  if new.origin <> 'debt' then
   select * into v_method from app.payment_method m where m.code = new.payment_method;
   if not (case new.type when 'income' then v_method.allowed_for_income
                         when 'expense' then v_method.allowed_for_expense
                         else v_method.allowed_for_transfer end) then
     raise exception 'payment method % is not allowed for %', new.payment_method, new.type using errcode = 'check_violation';
   end if;
+  end if;
   if new.type <> 'transfer' then
     select t.* into v_account from app.account a join app.account_type t on t.code = a.type where a.id = new.account_id;
     if (new.type = 'income' and not v_account.accepts_income) or (new.type = 'expense' and not v_account.accepts_expense) then
       raise exception 'account type % does not accept %', v_account.code, new.type using errcode = 'check_violation';
     end if;
-    if (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
+    if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
       raise exception 'credit card payment method only and always on credit card expenses (BR-TRX-026)' using errcode = 'check_violation';
     end if;
     select c.type into v_category_type from app.category c where c.id = new.category_id;
-    if v_category_type <> new.type then
+    if new.origin <> 'debt' and v_category_type <> new.type then
       raise exception 'category type must match the transaction type (BR-CAT-008)' using errcode = 'check_violation';
     end if;
   end if;
@@ -1509,7 +1554,7 @@ begin
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
                                'goal', 'goal_account', 'home_card', 'home_account', 'notification',
-                               'notification_preference', 'command_log']) as t loop
+                               'notification_preference', 'command_log', 'username_lookup']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);
   end loop;
 
@@ -1794,7 +1839,7 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('unsynced', 'ntf_unsynced', 3, null, 'event'),
   ('budgets', 'ntf_budgets', 4, null, 'event'),
   ('planned_payments', 'ntf_planned_payments', 5, '09:00', 'scheduled'),
-  ('debts', 'ntf_debts', 6, null, 'scheduled'),
+  ('debts', 'ntf_debts', 6, '09:00', 'scheduled'),
   ('goals', 'ntf_goals', 7, null, 'event'),
   ('sharing', 'ntf_sharing', 8, null, 'event'),
   ('warranties', 'ntf_warranties', 9, null, 'scheduled')

@@ -181,7 +181,7 @@ Each user sees only their notifications.
 - **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
   Given a new user
   When the notification settings open
-  Then planned payments show 09:00 and the app usage reminder shows 20:00
+  Then planned payments and overdue debts show 09:00 and the app usage reminder shows 20:00
 - **AC-NOT-003-04 — Time on the hour (BR-NOT-005)**
   Given the planned-payment reminder time
   When the user sets 07:00
