@@ -2,12 +2,14 @@ package com.yourfinanceapp.backend.profile.infrastructure
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.backend.profile.application.PublicProfileChanged
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.auth.ProfilePhotos
 import jakarta.servlet.http.HttpServletRequest
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -26,6 +28,7 @@ class PhotoController(
     private val userTransaction: UserTransaction,
     private val storage: PhotoStorage,
     private val clock: Clock,
+    private val events: ApplicationEventPublisher,
 ) {
     @PutMapping("/v1/profile/photo", consumes = ["image/webp"])
     fun put(@RequestBody body: ByteArray, request: HttpServletRequest): ResponseEntity<Any> {
@@ -39,6 +42,7 @@ class PhotoController(
         val version = userTransaction.run(userId) { db ->
             db.sql("update app.app_user set profile_photo_version = coalesce(profile_photo_version, 0) + 1 where id = ? returning profile_photo_version")
                 .param(userId).query(Int::class.java).single()
+                .also { events.publishEvent(PublicProfileChanged(userId)) }
         }
         return ResponseEntity.ok(mapOf("photoVersion" to version))
     }
@@ -47,7 +51,10 @@ class PhotoController(
     fun delete(request: HttpServletRequest): ResponseEntity<Any> {
         val userId = CurrentUser.of(request)
         storage.delete(userId)
-        userTransaction.run(userId) { db -> db.sql("update app.app_user set profile_photo_version = null where id = ?").param(userId).update() }
+        userTransaction.run(userId) { db ->
+            val removed = db.sql("update app.app_user set profile_photo_version = null where id = ? and profile_photo_version is not null").param(userId).update()
+            if (removed > 0) events.publishEvent(PublicProfileChanged(userId))
+        }
         return ResponseEntity.noContent().build()
     }
 

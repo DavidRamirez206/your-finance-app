@@ -66,7 +66,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). |
 | `POST /v1/{kind}/{id}/invitations`, `DELETE /v1/{kind}/{id}/members/{userId}` | Common sharing for every shared thing (FR-SHR-001 to FR-SHR-003). ADR-0030 |
 | `POST /v1/joint-accounts/{id}/transactions` (and edit, delete) | Online writes to joint accounts, outflows included, without approval (FR-ACC-017, DEC-117). ADR-0027 |
-| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat of every kind (FR-CHT-001 to FR-CHT-005). ADR-0028 |
+| `POST /v1/chat/messages`, `PATCH/DELETE /v1/chat/messages/{id}`, `POST /v1/chat/groups` | Chat of every kind (FR-CHT-001 to FR-CHT-004); online only (BR-XCT-009, DEC-128). ADR-0028 |
 | `GET /v1/chat/socket` (WebSocket) | Live delivery while a chat is open (FR-CHT-006). ADR-0028 |
 | `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
@@ -250,6 +250,16 @@ leaves it fired without notifying (BR-ACC-006, BR-BUD-008). The unsynced-transac
 raised by the device itself when an upload stops (FR-XCT-007). Every notification is written to the
 inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
 the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
+
+Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
+implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,
+`ChangeNotices` sends each of them one FCM data message `{"type":"changes"}` without text, normal
+priority, `collapse_key` = the user's id, valid for 12 hours. It is not a notification: no preference
+stops it and nothing reaches the inbox (BR-NOT-008). The app answers it with its usual download; it also
+downloads when opened, after uploading its outbox and every 12 hours, and never polls. Today the social
+events use it (requests sent, answered or cancelled, friendships ended, blocks, public profile changes,
+deleted profiles); sharing, joint accounts and chat join with their domains. A notice lost because the
+instance stopped right after the commit is repaired by the next opening or the 12-hour sync.
 
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,

@@ -190,7 +190,7 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         val listed = preferences(user)
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "friends", "warranties"),
+            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
             listed.map { it.path("type").asText() },
         )
         assertTrue(listed.all { it.path("enabled").asBoolean() })

@@ -12,19 +12,32 @@ import org.springframework.stereotype.Component
 class FakePushSender : PushSender {
     data class Sent(val tokens: List<String>, val push: Push)
 
+    /** A change notice: a data message without text, collapsed by [collapseKey] (ADR-0029). */
+    data class Notice(val tokens: List<String>, val collapseKey: String)
+
     val sent = CopyOnWriteArrayList<Sent>()
+    val notices = CopyOnWriteArrayList<Notice>()
     val gone = mutableSetOf<String>()
 
     fun reset() {
         sent.clear()
+        notices.clear()
         gone.clear()
     }
+
+    /** How many change notices the devices holding [token] received. */
+    fun noticesTo(token: String): Int = notices.count { token in it.tokens }
 
     /** What the devices holding [token] received. */
     fun receivedBy(token: String): List<Push> = sent.filter { token in it.tokens }.map { it.push }
 
     override fun send(tokens: List<String>, push: Push): Set<String> {
         sent += Sent(tokens, push)
+        return tokens.filter { it in gone }.toSet()
+    }
+
+    override fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String> {
+        notices += Notice(tokens, collapseKey)
         return tokens.filter { it in gone }.toSet()
     }
 }

@@ -41,24 +41,44 @@ class FcmPushSender : PushSender {
                 },
             )
             .build()
-        return try {
-            val answer = messaging.sendEachForMulticast(message)
-            val gone = answer.responses.withIndex()
-                .filter { (_, response) -> !response.isSuccessful && response.exception?.messagingErrorCode in GONE }
-                .map { (index, _) -> tokens[index] }
-                .toSet()
-            // Never the tokens, nor the texts: they may carry amounts.
-            log.info("push sent type={} devices={} delivered={} gone={}", push.type, tokens.size, answer.successCount, gone.size)
-            gone
-        } catch (e: FirebaseMessagingException) {
-            log.warn("push failed type={} code={}", push.type, e.messagingErrorCode)
-            emptySet()
-        }
+        return deliver(tokens, message, push.type)
+    }
+
+    override fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String> {
+        if (tokens.isEmpty()) return emptySet()
+        // A data message only: the app downloads and shows nothing. Normal priority; after 12 hours the
+        // device's safety sync makes it pointless.
+        val message = MulticastMessage.builder()
+            .addAllTokens(tokens)
+            .setAndroidConfig(
+                AndroidConfig.builder().setPriority(AndroidConfig.Priority.NORMAL).setCollapseKey(collapseKey).setTtl(CHANGE_NOTICE_TTL_MS).build(),
+            )
+            .putData("type", CHANGES)
+            .build()
+        return deliver(tokens, message, CHANGES)
+    }
+
+    private fun deliver(tokens: List<String>, message: MulticastMessage, type: String): Set<String> = try {
+        val answer = messaging.sendEachForMulticast(message)
+        val gone = answer.responses.withIndex()
+            .filter { (_, response) -> !response.isSuccessful && response.exception?.messagingErrorCode in GONE }
+            .map { (index, _) -> tokens[index] }
+            .toSet()
+        // Never the tokens, nor the texts: they may carry amounts.
+        log.info("push sent type={} devices={} delivered={} gone={}", type, tokens.size, answer.successCount, gone.size)
+        gone
+    } catch (e: FirebaseMessagingException) {
+        log.warn("push failed type={} code={}", type, e.messagingErrorCode)
+        emptySet()
     }
 
     companion object {
         /** Notification channel the app creates on the device. */
         const val CHANNEL = "notifications"
+
+        /** The `type` of a change notice, as the app reads it. */
+        const val CHANGES = "changes"
+        private const val CHANGE_NOTICE_TTL_MS = 12L * 60 * 60 * 1000
         private val GONE = setOf(MessagingErrorCode.UNREGISTERED, MessagingErrorCode.INVALID_ARGUMENT)
     }
 }

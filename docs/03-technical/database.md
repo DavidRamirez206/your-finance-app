@@ -3,7 +3,7 @@
 [`data.sql`](../../src/backend/src/main/resources/db/data.sql) creates and updates the whole PostgreSQL database on Supabase: schema `app`, domains,
 catalog tables, user tables, indexes, triggers, row level security, sharing views, the two backend
 roles, the profile-photo bucket and the fixed catalog data (currencies, account types, transaction
-types, payment methods, notification types, home cards, 258 icon keys and the 85 default categories).
+types, payment methods, notification types, home cards, 260 icon keys and the 85 default categories).
 
 The script is idempotent: run it again after every change. It creates what is missing, replaces
 functions, triggers, views and policies, refreshes the catalogs and never deletes user data. Changing

@@ -51,6 +51,11 @@ object NotificationTexts {
         }
     }
 
+    /** FR-NOT-006: another member recorded a transaction in a joint account. */
+    fun jointAccountTransaction(reader: Reader, member: String, account: String): NotificationText =
+        if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account.")
+        else NotificationText("Transaction in $account", "$member recorded a transaction in $account.")
+
     /** BR-SOC-003: a friend request arrived from [person]. */
     fun friendRequestReceived(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo.") else NotificationText("Friend request", "$person wants to be your friend.")

@@ -138,23 +138,29 @@ class Friends(
             db.sql("insert into app.friendship (id, user_low, user_high) values (?, least(?::uuid, ?::uuid), greatest(?::uuid, ?::uuid)) on conflict (user_low, user_high) do nothing")
                 .params(UUID.randomUUID(), sender, receiver, sender, receiver).update()
             events.publishEvent(FriendRequestAccepted(requestId, sender, receiver))
+        } else {
+            events.publishEvent(FriendRequestDeclined(requestId, sender))
         }
         return done(Unit)
     }
 
     /** FR-SOC-003: the sender cancels a pending request. */
     fun cancel(db: JdbcClient, userId: UUID, requestId: UUID): Outcome<Unit> {
-        val changed = db.sql("update app.friend_request set state = 'cancelled', answered_at = now() where id = ? and sender_id = ? and state = 'pending'")
-            .params(requestId, userId).update()
-        return if (changed == 1) done(Unit) else refused("BR-SOC-003", "not_pending")
+        val receiver = db.sql("update app.friend_request set state = 'cancelled', answered_at = now() where id = ? and sender_id = ? and state = 'pending' returning receiver_id")
+            .params(requestId, userId).query(UUID::class.java).list().firstOrNull() ?: return refused("BR-SOC-003", "not_pending")
+        events.publishEvent(FriendRequestCancelled(requestId, receiver))
+        return done(Unit)
     }
 
     /** FR-SOC-005, BR-SOC-004: the friendship ends for both; what they share stays. */
     fun unfriend(db: JdbcClient, userId: UUID, other: UUID): Outcome<Unit> {
-        db.sql("delete from app.friendship where user_low = least(?::uuid, ?::uuid) and user_high = greatest(?::uuid, ?::uuid)")
-            .params(userId, other, userId, other).update()
+        if (endFriendship(db, userId, other)) events.publishEvent(FriendshipEnded(userId, other))
         return done(Unit)
     }
+
+    private fun endFriendship(db: JdbcClient, userId: UUID, other: UUID): Boolean =
+        db.sql("delete from app.friendship where user_low = least(?::uuid, ?::uuid) and user_high = greatest(?::uuid, ?::uuid)")
+            .params(userId, other, userId, other).update() > 0
 
     /**
      * FR-SOC-006, BR-SOC-005: no friendship, no pending request and no pending invitation between them any
@@ -166,7 +172,7 @@ class Friends(
             ?: return refused("BR-SOC-005", "not_found", notFound = true)
         db.sql("insert into app.user_block (id, blocker_id, blocked_id) values (?, ?, ?) on conflict (blocker_id, blocked_id) do nothing")
             .params(UUID.randomUUID(), userId, other).update()
-        unfriend(db, userId, other)
+        endFriendship(db, userId, other)
         db.sql(
             """
             update app.friend_request set state = 'cancelled', answered_at = now()
@@ -185,10 +191,11 @@ class Friends(
             where m.group_id = g.id and m.state = 'invited' and ((g.owner_id = ? and m.user_id = ?) or (g.owner_id = ? and m.user_id = ?))
             """,
         ).params(userId, other, other, userId).update()
+        events.publishEvent(UserBlocked(userId, other))
         return done(Unit)
     }
 
-    /** FR-SOC-006: unblocking does not make them friends again. */
+    /** FR-SOC-006: unblocking does not make them friends again; nothing changes for the other user. */
     fun unblock(db: JdbcClient, userId: UUID, other: UUID): Outcome<Unit> {
         db.sql("delete from app.user_block where blocker_id = ? and blocked_id = ?").params(userId, other).update()
         return done(Unit)

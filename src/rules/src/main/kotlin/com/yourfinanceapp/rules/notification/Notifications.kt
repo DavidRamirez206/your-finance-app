@@ -38,6 +38,9 @@ enum class NotificationType(
     GOALS("goals", NotificationTiming.EVENT),
     SHARING("sharing", NotificationTiming.EVENT),
 
+    // BR-NOT-008 (DEC-119): transactions of other members in a joint account and payments of shared fixed expenses.
+    JOINT_ACCOUNT_ACTIVITY("joint_account_activity", NotificationTiming.EVENT),
+
     // BR-NOT-008 (DEC-119): friend requests received and accepted.
     FRIENDS("friends", NotificationTiming.EVENT),
     WARRANTIES("warranties", NotificationTiming.SCHEDULED);
