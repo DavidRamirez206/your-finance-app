@@ -59,7 +59,7 @@ publishing {
 
 // ADR-0031: code coverage of the tests; this module's report is in build/reports/jacoco/test/html/index.html.
 jacoco {
-    toolVersion = "0.8.13"
+    toolVersion = "0.8.14"
 }
 
 tasks.named<JacocoReport>("jacocoTestReport") {

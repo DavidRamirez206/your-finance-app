@@ -7,7 +7,7 @@ plugins {
 
 // ADR-0031: one code coverage report for the rules and the backend, in build/reports/jacoco/index.html.
 plugins.apply("jacoco")
-extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.13" }
+extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.14" }
 
 tasks.register<JacocoReport>("coverage") {
     group = "verification"

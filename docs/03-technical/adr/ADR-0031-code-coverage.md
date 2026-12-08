@@ -16,7 +16,7 @@ repositories.
 
 ## Decision
 
-JaCoCo 0.8.13 through the Gradle `jacoco` plugin, which ships with Gradle (no new library in the app or the
+JaCoCo 0.8.14 through the Gradle `jacoco` plugin, which ships with Gradle (no new library in the app or the
 service; it only runs with the tests).
 
 - **Backend repository:** each module has `jacocoTestReport`; the root task `coverage` runs the tests of
