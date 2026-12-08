@@ -1,4 +1,4 @@
-// Backend service (ADR-0007, ADR-0009): Spring Boot on Java 21, schema only from database/data.sql.
+// Backend service (ADR-0007, ADR-0009): Spring Boot on Java 21, schema only from src/main/resources/db/data.sql.
 plugins {
     kotlin("jvm")
     kotlin("plugin.spring")
@@ -48,9 +48,9 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 tasks.test {
     useJUnitPlatform()
     // Integration tests apply the real schema script to a PostgreSQL container.
-    systemProperty("yfa.dataSql", rootProject.file("database/data.sql").absolutePath)
+    systemProperty("yfa.dataSql", file("src/main/resources/db/data.sql").absolutePath)
     // A change to the script runs the tests again.
-    inputs.file(rootProject.file("database/data.sql")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(file("src/main/resources/db/data.sql")).withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

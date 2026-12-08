@@ -4,6 +4,10 @@ spring:
     name: your-finance-app-backend
   main:
     lazy-initialization: true
+  # db/data.sql is applied to Supabase by hand (docs/03-technical/database.md); the service never runs it.
+  sql:
+    init:
+      mode: never
   datasource:
     url: ${YFA_DB_URL}
     username: ${YFA_DB_USER:yfa_backend}

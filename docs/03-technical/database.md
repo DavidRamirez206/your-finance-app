@@ -1,6 +1,6 @@
 # Database
 
-`data.sql` creates and updates the whole PostgreSQL database on Supabase: schema `app`, domains,
+[`data.sql`](../../src/backend/src/main/resources/db/data.sql) creates and updates the whole PostgreSQL database on Supabase: schema `app`, domains,
 catalog tables, user tables, indexes, triggers, row level security, sharing views, the two backend
 roles, the profile-photo bucket and the fixed catalog data (currencies, account types, transaction
 types, payment methods, notification types, home cards, 258 icon keys and the 85 default categories).
@@ -12,7 +12,7 @@ the type of an existing column or dropping a column still needs an explicit migr
 ## Run it
 
 1. Supabase dashboard → SQL editor → paste `data.sql` → Run. Or, with the connection string of the
-   `postgres` user: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/data.sql`.
+   `postgres` user: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f src/backend/src/main/resources/db/data.sql`.
 2. The first time only, give the two roles a password (never stored in the repository):
 
    ```sql

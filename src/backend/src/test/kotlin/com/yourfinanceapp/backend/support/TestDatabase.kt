@@ -5,7 +5,7 @@ import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.utility.MountableFile
 
 /**
- * One PostgreSQL for the whole test run, built only from `database/data.sql`. The script is applied
+ * One PostgreSQL for the whole test run, built only from `db/data.sql`. The script is applied
  * twice, which proves on every run that it is still idempotent.
  */
 object TestDatabase {

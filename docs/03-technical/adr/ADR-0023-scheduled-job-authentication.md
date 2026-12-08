@@ -59,7 +59,7 @@ Accepted on 2026-12-07: Option 1.
   of planned payments). An earlier job every 15 minutes for reminders was removed.
 - The scheduler is cron-job.org during the beta, sending `X-Jobs-Token`; no Cloud Scheduler and no
   scheduler inside the service. On a developer machine the jobs are called by hand with `curl`
-  (`backend/README.md`).
+  (`src/backend/README.md`).
 
 ## References
 

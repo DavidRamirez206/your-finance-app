@@ -81,7 +81,7 @@
 | DEC-073 | 2026-12-07 | team | — | BR-STA-004 (rewritten) |
 | DEC-074 | 2026-12-07 | team | — | FR-PLN-006 specification (edge case added) |
 | DEC-075 | 2026-12-07 | team | — | BR-BUD-008 (rewritten) |
-| DEC-076 | 2026-12-07 | team | — | `database/data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged |
+| DEC-076 | 2026-12-07 | team | — | `data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged |
 | DEC-077 | 2026-12-07 | team | — | — (confirms FR-TRX-029, BR-TRX-022, BR-ACC-013) |
 | DEC-078 | 2026-12-07 | team | — | BR-XCT-007 (sentence added) |
 | DEC-079 | 2026-12-07 | team | — | FR-AUT-015, BR-AUT-012 to BR-AUT-016 (new) |
@@ -719,7 +719,7 @@
 - **Decided by:** team
 - **Answers:** —
 - **Decision:** On loan and mortgage accounts the minimum balance alert is off by default but can be turned on, and it fires once per crossing like on any other account. The database constraint that forbade it was a mistake and is removed.
-- **Changes:** `database/data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged.
+- **Changes:** `data.sql` (constraint `account_no_min_alert_on_loans` dropped). BR-ACC-006 is unchanged.
 - **Notes:** —
 
 ### DEC-077 — Cash advances are transfers from a credit card

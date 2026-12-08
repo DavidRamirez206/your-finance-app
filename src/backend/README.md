@@ -1,11 +1,12 @@
 # backend
 
 Spring Boot service (ADR-0007, ADR-0009) on Java 21. It applies the checks of the `rules` module and
-then the database constraints; the schema comes only from `../database/data.sql`.
+then the database constraints; the schema comes only from `src/main/resources/db/data.sql`, applied to
+Supabase by hand (the service never runs it).
 
 ```
 ./gradlew :backend:test       # integration tests; needs Docker
-./gradlew :backend:bootRun   # configuration from ../.env
+./gradlew :backend:bootRun   # configuration from the .env of the repository root
 ./gradlew :backend:bootRun --args='--spring.profiles.active=local'   # local PostgreSQL, fake sign-in
 ```
 
@@ -25,9 +26,9 @@ then the database constraints; the schema comes only from `../database/data.sql`
 | `YFA_PUSH_MODE` | `fcm` sends push notifications through Firebase Cloud Messaging with the same service account; `fake` is for tests | `fcm` |
 | `PORT` | HTTP port | `8080` |
 
-Copy `../.env.example` to `../.env` and fill it in: `bootRun` reads that file, which is never committed.
+Copy `.env.example` to `.env` at the repository root and fill it in: `bootRun` reads that file, which is never committed.
 On Cloud Run the same names are environment variables or secrets of the service. The passwords are
-those given to the two roles after running `data.sql` (`../database/README.md`); through the Supabase
+those given to the two roles after running `data.sql` (`docs/03-technical/database.md`); through the Supabase
 pooler the user name is `<role>.<project ref>`.
 
 `fake` authentication exists for local runs without Firebase and for the tests, which run with the
@@ -76,7 +77,7 @@ Both need the header `X-Jobs-Token` with the value of `YFA_JOBS_TOKEN` (ADR-0023
 `401`. On a developer machine there is no scheduler: call them by hand while the backend runs.
 
 ```
-export $(grep '^YFA_JOBS_TOKEN=' ../.env)
+export $(grep '^YFA_JOBS_TOKEN=' .env)    # from the repository root
 curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/hourly
 curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/daily
 ```
@@ -90,6 +91,6 @@ kept in cron-job.org and in the backend's secrets, never in a repository.
 
 ## Tests
 
-Integration tests start one PostgreSQL 16 container, apply `database/data.sql` twice and run the
+Integration tests start one PostgreSQL 16 container, apply `db/data.sql` twice and run the
 application against it as `yfa_backend`. Each test registers its own users. Tests are named after the
 acceptance criterion, rule or decision record they prove.

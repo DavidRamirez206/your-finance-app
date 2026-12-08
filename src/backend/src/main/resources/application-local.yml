@@ -1,5 +1,5 @@
 # Local run: ./gradlew :backend:bootRun --args='--spring.profiles.active=local'
-# against a local PostgreSQL 16 with database/data.sql applied.
+# against a local PostgreSQL 16 with db/data.sql applied.
 spring:
   datasource:
     url: ${YFA_DB_URL:jdbc:postgresql://localhost:5432/yfa}

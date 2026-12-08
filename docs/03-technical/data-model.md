@@ -42,7 +42,7 @@ balance (BR-TRX-017) is `balance_after_minor`.
 
 ## 2. Physical model (PostgreSQL)
 
-Implemented in `database/data.sql` (schema `app`, ADR-0022). The tables below summarize it; the script is
+Implemented in `src/backend/src/main/resources/db/data.sql` (schema `app`, ADR-0022). The tables below summarize it; the script is
 the reference for columns and constraints.
 
 Icon columns (`icon`, `profile_icon`) hold the stable keys of icons bundled in the app (ADR-0021).
