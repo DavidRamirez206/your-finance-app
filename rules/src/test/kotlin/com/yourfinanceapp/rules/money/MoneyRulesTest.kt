@@ -83,4 +83,16 @@ class MoneyRulesTest {
         assertEquals(NumberFormat.COMMA_DOT, NumberFormat.defaultFor("US"))
         assertTrue(NumberFormat.fromCode("dot_comma") == NumberFormat.DOT_COMMA)
     }
+
+    @Test
+    fun `BR-SET-003 changing the number format changes no stored amount`() {
+        // The same amount typed before and after switching separators is the same whole number of cents.
+        val before = eval("1,500,000.50", NumberFormat.COMMA_DOT).let(::okValue)
+        val after = eval("1.500.000,50", NumberFormat.DOT_COMMA).let(::okValue)
+        assertEquals(150_000_050L, before)
+        assertEquals(before, after)
+        // Only the text shown changes.
+        assertEquals("1,500,000.50", NumberFormat.COMMA_DOT.format(before))
+        assertEquals("1.500.000,50", NumberFormat.DOT_COMMA.format(before))
+    }
 }
