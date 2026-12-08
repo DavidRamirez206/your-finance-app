@@ -46,3 +46,10 @@ yfa:
   auth:
     # firebase: verify Firebase ID tokens. fake: local runs and tests only.
     mode: ${YFA_AUTH_MODE:firebase}
+    # Web API key of the Firebase project, to ask Firebase to send recovery emails (ADR-0026).
+    web-api-key: ${FIREBASE_WEB_API_KEY:}
+  photos:
+    # supabase: profile photos in Supabase Storage (ADR-0020). fake: tests only.
+    mode: ${YFA_PHOTOS_MODE:supabase}
+    supabase-url: ${YFA_SUPABASE_URL:}
+    service-key: ${YFA_SUPABASE_SERVICE_KEY:}

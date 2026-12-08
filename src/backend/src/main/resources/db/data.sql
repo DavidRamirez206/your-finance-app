@@ -1269,6 +1269,11 @@ create or replace function app.user_id_for_firebase_uid(p_firebase_uid text)
 returns uuid language sql stable security definer set search_path = ''
 as $$ select u.id from app.app_user u where u.firebase_uid = p_firebase_uid $$;
 
+-- BR-AUT-009: whether another user already has this email (letter case ignored); never says who.
+create or replace function app.email_in_use(p_email text)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from app.app_user u where u.email_key = lower(btrim(p_email)) and u.id <> app.current_user_id()) $$;
+
 -- Exact, case-insensitive username lookup used to invite or link users; never lists users (BR-AUT-008, NFR-PRIV-002).
 create or replace function app.user_id_for_username(p_username text)
 returns uuid language sql stable security definer set search_path = ''
@@ -1823,7 +1828,7 @@ do $$
 begin
   if to_regclass('storage.buckets') is not null then
     insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-    values ('profile-photos', 'profile-photos', false, 524288, array['image/webp'])
+    values ('profile-photos', 'profile-photos', false, 1048576, array['image/webp'])  -- 1 MB, as the backend (BR-AUT-011)
     on conflict (id) do update
       set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
   end if;

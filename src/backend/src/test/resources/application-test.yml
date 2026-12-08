@@ -7,3 +7,5 @@ yfa:
     mode: fake
   push:
     mode: fake
+  photos:
+    mode: fake
