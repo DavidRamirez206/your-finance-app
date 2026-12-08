@@ -73,6 +73,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
 | `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
+| `counterparties` | `CreateCounterparty`, `UpdateCounterparty`, `UnlinkCounterparty`, `DeleteCounterparty` (FR-CPT-001, FR-CPT-003, FR-CPT-004, BR-CPT-004); `PUT /v1/counterparties/{id}/link`, the exact-username link, 30 lookups per hour (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |

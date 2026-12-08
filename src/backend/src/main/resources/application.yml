@@ -14,6 +14,9 @@ spring:
     password: ${YFA_DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
+      data-source-properties:
+        # PostgreSQL quotes row values in the detail of its errors: keep them out of exception messages and logs.
+        logServerErrorDetail: false
   jackson:
     default-property-inclusion: non_null
 

@@ -95,6 +95,13 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val tags = db.sql(tagQueries.getValue(change.table)).param(change.row.path("id").asText()).query(String::class.java).list()
             (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
         }
+        // FR-CPT-005, BR-CPT-003: a counterparty shows the username it links, never the other user's id.
+        changes.filter { it.table == "counterparty" }.forEach { change ->
+            val row = change.row as ObjectNode
+            row.remove("linked_user_id")
+            val username = db.sql("select app.linked_username(?::uuid)").param(row.path("id").asText()).query(String::class.java).list().firstOrNull()
+            row.put("linked_username", username)
+        }
         return ChangePage(
             changes = changes,
             tombstones = taken.filterIsInstance<GoneItem>().map { it.tombstone },
