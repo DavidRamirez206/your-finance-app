@@ -58,7 +58,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `PUT /v1/counterparties/{id}/link` | Link a counterparty to the user with exactly that username (online only, 30 lookups per hour); any failure gets the same answer, and the change feed shows the linked username, never the other user's id (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
-| `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
+| `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
 

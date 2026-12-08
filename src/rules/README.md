@@ -36,6 +36,8 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | FR-TRX-013 to FR-TRX-024: period filters, kind filter, running balance account, allowed actions (BR-TRX-017, BR-TRX-019 to BR-TRX-021) | `ledger/History.kt` |
 | BR-CAT-004 to BR-CAT-006: deletion, most frequent, visibility | `category/Categories.kt` |
 | BR-CAT-010, BR-XCT-015: icon catalog and its feminine versions | `icon/IconCatalog.kt` |
+| BR-TAG-001, BR-TAG-002: tag name and color, deletion | `tag/Tags.kt` |
+| BR-SET-004 to BR-SET-006, BR-SET-008 to BR-SET-010: appearance, month start day, app lock, email opt-out, recent sign-in (ADR-0025), series colors | `settings/Settings.kt` |
 | BR-DBT-003 to BR-DBT-009, FR-DBT-007 to FR-DBT-009 | `debt/Debts.kt` |
 | BR-HOM-002, BR-STA-004 (period options) | `time/PeriodOptions.kt` |
 | BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |

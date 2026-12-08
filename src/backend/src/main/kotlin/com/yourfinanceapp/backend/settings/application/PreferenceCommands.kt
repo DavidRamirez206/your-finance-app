@@ -5,12 +5,31 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.rules.money.NumberFormat
+import com.yourfinanceapp.rules.settings.AppearanceMode
+import com.yourfinanceapp.rules.settings.MonthStart
+import com.yourfinanceapp.rules.settings.Theme
 import org.springframework.stereotype.Component
 
-/** Preferences to change; a field left out keeps its value. Language and local currency so far. */
-data class PreferencesPayload(val language: String? = null, val localCurrency: String? = null)
+/** Preferences to change; a field left out keeps its value (BR-AUT-010). */
+data class PreferencesPayload(
+    val language: String? = null,
+    val localCurrency: String? = null,
+    val appearanceMode: String? = null,
+    val theme: String? = null,
+    val hideAmounts: Boolean? = null,
+    val numberFormat: String? = null,
+    val monthStartDay: Int? = null,
+    val emailOptOut: Boolean? = null,
+)
 
-/** `UpdatePreferences`: the user's language, which names written by the system follow (BR-CAT-007, BR-PLN-014). */
+/**
+ * `UpdatePreferences`: the user's language, which names written by the system follow (BR-CAT-007,
+ * BR-PLN-014), local currency (FR-CUR-007), appearance mode, theme, hide amounts, number format, month
+ * start day and email opt-out (FR-SET-001 to FR-SET-005, FR-SET-008). Stored in the profile, so every
+ * device of the user gets them through the change feed (BR-AUT-010).
+ */
 @Component
 class UpdatePreferencesHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
     override val type = "UpdatePreferences"
@@ -29,6 +48,23 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
             if (owned == 0L) throw CommandRejected("FR-CUR-002", "not_a_user_currency")
             db.sql("update app.app_user set local_currency = ? where id = ?").params(code, context.userId).update()
         }
+        fun set(column: String, value: Any, cast: String = "") =
+            db.sql("update app.app_user set $column = ?$cast where id = ?").params(value, context.userId).update()
+        payload.appearanceMode?.let { mode ->
+            if (AppearanceMode.entries.none { it.code == mode }) throw CommandRejected("BR-SET-009", "appearance_mode")
+            set("appearance_mode", mode, "::app.appearance_mode")
+        }
+        payload.theme?.let { theme ->
+            if (Theme.entries.none { it.code == theme }) throw CommandRejected("BR-SET-010", "theme")
+            set("theme", theme, "::app.theme")
+        }
+        payload.hideAmounts?.let { set("hide_amounts", it) }
+        payload.numberFormat?.let { format ->
+            if (NumberFormat.entries.none { it.code == format }) throw CommandRejected("BR-SET-003", "number_format")
+            set("number_format", format, "::app.number_format")
+        }
+        payload.monthStartDay?.let { set("month_start_day", MonthStart.check(it).orReject()) }
+        payload.emailOptOut?.let { set("email_opt_out", it) }
         return mapOf("version" to db.sql("select version from app.app_user where id = ?").param(context.userId).query(Long::class.java).single())
     }
 

@@ -1,0 +1,107 @@
+package com.yourfinanceapp.rules.settings
+
+import com.yourfinanceapp.rules.RuleResult
+import java.time.Duration
+import java.time.Instant
+
+/** Light, dark or automatic, which follows the device (FR-SET-001, BR-SET-009). */
+enum class AppearanceMode(val code: String) {
+    LIGHT("light"), DARK("dark"), AUTOMATIC("automatic");
+
+    companion object {
+        fun fromCode(code: String): AppearanceMode = entries.first { it.code == code }
+    }
+}
+
+/** Neutral or feminine theme (FR-SET-002). */
+enum class Theme(val code: String) {
+    NEUTRAL("neutral"), FEMININE("feminine");
+
+    val feminine: Boolean get() = this == FEMININE
+
+    companion object {
+        fun fromCode(code: String): Theme = entries.first { it.code == code }
+    }
+}
+
+/** Appearance preferences (FR-SET-001, FR-SET-002, BR-SET-009, BR-AUT-010). */
+object Appearance {
+    /** A new user starts on automatic (BR-SET-009) with the neutral theme (FR-SET-002). */
+    val DEFAULT_MODE = AppearanceMode.AUTOMATIC
+    val DEFAULT_THEME = Theme.NEUTRAL
+
+    /** BR-SET-009: automatic uses the device's current mode; light and dark ignore it. */
+    fun isDark(mode: AppearanceMode, deviceDark: Boolean): Boolean = when (mode) {
+        AppearanceMode.LIGHT -> false
+        AppearanceMode.DARK -> true
+        AppearanceMode.AUTOMATIC -> deviceDark
+    }
+
+    /** FR-SET-002: without a session the app uses the neutral theme. */
+    fun theme(signedIn: Boolean, chosen: Theme): Theme = if (signedIn) chosen else Theme.NEUTRAL
+}
+
+/** Month start day (FR-SET-005, BR-SET-004). */
+object MonthStart {
+    const val DEFAULT = 1
+
+    fun check(day: Int): RuleResult<Int> = if (day in 1..31) RuleResult.ok(day) else RuleResult.rejected("BR-SET-004", "1 to 31")
+}
+
+/** App lock (FR-SET-006, BR-SET-005). */
+object AppLock {
+    /** The app locks again after this long in the background. */
+    val LOCK_AFTER: Duration = Duration.ofMinutes(1)
+    private val digits = Regex("^[0-9]{4,6}$")
+
+    /** BR-SET-005: 4 to 6 digits, typed twice. */
+    fun checkPin(pin: String, confirmation: String): RuleResult<String> = when {
+        !digits.matches(pin) -> RuleResult.rejected("BR-SET-005", "4 to 6 digits")
+        pin != confirmation -> RuleResult.rejected("BR-SET-005", "mismatch")
+        else -> RuleResult.ok(pin)
+    }
+
+    /**
+     * BR-SET-005: with the lock on, the app asks at start ([backgroundSince] null) and when it was in
+     * the background for a minute or more.
+     */
+    fun isRequired(enabled: Boolean, backgroundSince: Instant?, now: Instant): Boolean =
+        enabled && (backgroundSince == null || Duration.between(backgroundSince, now) >= LOCK_AFTER)
+
+    /** BR-SET-005: the fingerprint is offered only where the device supports it. */
+    fun offersFingerprint(deviceSupports: Boolean): Boolean = deviceSupports
+}
+
+/** Emails and messages and whether the opt-out stops them (FR-SET-008, BR-SET-006). */
+enum class EmailKind(val optional: Boolean) {
+    VERIFICATION(false), PASSWORD_RECOVERY(false), EMAIL_CHANGE(false), SECURITY(false),
+    REMINDER(true), SUMMARY(true), NEWS(true), PROMOTION(true),
+}
+
+object EmailPolicy {
+    /** BR-SET-006: the opt-out stops optional emails only. Push notifications are not emails. */
+    fun shouldSend(kind: EmailKind, optOut: Boolean): Boolean = !(optOut && kind.optional)
+}
+
+/** Deletions need a fresh sign-in (BR-SET-008, DEC-094, ADR-0025). */
+object RecentSignIn {
+    val MAX_AGE: Duration = Duration.ofMinutes(5)
+
+    /** The sign-in at [signedInAt] is recent enough at [now]; a sign-in in the future is not trusted. */
+    fun isRecent(signedInAt: Instant?, now: Instant): Boolean {
+        if (signedInAt == null) return false
+        val age = Duration.between(signedInAt, now)
+        return !age.isNegative && age <= MAX_AGE
+    }
+}
+
+/**
+ * Chart series colors (BR-SET-010): each series takes the color of its position among all the series of
+ * the chart, so hiding some of them changes no other color. Colors repeat after [paletteSize].
+ */
+object SeriesColors {
+    fun assign(allSeries: List<String>, paletteSize: Int): Map<String, Int> {
+        require(paletteSize > 0)
+        return allSeries.withIndex().associate { (index, key) -> key to index % paletteSize }
+    }
+}

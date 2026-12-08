@@ -35,9 +35,12 @@ select set_config('app.user_id', :userId, true);   -- true = only for this trans
 
 Before that, it resolves the Firebase user with `app.user_id_for_firebase_uid(:firebaseUid)`.
 Registration sets `app.user_id` to the new id, inserts `app.app_user` and calls
-`app.seed_user_defaults(:userId)`. "Delete all data" deletes the user's rows and calls
-`app.seed_default_categories(:userId)` again; "delete profile" deletes the `app.app_user` row, which
-cascades to everything the user owns.
+`app.seed_user_defaults(:userId)`. "Delete all data" is `app.delete_own_data()`: it deletes the current
+user's rows (deleted ones too, transactions included, which then leave tombstones) except the profile,
+devices, currencies, home cards and notification preferences, deletes the groups and shopping lists the
+user owns, and calls `app.seed_default_categories` again. "Delete profile" is `app.delete_own_profile()`:
+it deletes the `app.app_user` row, which cascades to everything the user owns, and returns the Firebase
+uid so the backend deletes that identity too.
 
 Foreign keys that protect data in use (an account with transactions, a tag on a transaction…) are
 checked at commit, so violations surface when the transaction commits.

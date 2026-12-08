@@ -79,7 +79,8 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
 | `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
-| `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
+| `settings` | `UpdatePreferences`: language, local currency, appearance mode, theme, hide amounts, number format, month start day and email opt-out (BR-AUT-010); automatic names follow the language (BR-PLN-014). `POST /v1/account-deletion`: all data or the profile, only after a sign-in at most 5 minutes old (FR-SET-009, FR-SET-010, BR-SET-008, ADR-0025); the profile's Firebase user is deleted too |
+| `tags` | `CreateTag`, `UpdateTag`, `DeleteTag` (FR-TAG-001, FR-TAG-003, FR-TAG-004, BR-TAG-001, BR-TAG-002); a refusal names the budgets that use the tag |
 
 ## Scheduled jobs
 

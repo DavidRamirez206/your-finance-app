@@ -1297,6 +1297,54 @@ end $$;
 create or replace trigger touch_linked_counterparties after update of username on app.app_user
   for each row execute function app.tg_touch_linked_counterparties();
 
+-- FR-SET-009, BR-SET-007 (ADR-0020): deletes the financial data of the current user, deleted rows
+-- included, and restores the default categories. Kept: profile, photo, preferences, currencies, devices,
+-- home cards and notification preferences. Every deleted row leaves a tombstone, so devices remove it.
+-- Security definer: groups and shopping lists the user owns are deleted for their members too.
+create or replace function app.delete_own_data()
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := app.current_user_id();
+  r record;
+begin
+  if v_user is null then
+    raise exception 'no current user';
+  end if;
+  delete from app.grp where owner_id = v_user;
+  delete from app.shopping_list where owner_id = v_user;
+  for r in
+    select c.table_name from information_schema.columns c
+    join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+    where c.table_schema = 'app' and c.column_name = 'user_id' and t.table_type = 'BASE TABLE'
+      and c.table_name not in ('app_user', 'device', 'username_lookup', 'user_currency', 'home_card',
+                               'notification_preference', 'tombstone')
+    order by 1
+  loop
+    execute format('delete from app.%I where user_id = $1', r.table_name) using v_user;
+  end loop;
+  perform app.seed_default_categories(v_user);
+  -- Devices learn that the data was reset from the profile row.
+  update app.app_user set updated_at = now() where id = v_user;
+end $$;
+
+-- FR-SET-010, BR-SET-007 (ADR-0020): deletes the current user and, by cascade, everything they own.
+-- Returns the Firebase uid, so the backend deletes the identity too. Counterparties of other users that
+-- linked this user keep no link (on delete set null), and their owners' devices see the change.
+create or replace function app.delete_own_profile()
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := app.current_user_id();
+  v_uid text;
+begin
+  if v_user is null then
+    raise exception 'no current user';
+  end if;
+  delete from app.app_user where id = v_user returning firebase_uid into v_uid;
+  return v_uid;
+end $$;
+
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------
@@ -1420,6 +1468,8 @@ begin
     select * from (values
       ('category', 'user_id', 'none', ''), ('tag', 'user_id', 'none', ''), ('counterparty', 'user_id', 'none', ''),
       ('account', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
+      -- Transactions are only removed physically when the user deletes all data (FR-SET-009).
+      ('transaction', 'user_id', 'none', ''),
       ('planned_payment', 'user_id', 'none', ''), ('occurrence', 'user_id', 'none', ''),
       ('debt', 'user_id', 'none', ''), ('debt_record', 'user_id', 'none', ''), ('debt_due_date_change', 'user_id', 'none', ''),
       ('budget', 'user_id', 'none', ''), ('goal', 'user_id', 'none', ''), ('notification', 'user_id', 'none', ''),
