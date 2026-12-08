@@ -482,4 +482,33 @@ class InstallmentPlansIT : IntegrationTest() {
         val user = registerUser()
         assertEquals("Car loan", paymentName(user, loan(user, "1.00")))
     }
+
+    @Test
+    fun `FR-PLN-005 an installment is confirmed once, and one without interest records only the transfer`() {
+        val user = registerUser()
+        val loan = loan(user, "0.00")
+        val checking = account(user, "Checking", balance = 200_000_000)
+        val first = occurrences(user, loan).first()
+        val interest = UUID.randomUUID()
+        assertEquals("accepted", confirm(user, first.id, checking, interest = interest).outcome)
+        assertEquals(200_000_000L - 83_333_333L, balance(user, checking))
+        val interestRows = asUser(user) { it.sql("select count(*) from app.transaction where id = ?").param(interest).query(Long::class.java).single() }
+        assertEquals(0L, interestRows)
+        val again = confirm(user, first.id, checking)
+        assertEquals("rejected", again.outcome)
+        assertEquals("FR-PLN-005", again.ruleId)
+        assertEquals("BR-XCT-008", confirm(user, UUID.randomUUID(), checking).ruleId)
+    }
+
+    @Test
+    fun `BR-PLN-010 the interest paid from another credit card is an expense paid by credit card`() {
+        val user = registerUser()
+        val card = visa(user)
+        val wallet = account(user, "Mastercard", "credit_card", extra = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24.00", "rateType" to "namv"))
+        purchase(user, card)
+        val interest = UUID.randomUUID()
+        assertEquals("accepted", confirm(user, occurrences(user, card).first().id, wallet, interest = interest).outcome)
+        val method = asUser(user) { it.sql("select payment_method from app.transaction where id = ?").param(interest).query(String::class.java).single() }
+        assertEquals("credit_card", method)
+    }
 }
