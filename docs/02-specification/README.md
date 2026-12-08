@@ -34,8 +34,8 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | SOC | Social: search, friends and safety | specified | 8 / 8 | 28 | 0 | [soc-social.md](soc-social.md) |
 | CHT | Chat | specified | 6 / 6 | 18 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 2 / 2 | 10 | 0 | [stk-streaks.md](stk-streaks.md) |
-| SHR | Sharing: membership and invitations | specified | 6 / 6 | 22 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **239** | **735** | **72** | |
+| SHR | Sharing: membership and invitations | specified | 6 / 6 | 26 | 0 | [shr-sharing.md](shr-sharing.md) |
+| | **Total** | | **239** | **739** | **72** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

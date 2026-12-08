@@ -22,17 +22,17 @@ happens to shared things when a user deletes their data or their profile.
 
 ### FR-SHR-002 — Answer an invitation
 
-- **Statement:** The invited user can accept or decline an invitation; only after accepting do they see the shared thing.
-- **Source:** DEC-107
+- **Statement:** The invited user can accept or decline an invitation; only after accepting do they see the shared thing. An invitation that no longer exists cannot be answered, and the invitee is told it is no longer available.
+- **Source:** DEC-107, DEC-129, DEC-130
 - **Status:** confirmed
-- **Rules:** BR-SHR-001
+- **Rules:** BR-SHR-001, BR-SHR-008
 
 ### FR-SHR-003 — Leave a shared thing or remove a member
 
 - **Statement:** A member can leave a shared thing and the owner can remove a member, after confirming.
-- **Source:** DEC-104, DEC-107
+- **Source:** DEC-104, DEC-107, DEC-129
 - **Status:** confirmed
-- **Rules:** BR-SHR-001, BR-SHR-004, BR-XCT-010
+- **Rules:** BR-SHR-001, BR-SHR-004, BR-SHR-009, BR-XCT-010
 
 ### FR-SHR-004 — Approve money leaving a joint account
 
@@ -83,9 +83,9 @@ happens to shared things when a user deletes their data or their profile.
 
 ### BR-SHR-004 — Ownership passes to the longest-standing member
 
-- **Rule:** When the owner leaves or deletes their data or profile, the member who accepted earliest becomes the owner. With no members left, the thing is deleted; a joint account left with one person becomes that person's ordinary account.
+- **Rule:** When the owner leaves or deletes their data or profile, the member who accepted earliest becomes the owner. With no members left, the thing is deleted together with its pending invitations; a joint account left with one person becomes that person's ordinary account.
 - **On violation:** —
-- **Source:** DEC-104, DEC-106, BR-GRP-001
+- **Source:** DEC-104, DEC-106, DEC-129, BR-GRP-001
 - **Status:** confirmed
 - **Applies to:** FR-SHR-003, FR-SHR-006
 
@@ -112,6 +112,22 @@ happens to shared things when a user deletes their data or their profile.
 - **Source:** DEC-105, DEC-112, DEC-127
 - **Status:** confirmed
 - **Applies to:** FR-SHR-005
+
+### BR-SHR-008 — A decline closes the invitation for 7 days
+
+- **Rule:** The inviter and the other members see a declined invitation as `closed`, never as declined; only the invitee sees it as declined. Nobody can invite that person to the same shared thing until 7 days after the decline (inclusive of the moment 7 days later: from then on it is allowed). Accepting, cancelling or an earlier decline older than 7 days do not hold back a new invitation.
+- **On violation:** The invitation is refused.
+- **Source:** DEC-130, BR-SOC-003
+- **Status:** confirmed
+- **Applies to:** FR-SHR-001, FR-SHR-002
+
+### BR-SHR-009 — Warning to the last person
+
+- **Rule:** When the owner asks to leave a shared thing that has no other member, the confirmation (BR-XCT-010) first warns that they are the only member, that the thing, named as the user knows it, will be deleted, and that its pending invitations will be cancelled.
+- **On violation:** —
+- **Source:** DEC-129
+- **Status:** confirmed
+- **Applies to:** FR-SHR-003
 
 ## NFR candidates
 

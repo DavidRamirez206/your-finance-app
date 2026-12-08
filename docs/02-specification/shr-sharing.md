@@ -98,8 +98,11 @@ stateDiagram-v2
 1. The invitee accepts or declines.
 2. Accepting makes them a member from that moment; the owner is notified.
 
+**Alternative and error flows**
+- **A1 — Invitation no longer available** (DEC-129): the thing was deleted, so its invitation went with it; answering it is refused with a message saying the invitation is no longer available.
+
 **Postconditions**
-- A declined invitation can be followed by a new one.
+- A declined invitation can be followed by a new one from 7 days after the decline (BR-SHR-008).
 
 **Acceptance criteria**
 
@@ -111,8 +114,20 @@ stateDiagram-v2
   Given Luis has a pending invitation to "Party"
   When he declines
   Then he does not see the list and the invitation cannot be accepted any more
+- **AC-SHR-002-03 — The inviter sees it closed (BR-SHR-008)**
+  Given Luis declined Ana's invitation to "Party"
+  When Ana or another member of "Party" looks at its invitations
+  Then the invitation shows as closed, never as declined, and without the time of the answer
+- **AC-SHR-002-04 — Seven days after a decline (BR-SHR-008)**
+  Given Luis declined Ana's invitation to "Party" on 1 March at 10:00
+  When Ana invites him to "Party" on 8 March at 09:59, and again on 8 March at 10:00
+  Then the first invitation is refused and the second is sent; an invitation of Luis to another list is not held back
+- **AC-SHR-002-05 — Invitation no longer available (BR-SHR-001)**
+  Given Ana invited Luis to "Party" and then left it as its only member, so "Party" was deleted
+  When Luis accepts or declines the invitation
+  Then nothing changes and he is told the invitation is no longer available
 
-**Traceability:** FR-SHR-002 · BR-SHR-001 · DEC-107
+**Traceability:** FR-SHR-002 · BR-SHR-001, BR-SHR-008 · DEC-107, DEC-129, DEC-130
 
 ### FR-SHR-003 — Leave a shared thing or remove a member
 
@@ -122,7 +137,7 @@ stateDiagram-v2
 - Connectivity.
 
 **Main flow**
-1. A member leaves, or the owner removes a member, after confirming (BR-XCT-010).
+1. A member leaves, or the owner removes a member, after confirming (BR-XCT-010). An owner with no other member is first warned that the thing and its pending invitations go (BR-SHR-009).
 2. When the owner leaves, the longest-standing member becomes the owner (BR-SHR-004).
 
 **Postconditions**
@@ -142,8 +157,12 @@ stateDiagram-v2
   Given the joint account "House" of Ana and Luis
   When Luis leaves
   Then "House" is Ana's ordinary account with all its transactions
+- **AC-SHR-003-04 — Warning to the last person (BR-SHR-009)**
+  Given Ana is the only member of "Party", with 2 pending invitations
+  When she asks to leave "Party"
+  Then before confirming she is told: "You are the only member: Party will be deleted and its pending invitations cancelled"; a member who is not alone is not warned
 
-**Traceability:** FR-SHR-003 · BR-SHR-001, BR-SHR-004 · DEC-104, DEC-107
+**Traceability:** FR-SHR-003 · BR-SHR-001, BR-SHR-004, BR-SHR-009 · DEC-104, DEC-107, DEC-129
 
 ### FR-SHR-004 — Approve money leaving a joint account
 
@@ -223,9 +242,9 @@ criteria keep their numbers and no longer apply:
   When Ana deletes all her data
   Then "House" is Luis's ordinary account with balance 170,000.00, and the expense keeps its amount, date and note with author "Deleted user" and no category or payment method
 - **AC-SHR-006-08 — Pending invitations (BR-SHR-006)**
-  Given Ana invited Luis to "Party" and Marta invited Ana to "Trip"
+  Given Ana invited Luis to "Party", where Pedro is a member, and Marta invited Ana to "Trip"
   When Ana deletes all her data
-  Then both invitations are cancelled
+  Then both invitations are cancelled. Had "Party" no member but Ana, it would be deleted together with its pending invitations, and Luis answering would be told the invitation is no longer available (DEC-129)
 - **AC-SHR-006-09 — Social data only with the profile (BR-SHR-006)**
   Given Ana has friends, chats and streaks
   When she deletes all her data

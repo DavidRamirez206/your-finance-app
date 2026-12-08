@@ -1195,3 +1195,19 @@
 - **Answers:** —
 - **Decision:** Searching users, opening another user's profile, every friend action (requests, answers, cancelling, unfriending, blocking, unblocking, reporting, accepting the terms of use), every chat action (sending, editing or deleting a message, creating or changing a group chat) and every action on shared things need a connection. Offline, the user can still read the chat messages and the shared things already on the device; any of those actions is refused at once with a message saying a connection is needed, and nothing is kept to be sent later. Opening another user's profile and searching are refused offline even when the device holds that user's public fields. This replaces writing chat messages offline (FR-CHT-005, from DEC-110).
 - **Changes:** BR-XCT-009 (confirmed and extended), FR-CHT-005 (withdrawn), BR-CHT-007, AC-CHT-005-01 (withdrawn), AC-SOC-001-07, AC-SOC-002-03, AC-XCT-005-04, AC-CHT-006-04.
+
+### DEC-129 — The last person leaving a shared thing
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the owner leaves a shared thing and nobody else is left in it, the thing is deleted together with its pending invitations. Before the owner confirms leaving, the system warns that they are the only member, that the thing (by its name) will be deleted and that its pending invitations will be cancelled. An invitee who answers an invitation that no longer exists is told that the invitation is no longer available, not a general error.
+- **Changes:** BR-SHR-004, BR-SHR-009 (new), FR-SHR-002, FR-SHR-003, AC-SHR-002-05 (new), AC-SHR-003-04 (new), AC-SHR-006-08.
+
+### DEC-130 — A declined invitation, as the inviter sees it
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Invitations follow friend requests (BR-SOC-003): the inviter and the other members never see that an invitation was declined, only that it is closed. After a decline, nobody can invite that person to the same shared thing until 7 days after the decline.
+- **Changes:** BR-SHR-008 (new), FR-SHR-002, AC-SHR-002-02, AC-SHR-002-03 (new), AC-SHR-002-04 (new).
