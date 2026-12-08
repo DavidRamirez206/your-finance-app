@@ -39,8 +39,8 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 10 | 6 | 0 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 10 | 16 | 7 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
-| | **Total** | | **199** | **183** | **47** | **0 (0)** | |
+| XCT | Cross-cutting | specified | 11 | 17 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| | **Total** | | **200** | **184** | **48** | **0 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

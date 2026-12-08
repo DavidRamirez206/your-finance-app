@@ -811,3 +811,13 @@
 - **Decision:** Every notification type is either scheduled or event. Scheduled types are sent at the time the user chose, in the user's time zone (BR-NOT-005): planned-payment reminders, the app usage reminder, warranty reminders and overdue debts. Event types are sent when their fact happens, once per crossing: minimum and maximum balance, budget tendency and budget exceeded, goal reached, sharing and unsynced transactions. Turning on an event alert while its condition already holds leaves it fired without notifying. Only scheduled types have a time.
 - **Changes:** BR-NOT-006 (new); BR-NOT-001 (timing of each type); BR-BUD-008 and DEC-075 (an alert turned on while its condition holds no longer notifies); AC-NOT-003-05 (new).
 - **Notes:** Balance alerts already behaved this way (BR-ACC-006).
+
+### DEC-087 — Messages the user can understand
+
+- **Date:** 2026-12-07
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every message the app gives the user (reminders and other notifications, success messages and errors of any kind, including a field filled in wrongly such as an invalid email) says in plain words, in the user's language, what happened and, for an error, what the user can do. No message shows identifiers, rule or error codes, technical names, exception text or any value the user cannot interpret. A change saved on the device is reported as done at once, without waiting for the server, so a slow or unreachable server is not felt; only operations that need the server (BR-XCT-009) wait for it, and then say so in plain words when it cannot be reached. Messages appear and leave with fluid transitions (UI-XCT-008), which are built with the screens.
+- **Changes:** FR-XCT-011, BR-XCT-017 (new); UI-XCT-008 (new); UI-XCT-004 (related).
+- **Notes:** A client demand relayed by the product owner, linked to the demand for fluid animations (DEC-029, SRC L446).
+

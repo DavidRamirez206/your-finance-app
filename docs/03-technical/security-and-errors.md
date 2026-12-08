@@ -37,10 +37,29 @@ ADR-0011, ADR-0022, ADR-0023.
 | Notifications | Showing one never fails, also when the permission is withdrawn | `notifications.push` | review |
 | Logs | Only exception classes and table names; never user data | `core.guarded`, `core.safely` | review |
 
+## Messages to the user
+
+FR-XCT-011, BR-XCT-017 (DEC-087): the user reads plain words, never a code.
+
+- A rejection travels as data, never as text to show: the `rules` module answers a rule id
+  (`RuleViolation.ruleId`); the backend answers the rule id, a message key `error.<rule id>[.<reason>]`
+  and `details` with values to show (names, limits, amounts). `RuleViolation.detail` is for logs and
+  tests only and is never shown.
+- The app turns the message key into a string resource in English and Spanish, filling in the names the
+  user gave (the account, the category, the counterparty), never identifiers. A key without a string
+  falls back to a general message for its kind (invalid input, not allowed, server unreachable, not
+  saved), never to the key.
+- Field errors name the field and the reason: empty, too long, wrong format, out of range.
+- A change saved on the device is reported as done at once; uploading happens later (ADR-0002). Only
+  operations that need the server (BR-XCT-009) wait, and say so when it cannot be reached.
+- `MessagesTest` (app) and `NotificationTextsTest` (backend) check every text in both languages for
+  identifiers, codes, unfilled placeholders and technical names (AC-XCT-011-03).
+
 ## Pending
 
 - Release builds: turn on R8 (shrinking and obfuscation) with its keep rules, checked on a phone with a
   release build before the beta.
+- Phase 6: the catalog of messages for every rule id and reason, with their transitions (UI-XCT-008).
 - Phase 6: every screen launches work through one handler that turns any exception into a message, and
   hides its content from screenshots and the recent-apps view while amounts are hidden or the app is
   locked (NFR-SEC-005, NFR-PRIV-003).

@@ -540,3 +540,53 @@ The queue and its contents belong to the device and user that made the changes.
 - The limit values (BR-XCT-004) are team proposals.
 
 **Traceability:** FR-XCT-010 · BR-XCT-004 · DEC-023, DEC-034 · SRC L444
+
+### FR-XCT-011 — Understandable messages
+
+**Description:** Every outcome and every failure reaches the user as a plain message in their language, never as a code.
+
+**Actor:** system · **Trigger:** a change saved or refused, a notification, a failure
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. A change saved on the device is reported as done at once, without waiting for the server (BR-XCT-017).
+2. A refused change or an invalid input is reported with a message that names the field or the thing as the user knows it and says why (BR-XCT-017).
+
+**Alternative and error flows**
+- **A1 — Server unreachable for an operation that needs it** (BR-XCT-009): the message says the server cannot be reached and that the user can try again.
+- **A2 — Unexpected error**: the message says the change could not be saved and that nothing was lost.
+
+**Postconditions**
+- The user never sees an identifier, a rule or error code, a technical name or exception text.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| message text | text | yes | both languages; no identifiers or codes | — | BR-XCT-017 |
+
+**Acceptance criteria**
+
+- **AC-XCT-011-01 — Invalid email (BR-XCT-017)**
+  Given a registration with the email "ana@"
+  When the user tries to continue
+  Then the message says the email is not valid, next to the email, without any code
+- **AC-XCT-011-02 — Saved without waiting for the server (BR-XCT-017)**
+  Given the server cannot be reached
+  When the user records an expense of 50,000 and confirms
+  Then it is reported as saved at once and the account balance already shows it
+- **AC-XCT-011-03 — No codes in any message (BR-XCT-017)**
+  Given every message and notification text in English and Spanish
+  When they are checked
+  Then none contains an identifier, a rule or error code, a technical name or a placeholder left unfilled
+- **AC-XCT-011-04 — Server unreachable (BR-XCT-009, BR-XCT-017)**
+  Given no connectivity
+  When the user links a counterparty to the username "ana.p"
+  Then the message says the server cannot be reached and the user can try again
+
+**Edge cases**
+- A message about a thing the user named shows that name (for example the account name), never its identifier.
+
+**Traceability:** FR-XCT-011 · BR-XCT-017, BR-XCT-009 · DEC-087 · SRC L446
