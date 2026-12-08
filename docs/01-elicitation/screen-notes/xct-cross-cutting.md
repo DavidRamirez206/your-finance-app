@@ -59,3 +59,10 @@
 - **Source:** DEC-087; SRC L446
 - **Related:** FR-XCT-011, BR-XCT-017, UI-XCT-004
 
+
+### UI-XCT-009 — Typeface
+
+- **Where:** Whole app, both themes and both languages.
+- **Detail:** Texts use Plus Jakarta Sans; when it cannot be used, the system's sans-serif typeface. The typeface files are bundled in the app (no download at run time).
+- **Source:** DEC-131
+- **Related:** UI-XCT-008, BR-SET-010

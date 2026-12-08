@@ -1211,3 +1211,11 @@
 - **Answers:** —
 - **Decision:** Invitations follow friend requests (BR-SOC-003): the inviter and the other members never see that an invitation was declined, only that it is closed. After a decline, nobody can invite that person to the same shared thing until 7 days after the decline.
 - **Changes:** BR-SHR-008 (new), FR-SHR-002, AC-SHR-002-02, AC-SHR-002-03 (new), AC-SHR-002-04 (new).
+
+### DEC-131 — Typeface of the app
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every text of the app uses the Plus Jakarta Sans typeface, falling back to the system's sans-serif typeface. It applies in phase 6 (screens); the typeface is bundled in the app like the icons.
+- **Changes:** UI-XCT-009 (new).
