@@ -640,7 +640,7 @@ A user sees and edits only their own profile.
 - The user is logged in and has connectivity (BR-XCT-009).
 
 **Main flow**
-1. The user takes or picks a photo and adjusts the square crop.
+1. The user takes or picks a photo and, when it is larger than the circular frame, drags it to choose the part that shows in the circle (DEC-100).
 2. The system reduces it to 512 × 512 pixels and stores it as the user's only profile photo, replacing any previous one (BR-AUT-011).
 3. The photo is shown instead of the profile icon on every device of the user.
 
@@ -687,7 +687,7 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Formats, the 10 MB limit, the 512 × 512 size and visibility to list members are team proposals.
 
-**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061
+**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061, DEC-100
 
 ### FR-AUT-015 — Sign in with Google
 

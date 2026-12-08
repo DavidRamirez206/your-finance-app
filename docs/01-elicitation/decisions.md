@@ -930,3 +930,12 @@
 - **Changes:** BR-AUT-011 (clarified).
 - **Notes:** —
 
+### DEC-100 — The user places the profile photo by dragging it in a circle
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the picked photo is larger than the circular frame, the user drags it to choose the part that shows inside the circle; that part is the square that is cropped, reduced to 512 × 512 pixels and stored (BR-AUT-011). The photo cannot be moved so that the frame shows empty space.
+- **Changes:** FR-AUT-014 (main flow); UI-AUT-003 (new).
+- **Notes:** The stored image stays square; the circle is how it is shown.
+

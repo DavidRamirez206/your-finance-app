@@ -111,7 +111,7 @@ currency is in CUR.
 ### FR-AUT-014 — Profile photo
 
 - **Statement:** The user can set a photo from the camera or the gallery as profile picture, replace it, or remove it to go back to the profile icon.
-- **Source:** DEC-061
+- **Source:** DEC-061, DEC-100
 - **Status:** assumed
 - **Assumption:** Formats, sizes and who sees the photo are team proposals (BR-AUT-011).
 - **Rules:** BR-AUT-011, BR-XCT-009

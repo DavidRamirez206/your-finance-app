@@ -17,3 +17,12 @@
 - **Detail:** A message asks the user to verify the email and to also check the spam folder, with an option to resend the email.
 - **Source:** SRC L446
 - **Related:** FR-AUT-002, FR-AUT-003
+
+### UI-AUT-003 — Placing the profile photo in its circle
+
+- **Where:** Setting the profile photo.
+- **Detail:** The photo is shown inside a circular frame. When it is larger than the frame, the user drags it to choose which part shows inside the circle, as when placing a profile photo on a social network; the photo cannot be dragged so far that the circle shows empty space. The part chosen is what is cropped and stored, and the photo is always shown in a circle.
+- **Source:** DEC-100
+- **Related:** FR-AUT-014, BR-AUT-011
+- **Open points:** Whether pinching to zoom is also offered, to be settled in phase 6.
+
