@@ -90,7 +90,8 @@
 | DEC-082 | 2026-12-07 | team (product owner) | — | FR-CAT-004, BR-CAT-007 (rewritten); AC-CAT-001-03, AC-CAT-004-01, AC-CAT-004-02, AC-CAT-004-04 (rewritten); AC-CAT-004-05 (new). BR-CAT-009 is unchanged: the icon change affects only that user |
 | DEC-083 | 2026-12-07 | team | — | BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new) |
 | DEC-084 | 2026-12-07 | team (product owner) | — | BR-CAT-003 (clarified); AC-CAT-003-06 (new) |
-| DEC-085 | 2026-12-07 | team (product owner) | — | BR-NOT-005 (new); FR-NOT-003, FR-NOT-005, FR-PLN-006, BR-NOT-003 (reminder time); AC-NOT-003-03, AC-NOT-003-04, AC-PLN-006-03 (new); UI-NOT-002 (new) |
+| DEC-085 | 2026-12-07 | user (product owner) | — | BR-NOT-005 (new, revised to whole hours); FR-NOT-003, FR-NOT-005, FR-PLN-006, BR-NOT-003 (reminder time); AC-NOT-003-03, AC-NOT-003-04, AC-PLN-006-03 (new); UI-NOT-002 (new) |
+| DEC-086 | 2026-12-07 | user (product owner) | — | BR-NOT-006 (new); BR-NOT-001, BR-BUD-008, DEC-075 (revised); AC-NOT-003-05 (new); FR-NOT-005, FR-XCT-007 |
 
 ### DEC-001 — Negative balances only for credit card, loan and mortgage accounts
 
@@ -708,9 +709,9 @@
 - **Date:** 2026-12-07
 - **Decided by:** team
 - **Answers:** —
-- **Decision:** A budget alert that the user turns on while its condition is already true notifies once at that moment, and that notification counts as the alert of the current period.
+- **Decision:** A budget alert that the user turns on while its condition is already true does not notify: it stays fired for the current period, as any event notification (DEC-086). It can fire again once its condition stops holding and holds again.
 - **Changes:** BR-BUD-008 (rewritten).
-- **Notes:** —
+- **Notes:** Revised by DEC-086 on 2026-12-07; it first said the alert notified once at that moment.
 
 ### DEC-076 — Minimum balance alert on loans and mortgages
 
@@ -793,11 +794,20 @@
 - **Changes:** BR-CAT-003 (clarified); AC-CAT-003-06 (new).
 - **Notes:** —
 
-### DEC-085 — Time of reminder notifications chosen in the notification settings
+### DEC-085 — Time of scheduled notifications chosen in the notification settings
 
 - **Date:** 2026-12-07
-- **Decided by:** team (product owner)
+- **Decided by:** user (product owner)
 - **Answers:** —
-- **Decision:** In the notification settings the user chooses the time of each reminder type: planned-payment reminders (09:00 by default) and the app usage reminder (20:00 by default). Times are in steps of 15 minutes and apply in the user's time zone. The time belongs to the type, not to each planned payment. The warranty reminder gets its time in the same way when the warranties domain is built.
+- **Decision:** In the notification settings the user chooses the time of each scheduled notification type (DEC-086): planned-payment reminders (09:00 by default) and the app usage reminder (20:00 by default). Times are on the hour, 00:00 to 23:00 (24 choices), and apply in the user's time zone. The time belongs to the type, not to each planned payment. Overdue debts and warranty reminders get their time in the same way when their domains are built. Everything scheduled is sent by one job that runs every hour on the hour; each run sends what each user has due at that time of the user's day, and never twice for the same user, type, local date and item.
 - **Changes:** BR-NOT-005 (new); FR-NOT-003, FR-NOT-005, FR-PLN-006 and BR-NOT-003 refer to the chosen time; AC-NOT-003-03, AC-NOT-003-04, AC-PLN-006-03 (new); UI-NOT-002 (new).
-- **Notes:** Replaces the team proposal of a fixed 09:00 delivery for planned-payment reminders.
+- **Notes:** Replaces the team proposal of a fixed 09:00 delivery for planned-payment reminders. First recorded with steps of 15 minutes and a job every 15 minutes; revised the same day to whole hours and the hourly job; times already chosen keep their hour.
+
+### DEC-086 — Scheduled and event notifications
+
+- **Date:** 2026-12-07
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every notification type is either scheduled or event. Scheduled types are sent at the time the user chose, in the user's time zone (BR-NOT-005): planned-payment reminders, the app usage reminder, warranty reminders and overdue debts. Event types are sent when their fact happens, once per crossing: minimum and maximum balance, budget tendency and budget exceeded, goal reached, sharing and unsynced transactions. Turning on an event alert while its condition already holds leaves it fired without notifying. Only scheduled types have a time.
+- **Changes:** BR-NOT-006 (new); BR-NOT-001 (timing of each type); BR-BUD-008 and DEC-075 (an alert turned on while its condition holds no longer notifies); AC-NOT-003-05 (new).
+- **Notes:** Balance alerts already behaved this way (BR-ACC-006).

@@ -422,9 +422,9 @@ Private to the owner.
   When 2026-03-29 09:00 arrives
   Then no notification is sent
 - **AC-PLN-006-03 — Reminder at the chosen time (BR-NOT-005)**
-  Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:30
-  When 2026-03-29 07:30 arrives
-  Then the user is notified once, and nothing is sent before 07:30
+  Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
+  When 2026-03-29 07:00 arrives
+  Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
 
 **Edge cases**
 - Reminder "none": nothing is sent.
@@ -433,7 +433,7 @@ Private to the owner.
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005 · DEC-085 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

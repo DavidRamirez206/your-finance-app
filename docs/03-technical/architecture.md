@@ -54,11 +54,11 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
 | `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
 | `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
-| `GET /v1/notification-preferences` | Every notification type with its state and, for reminder types, its time (BR-NOT-001, BR-NOT-005) |
+| `GET /v1/notification-preferences` | Every notification type with its state and, for scheduled types, its time (BR-NOT-001, BR-NOT-005, BR-NOT-006) |
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
-| `POST /internal/jobs/{name}` | Scheduled jobs; callable only by the scheduler's service identity |
+| `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
 
 ### Command catalog
@@ -214,17 +214,28 @@ the rate it implies (BR-PLN-010). Deleting that transaction returns the occurren
 Occurrences of planned payments exist up to a 12-month horizon, with ids derived from the planned
 payment and the date, so device and server create the same rows (ADR-0024).
 
-### 4.4 Reminders job
+### 4.4 Scheduled jobs and notifications
 
-The scheduler calls `POST /internal/jobs/reminders` every 15 minutes, with the token of ADR-0023. For
-each user it takes the current time in the user's time zone (from the latest registered device,
-`POST /v1/devices`) and sends the planned-payment reminders of that day whose reminder time
-(BR-NOT-005, 09:00 by default) has been reached. `occurrence.reminder_sent` makes every later run skip
-them. The app usage reminder (20:00 by default), overdue debts, budget tendencies and warranty
-reminders join this job when their domains are built. Each notification is written to the inbox and,
-after the transaction commits, pushed through Firebase Cloud Messaging to every device of the user
-(ADR-0012); a type turned off produces neither (BR-NOT-002). Balance alerts (BR-ACC-006, BR-ACC-007)
-are not scheduled: they are evaluated when a transaction changes a balance.
+Two jobs, called by the scheduler with the token of ADR-0023: `POST /internal/jobs/hourly` every hour
+on the hour, and `POST /internal/jobs/daily` once a day. During the beta the scheduler is cron-job.org;
+on a developer machine they are called by hand with `curl` (see the backend README).
+
+The hourly job sends the scheduled notifications (BR-NOT-006). For each user it takes the current time
+in the user's time zone (from the latest registered device, `POST /v1/devices`) and, for each scheduled
+type whose time (BR-NOT-005: on the hour; 09:00 planned payments, 20:00 app usage reminder by default)
+has been reached that local day, sends what is due: the planned-payment reminders of that day
+(FR-PLN-006) and the app usage reminder when the user recorded no transaction that day (FR-NOT-005).
+Every scheduled notification carries a key of type, local date and item (`notification.dedupe_key`,
+unique per user), so a repeated or late run sends nothing twice; a run that comes late still sends what
+is due, and a time zone whose offset is not whole hours receives it at the first run after its time.
+Overdue debts and warranty reminders join this job when their domains are built.
+
+Event notifications (balance alerts, budget alerts, goals, sharing) are raised when the change that
+crosses their condition is processed, once per crossing; turning one on while its condition holds
+leaves it fired without notifying (BR-ACC-006, BR-BUD-008). The unsynced-transactions notification is
+raised by the device itself when an upload stops (FR-XCT-007). Every notification is written to the
+inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
+the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
 
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,

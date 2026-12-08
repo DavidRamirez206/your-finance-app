@@ -103,8 +103,8 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 |---|---|---|
 | `home_card` | user_id, kind, position, period, version | PK (user_id, kind) (BR-HOM-004) |
 | `home_account` | user_id, account_id, position | PK (user_id, account_id); ≤ 3 per user |
-| `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read | index (user_id, created_at desc) |
-| `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` only for reminder types, steps of 15 minutes (BR-NOT-005) |
+| `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
+| `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
 | `list_member` | list_id, user_id, state (invited, member), invited_at, joined_at | PK (list_id, user_id) |
 | `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |

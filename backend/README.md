@@ -53,7 +53,7 @@ One package per domain, plus `common` for what every domain uses. Tests mirror t
 | `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health` |
 | `common.commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
 | `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
-| `common.jobs` | `POST /internal/jobs/daily` and `POST /internal/jobs/reminders` (every 15 minutes), for the scheduler (ADR-0023) |
+| `common.jobs` | `POST /internal/jobs/hourly` and `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
 | `common.firebase` | The Firebase Admin app shared by token verification and push delivery |
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
@@ -62,8 +62,31 @@ One package per domain, plus `common` for what every domain uses. Tests mirror t
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
-| `notifications` | Inbox (`MarkNotificationsRead`), preferences and reminder times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit, planned-payment reminders (FR-PLN-006, BR-NOT-005) |
+| `notifications` | Inbox (`MarkNotificationsRead`), preferences and reminder times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job: planned-payment reminders and the app usage reminder (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
 | `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
+
+## Scheduled jobs
+
+| Job | When | Does |
+|---|---|---|
+| `POST /internal/jobs/hourly` | every hour on the hour | Scheduled notifications (BR-NOT-006) each user has due at that time of the user's day (BR-NOT-005): planned-payment reminders and the app usage reminder. Calling it again in the same hour sends nothing more. |
+| `POST /internal/jobs/daily` | once a day | Exchange rates and `local_rate` of transactions (ADR-0005), then the horizon of planned payments (ADR-0024) |
+
+Both need the header `X-Jobs-Token` with the value of `YFA_JOBS_TOKEN` (ADR-0023); without it they answer
+`401`. On a developer machine there is no scheduler: call them by hand while the backend runs.
+
+```
+export $(grep '^YFA_JOBS_TOKEN=' ../.env)
+curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/hourly
+curl -X POST -H "X-Jobs-Token: $YFA_JOBS_TOKEN" http://127.0.0.1:8080/internal/jobs/daily
+```
+
+The hourly job answers `{"plannedPaymentReminders":n,"usageReminders":n}` and the daily one
+`{"ratesStored":n,"datesFetched":n,"transactionsFilled":n,"occurrencesCreated":n}`.
+
+In the cloud the scheduler is cron-job.org: one job every hour at minute 0 for `/internal/jobs/hourly`
+and one daily job for `/internal/jobs/daily`, both `POST` with the header `X-Jobs-Token`. The token is
+kept in cron-job.org and in the backend's secrets, never in a repository.
 
 ## Tests
 

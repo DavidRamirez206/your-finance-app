@@ -128,9 +128,9 @@ Spending budgets: definition, scope, periods, progress and alerts. Their place o
 
 ### BR-BUD-008 — One alert of each kind per period
 
-- **Rule:** Each alert fires at most once per budget period. If spending drops back (for example after deleting an expense) and rises again, it can fire once more. An alert turned on while its condition is already true notifies once at that moment, and that counts as the alert of the period.
+- **Rule:** Each alert fires at most once per budget period. If spending drops back (for example after deleting an expense) and rises again, it can fire once more. An alert turned on while its condition is already true does not notify: it stays fired until the condition stops holding (BR-NOT-006).
 - **On violation:** —
-- **Source:** SRC L158-160; DEC-075
+- **Source:** SRC L158-160; DEC-075, DEC-086
 - **Status:** assumed
 - **Assumption:** Team proposal to avoid repeated notifications.
 - **Applies to:** FR-BUD-006, FR-BUD-007
