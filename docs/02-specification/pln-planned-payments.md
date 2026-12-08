@@ -256,6 +256,7 @@ Private to the owner.
 
 **Edge cases**
 - Changing the recurrence recomputes future dates from the next pending occurrence.
+- An edit that keeps the payment date is accepted even if that date has passed; a changed payment date cannot be earlier than the day of the edit (BR-PLN-002).
 
 **Assumptions**
 - Future-only effect (BR-PLN-009) is a team proposal.
@@ -379,6 +380,7 @@ Private to the owner.
 
 **Edge cases**
 - Deleting the created transaction returns the occurrence to pending.
+- The note of the created transaction is the planned payment's description or, without one, its name.
 
 **Assumptions**
 - Adjusting the amount at confirmation is a team proposal.
