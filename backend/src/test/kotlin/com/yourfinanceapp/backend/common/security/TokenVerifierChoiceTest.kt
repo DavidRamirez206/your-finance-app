@@ -1,18 +1,15 @@
-package com.yourfinanceapp.backend.security
+package com.yourfinanceapp.backend.common.security
 
-import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
-import com.yourfinanceapp.backend.common.security.FirebaseTokenVerifier
-import com.yourfinanceapp.backend.common.security.TokenVerifier
-import org.junit.jupiter.api.extension.ExtendWith
-import org.springframework.boot.test.context.runner.ApplicationContextRunner
-import org.springframework.boot.test.system.CapturedOutput
-import org.springframework.boot.test.system.OutputCaptureExtension
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 /** ADR-0010: which token verifier starts, what it logs, and that fake authentication needs the profile `local`. */
 @ExtendWith(OutputCaptureExtension::class)

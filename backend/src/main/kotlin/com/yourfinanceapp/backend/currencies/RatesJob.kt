@@ -1,14 +1,14 @@
-package com.yourfinanceapp.backend.rates
+package com.yourfinanceapp.backend.currencies
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.rules.currency.RateTable
-import org.slf4j.LoggerFactory
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.UUID
+import org.slf4j.LoggerFactory
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
 
 /** What one run of the job did. */
 data class RatesJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int)

@@ -1,9 +1,9 @@
 package com.yourfinanceapp.backend
 
+import java.time.Clock
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
-import java.time.Clock
 
 @SpringBootApplication
 class BackendApplication {

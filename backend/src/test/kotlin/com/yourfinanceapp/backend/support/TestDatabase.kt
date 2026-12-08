@@ -1,8 +1,8 @@
 package com.yourfinanceapp.backend.support
 
+import java.sql.DriverManager
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.utility.MountableFile
-import java.sql.DriverManager
 
 /**
  * One PostgreSQL for the whole test run, built only from `database/data.sql`. The script is applied

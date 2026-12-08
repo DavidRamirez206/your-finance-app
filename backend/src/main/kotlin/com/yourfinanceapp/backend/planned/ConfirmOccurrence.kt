@@ -1,22 +1,21 @@
-package com.yourfinanceapp.backend.installments
+package com.yourfinanceapp.backend.planned
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.orReject
-import com.yourfinanceapp.backend.planned.PlannedPaymentStore
-import com.yourfinanceapp.backend.planned.StoredPlanned
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.installments.InstallmentPlans
+import com.yourfinanceapp.backend.transactions.TransactionLedger
+import com.yourfinanceapp.backend.transactions.TransactionPayload
 import com.yourfinanceapp.rules.currency.Conversion
-import com.yourfinanceapp.rules.planned.PlannedConfirmation
 import com.yourfinanceapp.rules.interest.InstallmentPayment
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
-import com.yourfinanceapp.backend.transactions.application.TransactionPayload
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
-import org.springframework.stereotype.Component
+import com.yourfinanceapp.rules.planned.PlannedConfirmation
 import java.util.UUID
+import org.springframework.stereotype.Component
 
 /**
  * The occurrence to confirm. For a planned payment: the id of the transaction and, optionally, the amount

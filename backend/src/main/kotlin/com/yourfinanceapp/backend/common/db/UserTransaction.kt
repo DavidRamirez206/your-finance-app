@@ -1,10 +1,10 @@
 package com.yourfinanceapp.backend.common.db
 
+import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import java.util.UUID
 
 /**
  * The only way to reach user data (ADR-0022): one database transaction as `yfa_backend` whose first

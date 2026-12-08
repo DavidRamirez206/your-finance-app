@@ -2,11 +2,11 @@ package com.yourfinanceapp.backend.categories
 
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
-import org.springframework.dao.DataAccessException
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import org.springframework.dao.DataAccessException
 
 /** `UpdateCategory` (FR-CAT-004) and what the database itself refuses on default categories (BR-CAT-007). */
 class CategoryCommandsIT : IntegrationTest() {

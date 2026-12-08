@@ -1,10 +1,10 @@
-package com.yourfinanceapp.backend.commands
+package com.yourfinanceapp.backend.common.commands
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.rules.RuleResult
-import org.springframework.jdbc.core.simple.JdbcClient
 import java.time.Instant
 import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
 
 /** One change uploaded by a device (ADR-0002). */
 data class CommandRequest(

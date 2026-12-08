@@ -1,13 +1,13 @@
 package com.yourfinanceapp.backend.planned
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.transactions.application.TransactionIdPayload
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.transactions.TransactionIdPayload
+import com.yourfinanceapp.backend.transactions.TransactionLedger
 import com.yourfinanceapp.rules.planned.PlannedPayments
-import org.springframework.stereotype.Component
 import java.util.UUID
+import org.springframework.stereotype.Component
 
 private fun version(context: CommandContext, id: UUID): Long =
     context.db.sql("select version from app.planned_payment where id = ?").param(id).query(Long::class.java).single()

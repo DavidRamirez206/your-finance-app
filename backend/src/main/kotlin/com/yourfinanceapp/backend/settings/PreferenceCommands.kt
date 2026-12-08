@@ -1,10 +1,10 @@
 package com.yourfinanceapp.backend.settings
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandHandler
-import com.yourfinanceapp.backend.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.installments.InstallmentPlans
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.transactions.TransactionLedger
 import org.springframework.stereotype.Component
 
 /** Preferences to change; a field left out keeps its value. Language and local currency so far. */

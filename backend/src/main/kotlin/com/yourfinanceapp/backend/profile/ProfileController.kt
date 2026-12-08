@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.profile.api
+package com.yourfinanceapp.backend.profile
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
@@ -6,6 +6,7 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.TextLimits
 import com.yourfinanceapp.rules.text.Usernames
 import jakarta.servlet.http.HttpServletRequest
+import java.util.UUID
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -14,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
-import java.util.UUID
 
 data class RegistrationRequest(
     val firstName: String? = null,

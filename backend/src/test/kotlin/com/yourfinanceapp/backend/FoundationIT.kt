@@ -3,9 +3,6 @@ package com.yourfinanceapp.backend
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.common.web.ServerTimeFilter
 import com.yourfinanceapp.backend.support.IntegrationTest
-import org.springframework.http.MediaType
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -14,6 +11,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 
 /** Health check, authentication, user context and command idempotency (ADR-0002, ADR-0004, ADR-0009, ADR-0022). */
 class FoundationIT : IntegrationTest() {

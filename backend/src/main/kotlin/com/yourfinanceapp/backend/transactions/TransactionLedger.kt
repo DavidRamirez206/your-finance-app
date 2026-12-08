@@ -1,11 +1,11 @@
-package com.yourfinanceapp.backend.transactions.application
+package com.yourfinanceapp.backend.transactions
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.MalformedPayload
-import com.yourfinanceapp.backend.commands.orReject
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.MalformedPayload
+import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.currency.Conversion
@@ -24,14 +24,14 @@ import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
 import com.yourfinanceapp.rules.text.TextLimits
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
 
 /** Payload of `RecordTransaction` and `EditTransaction`: the whole transaction as the user left it. */
 data class TransactionPayload(

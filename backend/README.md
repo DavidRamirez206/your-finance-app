@@ -43,24 +43,24 @@ at `PORT`. The Android emulator reaches it at `http://10.0.2.2:8080` and a phone
 
 ## Layout
 
+One package per domain, plus `common` for what every domain uses. Tests mirror the same packages.
+
 | Package `com.yourfinanceapp.backend.` | Contents |
 |---|---|
 | `common.security` | Token verification, the filter that resolves the signed-in user |
 | `common.db` | `UserTransaction`: every query runs in a transaction that first sets `app.user_id` (ADR-0022). `SystemDatabase`: the `yfa_system` role, for jobs only |
-| `common.web` | `Server-Time` header on every response (ADR-0004) |
-| `commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
-| `changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
+| `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health` |
+| `common.commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
+| `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
+| `common.jobs` | `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount` |
-| `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances, installment plans) |
-| `categories` | `UpdateCategory` (FR-CAT-004, BR-CAT-007) |
-| `settings` | `UpdatePreferences`: the language so far; automatic names follow it (BR-PLN-014) |
-| `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` of a planned payment; the horizon of occurrences and its daily job (ADR-0024) |
-| `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015); `ConfirmOccurrence` for installments (BR-ACC-016) |
-| `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004) |
-| `rates` | Exchange-rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates with their source and fills `local_rate` |
-| `jobs` | `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
-| `health` | `GET /health` |
+| `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
+| `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
+| `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
+| `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
+| `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
+| `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
 
 ## Tests
 

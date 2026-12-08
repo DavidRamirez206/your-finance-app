@@ -1,9 +1,9 @@
 package com.yourfinanceapp.backend.planned
 
-import com.yourfinanceapp.backend.commands.CommandContext
-import com.yourfinanceapp.backend.commands.CommandRejected
-import com.yourfinanceapp.backend.commands.orReject
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.transactions.TransactionLedger
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionType
@@ -13,12 +13,12 @@ import com.yourfinanceapp.rules.planned.OccurrenceIds
 import com.yourfinanceapp.rules.planned.PlannedDraft
 import com.yourfinanceapp.rules.planned.PlannedPayments
 import com.yourfinanceapp.rules.planned.RecurrenceSpec
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Component
 import java.sql.ResultSet
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
 
 /** A recurrence as sent by the app; weekdays are codes 0 (Sunday) to 6 (Saturday). */
 data class RecurrencePayload(

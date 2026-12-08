@@ -1,9 +1,9 @@
 package com.yourfinanceapp.backend.installments
 
-import com.yourfinanceapp.rules.planned.OccurrenceIds
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
+import com.yourfinanceapp.rules.planned.OccurrenceIds
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
