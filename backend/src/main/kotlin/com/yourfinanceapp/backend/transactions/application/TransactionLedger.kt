@@ -313,10 +313,16 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
         }
     }
 
-    /** BR-CUR-002: units of the local currency per unit of [currency] on [date], or null while no rate is stored. */
+    /**
+     * BR-CUR-002: units of the local currency per unit of [currency] on [date]. Null while the rates of that
+     * date are not known yet (no stored rates of that day or later): the daily job fills it in, so a rate
+     * of an earlier day is never kept as final (BR-CUR-005).
+     */
     fun localRate(db: JdbcClient, userId: UUID, currency: String, date: LocalDate): BigDecimal? {
         val local = db.sql("select local_currency from app.app_user where id = ?").param(userId).query(String::class.java).single().trim()
         if (local == currency) return BigDecimal.ONE
+        val known = db.sql("select exists (select 1 from app.exchange_rate where rate_date >= ?)").param(date).query(Boolean::class.java).single()
+        if (!known) return null
         val units = db.sql(
             """
             select currency, units_per_usd from app.exchange_rate
