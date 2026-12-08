@@ -61,7 +61,9 @@ class CounterpartyRulesTest {
             CounterpartyItem("2", "Luis", "Ana"),
             CounterpartyItem("3", "Luis", "Gómez"),
         )
+        // In registry order: by last name.
         assertEquals(listOf("2", "1"), Counterparties.search(items, "ana").map { it.id })
+        assertEquals(listOf("2"), Counterparties.search(items, "luis ana").map { it.id })
         // By last name, then first name: Ana (Luis Ana), Gómez, Pérez.
         assertEquals(listOf("2", "3", "1"), Counterparties.sorted(items).map { it.id })
     }

@@ -124,10 +124,10 @@ Each user's counterparties are private; a linked user is not told they were link
   Given "Ana Pérez" chosen as payee of an expense
   When the user records an income and chooses the payer
   Then "Ana Pérez" is offered
-- **AC-CPT-002-02 — Search by any name (BR-XCT-012)**
+- **AC-CPT-002-02 — Search by name (BR-XCT-012)**
   Given "Ana Pérez" and "Luis Ana"
-  When the user searches "ana"
-  Then both are listed
+  When the user searches "ana", and then "luis ana"
+  Then both are listed the first time and only "Luis Ana" the second
 
 **Edge cases**
 - None.

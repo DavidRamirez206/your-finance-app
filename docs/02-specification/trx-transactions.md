@@ -799,8 +799,8 @@ a group (later release) are read-only for other members.
 - None.
 
 **Main flow**
-1. The user types; on each change the system matches any word (BR-XCT-012) against the fields of BR-TRX-018, combined with the active filters.
-2. Results with more matching words come first; ties keep BR-TRX-025 order.
+1. The user types; on each change the system matches the typed text (BR-XCT-012) against each field of BR-TRX-018, combined with the active filters.
+2. Results keep BR-TRX-025 order.
 
 **Alternative and error flows**
 - **A1 — No results**: the system says so.
@@ -816,14 +816,14 @@ a group (later release) are read-only for other members.
 
 **Acceptance criteria**
 
-- **AC-TRX-014-01 — Any word (BR-XCT-012)**
-  Given expenses with notes "taxi airport", "coffee" and "hotel"
-  When the user searches "taxi hotel"
-  Then the first and third are listed, and "coffee" is not
-- **AC-TRX-014-02 — More matches first (BR-XCT-012)**
-  Given notes "taxi airport" and "taxi"
-  When the user searches "taxi airport"
-  Then "taxi airport" is listed first
+- **AC-TRX-014-01 — The typed text as a whole (BR-XCT-012)**
+  Given expenses with notes "taxi airport", "airport taxi" and "coffee"
+  When the user searches "taxi air"
+  Then only "taxi airport" is listed
+- **AC-TRX-014-02 — History order kept (BR-XCT-012, BR-TRX-025)**
+  Given an expense with note "taxi airport" recorded before one with note "taxi"
+  When the user searches "taxi"
+  Then both are listed, "taxi" first
 - **AC-TRX-014-03 — Fields searched (BR-TRX-018)**
   Given an expense with no note, category "Groceries", account "Wallet", payee "Ana Pérez" and tag "Family"
   When the user searches "family", then "groceries", then "ana"

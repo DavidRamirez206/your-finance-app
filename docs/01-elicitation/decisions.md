@@ -289,6 +289,7 @@
 - **Answers:** — (SRC L64)
 - **Decision:** A search with several words returns records containing any of them; records matching more words come first. Transaction search covers note, category, account, counterparty and tags.
 - **Changes:** BR-XCT-012, BR-TRX-018.
+- **Notes:** The matching of several words was replaced by DEC-089 (the typed text as a whole); the searched fields stay.
 
 ### DEC-025 — Goals have a currency and linked savings accounts
 
@@ -829,4 +830,13 @@
 - **Decision:** Transactions with origin debt (creating a debt, repaying it, increasing it) carry no category and no payment method, since they are neither income nor expense (BR-DBT-002). On an older debt movement only note and tags can change and a category cannot be assigned. The exception is tied to the origin: any other income or expense still requires a category and a payment method.
 - **Changes:** BR-DBT-010 (new, assumed); AC-DBT-001-08, AC-DBT-004-07, AC-TRX-013-04, AC-TRX-026-04 (new).
 - **Notes:** The specification of debts asked for neither, while the database required both on every income and expense.
+
+### DEC-089 — Search matches the typed text as a whole
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A search lists the records whose searched text contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. "luis go" finds "Luis Gómez" but not "Gómez Luis" nor "Luis Ana". Results keep the list's own order. Each searched field is matched on its own (a counterparty by its full name).
+- **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-ACC-007-01, AC-TRX-014-01, AC-TRX-014-02, AC-CAT-007-04, AC-CPT-002-02 (rewritten).
+- **Notes:** Replaces the "any word, more matches first" behavior of DEC-024.
 

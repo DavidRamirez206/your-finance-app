@@ -107,6 +107,7 @@ class ReclassifyTransactionHandler(private val ledger: TransactionLedger, privat
         ledger.requireTags(db, payload.tagIds)
         val (note, tags) = Transactions.checkReclassification(
             stored.type, ledger.categoryType(db, payload.categoryId), payload.note, payload.tagIds.map(UUID::toString),
+            TransactionOrigin.fromCode(stored.origin),
         ).orReject()
         db.sql("update app.transaction set note = ?, category_id = ? where id = ?").params(note, payload.categoryId, payload.id).update()
         ledger.replaceTags(db, context.userId, payload.id, tags)

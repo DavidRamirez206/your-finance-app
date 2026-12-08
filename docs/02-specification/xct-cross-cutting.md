@@ -183,7 +183,7 @@ The queue and its contents belong to the device and user that made the changes.
 
 ### FR-XCT-003 — Search while typing
 
-**Description:** Every search refreshes results on each keystroke and matches any word.
+**Description:** Every search refreshes results on each keystroke and matches the typed text as a whole.
 
 **Actor:** user · **Trigger:** typing in a search
 
@@ -191,8 +191,8 @@ The queue and its contents belong to the device and user that made the changes.
 - None.
 
 **Main flow**
-1. On each change of the query the system splits it into words and lists items containing any of them, ignoring case and accents (BR-XCT-012).
-2. Items matching more words come first.
+1. On each change of the query the system lists the items containing the query as typed, ignoring case and accents (BR-XCT-012).
+2. Items keep the list's own order.
 
 **Alternative and error flows**
 - **A1 — No match**: an empty state says so.
@@ -208,10 +208,10 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-003-01 — Any word, more matches first (BR-XCT-012)**
-  Given tags "Family trip", "Trip" and "Work"
-  When the user types "family trip"
-  Then "Family trip" is first, "Trip" second, and "Work" is not listed
+- **AC-XCT-003-01 — The typed text as a whole (BR-XCT-012)**
+  Given tags "Family trip", "Trip family" and "Trip"
+  When the user types "family  trip"
+  Then only "Family trip" is listed
 - **AC-XCT-003-02 — Accents and case ignored (BR-XCT-012)**
   Given a category "Educación"
   When the user types "EDUCACION"
@@ -220,7 +220,7 @@ The queue and its contents belong to the device and user that made the changes.
 **Edge cases**
 - Query of only spaces behaves as empty.
 
-**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024 · SRC L450
+**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024, DEC-089 · SRC L450
 
 ### FR-XCT-004 — Share as image
 

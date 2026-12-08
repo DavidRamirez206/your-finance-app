@@ -54,5 +54,5 @@ object Counterparties {
 
     /** FR-CPT-002, BR-XCT-012: search by any of the names. */
     fun search(items: List<CounterpartyItem>, query: String): List<CounterpartyItem> =
-        Search.filter(sorted(items), query) { listOf(it.firstName, it.lastName) }
+        Search.filter(sorted(items), query) { listOf("${it.firstName} ${it.lastName}") }
 }
