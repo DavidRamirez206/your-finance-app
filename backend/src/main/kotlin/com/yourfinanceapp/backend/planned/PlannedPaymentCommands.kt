@@ -5,6 +5,7 @@ import com.yourfinanceapp.backend.commands.CommandHandler
 import com.yourfinanceapp.backend.commands.CommandRejected
 import com.yourfinanceapp.backend.transactions.application.TransactionIdPayload
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.planned.PlannedPayments
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -41,7 +42,8 @@ class UpdatePlannedPaymentHandler(private val ledger: TransactionLedger, private
         val db = context.db
         val today = store.today(context)
         val stored = store.lock(db, payload.id)
-        val scheduleChanged = payload.paymentDate != stored.paymentDate || payload.recurrence?.spec() != stored.recurrence
+        val scheduleChanged = payload.paymentDate != stored.paymentDate ||
+            payload.recurrence?.spec()?.let { PlannedPayments.complete(it, payload.paymentDate) } != stored.recurrence
         if (stored.installmentPlanId != null) {
             val locked = scheduleChanged || payload.type != stored.type || payload.amountMinor != stored.amountMinor ||
                 payload.accountId != stored.accountId || payload.currency != stored.currency
