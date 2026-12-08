@@ -1,6 +1,9 @@
 package com.yourfinanceapp.backend.common.security
 
 import com.yourfinanceapp.backend.support.IntegrationTest
+import com.yourfinanceapp.rules.text.TextCases
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import java.util.UUID
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
@@ -29,6 +32,61 @@ class InputSafetyIT : IntegrationTest() {
             it.sql("select (select count(*) from app.account) + (select count(*) from app.tag) + (select count(*) from app.counterparty)").query(Long::class.java).single()
         }
         assertEquals(0L, stored)
+    }
+
+    private fun account(name: String, description: String = "Wallet") = mapOf(
+        "id" to UUID.randomUUID(), "name" to name, "description" to description, "type" to "cash",
+        "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0,
+    )
+
+    private fun stored(user: com.yourfinanceapp.backend.support.TestUser, sql: String) =
+        asUser(user) { it.sql(sql).query(String::class.java).list() }
+
+    @Test
+    fun `AC-XCT-010-03 the server accepts the same emoji and symbols as the device, and stores accents in NFC`() {
+        val ana = registerUser()
+        for ((i, text) in TextCases.acceptedNames.withIndex()) {
+            val tag = command(ana, "CreateTag", mapOf("id" to UUID.randomUUID(), "name" to "$i $text", "color" to "#2E7D32"))
+            assertEquals("accepted", tag.outcome, text)
+        }
+        val description = command(ana, "CreateAccount", account(TextCases.CAFE_NFD, TextCases.TWO_LINES))
+        assertEquals("accepted", description.outcome)
+        assertEquals(listOf(TextCases.CAFE_NFC), stored(ana, "select name from app.account"))
+        assertEquals(listOf(TextCases.TWO_LINES), stored(ana, "select description from app.account"))
+        // The other spelling is the same name (BR-ACC-001 duplicate), as on the device.
+        assertEquals("rejected", command(ana, "CreateAccount", account(TextCases.CAFE_NFC)).outcome)
+    }
+
+    @Test
+    fun `AC-XCT-010-05 AC-XCT-010-06 AC-XCT-010-07 AC-XCT-010-08 the server refuses code, line breaks and invisible characters in names, and blank names`() {
+        val ana = registerUser()
+        for (text in TextCases.code.filter { '\u0000' !in it }) {
+            val answer = command(ana, "CreateAccount", account("Wallet", text))
+            assertEquals("rejected" to "BR-XCT-018", answer.outcome to answer.ruleId, text)
+        }
+        assertEquals("BR-XCT-020", command(ana, "CreateTag", mapOf("id" to UUID.randomUUID(), "name" to TextCases.TWO_LINES, "color" to "#2E7D32")).ruleId)
+        for (text in TextCases.invisibleInName) {
+            assertEquals("BR-XCT-020", command(ana, "CreateTag", mapOf("id" to UUID.randomUUID(), "name" to text, "color" to "#2E7D32")).ruleId, text)
+        }
+        for (text in TextCases.blankNames) {
+            assertEquals("BR-TAG-001", command(ana, "CreateTag", mapOf("id" to UUID.randomUUID(), "name" to text, "color" to "#2E7D32")).ruleId, text)
+        }
+        assertEquals(0, stored(ana, "select name from app.tag").size + stored(ana, "select name from app.account").size)
+    }
+
+    @Test
+    fun `AC-XCT-010-12 a null character is a bad request with a message, never a server error`() {
+        val ana = registerUser()
+        val inCommand = command(ana, "CreateTag", mapOf("id" to UUID.randomUUID(), "name" to "nul\u0000l", "color" to "#2E7D32"))
+        assertEquals(true, inCommand.status in 400..499, "status ${inCommand.status}")
+        val inBody = mockMvc.perform(
+            post("/v1/friend-requests").header(FakeTokenVerifier.HEADER, ana.firebaseUid).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":\"a\u0000b\"}"),
+        ).andReturn().response
+        assertEquals(400, inBody.status)
+        assertEquals(true, inBody.contentAsString.contains("bad_request"))
+        val inQuery = mockMvc.perform(get(java.net.URI("/v1/users?q=a%00b")).header(FakeTokenVerifier.HEADER, ana.firebaseUid)).andReturn().response
+        assertEquals(400, inQuery.status)
     }
 
     @Test

@@ -1227,3 +1227,11 @@
 - **Answers:** —
 - **Decision:** (1) Texts the user writes are refused when they carry code (BR-XCT-018); they are refused, not cleaned, so what is stored is what the user wrote. (2) The profile photo must be, by its content, an image of the declared type; the stored WebP carries nothing after the picture (BR-AUT-011). (3) The backend reads JSON only: a request with an XML body (including external entities) or any type other than the one an endpoint declares is refused with 415 before any work; the app parses no XML received from outside. (4) For the screens phase, user texts are always shown as plain text, never interpreted as HTML or loaded in a web view (UI-XCT-010).
 - **Changes:** BR-XCT-018 (new), BR-AUT-011, UI-XCT-010 (new).
+
+### DEC-133 — Emoji, invisible characters, length and normalization of texts
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Texts are normalized to NFC and trimmed before they are checked, compared and stored; lengths are counted in code points, the same on the device, the server and the database; cuts end at a whole grapheme (BR-XCT-019). Forbidden characters are an explicit list checked code point by code point, so emoji sequences (joiner, presentation selector, keycap, skin tones, regional indicators, tag flags) are accepted; names refuse line breaks and invisible characters outside emoji sequences (BR-XCT-020). Code detection (BR-XCT-018) also folds full-width letters, on a copy that is never stored, and lets through texts such as "<3" and "</3". A null character is a bad request, never a server error. Descriptions accept line breaks, like notes (assumption of the team). The shared test cases are kept in the rules module's test fixtures, used by the rules, the backend and the app.
+- **Changes:** BR-XCT-004, BR-XCT-018, BR-XCT-019 (new), BR-XCT-020 (new), AC-XCT-010-03 to AC-XCT-010-12 (new).

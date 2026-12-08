@@ -25,11 +25,11 @@ object Counterparties {
     fun checkNames(firstName: String?, lastName: String?): RuleResult<CounterpartyNames> {
         val first = when (val r = TextLimits.checkRequired(firstName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> r.value
-            is RuleResult.Rejected -> return if (r.violation.ruleId == SafeText.RULE) r else RuleResult.rejected("BR-CPT-001", "first_name ${r.violation.detail}")
+            is RuleResult.Rejected -> return if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "first_name ${r.violation.detail}")
         }
         val last = when (val r = TextLimits.checkRequired(lastName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> r.value
-            is RuleResult.Rejected -> return if (r.violation.ruleId == SafeText.RULE) r else RuleResult.rejected("BR-CPT-001", "last_name ${r.violation.detail}")
+            is RuleResult.Rejected -> return if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "last_name ${r.violation.detail}")
         }
         return RuleResult.ok(CounterpartyNames(first, last))
     }

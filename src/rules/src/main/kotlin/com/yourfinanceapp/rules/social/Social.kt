@@ -78,9 +78,10 @@ object Reports {
 
     fun check(reason: String?, text: String?): RuleResult<Report> {
         val checked = ReportReason.fromCode(reason) ?: return RuleResult.rejected("BR-SOC-006", "reason")
-        val trimmed = text?.trim()?.ifEmpty { null }
-        if (trimmed != null && trimmed.codePointCount(0, trimmed.length) > TEXT_MAX) return RuleResult.rejected("BR-SOC-006", "text")
-        if (trimmed != null && !com.yourfinanceapp.rules.text.SafeText.isSafe(trimmed)) return RuleResult.rejected(com.yourfinanceapp.rules.text.SafeText.RULE, "markup")
+        val trimmed = when (val checked = com.yourfinanceapp.rules.text.TextLimits.checkOptional(text, TEXT_MAX, "BR-SOC-006")) {
+            is RuleResult.Ok -> checked.value
+            is RuleResult.Rejected -> return if (com.yourfinanceapp.rules.text.TextLimits.isTextRule(checked.violation.ruleId)) checked else RuleResult.rejected("BR-SOC-006", "text")
+        }
         return RuleResult.ok(Report(checked, trimmed))
     }
 }

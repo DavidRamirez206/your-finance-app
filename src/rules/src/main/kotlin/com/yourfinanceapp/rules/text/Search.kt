@@ -14,7 +14,7 @@ object Search {
 
     /** The fragments of [query]: at most 100 characters are read (BR-XCT-004), case and accents removed. */
     fun fragments(query: String): List<String> =
-        TextKey.of(query.take(TextLimits.QUERY)).split(spaces).filter { it.isNotEmpty() }
+        TextKey.of(UserText.cut(query, TextLimits.QUERY)).split(spaces).filter { it.isNotEmpty() }
 
     /** Whether every fragment of [query] is in some field of [fields]; null fields are skipped. */
     fun matches(query: String, fields: List<String?>): Boolean {

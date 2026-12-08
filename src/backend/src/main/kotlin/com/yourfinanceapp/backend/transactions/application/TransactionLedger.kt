@@ -182,7 +182,7 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
-        val product = TextLimits.checkOptional(payload.warrantyProduct, TextLimits.NAME, "FR-WAR-005").orReject()
+        val product = TextLimits.checkOptional(payload.warrantyProduct, TextLimits.NAME, "FR-WAR-005", com.yourfinanceapp.rules.text.TextKind.NAME).orReject()
         if (product != null && draft.warrantyMonths == null) throw CommandRejected("FR-WAR-005")
 
         val deltas = Transactions.effects(draft).associate { effect ->

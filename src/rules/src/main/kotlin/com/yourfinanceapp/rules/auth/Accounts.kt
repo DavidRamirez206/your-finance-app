@@ -51,9 +51,9 @@ object Credentials {
     /** BR-AUT-002: first and last name of 1–50 characters each. */
     fun checkNames(firstName: String, lastName: String): RuleResult<Pair<String, String>> {
         val first = TextLimits.checkRequired(firstName, TextLimits.PERSON_NAME, "BR-AUT-002")
-        if (first is RuleResult.Rejected) return if (first.violation.ruleId == SafeText.RULE) first else RuleResult.rejected("BR-AUT-002", "firstName")
+        if (first is RuleResult.Rejected) return if (TextLimits.isTextRule(first.violation.ruleId)) first else RuleResult.rejected("BR-AUT-002", "firstName")
         val last = TextLimits.checkRequired(lastName, TextLimits.PERSON_NAME, "BR-AUT-002")
-        if (last is RuleResult.Rejected) return if (last.violation.ruleId == SafeText.RULE) last else RuleResult.rejected("BR-AUT-002", "lastName")
+        if (last is RuleResult.Rejected) return if (TextLimits.isTextRule(last.violation.ruleId)) last else RuleResult.rejected("BR-AUT-002", "lastName")
         return RuleResult.ok((first as RuleResult.Ok).value to (last as RuleResult.Ok).value)
     }
 

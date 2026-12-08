@@ -29,6 +29,7 @@ dependencies {
     implementation("com.google.firebase:firebase-admin:9.4.3")
     implementation("org.postgresql:postgresql")
 
+    testImplementation(testFixtures(project(":rules")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(kotlin("test"))
     testImplementation("org.testcontainers:postgresql")

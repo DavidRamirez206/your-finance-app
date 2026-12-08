@@ -43,7 +43,7 @@ class SafeTextTest {
         )
         for (text in ordinary) {
             assertTrue(SafeText.isSafe(text), text)
-            assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired(text, 500, "BR-XCT-004"))
+            assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired(text, 500, "BR-XCT-004", TextKind.NOTE))
         }
     }
 }

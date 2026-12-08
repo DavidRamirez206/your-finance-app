@@ -538,6 +538,8 @@ The queue and its contents belong to the device and user that made the changes.
 | person names | text | — | 50 | — | BR-XCT-004 |
 | notes and descriptions | text | — | 500 | — | BR-XCT-004 |
 | search queries | text | — | 100 | — | BR-XCT-004 |
+| chat messages | text | yes | 1,000 | — | BR-CHT-001 |
+| any text | text | — | NFC; code points; allowed characters | — | BR-XCT-018, BR-XCT-019, BR-XCT-020 |
 
 **Acceptance criteria**
 
@@ -549,14 +551,55 @@ The queue and its contents belong to the device and user that made the changes.
   Given a tag name "  Trip  "
   When it is saved
   Then it is stored as "Trip" (4 characters)
+- **AC-XCT-010-03 — Emoji and symbols are accepted (BR-XCT-018, BR-XCT-020)**
+  Given the names "<3", "</3", "a < b", "x->y", "<<", "Rent & bills", "data: 5 GB", "👨‍👩‍👧", "👩‍💻", "🏳️‍🌈", "❤️", "1️⃣", "👍🏽", "🇨🇴", "🏴󠁧󠁢󠁳󠁣󠁴󠁿" and "café"
+  When each is saved as a name or a note, on the device or on the server
+  Then it is accepted and stored as written
+- **AC-XCT-010-04 — One accent, two spellings (BR-XCT-019)**
+  Given "café" typed as "é" (U+00E9) and as "e" + U+0301
+  When each is saved
+  Then both are stored identically, in NFC, with 4 characters, and the second is a duplicate name of the first
+- **AC-XCT-010-05 — Line breaks (BR-XCT-020)**
+  Given a text of two lines
+  When it is saved as a note, a description or a chat message
+  Then it is accepted with its line break
+  And when it is saved as a name, it is refused with the message that a name fits on one line
+- **AC-XCT-010-06 — Code is refused (BR-XCT-018)**
+  Given "<b>hola</b>", "<script>", "java\tscript:", "ｊａｖａｓｃｒｉｐｔ:", "&#60;b&#62;", a text with U+202E or with U+0000
+  When it is saved in any text, on the device or on the server
+  Then it is refused, nothing is saved and the message says the text cannot contain code or web tags
+- **AC-XCT-010-07 — Invisible characters in names (BR-XCT-020)**
+  Given the name "Comida" followed by U+200B
+  When it is saved
+  Then it is refused with the message that the name has hidden characters
+- **AC-XCT-010-08 — Blank name (BR-XCT-020)**
+  Given a name of only spaces, or of spaces and U+200B
+  When it is saved
+  Then it is refused as empty
+- **AC-XCT-010-09 — Length in code points (BR-XCT-019)**
+  Given a chat message of exactly 1,000 code points with emoji
+  When it is checked
+  Then it is accepted, and one more code point is refused
+- **AC-XCT-010-10 — Cut by whole graphemes (BR-XCT-019)**
+  Given a text that ends in 👨‍👩‍👧, cut right at that emoji
+  When the cut text is shown
+  Then the emoji is either whole or left out, and no � appears
+- **AC-XCT-010-11 — Full-width script address (BR-XCT-018)**
+  Given the text "ｊａｖａｓｃｒｉｐｔ:alert(1)"
+  When it is saved
+  Then it is refused; a text with full-width letters that is not code is stored with its full-width letters
+- **AC-XCT-010-12 — Null character on the server (BR-XCT-020)**
+  Given a request whose body or query has U+0000
+  When the server receives it
+  Then it answers 400 with a message, never 500, and stores nothing
 
 **Edge cases**
-- Text pasted beyond the limit is cut at the limit.
+- Text pasted beyond the limit is cut at the limit, at a whole grapheme (BR-XCT-019).
 
 **Assumptions**
 - The limit values (BR-XCT-004) are team proposals.
 
-**Traceability:** FR-XCT-010 · BR-XCT-004 · DEC-023, DEC-034 · SRC L444
+**Traceability:** FR-XCT-010 · BR-XCT-004, BR-XCT-018, BR-XCT-019, BR-XCT-020 · DEC-023, DEC-034, DEC-132, DEC-133 · SRC L444
 
 ### FR-XCT-011 — Understandable messages
 

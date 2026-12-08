@@ -5,6 +5,7 @@ import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.money.Money
 import com.yourfinanceapp.rules.notification.BalanceAlerts
+import com.yourfinanceapp.rules.text.TextKind
 import com.yourfinanceapp.rules.text.TextLimits
 import java.math.BigDecimal
 
@@ -55,7 +56,7 @@ object Accounts {
     fun check(definition: AccountDefinition): RuleResult<AccountDefinition> {
         val name = TextLimits.checkRequired(definition.name, TextLimits.NAME, "BR-ACC-001")
         if (name is RuleResult.Rejected) return name
-        val description = TextLimits.checkRequired(definition.description, DESCRIPTION_MAX, "BR-ACC-002")
+        val description = TextLimits.checkRequired(definition.description, DESCRIPTION_MAX, "BR-ACC-002", TextKind.NOTE)
         if (description is RuleResult.Rejected) return description
         val color = checkColor(definition.color)
         if (color is RuleResult.Rejected) return color

@@ -5,6 +5,7 @@ plugins {
     jacoco
     kotlin("jvm")
     `java-library`
+    `java-test-fixtures`
     `maven-publish`
 }
 

@@ -82,7 +82,7 @@ handling.
 - **Statement:** The system shall validate every input and enforce a maximum length on every text field.
 - **Source:** SRC L444; DEC-023
 - **Status:** confirmed
-- **Rules:** BR-XCT-004
+- **Rules:** BR-XCT-004, BR-XCT-018, BR-XCT-019, BR-XCT-020
 
 ### FR-XCT-011 — Understandable messages
 
@@ -128,7 +128,7 @@ handling.
 
 ### BR-XCT-004 — Default text limits
 
-- **Rule:** Unless a domain sets another limit: names and titles 30 characters, person names 50, notes and descriptions 500, search queries 100. Limits count spaces. Leading and trailing spaces are removed before validating.
+- **Rule:** Unless a domain sets another limit: names and titles 30 characters, person names 50, notes and descriptions 500, search queries 100. Limits count spaces. Leading and trailing spaces are removed before validating. A "character" is a Unicode code point, counted after NFC normalization (BR-XCT-019, DEC-133): the same measure on the device, on the server and in the database (`char_length`).
 - **On violation:** Longer input cannot be entered.
 - **Source:** SRC L444; DEC-023, DEC-034
 - **Status:** assumed
@@ -245,11 +245,27 @@ handling.
 
 ### BR-XCT-018 — Texts never carry code
 
-- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names) is refused, never silently changed, when it contains: `<` followed by a letter, `/`, `!` or `?` (a tag, comment or declaration of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces or a different letter case in between; a numeric character reference (`&#60;`, `&#x3c;`); a control character other than line break and tab; or a text-direction override. A `<` on its own ("a < b") and `&` ("Rent & bills") are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`.
+- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names, chat messages) is refused, never silently changed, when it contains: `<` followed by a letter; `</`, `<?` followed by a letter; `<!` followed by a letter, `-` or `[` (a tag, comment, declaration or CDATA of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces, a different letter case or full-width letters in between (checked on an NFKC copy that is never stored); a numeric character reference (`&#60;`, `&#x3c;`); or a character refused by BR-XCT-020 for every kind of text. "<3", "</3", "a < b", "x->y", "<<", "Rent & bills" and "data: 5 GB" are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`. This refusal is an extra layer: the main protection is that texts are always shown as plain text (UI-XCT-010).
 - **On violation:** The change is refused and nothing is saved; the message says the text cannot contain code or web tags.
-- **Source:** DEC-132
+- **Source:** DEC-132, DEC-133
 - **Status:** confirmed
 - **Applies to:** every FR that stores a text written by the user; FR-SOC-007
+
+### BR-XCT-019 — Normalizing, measuring and cutting texts
+
+- **Rule:** Every text is normalized to Unicode NFC and trimmed before it is checked, compared and stored, on the device and on the server, so "é" typed as one character or as "e" + U+0301 is the same text and the same name. Lengths are counted in code points (👨‍👩‍👧 counts 5), as PostgreSQL's `char_length` does; the counter shown to the user uses the same measure. Wherever a text is shortened (plan names, notification and chat previews, search queries), the cut ends at the last whole grapheme that fits: never inside an emoji sequence, a surrogate pair or a letter with its accents. The accent-free search form (BR-XCT-012) is only an internal search key: it is never shown, and never replaces the stored text.
+- **On violation:** —
+- **Source:** DEC-133
+- **Status:** confirmed
+- **Applies to:** FR-XCT-010, FR-XCT-003, BR-PLN-014, BR-CHT-001
+
+### BR-XCT-020 — Characters a text may contain
+
+- **Rule:** Checked code point by code point, with an explicit list (never whole Unicode categories, so emoji sequences keep working). Every text refuses: C0 controls U+0000–U+001F (line break and tab allowed in notes, descriptions, report texts and chat), U+007F, C1 controls U+0080–U+009F, and the direction overrides U+202A–U+202E and U+2066–U+2069. Names (one line: names of accounts, categories, tags, counterparties, profiles, lists, groups, titles, product names) also refuse: a line break or tab (own reason, "line_break"); U+200B, U+2060, U+FEFF and U+00AD; U+200D and U+FE0F outside an emoji sequence; U+20E3 without a keycap base; tag characters U+E0020–U+E007F outside a flag sequence that starts with U+1F3F4 and ends with U+E007F ("invisible"). A name of only spaces or invisible characters is empty. A text with U+0000 that reaches the server through any path is refused as a bad request (400), never stored. Usernames stay limited to ASCII letters, digits, dot and underscore (BR-AUT-007), so letters of other alphabets that look alike cannot pass for another user.
+- **On violation:** The change is refused and nothing is saved; the message says the name must fit on one line, or that it has hidden characters, or (control and direction characters) the BR-XCT-018 message.
+- **Source:** DEC-133
+- **Status:** confirmed
+- **Applies to:** FR-XCT-010; every FR that stores a text written by the user
 
 ## NFR candidates
 

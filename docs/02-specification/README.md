@@ -15,7 +15,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | ACC | Accounts | specified | 21 / 21 | 90 | 10 | [acc-accounts.md](acc-accounts.md) |
 | TRX | Transactions | specified | 29 / 29 | 102 | 9 | [trx-transactions.md](trx-transactions.md) |
 | CUR | Currencies & exchange rates | specified | 7 / 7 | 17 | 2 | [cur-currencies.md](cur-currencies.md) |
-| XCT | Cross-cutting | specified | 12 / 12 | 39 | 5 | [xct-cross-cutting.md](xct-cross-cutting.md) |
+| XCT | Cross-cutting | specified | 12 / 12 | 49 | 5 | [xct-cross-cutting.md](xct-cross-cutting.md) |
 | CAT | Categories & subcategories | specified | 9 / 9 | 34 | 6 | [cat-categories.md](cat-categories.md) |
 | TAG | Tags | specified | 5 / 5 | 15 | 1 | [tag-tags.md](tag-tags.md) |
 | CPT | Counterparties | specified | 5 / 5 | 14 | 2 | [cpt-counterparties.md](cpt-counterparties.md) |
@@ -35,7 +35,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | CHT | Chat | specified | 6 / 6 | 18 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 2 / 2 | 10 | 0 | [stk-streaks.md](stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 / 6 | 26 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **239** | **739** | **72** | |
+| | **Total** | | **239** | **749** | **72** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the
