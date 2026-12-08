@@ -1,5 +1,7 @@
 package com.yourfinanceapp.backend.common.security
 
+import com.yourfinanceapp.backend.common.web.ErrorHandling
+import org.slf4j.LoggerFactory
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -7,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse
 import java.util.UUID
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
-import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 
@@ -23,11 +24,17 @@ class AuthenticationFilter(
     private val userTransaction: UserTransaction,
 ) : OncePerRequestFilter() {
 
+    // Paths reach here in normal form (SecurityHeadersFilter), so the raw URI is the endpoint that will run.
     override fun shouldNotFilter(request: HttpServletRequest): Boolean = request.requestURI == "/health" || request.requestURI.startsWith("/internal/")
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        val identity = verifier.authenticate(request)
-            ?: return refuse(response, HttpServletResponse.SC_UNAUTHORIZED, "unauthenticated")
+        val identity = try {
+            verifier.authenticate(request)
+        } catch (e: RuntimeException) {
+            // The identity provider cannot be reached or is not configured: not the caller's fault.
+            LoggerFactory.getLogger(javaClass).warn("token verification failed error={}", ErrorHandling.rootClass(e))
+            return refuse(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "unavailable")
+        } ?: return refuse(response, HttpServletResponse.SC_UNAUTHORIZED, "unauthenticated")
         request.setAttribute(CurrentUser.IDENTITY, identity)
         val userId = userTransaction.resolveUserId(identity.firebaseUid)
         if (userId == null) {
@@ -44,9 +51,8 @@ class AuthenticationFilter(
     }
 
     private fun refuse(response: HttpServletResponse, status: Int, error: String) {
-        response.status = status
-        response.contentType = MediaType.APPLICATION_JSON_VALUE
-        response.writer.write("""{"error":"$error"}""")
+        if (status == HttpServletResponse.SC_SERVICE_UNAVAILABLE) response.setHeader("Retry-After", ErrorHandling.RETRY_AFTER_SECONDS)
+        ErrorHandling.write(response, status, error)
     }
 }
 

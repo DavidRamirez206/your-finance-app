@@ -1,7 +1,9 @@
 package com.yourfinanceapp.backend.common.security
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.AuthErrorCode
 import com.google.firebase.auth.FirebaseAuthException
+import com.yourfinanceapp.backend.common.web.ServiceUnavailable
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -51,6 +53,11 @@ class FirebaseTokenVerifier : TokenVerifier {
             val provider = (token.claims["firebase"] as? Map<*, *>)?.get("sign_in_provider") as? String
             VerifiedIdentity(token.uid, token.email, token.isEmailVerified, provider ?: VerifiedIdentity.PASSWORD, token.name)
         } catch (e: FirebaseAuthException) {
+            // Expired, revoked, malformed or from another project: not signed in.
+            if (e.authErrorCode == AuthErrorCode.CERTIFICATE_FETCH_FAILED) throw ServiceUnavailable(e)
+            null
+        } catch (e: IllegalArgumentException) {
+            // An empty or garbled token.
             null
         }
     }

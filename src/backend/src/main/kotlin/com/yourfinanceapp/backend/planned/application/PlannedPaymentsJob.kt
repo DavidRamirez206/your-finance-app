@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.planned.application
 
+import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import java.time.Clock
@@ -23,7 +24,7 @@ class PlannedPaymentsJob(
             db.sql("select distinct user_id from app.planned_payment where frequency = 'recurring' and installment_plan_id is null order by 1")
                 .query(UUID::class.java).list()
         }
-        val created = userIds.sumOf { userId -> users.run(userId) { db -> store.extendAll(db, userId, today) } }
+        val created = userIds.sumOf { userId -> isolated(log, "planned payments job", userId, 0) { users.run(userId) { db -> store.extendAll(db, userId, today) } } }
         log.info("planned payments job users={} occurrencesCreated={}", userIds.size, created)
         return created
     }

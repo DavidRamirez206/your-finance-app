@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.currencies.application
 
+import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.rules.currency.RateTable
 import java.math.BigDecimal
@@ -51,6 +52,15 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
 
         // One short transaction per row, under the lock of its user, so the user's change feed stays in order.
         val filled = system.run { db -> pending(db) }.count { transaction ->
+            isolated(log, "rates job", transaction.userId, false) {
+                fillOne(transaction)
+            }
+        }
+        log.info("rates job stored={} datesFetched={} transactionsFilled={}", stored, fetched, filled)
+        return RatesJobResult(stored, fetched, filled)
+    }
+
+    private fun fillOne(transaction: Pending): Boolean =
             system.run { db ->
                 val table = RateTable(ratesFor(db, transaction.date, listOf(transaction.currency, transaction.local)))
                 val rate = table.rate(transaction.currency, transaction.local) ?: return@run false
@@ -58,10 +68,6 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
                 db.sql("update app.transaction set local_rate = ? where id = ? and local_rate is null")
                     .params(rate.setScale(RATE_SCALE, RoundingMode.HALF_UP), transaction.id).update() == 1
             }
-        }
-        log.info("rates job stored={} datesFetched={} transactionsFilled={}", stored, fetched, filled)
-        return RatesJobResult(stored, fetched, filled)
-    }
 
     private fun pending(db: JdbcClient): List<Pending> =
         db.sql(

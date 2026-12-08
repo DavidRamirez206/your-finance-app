@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications.application
 
+import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.rules.notification.NotificationType
@@ -58,7 +59,7 @@ class RemindersJob(
                 """,
             ).params(PLANNED.code, USAGE.code).query { rs, _ ->
                 Schedule(
-                    rs.getObject(1, UUID::class.java), ZoneId.of(rs.getString(2)),
+                    rs.getObject(1, UUID::class.java), zoneOrDefault(rs.getString(2)),
                     rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
                 )
             }.list()
@@ -68,10 +69,12 @@ class RemindersJob(
         for (schedule in schedules) {
             val local = now.atZone(schedule.zone)
             if (ReminderTimes.reached(local.toLocalTime(), schedule.plannedAt)) {
-                planned += users.run(schedule.userId) { db -> remindPlanned(db, schedule.userId, local.toLocalDate()) }
+                planned += isolated(log, "planned-payment reminders", schedule.userId, 0) {
+                    users.run(schedule.userId) { db -> remindPlanned(db, schedule.userId, local.toLocalDate()) }
+                }
             }
             if (ReminderTimes.reached(local.toLocalTime(), schedule.usageAt)) {
-                usage += users.run(schedule.userId) { db -> remindUsage(db, schedule.userId, local) }
+                usage += isolated(log, "usage reminder", schedule.userId, 0) { users.run(schedule.userId) { db -> remindUsage(db, schedule.userId, local) } }
             }
         }
         log.info("scheduled notifications users={} planned={} usage={}", schedules.size, planned, usage)
@@ -124,7 +127,16 @@ class RemindersJob(
         return if (entry != null) 1 else 0
     }
 
+    /** A zone the runtime no longer knows falls back to the default of new users instead of failing the run. */
+    private fun zoneOrDefault(id: String): ZoneId = try {
+        ZoneId.of(id)
+    } catch (e: java.time.DateTimeException) {
+        log.warn("unknown time zone in a profile, default used")
+        ZoneId.of(DEFAULT_ZONE)
+    }
+
     private companion object {
+        const val DEFAULT_ZONE = "America/Bogota"
         val PLANNED = NotificationType.PLANNED_PAYMENTS
         val USAGE = NotificationType.USAGE_REMINDER
     }

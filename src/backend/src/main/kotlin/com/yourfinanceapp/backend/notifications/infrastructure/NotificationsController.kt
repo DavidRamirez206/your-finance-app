@@ -44,7 +44,7 @@ class NotificationsController(private val users: UserTransaction, private val sy
     fun register(@RequestBody device: DevicePayload, request: HttpServletRequest): ResponseEntity<Void> {
         val userId = CurrentUser.of(request)
         val zone = try {
-            ZoneId.of(device.timeZone).id
+            ZoneId.of(device.timeZone).id.takeIf { it.length <= MAX_ZONE } ?: return ResponseEntity.badRequest().build()
         } catch (e: DateTimeException) {
             return ResponseEntity.badRequest().build()
         }
@@ -68,5 +68,6 @@ class NotificationsController(private val users: UserTransaction, private val sy
 
     private companion object {
         const val MAX_TOKEN = 4096
+        const val MAX_ZONE = 64
     }
 }

@@ -47,9 +47,12 @@ class CommandProcessor(
         } catch (e: CommandRejected) {
             e
         } catch (e: DataAccessException) {
-            fromConstraint(e)
+            // Only a broken constraint is the command's fault; anything else (the database unreachable, a
+            // deadlock, a timeout) goes up as a technical failure, so the device tries again later instead
+            // of stopping its queue on a rejection.
+            fromConstraint(e) ?: throw e
         } catch (e: TransactionException) {
-            fromConstraint(e)
+            fromConstraint(e) ?: throw e
         }
         log.info("command rejected type={} rule={}", request.type, rejection.ruleId)
         rememberRejection(userId, request, rejection)
@@ -87,12 +90,16 @@ class CommandProcessor(
         ).params(request.commandId, userId, request.deviceId, commandTypeCode(request.type), outcome, reason).update()
     }
 
-    /** A database constraint stopped the change: name the rule it protects, never the SQL error. */
-    private fun fromConstraint(e: Exception): CommandRejected {
-        val constraint = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<PSQLException>().firstOrNull()
-            ?.serverErrorMessage?.constraint
+    /**
+     * A database constraint stopped the change (SQLState class 23): name the rule it protects, never the SQL
+     * error. Null when the failure is not a constraint. The SQL message is never logged: it quotes the row.
+     */
+    private fun fromConstraint(e: Exception): CommandRejected? {
+        val sql = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<PSQLException>().firstOrNull() ?: return null
+        if (sql.sqlState?.startsWith(INTEGRITY_CLASS) != true) return null
+        val constraint = sql.serverErrorMessage?.constraint
         val known = CONSTRAINT_RULES[constraint]
-        if (known == null) log.warn("command stopped by the database constraint={}", constraint, e)
+        if (known == null) log.warn("command stopped by the database sqlState={} constraint={}", sql.sqlState, constraint)
         return known?.let { CommandRejected(it.first, it.second) } ?: CommandRejected(FALLBACK_RULE)
     }
 
@@ -100,6 +107,7 @@ class CommandProcessor(
         /** ADR-0004: tolerance between the corrected device clock and the server clock. */
         val CLOCK_TOLERANCE: Duration = Duration.ofMinutes(2)
         const val FALLBACK_RULE = "BR-XCT-008"
+        private const val INTEGRITY_CLASS = "23"
 
         private val CONSTRAINT_RULES = mapOf(
             "account_name_unique" to ("BR-ACC-001" to "duplicate"),

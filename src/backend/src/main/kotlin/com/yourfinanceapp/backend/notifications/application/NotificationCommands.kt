@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications.application
 
+import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
@@ -19,11 +20,17 @@ data class PreferencesPayload(val preferences: Map<String, Boolean> = emptyMap()
 /** FR-NOT-001, BR-NOT-004: opening an entry marks it read; "mark all as read" marks every one. */
 @Component
 class MarkNotificationsReadHandler(private val ledger: TransactionLedger) : CommandHandler {
+    private companion object {
+        const val MAX_IDS = 500
+    }
+
     override val type = "MarkNotificationsRead"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, MarkReadPayload::class.java)
         val db = context.db
+        // The device sends one id at a time; a longer list is not a request the app makes.
+        if (payload.ids.size > MAX_IDS) throw MalformedPayload(IllegalArgumentException("too many ids"))
         val marked = when {
             payload.all -> db.sql("update app.notification set read = true where not read").update()
             payload.ids.isEmpty() -> 0
