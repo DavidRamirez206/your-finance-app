@@ -276,7 +276,10 @@ Each user sees only their notifications.
 
 **Edge cases**
 - Transactions recorded offline that day count once they are uploaded; one uploaded after the reminder time does not undo a reminder already sent.
-- A transaction recorded and later deleted that day counts: it was recorded.
+- A transaction recorded and later deleted that day counts: it was recorded (BR-NOT-007).
 - In a time zone whose offset is not whole hours (for example UTC+05:30), the reminder arrives at the first hourly run after 20:00 there, 20:30.
 
-**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006 · DEC-055, DEC-085, DEC-086 · SRC L178
+**Assumptions**
+- BR-NOT-007: deleted transactions count as recorded (product owner, pending the client).
+
+**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007 · DEC-055, DEC-085, DEC-086 · SRC L178

@@ -258,6 +258,26 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-NOT-007 a transaction recorded and deleted the same day counts`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        val expense = UUID.randomUUID()
+        ok(
+            command(
+                user, "RecordTransaction",
+                mapOf(
+                    "id" to expense, "type" to "expense", "amountMinor" to 1_000_000, "accountId" to wallet,
+                    "categoryId" to category(user, "food_drinks_restaurant"), "paymentMethod" to "cash",
+                ),
+                recordedAt = Instant.parse("2026-03-11T17:00:00Z"),
+            ),
+        )
+        ok(command(user, "DeleteTransaction", mapOf("id" to expense), recordedAt = Instant.parse("2026-03-11T18:00:00Z")))
+        reminders.run(Instant.parse("2026-03-12T01:00:00Z"))
+        assertEquals(0, usageSentTo(user))
+    }
+
+    @Test
     fun `BR-NOT-005 a time zone with a half-hour offset is reminded at the first run after its time`() {
         val user = registerUser()
         assertEquals(204, register(user, "phone-kolkata", zone = "Asia/Kolkata"))

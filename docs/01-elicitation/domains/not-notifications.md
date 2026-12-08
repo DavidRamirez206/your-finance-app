@@ -46,7 +46,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Statement:** The system shall remind the user to use the app.
 - **Source:** SRC L178; DEC-055, DEC-086
 - **Status:** confirmed
-- **Rules:** BR-NOT-003, BR-NOT-005, BR-NOT-006
+- **Rules:** BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007
 
 ## Business rules
 
@@ -99,6 +99,15 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Source:** DEC-086
 - **Status:** confirmed
 - **Applies to:** FR-NOT-003, FR-NOT-004, FR-NOT-005, FR-ACC-004, FR-ACC-005, FR-BUD-006, FR-BUD-007, FR-XCT-007
+
+### BR-NOT-007 — Deleted transactions count for the app usage reminder
+
+- **Rule:** For BR-NOT-003, a transaction recorded on a day counts as recorded that day even if it is deleted later, the same day or after.
+- **On violation:** —
+- **Source:** DEC-055; product owner, 2026-12-07
+- **Status:** assumed
+- **Assumption:** The reminder asks the user to use the app; recording a transaction is using it, whatever happens to that transaction afterwards. Confirmed by the product owner, pending the client.
+- **Applies to:** FR-NOT-005
 
 ## NFR candidates
 
