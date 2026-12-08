@@ -43,3 +43,16 @@ Option 1, accepted by the product owner on 2026-12-07.
 
 - **Positive:** deletion is simple and complete; storage use is bounded by the number of users.
 - **Negative / trade-offs:** the backend handles photo bytes (small, infrequent).
+
+## Implementation notes
+
+- `PUT /v1/profile/photo` accepts only a WebP image of 512 × 512 pixels of at most 1 MB; anything else is
+  rejected with BR-AUT-011. The 10 MB limit of BR-AUT-011 applies to the source image on the device.
+- HEIC sources are decoded only on Android 9 or later (DEC-099).
+
+- The backend reaches Storage with the project's secret API key (`sb_secret_…`, variable
+  `YFA_SUPABASE_SECRET_KEY`), sent only in the `apikey` header. It is not a JWT: it is never decoded nor
+  sent as `Authorization: Bearer`. Supabase retires its earlier JWT-based keys at the end of 2026, so
+  none is used. The app holds no Supabase key.
+- Signed links last 5 minutes and are created by the backend with the same key; reading through a
+  signed link needs no key.

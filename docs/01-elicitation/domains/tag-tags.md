@@ -59,9 +59,9 @@ scope in BUD.
 
 ### BR-TAG-002 — Tags in use cannot be deleted
 
-- **Rule:** A tag cannot be deleted while a transaction (including soft-deleted ones), planned payment or budget references it.
+- **Rule:** A tag cannot be deleted while a transaction that is not deleted, a planned payment or a budget references it. Deleting a tag referenced only by deleted transactions is allowed; those transactions lose the tag.
 - **On violation:** Deletion is refused, naming what references it.
-- **Source:** DEC-020
+- **Source:** DEC-020, DEC-096
 - **Status:** confirmed
 - **Applies to:** FR-TAG-004
 

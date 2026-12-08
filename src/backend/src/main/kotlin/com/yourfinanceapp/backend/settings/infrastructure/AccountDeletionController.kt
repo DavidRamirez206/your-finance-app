@@ -67,6 +67,7 @@ class FakeIdentityAccounts(environment: Environment) : IdentityAccounts {
 class AccountDeletionController(
     private val userTransaction: UserTransaction,
     private val identities: IdentityAccounts,
+    private val photos: com.yourfinanceapp.backend.profile.infrastructure.PhotoStorage,
     private val clock: Clock,
 ) {
     @PostMapping("/v1/account-deletion")
@@ -81,6 +82,12 @@ class AccountDeletionController(
             userTransaction.run(userId) { db -> db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list() }
         } else {
             val firebaseUid = userTransaction.run(userId) { db -> db.sql("select app.delete_own_profile()").query(String::class.java).single() }
+            // BR-SET-007: the photo goes with the profile; "delete all data" keeps it.
+            try {
+                photos.delete(userId)
+            } catch (e: RuntimeException) {
+                LoggerFactory.getLogger(javaClass).warn("profile photo not deleted error={}", e.javaClass.simpleName)
+            }
             // After the rows are gone: if this fails, the person can sign in again and is asked to register.
             identities.delete(firebaseUid)
         }

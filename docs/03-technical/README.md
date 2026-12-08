@@ -53,5 +53,6 @@ Phase 4 is closed: every decision record is accepted.
 | ADR-0023 | Authentication of scheduled job calls | accepted |
 | ADR-0024 | Occurrences of planned payments | accepted |
 | ADR-0025 | Recent sign-in for deletions | accepted |
+| ADR-0026 | Password recovery through the backend | accepted |
 
-Totals: 25 accepted.
+Totals: 26 accepted.

@@ -249,3 +249,19 @@ No question is open.
 - **Recommended default:** Option 1 until women users compare both once the app is built.
 - **Affects:** UI-SET-005, BR-XCT-016
 - **Answer:** Deferred to user tests (2026-12-07) — DEC-070
+
+### Q-SET-003 — Legal documents and contact address
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** open
+- **Source:** SRC L429-432, L442
+- **Context:** The app must show a privacy policy, terms and conditions, and a contact address (FR-SET-007, FR-SET-011). The source asks for them but gives neither the texts nor the address. Google Play requires a privacy policy for every app, and more so for one that stores personal financial data, as this one does; the team does not write legal texts.
+- **Impact:** Without the documents the app cannot be published on Google Play; the legal and "about" sections stay empty.
+- **Options:**
+  1. The client provides the privacy policy, the terms and conditions (English and Spanish) and the contact email.
+  2. The client hires a lawyer or a policy service to write them, and then provides them with the contact email.
+- **Recommended default:** Option 1 or 2 before the beta; the app shows the documents as provided, in the app's language.
+- **Affects:** FR-SET-007, FR-SET-011, AC-SET-007-01, AC-SET-011-01
+- **Answer:** —
+

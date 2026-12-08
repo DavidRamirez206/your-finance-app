@@ -41,8 +41,13 @@ class TagsTest {
     @Test
     fun `AC-TAG-004-02 in use by a budget`() {
         assertEquals("BR-TAG-002" to "in_use", rejected(Tags.checkDelete(TagReferences(0, 0, listOf("Holidays")))))
-        // A deleted transaction keeps it in use too: the caller counts it.
         assertEquals("BR-TAG-002" to "in_use", rejected(Tags.checkDelete(TagReferences(1, 0, emptyList()))))
+    }
+
+    @Test
+    fun `AC-TAG-004-04 only deleted transactions`() {
+        // Deleted transactions are not counted by the caller: nothing references the tag.
+        assertIs<RuleResult.Ok<*>>(Tags.checkDelete(TagReferences(transactions = 0, plannedPayments = 0, budgetNames = emptyList())))
     }
 
     @Test

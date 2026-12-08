@@ -51,6 +51,8 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/profile` | Complete registration: names, country, local currency; returns the generated username |
 | `GET /v1/changes?since=<cursor>` | Change feed: rows of the user with `version > cursor`, plus tombstones; paginated |
 | `POST /v1/commands` | One command; idempotent by `commandId`; answers `accepted` (with server-assigned sequences and versions) or `rejected` (with a rule id and message key) |
+| `GET /v1/profile` | The profile; when the identity provider gives a new verified email, it replaces the stored one (BR-AUT-009) |
+| `PUT /v1/profile/username` | Change the username (online only, BR-AUT-007) |
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
 | `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
 | `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
@@ -58,6 +60,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `PUT /v1/counterparties/{id}/link` | Link a counterparty to the user with exactly that username (online only, 30 lookups per hour); any failure gets the same answer, and the change feed shows the linked username, never the other user's id (FR-CPT-005, BR-CPT-003, NFR-PRIV-002) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
+| `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
@@ -77,6 +80,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
 | `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
+| `UpdateProfile` (names, country, profile icon) | FR-AUT-008, FR-AUT-010, FR-AUT-012 |
 | `UpdateNotificationPreferences` (types on or off, reminder times), `MarkNotificationsRead` | FR-NOT-001, FR-NOT-003, BR-NOT-005 |
 | `Create/Update/Delete` ShoppingList, item operations | SHP |
 
@@ -103,7 +107,7 @@ Request of `POST /v1/commands`:
 | `200` | `{"outcome": "accepted", "result": {…}}` with what the server assigned (versions, sequences). A retry of a command already accepted answers `{"outcome": "accepted", "replayed": true}`; the device then reads the data from the change feed |
 | `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key |
 | `400` | `{"error": "malformed_command"}`: unknown type or a payload that does not fit it |
-| `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) |
+| `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) / `{"error": "email_not_verified"}` (a password account whose email is not verified yet, BR-AUT-006) |
 
 A command whose `recordedAt` is more than 2 minutes after its receipt is rejected with `BR-XCT-007`.
 So is a command that records a transaction with a `recordedAt` earlier than the latest transaction

@@ -21,7 +21,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 
 | Code | Domain | Status | FR | BR | UI | Open Q (blocking) | Catalog |
 |---|---|---|---|---|---|---|---|
-| AUT | Authentication & user profile | specified | 15 | 16 | 2 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
+| AUT | Authentication & user profile | built | 15 | 16 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 14 | 6 | 8 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
 | ACC | Accounts | specified | 15 | 17 | 4 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 6 | 1 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
@@ -38,7 +38,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | SHP | Shopping lists | specified | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
-| SET | Settings, security & privacy | specified | 11 | 10 | 6 | 0 (0) | [set-settings.md](domains/set-settings.md) |
+| SET | Settings, security & privacy | specified | 11 | 10 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
 | XCT | Cross-cutting | specified | 11 | 17 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | | **Total** | | **200** | **186** | **48** | **0 (0)** | |
 

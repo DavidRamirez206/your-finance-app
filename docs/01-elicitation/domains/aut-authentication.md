@@ -111,7 +111,7 @@ currency is in CUR.
 ### FR-AUT-014 — Profile photo
 
 - **Statement:** The user can set a photo from the camera or the gallery as profile picture, replace it, or remove it to go back to the profile icon.
-- **Source:** DEC-061
+- **Source:** DEC-061, DEC-100
 - **Status:** assumed
 - **Assumption:** Formats, sizes and who sees the photo are team proposals (BR-AUT-011).
 - **Rules:** BR-AUT-011, BR-XCT-009
@@ -153,20 +153,18 @@ currency is in CUR.
 
 ### BR-AUT-004 — Password policy
 
-- **Rule:** Passwords have 8–64 characters and contain at least one letter and one digit.
+- **Rule:** Passwords have at least 8 characters and contain at least one digit. The app's registration also limits them to 64 characters; the identity provider's recovery page applies its own maximum.
 - **On violation:** The password is rejected with the policy shown.
-- **Source:** SRC L444
-- **Status:** assumed
-- **Assumption:** The source asks for input validation but defines no password policy.
+- **Source:** SRC L444; DEC-102
+- **Status:** confirmed
 - **Applies to:** FR-AUT-001, FR-AUT-005
 
 ### BR-AUT-005 — Verification email resend limits
 
-- **Rule:** A verification email can be resent at most once every 60 seconds and 5 times per hour.
+- **Rule:** A verification email can be resent at most once every 60 seconds and 5 times per hour, counted on each device (DEC-097).
 - **On violation:** The request is refused, showing when it can be retried.
-- **Source:** SRC L446
-- **Status:** assumed
-- **Assumption:** Limits prevent abuse; the source does not set them.
+- **Source:** SRC L446; DEC-097
+- **Status:** confirmed
 - **Applies to:** FR-AUT-003
 
 ### BR-AUT-006 — Login conditions and error message
@@ -196,25 +194,26 @@ currency is in CUR.
 
 ### BR-AUT-009 — Email change verification
 
-- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user.
+- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user. Verifying it ends every session of the user, and the user is warned of this before confirming the change (DEC-103).
 - **On violation:** The change is not applied.
-- **Source:** SRC L274
+- **Source:** SRC L274; DEC-103
 - **Status:** confirmed
 - **Applies to:** FR-AUT-009
 
 ### BR-AUT-010 — Stored preferences and defaults
 
-- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in.
+- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in. That language becomes the language of the profile created at registration.
 - **On violation:** —
 - **Source:** SRC L448; DEC-009, DEC-064
 - **Status:** confirmed
+- **Assumption:** The last sentence is ours: without it, a new user who chose Spanish would see the app switch to English after registering. To confirm.
 - **Applies to:** FR-AUT-011, FR-SET-001, FR-SET-002, FR-SET-003
 
 ### BR-AUT-011 — One profile photo per user
 
-- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB. The photo is shown to the user on every device and, next to the username, to members of shopping lists the user shares. Removing the photo, or deleting the profile, deletes it.
+- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB; HEIC is accepted on Android 9 or later (DEC-099). The photo is shown to the user on every device and, next to the username, to members of shopping lists the user shares. Removing the photo, or deleting the profile, deletes it.
 - **On violation:** An unsupported or larger image is rejected with an explanation.
-- **Source:** DEC-061
+- **Source:** DEC-061, DEC-099
 - **Status:** assumed
 - **Assumption:** One photo per user and replacement are decided (DEC-061); formats, size, resolution and who sees it are team proposals.
 - **Applies to:** FR-AUT-014
@@ -229,9 +228,9 @@ currency is in CUR.
 
 ### BR-AUT-013 — One account per email
 
-- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google.
+- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google. When that email was never verified, the identity provider removes the password: the user signs in only with Google from then on and is told so at that moment (DEC-101).
 - **On violation:** —
-- **Source:** DEC-079
+- **Source:** DEC-079, DEC-101
 - **Status:** confirmed
 - **Applies to:** FR-AUT-015
 
@@ -247,7 +246,7 @@ currency is in CUR.
 
 - **Rule:** Password recovery (FR-AUT-005) applies only to accounts that have a password. An account that only uses Google has none to recover.
 - **On violation:** No recovery email is sent; the answer shown is the same as for any other email (BR-AUT-006).
-- **Source:** DEC-079
+- **Source:** DEC-079, DEC-098
 - **Status:** confirmed
 - **Applies to:** FR-AUT-005, FR-AUT-015
 

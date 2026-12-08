@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 
@@ -22,6 +23,8 @@ data class RegistrationRequest(
     val country: String? = null,
     val localCurrency: String? = null,
     val numberFormat: String? = null,
+    /** BR-AUT-010: the language chosen on the device before signing in; English otherwise. */
+    val language: String? = null,
 )
 
 data class ProfileResponse(
@@ -32,7 +35,11 @@ data class ProfileResponse(
     val email: String,
     val country: String,
     val localCurrency: String,
+    val profileIcon: String? = null,
+    val photoVersion: Int? = null,
 )
+
+data class UsernameRequest(val username: String? = null)
 
 /**
  * The profile of the signed-in person. `POST` completes the registration (FR-AUT-001, FR-AUT-015): the
@@ -42,7 +49,36 @@ data class ProfileResponse(
 class ProfileController(private val userTransaction: UserTransaction) {
 
     @GetMapping("/v1/profile")
-    fun get(request: HttpServletRequest): ProfileResponse = userTransaction.run(CurrentUser.of(request)) { read(it) }
+    fun get(request: HttpServletRequest): ProfileResponse {
+        val identity = CurrentUser.identity(request)
+        return userTransaction.run(CurrentUser.of(request)) { db ->
+            // BR-AUT-009: the identity provider changes the email only once the new one is verified.
+            val email = identity.email
+            if (email != null && identity.emailVerified) {
+                val taken = db.sql("select app.email_in_use(?)").param(email).query(Boolean::class.java).single()
+                if (!taken) db.sql("update app.app_user set email = ? where id = app.current_user_id() and email_key <> lower(?)").params(email, email).update()
+            }
+            read(db)
+        }
+    }
+
+    /** FR-AUT-008, BR-AUT-007: online, since the username must be unique among all users. */
+    @PutMapping("/v1/profile/username")
+    fun username(@RequestBody body: UsernameRequest, request: HttpServletRequest): ResponseEntity<Any> =
+        userTransaction.run(CurrentUser.of(request)) { db ->
+            val checked = Usernames.check(body.username.orEmpty()) { candidate ->
+                db.sql("select app.user_id_for_username(?) is not null").param(candidate).query(Boolean::class.java).single()
+            }
+            when (checked) {
+                is RuleResult.Rejected -> rejected("BR-AUT-007", "username")
+                is RuleResult.Ok -> try {
+                    db.sql("update app.app_user set username = ? where id = app.current_user_id()").param(checked.value).update()
+                    ResponseEntity.ok(read(db))
+                } catch (e: DuplicateKeyException) {
+                    rejected("BR-AUT-007", "username")
+                }
+            }
+        }
 
     @PostMapping("/v1/profile")
     fun register(@RequestBody body: RegistrationRequest, request: HttpServletRequest): ResponseEntity<Any> {
@@ -62,6 +98,8 @@ class ProfileController(private val userTransaction: UserTransaction) {
         val currency = body.localCurrency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return rejected(dataRule, "localCurrency")
         val numberFormat = body.numberFormat ?: DEFAULT_NUMBER_FORMAT
         if (numberFormat !in NUMBER_FORMATS) return rejected("BR-SET-003", "numberFormat")
+        val language = body.language ?: "en"
+        if (language !in LANGUAGES) return rejected("BR-XCT-008", "language")
 
         val userId = UUID.randomUUID()
         return try {
@@ -74,10 +112,10 @@ class ProfileController(private val userTransaction: UserTransaction) {
                 }
                 db.sql(
                     """
-                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format, language)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat).update()
+                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat, language).update()
                 db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
                 read(db)
             } ?: return rejected(dataRule, "localCurrency")
@@ -93,11 +131,12 @@ class ProfileController(private val userTransaction: UserTransaction) {
         (TextLimits.checkRequired(text.orEmpty(), TextLimits.PERSON_NAME, "BR-AUT-002") as? RuleResult.Ok)?.value
 
     private fun read(db: JdbcClient): ProfileResponse =
-        db.sql("select id, username, first_name, last_name, email, country, local_currency from app.app_user where id = app.current_user_id()")
+        db.sql("select id, username, first_name, last_name, email, country, local_currency, profile_icon, profile_photo_version from app.app_user where id = app.current_user_id()")
             .query { rs, _ ->
                 ProfileResponse(
                     rs.getObject("id", UUID::class.java), rs.getString("username"), rs.getString("first_name"), rs.getString("last_name"),
                     rs.getString("email"), rs.getString("country").trim(), rs.getString("local_currency").trim(),
+                    rs.getString("profile_icon"), rs.getObject("profile_photo_version") as Int?,
                 )
             }.single()
 
@@ -108,6 +147,7 @@ class ProfileController(private val userTransaction: UserTransaction) {
     private companion object {
         val COUNTRY = Regex("[A-Z]{2}")
         val NUMBER_FORMATS = setOf("comma_dot", "dot_comma")
+        val LANGUAGES = setOf("en", "es")
         const val DEFAULT_NUMBER_FORMAT = "comma_dot"
     }
 }

@@ -54,8 +54,9 @@ class UpdateTagHandler(private val ledger: TransactionLedger) : CommandHandler {
 }
 
 /**
- * FR-TAG-004, BR-TAG-002: refused while a transaction (deleted ones too), planned payment or budget
- * references it; the rejection counts them and names the budgets.
+ * FR-TAG-004, BR-TAG-002 (DEC-096): refused while a transaction that is not deleted, a planned payment or
+ * a budget references it; the rejection counts them and names the budgets. Deleted transactions lose the
+ * tag, and their devices learn it through the change feed.
  */
 @Component
 class DeleteTagHandler(private val ledger: TransactionLedger) : CommandHandler {
@@ -68,7 +69,7 @@ class DeleteTagHandler(private val ledger: TransactionLedger) : CommandHandler {
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         fun count(sql: String) = db.sql(sql).param(id).query(Long::class.java).single()
         val references = TagReferences(
-            transactions = count("select count(*) from app.transaction_tag where tag_id = ?"),
+            transactions = count("select count(*) from app.transaction_tag tt join app.transaction t on t.id = tt.transaction_id where tt.tag_id = ? and not t.deleted"),
             plannedPayments = count("select count(*) from app.planned_payment_tag where tag_id = ?"),
             budgetNames = db.sql("select b.name from app.budget_tag bt join app.budget b on b.id = bt.budget_id where bt.tag_id = ? order by b.name")
                 .param(id).query(String::class.java).list(),
@@ -81,6 +82,8 @@ class DeleteTagHandler(private val ledger: TransactionLedger) : CommandHandler {
             if (references.budgetNames.isNotEmpty()) details["budgets"] = references.budgetNames
             throw CommandRejected("BR-TAG-002", checked.violation.detail, details)
         }
+        db.sql("update app.transaction set updated_at = now() where id in (select transaction_id from app.transaction_tag where tag_id = ?)").param(id).update()
+        db.sql("delete from app.transaction_tag where tag_id = ?").param(id).update()
         db.sql("delete from app.tag where id = ?").param(id).update()
         return emptyMap()
     }

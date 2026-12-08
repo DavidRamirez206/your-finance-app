@@ -24,6 +24,10 @@ Supabase by hand (the service never runs it).
 | `YFA_RATES_URL` | Frankfurter API, version 2 | `https://api.frankfurter.dev/v2` |
 | `YFA_AUTH_MODE` | `firebase` verifies Firebase ID tokens; `fake` trusts the header `X-Test-Firebase-Uid` | `firebase` |
 | `YFA_PUSH_MODE` | `fcm` sends push notifications through Firebase Cloud Messaging with the same service account; `fake` is for tests | `fcm` |
+| `FIREBASE_WEB_API_KEY` | Web API key of the Firebase project, to send password recovery emails (ADR-0026) | — |
+| `YFA_PHOTOS_MODE` | `supabase` keeps profile photos in Supabase Storage; `fake` is for tests | `supabase` |
+| `YFA_SUPABASE_URL` | Supabase project URL, for Storage | — |
+| `YFA_SUPABASE_SECRET_KEY` | Supabase secret API key (`sb_secret_…`), sent only in the `apikey` header, for Storage only | — |
 | `PORT` | HTTP port | `8080` |
 
 Copy `.env.example` to `.env` at the repository root and fill it in: `bootRun` reads that file, which is never committed.
