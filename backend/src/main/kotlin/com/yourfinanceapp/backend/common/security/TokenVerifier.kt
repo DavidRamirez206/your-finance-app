@@ -1,9 +1,7 @@
 package com.yourfinanceapp.backend.common.security
 
-import com.google.auth.oauth2.GoogleCredentials
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.google.firebase.auth.FirebaseAuthException
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -42,9 +40,7 @@ class FirebaseTokenVerifier : TokenVerifier {
     }
 
     private val auth: FirebaseAuth by lazy {
-        val app = FirebaseApp.getApps().firstOrNull()
-            ?: FirebaseApp.initializeApp(FirebaseOptions.builder().setCredentials(GoogleCredentials.getApplicationDefault()).build())
-        FirebaseAuth.getInstance(app)
+        FirebaseAuth.getInstance(FirebaseApps.default())
     }
 
     override fun authenticate(request: HttpServletRequest): VerifiedIdentity? {

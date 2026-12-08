@@ -5,6 +5,7 @@ import com.yourfinanceapp.backend.support.TestUser
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** `CreateAccount`, `UpdateAccount` and `DeleteAccount` (FR-ACC-001, FR-ACC-009, FR-ACC-010). */
@@ -162,7 +163,8 @@ class AccountCommandsIT : IntegrationTest() {
     @Test
     fun `BR-ACC-006 enabled alerts start armed`() {
         val user = registerUser()
-        val id = create(user, account(extra = mapOf("minAlertEnabled" to true, "maxAlertEnabled" to true, "maxAlertThresholdMinor" to 500_000_000)))
+        // Balance between both thresholds: neither condition holds, so both start armed.
+        val id = create(user, account(initialBalanceMinor = 100_000, extra = mapOf("minAlertEnabled" to true, "maxAlertEnabled" to true, "maxAlertThresholdMinor" to 500_000_000)))
         assertEquals(0L, field(user, id, "min_alert_threshold_minor", Long::class.java))
         val armed = asUser(user) { it.sql("select kind from app.alert_state where account_id = ? and armed order by kind").param(id).query(String::class.java).list() }
         assertEquals(listOf("maximum", "minimum"), armed)
@@ -178,12 +180,14 @@ class AccountCommandsIT : IntegrationTest() {
         // Off by default (AC-ACC-004-05)…
         val id = create(user, account(name = "Car loan", type = "loan", extra = loan))
         assertEquals(false, field(user, id, "min_alert_enabled", Boolean::class.javaObjectType))
-        // …and the user can turn it on; it starts armed like on any other account.
+        // …and the user can turn it on. The debt is already below the threshold: the alert starts fired,
+        // without notifying, as any threshold change re-evaluates it (ACC, alert state).
         val answer = command(user, "UpdateAccount", account(id = id, name = "Car loan", type = "loan", extra = loan + mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 0)))
         assertEquals("accepted", answer.outcome, answer.body.toString())
         assertEquals(true, field(user, id, "min_alert_enabled", Boolean::class.javaObjectType))
         val armed = asUser(user) { it.sql("select armed from app.alert_state where account_id = ? and kind = 'minimum'").param(id).query(Boolean::class.java).single() }
-        assertTrue(armed)
+        assertFalse(armed)
+        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.notification").query(Long::class.java).single() })
         // A mortgage created with the alert already on is accepted too.
         create(user, account(name = "Home", type = "mortgage", extra = loan + mapOf("termMonths" to 240, "minAlertEnabled" to true)))
     }

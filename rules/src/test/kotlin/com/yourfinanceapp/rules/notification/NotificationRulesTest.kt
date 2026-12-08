@@ -43,7 +43,7 @@ class NotificationRulesTest {
     fun `AC-NOT-005-01 day without transactions`() {
         assertTrue(UsageReminder.due(transactionsRecordedToday = 0, sentToday = false))
         assertFalse(UsageReminder.due(transactionsRecordedToday = 0, sentToday = true)) // one reminder that day
-        assertEquals(20, UsageReminder.LOCAL_HOUR)
+        assertEquals(java.time.LocalTime.of(20, 0), NotificationType.USAGE_REMINDER.defaultTime)
     }
 
     @Test
@@ -154,7 +154,7 @@ class NotificationRulesTest {
         assertTrue(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.PENDING, reminderSent = false, today = d("2026-03-29")))
         // Once: after it was sent, the following mornings send nothing.
         assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.PENDING, reminderSent = true, today = d("2026-03-30")))
-        assertEquals(9, PlannedReminders.LOCAL_HOUR)
+        assertEquals(java.time.LocalTime.of(9, 0), NotificationType.PLANNED_PAYMENTS.defaultTime)
     }
 
     @Test
@@ -163,5 +163,26 @@ class NotificationRulesTest {
         assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.CONFIRMED, reminderSent = false, today = d("2026-03-29")))
         assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.SKIPPED, reminderSent = false, today = d("2026-03-29")))
         assertFalse(PlannedReminders.due(ReminderOffset.NONE, due, OccurrenceState.PENDING, reminderSent = false, today = due))
+    }
+
+    @Test
+    fun `AC-NOT-003-03 default reminder times`() {
+        val times = NotificationType.entries.filter { it.defaultTime != null }.associate { it.code to it.defaultTime.toString() }
+        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00"), times)
+    }
+
+    @Test
+    fun `AC-NOT-003-04 time in steps of 15 minutes`() {
+        assertTrue(ReminderTimes.check(java.time.LocalTime.of(7, 30)) is RuleResult.Ok)
+        assertEquals("BR-NOT-005", (ReminderTimes.check(java.time.LocalTime.of(7, 40)) as RuleResult.Rejected).violation.ruleId)
+        assertTrue(ReminderTimes.check(java.time.LocalTime.of(23, 45)) is RuleResult.Ok)
+    }
+
+    @Test
+    fun `AC-PLN-006-03 reminder at the chosen time`() {
+        val chosen = java.time.LocalTime.of(7, 30)
+        assertFalse(ReminderTimes.reached(java.time.LocalTime.of(7, 29), chosen))
+        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 30), chosen))
+        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 44), chosen))
     }
 }

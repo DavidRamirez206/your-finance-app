@@ -1,0 +1,58 @@
+package com.yourfinanceapp.backend.notifications
+
+import com.yourfinanceapp.rules.money.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** A notification's texts in the user's language. */
+data class NotificationText(val title: String, val body: String)
+
+/**
+ * How the user reads notifications: language (ADR-0013), number format, and hide amounts, which keeps
+ * every amount out of the texts, the inbox included (BR-SET-002, NFR-PRIV-003).
+ */
+data class Reader(val language: String, val hideAmounts: Boolean, val numberFormat: NumberFormat) {
+    val spanish get() = language == "es"
+
+    /** The amount with its currency symbol, or null when amounts are hidden. */
+    fun money(minor: Long, symbol: String): String? = if (hideAmounts) null else "$symbol ${numberFormat.format(minor)}"
+
+    fun date(date: LocalDate): String =
+        if (spanish) date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))) else date.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))
+}
+
+/** Texts of every notification, in English and Spanish (ADR-0012 follow-up). */
+object NotificationTexts {
+    /** BR-ACC-006: [credit] when a credit card watches its available credit. */
+    fun minimumBalance(reader: Reader, account: String, watched: String?, credit: Boolean): NotificationText = when {
+        reader.spanish && credit -> NotificationText("Crédito disponible bajo", watched?.let { "$account tiene $it de crédito disponible." } ?: "$account llegó a su alerta de crédito disponible.")
+        reader.spanish -> NotificationText("Saldo mínimo alcanzado", watched?.let { "El saldo de $account es $it." } ?: "$account llegó a su saldo mínimo.")
+        credit -> NotificationText("Low available credit", watched?.let { "$account has $it of available credit." } ?: "$account reached its available credit alert.")
+        else -> NotificationText("Minimum balance reached", watched?.let { "The balance of $account is $it." } ?: "$account reached its minimum balance.")
+    }
+
+    /** BR-ACC-007. */
+    fun maximumBalance(reader: Reader, account: String, balance: String?): NotificationText =
+        if (reader.spanish) {
+            NotificationText("Saldo máximo alcanzado", balance?.let { "El saldo de $account es $it." } ?: "$account llegó a su saldo máximo.")
+        } else {
+            NotificationText("Maximum balance reached", balance?.let { "The balance of $account is $it." } ?: "$account reached its maximum balance.")
+        }
+
+    /** FR-PLN-006: [income] for a planned income. */
+    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, income: Boolean): NotificationText {
+        val day = reader.date(dueDate)
+        return if (reader.spanish) {
+            NotificationText(
+                if (income) "Ingreso planificado" else "Pago planificado",
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "previsto para el $day." else "vence el $day."),
+            )
+        } else {
+            NotificationText(
+                if (income) "Planned income" else "Planned payment",
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "expected on $day." else "due on $day."),
+            )
+        }
+    }
+}

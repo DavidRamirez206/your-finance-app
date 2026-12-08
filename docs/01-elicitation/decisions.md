@@ -90,6 +90,7 @@
 | DEC-082 | 2026-12-07 | team (product owner) | — | FR-CAT-004, BR-CAT-007 (rewritten); AC-CAT-001-03, AC-CAT-004-01, AC-CAT-004-02, AC-CAT-004-04 (rewritten); AC-CAT-004-05 (new). BR-CAT-009 is unchanged: the icon change affects only that user |
 | DEC-083 | 2026-12-07 | team | — | BR-PLN-013, BR-PLN-014 (sentences added); AC-ACC-014-10, AC-PLN-005-09 (new) |
 | DEC-084 | 2026-12-07 | team (product owner) | — | BR-CAT-003 (clarified); AC-CAT-003-06 (new) |
+| DEC-085 | 2026-12-07 | team (product owner) | — | BR-NOT-005 (new); FR-NOT-003, FR-NOT-005, FR-PLN-006, BR-NOT-003 (reminder time); AC-NOT-003-03, AC-NOT-003-04, AC-PLN-006-03 (new); UI-NOT-002 (new) |
 
 ### DEC-001 — Negative balances only for credit card, loan and mortgage accounts
 
@@ -791,3 +792,12 @@
 - **Decision:** The name of a category or subcategory the user creates or renames is checked against the names of the default entries of the same type and level (same parent) in English and in Spanish, ignoring letter case and accents. "Comestibles" is rejected next to the default "Groceries" also while the app is in English, so switching the language never shows two entries with the same name.
 - **Changes:** BR-CAT-003 (clarified); AC-CAT-003-06 (new).
 - **Notes:** —
+
+### DEC-085 — Time of reminder notifications chosen in the notification settings
+
+- **Date:** 2026-12-07
+- **Decided by:** team (product owner)
+- **Answers:** —
+- **Decision:** In the notification settings the user chooses the time of each reminder type: planned-payment reminders (09:00 by default) and the app usage reminder (20:00 by default). Times are in steps of 15 minutes and apply in the user's time zone. The time belongs to the type, not to each planned payment. The warranty reminder gets its time in the same way when the warranties domain is built.
+- **Changes:** BR-NOT-005 (new); FR-NOT-003, FR-NOT-005, FR-PLN-006 and BR-NOT-003 refer to the chosen time; AC-NOT-003-03, AC-NOT-003-04, AC-PLN-006-03 (new); UI-NOT-002 (new).
+- **Notes:** Replaces the team proposal of a fixed 09:00 delivery for planned-payment reminders.

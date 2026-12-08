@@ -22,6 +22,7 @@ then the database constraints; the schema comes only from `../database/data.sql`
 | `YFA_JOBS_TOKEN` | Secret the scheduler sends in `X-Jobs-Token`; empty refuses every job call | — |
 | `YFA_RATES_URL` | Frankfurter API, version 2 | `https://api.frankfurter.dev/v2` |
 | `YFA_AUTH_MODE` | `firebase` verifies Firebase ID tokens; `fake` trusts the header `X-Test-Firebase-Uid` | `firebase` |
+| `YFA_PUSH_MODE` | `fcm` sends push notifications through Firebase Cloud Messaging with the same service account; `fake` is for tests | `fcm` |
 | `PORT` | HTTP port | `8080` |
 
 Copy `../.env.example` to `../.env` and fill it in: `bootRun` reads that file, which is never committed.
@@ -52,14 +53,16 @@ One package per domain, plus `common` for what every domain uses. Tests mirror t
 | `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health` |
 | `common.commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
 | `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
-| `common.jobs` | `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
+| `common.jobs` | `POST /internal/jobs/daily` and `POST /internal/jobs/reminders` (every 15 minutes), for the scheduler (ADR-0023) |
+| `common.firebase` | The Firebase Admin app shared by token verification and push delivery |
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
-| `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount` |
+| `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
 | `categories` | `CreateCategory`, `UpdateCategory` (FR-CAT-004, BR-CAT-003, BR-CAT-007) |
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
+| `notifications` | Inbox (`MarkNotificationsRead`), preferences and reminder times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit, planned-payment reminders (FR-PLN-006, BR-NOT-005) |
 | `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
 
 ## Tests

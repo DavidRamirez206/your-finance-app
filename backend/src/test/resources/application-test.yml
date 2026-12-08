@@ -5,3 +5,5 @@ yfa:
     token: test-jobs-token
   auth:
     mode: fake
+  push:
+    mode: fake

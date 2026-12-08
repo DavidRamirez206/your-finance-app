@@ -27,10 +27,10 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-003 — Notification preferences
 
-- **Statement:** The user can turn each notification type on or off.
-- **Source:** SRC L176-178, L424
+- **Statement:** The user can turn each notification type on or off, and choose the time of each reminder type.
+- **Source:** SRC L176-178, L424; DEC-085
 - **Status:** confirmed
-- **Rules:** BR-NOT-001, BR-NOT-002
+- **Rules:** BR-NOT-001, BR-NOT-002, BR-NOT-005
 - **Screen notes:** UI-NOT-001
 
 ### FR-NOT-004 — Push notifications
@@ -70,7 +70,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-003 — App usage reminder rule
 
-- **Rule:** If no transaction has been recorded by 20:00 device time on a day, the user receives one reminder that day.
+- **Rule:** If no transaction has been recorded by the app usage reminder time on a day (20:00 by default, BR-NOT-005), in the user's time zone, the user receives one reminder that day.
 - **On violation:** —
 - **Source:** SRC L178; DEC-055
 - **Status:** confirmed
@@ -103,3 +103,11 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 | FR-GOL-006 | Goals | Goal reached. |
 | FR-XCT-007 | Cross-cutting | Upload failures. |
 | FR-SET-008 | Settings | Email opt-out is separate. |
+
+### BR-NOT-005 — Reminder times
+
+- **Rule:** Each reminder type has a time the user chooses in the notification settings: planned-payment reminders 09:00 and app usage reminder 20:00 by default. Times are between 00:00 and 23:45 in steps of 15 minutes and apply in the user's time zone. A reminder is sent at its time on its day, once.
+- **On violation:** the time is not saved.
+- **Source:** DEC-085
+- **Status:** confirmed
+- **Applies to:** FR-NOT-003, FR-NOT-005, FR-PLN-006

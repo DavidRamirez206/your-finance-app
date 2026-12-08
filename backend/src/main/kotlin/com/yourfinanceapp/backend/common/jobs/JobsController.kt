@@ -1,6 +1,7 @@
 package com.yourfinanceapp.backend.common.jobs
 
 import com.yourfinanceapp.backend.currencies.RatesJob
+import com.yourfinanceapp.backend.notifications.RemindersJob
 import com.yourfinanceapp.backend.planned.PlannedPaymentsJob
 import java.security.MessageDigest
 import org.springframework.beans.factory.annotation.Value
@@ -13,11 +14,15 @@ import org.springframework.web.bind.annotation.RestController
 /** What the daily job did. */
 data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)
 
+/** What the reminders job did. */
+data class RemindersJobResult(val remindersSent: Int)
+
 /** Scheduled jobs, called by the scheduler with its token (ADR-0023); never by the app. */
 @RestController
 class JobsController(
     private val ratesJob: RatesJob,
     private val plannedPaymentsJob: PlannedPaymentsJob,
+    private val remindersJob: RemindersJob,
     @Value("\${yfa.jobs.token}") private val token: String,
 ) {
 
@@ -28,6 +33,13 @@ class JobsController(
         if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
         val rates = ratesJob.run()
         return ResponseEntity.ok(DailyJobResult(rates.ratesStored, rates.datesFetched, rates.transactionsFilled, plannedPaymentsJob.run()))
+    }
+
+    /** Every 15 minutes: planned-payment reminders at each user's reminder time and time zone (FR-PLN-006, BR-NOT-005). */
+    @PostMapping("/internal/jobs/reminders")
+    fun reminders(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
+        if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        return ResponseEntity.ok(RemindersJobResult(remindersJob.run()))
     }
 
     private fun authorized(given: String?): Boolean =

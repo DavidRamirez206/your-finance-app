@@ -45,7 +45,7 @@ data class AccountIdPayload(val id: UUID)
 
 /** Shared steps of the account commands. */
 @Component
-class AccountSupport(private val mapper: ObjectMapper) {
+class AccountSupport(private val mapper: ObjectMapper, private val alerts: AlertWatcher) {
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
         try {
@@ -120,6 +120,8 @@ class AccountSupport(private val mapper: ObjectMapper) {
                 db.sql("delete from app.alert_state where account_id = ? and kind = ?").params(accountId, kind).update()
             }
         }
+        // A new threshold or balance re-evaluates the alerts without notifying (BR-ACC-006).
+        alerts.settingsChanged(db, userId, accountId)
     }
 
     fun version(db: JdbcClient, accountId: UUID): Map<String, Any?> =

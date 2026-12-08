@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.transactions
 
+import com.yourfinanceapp.backend.accounts.AlertWatcher
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
@@ -90,7 +91,7 @@ class PreparedTransaction(
 
 /** Shared steps of the transaction commands: locks, checks and the effect on account balances. */
 @Component
-class TransactionLedger(private val mapper: ObjectMapper, private val plans: InstallmentPlans) {
+class TransactionLedger(private val mapper: ObjectMapper, private val plans: InstallmentPlans, private val alerts: AlertWatcher) {
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
         try {
@@ -301,6 +302,8 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
                 }
             }
             db.sql("update app.account set balance_minor = ?, last_sequence = ? where id = ?").params(balance, lastSequence, id).update()
+            // BR-ACC-006, BR-ACC-007: a crossing notifies once.
+            if (balance != account.balanceMinor) alerts.balanceChanged(db, userId, id)
         }
         return balances
     }

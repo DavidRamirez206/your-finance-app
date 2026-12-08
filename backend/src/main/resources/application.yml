@@ -33,6 +33,9 @@ yfa:
   jobs:
     # Secret the scheduler sends in X-Jobs-Token (ADR-0023). Empty = job endpoints refuse every call.
     token: ${YFA_JOBS_TOKEN:}
+  push:
+    # fcm: Firebase Cloud Messaging with the Firebase Admin credentials (ADR-0012). fake: tests only.
+    mode: ${YFA_PUSH_MODE:fcm}
   auth:
     # firebase: verify Firebase ID tokens. fake: local runs and tests only.
     mode: ${YFA_AUTH_MODE:firebase}

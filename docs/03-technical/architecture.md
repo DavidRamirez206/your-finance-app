@@ -25,7 +25,7 @@ flowchart LR
     backend -- push --> fcm
     fcm --> app
     backend -- daily rates --> rates
-    sched -- keep-warm, hourly and daily jobs --> backend
+    sched -- keep-warm, reminders and daily jobs --> backend
 ```
 
 ## 2. Containers
@@ -53,7 +53,8 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/commands` | One command; idempotent by `commandId`; answers `accepted` (with server-assigned sequences and versions) or `rejected` (with a rule id and message key) |
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
 | `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
-| `POST /v1/devices` | Register a push token and the device time zone |
+| `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
+| `GET /v1/notification-preferences` | Every notification type with its state and, for reminder types, its time (BR-NOT-001, BR-NOT-005) |
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
 | `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
@@ -73,9 +74,9 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
 | `Create/Update/Delete` Budget, Goal | BUD, GOL |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
-| `UpdatePreferences` (language, local currency), `UpdateHomeLayout`, `UpdateNotificationPreferences` | SET, FR-CUR-007, HOM, NOT |
+| `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
+| `UpdateNotificationPreferences` (types on or off, reminder times), `MarkNotificationsRead` | FR-NOT-001, FR-NOT-003, BR-NOT-005 |
 | `Create/Update/Delete` ShoppingList, item operations | SHP |
-| `MarkNotificationsRead` | NOT |
 
 Every command carries `commandId`, `recordedAt`, `recordedZone` and the data of the change; the
 handler runs the same `rules` checks as the device.
@@ -213,13 +214,17 @@ the rate it implies (BR-PLN-010). Deleting that transaction returns the occurren
 Occurrences of planned payments exist up to a 12-month horizon, with ids derived from the planned
 payment and the date, so device and server create the same rows (ADR-0024).
 
-### 4.4 Hourly job
+### 4.4 Reminders job
 
-The scheduler calls `/internal/jobs/hourly`. For each user whose local time (from their device time
-zone) has just reached 09:00, the backend sends planned-payment reminders; at 20:00, the app usage
-reminder if no transaction was recorded that day; at 00:00, overdue debts, budget tendencies for the new
-day and warranty reminders. Each notification is written to the inbox and pushed (ADR-0012). The daily
-job fetches exchange rates (ADR-0005).
+The scheduler calls `POST /internal/jobs/reminders` every 15 minutes, with the token of ADR-0023. For
+each user it takes the current time in the user's time zone (from the latest registered device,
+`POST /v1/devices`) and sends the planned-payment reminders of that day whose reminder time
+(BR-NOT-005, 09:00 by default) has been reached. `occurrence.reminder_sent` makes every later run skip
+them. The app usage reminder (20:00 by default), overdue debts, budget tendencies and warranty
+reminders join this job when their domains are built. Each notification is written to the inbox and,
+after the transaction commits, pushed through Firebase Cloud Messaging to every device of the user
+(ADR-0012); a type turned off produces neither (BR-NOT-002). Balance alerts (BR-ACC-006, BR-ACC-007)
+are not scheduled: they are evaluated when a transaction changes a balance.
 
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,

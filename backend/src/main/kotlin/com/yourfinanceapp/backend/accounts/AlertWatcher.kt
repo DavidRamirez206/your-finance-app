@@ -1,0 +1,86 @@
+package com.yourfinanceapp.backend.accounts
+
+import com.yourfinanceapp.backend.notifications.NotificationTexts
+import com.yourfinanceapp.backend.notifications.Notifier
+import com.yourfinanceapp.backend.notifications.Target
+import com.yourfinanceapp.rules.ledger.AccountLimits
+import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.notification.AlertKind
+import com.yourfinanceapp.rules.notification.BalanceAlerts
+import com.yourfinanceapp.rules.notification.NotificationType
+import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+
+/**
+ * Minimum and maximum balance alerts (BR-ACC-006, BR-ACC-007): each fires once when its condition becomes
+ * true and is armed again when it becomes false. The state lives in `alert_state`.
+ */
+@Component
+class AlertWatcher(private val notifier: Notifier) {
+    private data class Watched(
+        val name: String,
+        val currency: String,
+        val limits: AccountLimits,
+        val balanceMinor: Long,
+        val thresholds: Map<AlertKind, Long?>,
+    )
+
+    /** After a transaction changes the balance of [accountId]: notifies the alerts that fire. */
+    fun balanceChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluate(db, userId, accountId, notify = true)
+
+    /** After the alerts or the balance are set by editing the account: re-evaluated without notifying. */
+    fun settingsChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluate(db, userId, accountId, notify = false)
+
+    private fun evaluate(db: JdbcClient, userId: UUID, accountId: UUID, notify: Boolean) {
+        val states = db.sql("select kind, armed from app.alert_state where account_id = ?").param(accountId)
+            .query { rs, _ -> AlertKind.fromCode(rs.getString(1)) to rs.getBoolean(2) }.list().toMap()
+        if (states.isEmpty()) return
+        val account = read(db, accountId) ?: return
+        for ((kind, armed) in states) {
+            val threshold = account.thresholds[kind] ?: continue
+            val watched = BalanceAlerts.watchedMinor(kind, account.limits, account.balanceMinor)
+            val outcome = BalanceAlerts.evaluate(kind, enabled = true, thresholdMinor = threshold, watchedMinor = watched, armed = armed)
+            val nextArmed = if (notify) outcome.armed else !condition(kind, watched, threshold)
+            if (nextArmed != armed) {
+                db.sql("update app.alert_state set armed = ? where account_id = ? and kind = ?").params(nextArmed, accountId, kind.code).update()
+            }
+            if (notify && outcome.notify) {
+                val symbol = notifier.symbol(db, account.currency)
+                notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId)) { reader ->
+                    val amount = reader.money(watched, symbol)
+                    when (kind) {
+                        AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)
+                        AlertKind.MAXIMUM -> NotificationTexts.maximumBalance(reader, account.name, amount)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun condition(kind: AlertKind, watched: Long, threshold: Long) = when (kind) {
+        AlertKind.MINIMUM -> watched <= threshold
+        AlertKind.MAXIMUM -> watched >= threshold
+    }
+
+    private fun read(db: JdbcClient, accountId: UUID): Watched? =
+        db.sql(
+            """
+            select name, currency, type, credit_limit_minor, balance_minor, min_alert_enabled, min_alert_threshold_minor,
+              max_alert_enabled, max_alert_threshold_minor
+            from app.account where id = ?
+            """,
+        ).param(accountId).query { rs, _ ->
+            fun long(column: String) = rs.getLong(column).takeUnless { rs.wasNull() }
+            Watched(
+                name = rs.getString("name"),
+                currency = rs.getString("currency").trim(),
+                limits = AccountLimits(AccountType.fromCode(rs.getString("type")), long("credit_limit_minor")),
+                balanceMinor = rs.getLong("balance_minor"),
+                thresholds = mapOf(
+                    AlertKind.MINIMUM to (if (rs.getBoolean("min_alert_enabled")) long("min_alert_threshold_minor") else null),
+                    AlertKind.MAXIMUM to (if (rs.getBoolean("max_alert_enabled")) long("max_alert_threshold_minor") else null),
+                ),
+            )
+        }.list().firstOrNull()
+}

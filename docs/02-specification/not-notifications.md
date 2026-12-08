@@ -28,6 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
+| reminderTimes | Time of each reminder type | time per type | yes | BR-NOT-005: 00:00–23:45, steps of 15 minutes | planned payments 09:00, app usage reminder 20:00 | user |
 
 ## 3. States
 
@@ -133,7 +134,7 @@ Each user sees only their notifications.
 
 ### FR-NOT-003 — Notification preferences
 
-**Description:** Each type can be turned on or off.
+**Description:** Each type can be turned on or off; each reminder type has its time.
 
 **Actor:** user · **Trigger:** notification settings
 
@@ -142,18 +143,20 @@ Each user sees only their notifications.
 
 **Main flow**
 1. The system lists the types of BR-NOT-001 with their state; the user toggles them; the system stores them in the profile.
+2. For each reminder type (planned payments, app usage reminder) the system shows its time; the user can change it (BR-NOT-005).
 
 **Alternative and error flows**
-- None.
+- **A1 — Time not in steps of 15 minutes** (BR-NOT-005): not saved.
 
 **Postconditions**
-- Delivery follows BR-NOT-002.
+- Delivery follows BR-NOT-002; reminders arrive at their type's time.
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
+| reminderTime | time | per reminder type | 00:00–23:45, steps of 15 minutes | 09:00 planned payments, 20:00 app usage reminder | BR-NOT-005 |
 
 **Acceptance criteria**
 
@@ -165,11 +168,19 @@ Each user sees only their notifications.
   Given budgets turned off
   When a budget is exceeded
   Then no push and no inbox entry are produced
+- **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
+  Given a new user
+  When the notification settings open
+  Then planned payments show 09:00 and the app usage reminder shows 20:00
+- **AC-NOT-003-04 — Time in steps of 15 minutes (BR-NOT-005)**
+  Given the planned-payment reminder time
+  When the user sets 07:30
+  Then it is saved; and when the user sets 07:40, it is not saved
 
 **Edge cases**
 - Per-item settings still apply when the type is on (BR-NOT-002).
 
-**Traceability:** FR-NOT-003 · BR-NOT-001, BR-NOT-002 · SRC L176-178, L424
+**Traceability:** FR-NOT-003 · BR-NOT-001, BR-NOT-002, BR-NOT-005 · DEC-085 · SRC L176-178, L424
 
 ### FR-NOT-004 — Push notifications
 
@@ -216,15 +227,15 @@ Each user sees only their notifications.
 
 ### FR-NOT-005 — App usage reminder
 
-**Description:** A reminder at 20:00 on days without recorded transactions.
+**Description:** A reminder at the chosen time (20:00 by default) on days without recorded transactions.
 
-**Actor:** system · **Trigger:** 20:00 device time each day
+**Actor:** system · **Trigger:** the app usage reminder time each day, in the user's time zone (BR-NOT-005)
 
 **Preconditions**
 - App usage reminder type on.
 
 **Main flow**
-1. At 20:00 device time, if the user recorded no transaction that day, the system sends one reminder (BR-NOT-003).
+1. At the app usage reminder time (20:00 by default), if the user recorded no transaction that day, the system sends one reminder (BR-NOT-003).
 
 **Alternative and error flows**
 - None.

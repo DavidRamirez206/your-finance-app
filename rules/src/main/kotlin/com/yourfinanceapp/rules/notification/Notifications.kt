@@ -6,14 +6,18 @@ import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.money.Money
 import com.yourfinanceapp.rules.statistics.OccurrenceState
 import java.time.LocalDate
+import java.time.LocalTime
 
-/** BR-NOT-001: the notification types, in the order they are listed; all on by default. */
-enum class NotificationType(val code: String, val enabledByDefault: Boolean = true) {
-    USAGE_REMINDER("usage_reminder"),
+/**
+ * BR-NOT-001: the notification types, in the order they are listed; all on by default. Reminder types
+ * carry their default time (BR-NOT-005).
+ */
+enum class NotificationType(val code: String, val enabledByDefault: Boolean = true, val defaultTime: LocalTime? = null) {
+    USAGE_REMINDER("usage_reminder", defaultTime = LocalTime.of(20, 0)),
     ACCOUNTS("accounts"),
     UNSYNCED("unsynced"),
     BUDGETS("budgets"),
-    PLANNED_PAYMENTS("planned_payments"),
+    PLANNED_PAYMENTS("planned_payments", defaultTime = LocalTime.of(9, 0)),
     DEBTS("debts"),
     GOALS("goals"),
     SHARING("sharing"),
@@ -32,11 +36,27 @@ object Delivery {
     fun shouldDeliver(typeEnabled: Boolean, itemEnabled: Boolean = true): Boolean = typeEnabled && itemEnabled
 }
 
-/** BR-NOT-003: one reminder at 20:00 device time on a day without recorded transactions. */
-object UsageReminder {
-    const val LOCAL_HOUR = 20
+/**
+ * BR-NOT-005: each reminder type has a time the user chooses, in steps of 15 minutes, in the user's time
+ * zone; a reminder is sent once its time of its day has been reached.
+ */
+object ReminderTimes {
+    const val STEP_MINUTES = 15
 
-    /** Evaluated when [LOCAL_HOUR] arrives. Transactions recorded offline that day count. */
+    fun check(time: LocalTime): RuleResult<LocalTime> =
+        if (time.minute % STEP_MINUTES == 0 && time.second == 0 && time.nano == 0) {
+            RuleResult.ok(time)
+        } else {
+            RuleResult.rejected("BR-NOT-005", "reminder times go in steps of 15 minutes")
+        }
+
+    /** Whether [now], local time of the user, has reached the reminder [time]. */
+    fun reached(now: LocalTime, time: LocalTime): Boolean = !now.isBefore(time)
+}
+
+/** BR-NOT-003: one reminder at the app usage reminder time (20:00 by default) on a day without recorded transactions. */
+object UsageReminder {
+    /** Evaluated when the app usage reminder time arrives. Transactions recorded offline that day count. */
     fun due(transactionsRecordedToday: Int, sentToday: Boolean): Boolean = transactionsRecordedToday == 0 && !sentToday
 }
 
@@ -102,11 +122,9 @@ enum class ReminderOffset(val code: String, val daysBefore: Long?) {
     }
 }
 
-/** FR-PLN-006: one reminder per pending occurrence, at 09:00 device time on the reminder day. */
+/** FR-PLN-006: one reminder per pending occurrence, at the planned-payment reminder time on the reminder day. */
 object PlannedReminders {
-    const val LOCAL_HOUR = 9
-
-    /** Evaluated when [LOCAL_HOUR] arrives on [today]. */
+    /** Evaluated when the planned-payment reminder time (BR-NOT-005) arrives on [today]. */
     fun due(offset: ReminderOffset, dueDate: LocalDate, state: OccurrenceState, reminderSent: Boolean, today: LocalDate): Boolean =
         state == OccurrenceState.PENDING && !reminderSent && offset.reminderDate(dueDate) == today
 }

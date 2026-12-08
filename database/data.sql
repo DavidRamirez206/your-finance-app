@@ -272,6 +272,8 @@ create table if not exists app.notification_type (
   position smallint not null
 );
 comment on table app.notification_type is 'Notification types (BR-NOT-001); all are on by default.';
+alter table app.notification_type add column if not exists default_remind_at time;
+comment on column app.notification_type.default_remind_at is 'Default time of a reminder type (BR-NOT-005); null for types without a time.';
 
 create table if not exists app.card_kind (
   code       app.code primary key,
@@ -916,6 +918,15 @@ create table if not exists app.notification_preference (
   enabled boolean not null default true,
   primary key (user_id, type)
 );
+alter table app.notification_preference add column if not exists remind_at time;
+comment on column app.notification_preference.remind_at is 'Time the user chose for a reminder type, in the user''s time zone (BR-NOT-005); null for types without a time.';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_step
+      check (remind_at is null or (extract(minute from remind_at)::int % 15 = 0 and extract(second from remind_at) = 0));
+  end if;
+end $$;
 
 create table if not exists app.command_log (
   command_id  uuid primary key,
@@ -1630,8 +1641,8 @@ begin
   on conflict (user_id, kind) do nothing;
 
   -- BR-NOT-001: every type on.
-  insert into app.notification_preference (user_id, type, enabled)
-  select p_user_id, code, true from app.notification_type
+  insert into app.notification_preference (user_id, type, enabled, remind_at)
+  select p_user_id, code, true, default_remind_at from app.notification_type
   on conflict do nothing;
 end $$;
 
@@ -1748,17 +1759,22 @@ insert into app.payment_method (code, allowed_for_income, allowed_for_expense, a
 on conflict (code) do update set allowed_for_income = excluded.allowed_for_income, allowed_for_expense = excluded.allowed_for_expense,
   allowed_for_transfer = excluded.allowed_for_transfer, position = excluded.position;
 
-insert into app.notification_type (code, icon, position) values
-  ('usage_reminder', 'ntf_usage_reminder', 1),
-  ('accounts', 'ntf_accounts', 2),
-  ('unsynced', 'ntf_unsynced', 3),
-  ('budgets', 'ntf_budgets', 4),
-  ('planned_payments', 'ntf_planned_payments', 5),
-  ('debts', 'ntf_debts', 6),
-  ('goals', 'ntf_goals', 7),
-  ('sharing', 'ntf_sharing', 8),
-  ('warranties', 'ntf_warranties', 9)
-on conflict (code) do update set icon = excluded.icon, position = excluded.position;
+insert into app.notification_type (code, icon, position, default_remind_at) values
+  ('usage_reminder', 'ntf_usage_reminder', 1, '20:00'),
+  ('accounts', 'ntf_accounts', 2, null),
+  ('unsynced', 'ntf_unsynced', 3, null),
+  ('budgets', 'ntf_budgets', 4, null),
+  ('planned_payments', 'ntf_planned_payments', 5, '09:00'),
+  ('debts', 'ntf_debts', 6, null),
+  ('goals', 'ntf_goals', 7, null),
+  ('sharing', 'ntf_sharing', 8, null),
+  ('warranties', 'ntf_warranties', 9, null)
+on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at;
+
+-- BR-NOT-005: users created before reminder times existed get the defaults.
+update app.notification_preference p set remind_at = t.default_remind_at
+from app.notification_type t
+where p.type = t.code and p.remind_at is null and t.default_remind_at is not null;
 
 insert into app.card_kind (code, has_period, position) values
   ('spending_breakdown', true, 1),
