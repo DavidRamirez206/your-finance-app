@@ -61,6 +61,14 @@ class CurrenciesIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-CUR-003-02 no symbol uses the code`() {
+        val user = registerUser()
+        assertEquals("accepted", add(user, "CHF").outcome)
+        val chf = currencies(user).path("currencies").first { it.path("code").asText() == "CHF" }
+        assertEquals("CHF", chf.path("symbol").asText())
+    }
+
+    @Test
     fun `FR-CUR-003 without a rate the currency is not added`() {
         val user = registerUser()
         provider.reset()

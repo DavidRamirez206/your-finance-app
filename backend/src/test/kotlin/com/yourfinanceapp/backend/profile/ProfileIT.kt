@@ -32,7 +32,7 @@ class ProfileIT : IntegrationTest() {
     private val colombia = mapOf("country" to "CO", "localCurrency" to "COP")
 
     @Test
-    fun `AC-AUT-015-01 first sign-in creates the account`() {
+    fun `AC-AUT-015-01 and AC-CUR-001-01 first sign-in creates the account with its local currency`() {
         val person = Person()
         val who = names()
         val (status, profile) = register(person, who + colombia)
@@ -52,7 +52,7 @@ class ProfileIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-AUT-015-02 country and local currency required`() {
+    fun `AC-AUT-015-02 and AC-CUR-001-02 country and local currency required`() {
         val person = Person()
         val (status, answer) = register(person, names() + mapOf("country" to "CO"))
         assertEquals(422, status)
