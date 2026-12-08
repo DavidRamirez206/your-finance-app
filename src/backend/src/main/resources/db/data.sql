@@ -3,7 +3,8 @@
 --
 -- Run as the `postgres` user (Supabase SQL editor or psql). The script is idempotent: running it again
 -- creates only what is missing, replaces functions, triggers, views and policies, and refreshes the
--- fixed catalogs. It never drops tables or deletes user data.
+-- fixed catalogs. It never deletes user data; it drops only tables that a decision retired (DEC-108:
+-- username_lookup).
 --
 -- Design (docs/03-technical: ADR-0002, ADR-0003, ADR-0008, ADR-0009, ADR-0020, data-model.md):
 --   * Everything lives in the schema `app`, which is not exposed by Supabase's Data API.
@@ -351,13 +352,22 @@ create table if not exists app.device (
 );
 comment on table app.device is 'Devices of a user: push token (ADR-0012), time zone for reminders, clock offset (ADR-0004).';
 
--- Exact username lookups of each user, to slow down guessing (NFR-PRIV-002: 30 per hour). Not synced.
-create table if not exists app.username_lookup (
-  id         bigint generated always as identity primary key,
-  user_id    uuid not null references app.app_user (id) on delete cascade,
-  looked_at  timestamptz not null default now()
+-- DEC-108: users are found through the user search, and counterparties link friends; exact username
+-- lookups and their limit are gone.
+drop table if exists app.username_lookup;
+
+-- BR-SOC-001: searches of each user, counted to allow 30 a minute. Not synced; rows older than a day are removed.
+create table if not exists app.user_search (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null references app.app_user (id) on delete cascade,
+  searched_at timestamptz not null default now()
 );
-comment on table app.username_lookup is 'Exact username lookups per user, counted to limit them (NFR-PRIV-002); rows older than a day are removed.';
+comment on table app.user_search is 'User searches per user, counted to limit them to 30 a minute (BR-SOC-001, NFR-PRIV-002).';
+
+-- BR-SOC-007: the version of the terms of use the user accepted, needed to use the chat.
+alter table app.app_user add column if not exists chat_terms_version integer;
+alter table app.app_user add column if not exists chat_terms_accepted_at timestamptz;
+comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (
   user_id    uuid not null references app.app_user (id) on delete cascade,
@@ -1154,6 +1164,65 @@ create table if not exists app.grp_activity (
 );
 comment on table app.grp_activity is 'Group feed: shared transactions, budget alerts, split requests and repayments (FR-GRP-007).';
 
+-- -----------------------------------------------------------------------------
+-- 14a. Social: friends, blocks and reports (SOC, DEC-108, DEC-109)
+-- -----------------------------------------------------------------------------
+create table if not exists app.friend_request (
+  id          uuid primary key,
+  sender_id   uuid not null references app.app_user (id) on delete cascade,
+  receiver_id uuid not null references app.app_user (id) on delete cascade,
+  state       text not null default 'pending',
+  created_at  timestamptz not null default now(),
+  answered_at timestamptz,
+  updated_at  timestamptz not null default now(),
+  version     bigint not null default 0,
+  constraint friend_request_state check (state in ('pending', 'accepted', 'declined', 'cancelled')),
+  constraint friend_request_not_self check (sender_id <> receiver_id)
+);
+comment on table app.friend_request is 'Friend requests (BR-SOC-003): at most one pending between two users. The sender never sees that a request was declined.';
+
+-- Two friends, the lower id first, so a pair has one row.
+create table if not exists app.friendship (
+  id         uuid primary key,
+  user_low   uuid not null references app.app_user (id) on delete cascade,
+  user_high  uuid not null references app.app_user (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  version    bigint not null default 0,
+  constraint friendship_order check (user_low < user_high),
+  constraint friendship_pair unique (user_low, user_high)
+);
+comment on table app.friendship is 'Friends (FR-SOC-004): the condition to chat and to share (DEC-108).';
+
+create table if not exists app.user_block (
+  id         uuid primary key,
+  blocker_id uuid not null references app.app_user (id) on delete cascade,
+  blocked_id uuid not null references app.app_user (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  version    bigint not null default 0,
+  constraint user_block_not_self check (blocker_id <> blocked_id),
+  constraint user_block_pair unique (blocker_id, blocked_id)
+);
+comment on table app.user_block is 'Blocks (BR-SOC-005); only the blocker sees them.';
+
+-- Reports stay after either user deletes their profile, for the product owner's review.
+create table if not exists app.user_report (
+  id                uuid primary key,
+  reporter_id       uuid references app.app_user (id) on delete set null,
+  reported_user_id  uuid references app.app_user (id) on delete set null,
+  reported_username text not null,
+  message_id        uuid,
+  reported_text     text,
+  reason            text not null,
+  text              varchar(500),
+  created_at        timestamptz not null default now(),
+  reviewed_at       timestamptz,
+  review_note       text,
+  constraint user_report_reason check (reason in ('spam', 'harassment', 'sexual_or_violent', 'impersonation', 'other'))
+);
+comment on table app.user_report is 'Reports of users and messages (BR-SOC-006), reviewed by the product owner in Supabase (DEC-109). reported_text keeps a message as it was when reported.';
+
 -- Foreign keys without a delete action ("cannot delete what is in use", BR-ACC-009, BR-CAT-004, BR-TAG-002…)
 -- are checked at commit, so deleting a whole profile can cascade through every path first.
 do $$
@@ -1172,7 +1241,12 @@ end $$;
 -- 15. Indexes
 -- -----------------------------------------------------------------------------
 create index if not exists device_user_idx                on app.device (user_id);
-create index if not exists username_lookup_user_idx       on app.username_lookup (user_id, looked_at);
+create index if not exists user_search_user_idx           on app.user_search (user_id, searched_at);
+create unique index if not exists friend_request_one_pending on app.friend_request (least(sender_id, receiver_id), greatest(sender_id, receiver_id)) where state = 'pending';
+create index if not exists friend_request_receiver_idx     on app.friend_request (receiver_id, state);
+create index if not exists friend_request_sender_idx       on app.friend_request (sender_id, state);
+create index if not exists friendship_high_idx             on app.friendship (user_high);
+create index if not exists user_block_blocked_idx          on app.user_block (blocked_id);
 create index if not exists category_user_parent_idx       on app.category (user_id, parent_id);
 create unique index if not exists category_name_unique    on app.category (user_id, type, coalesce(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), name_key) where name_key is not null;
 create index if not exists counterparty_user_name_idx     on app.counterparty (user_id, name_key);
@@ -1264,6 +1338,104 @@ as $$
     select 1 from app.split_share s where s.split_id = p_split_id and s.user_id = app.current_user_id())
 $$;
 
+-- BR-SOC-005: whether either user blocked the other. Reads both directions, so it bypasses RLS.
+create or replace function app.is_blocked_between(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.user_block b
+                 where (b.blocker_id = p_a and b.blocked_id = p_b) or (b.blocker_id = p_b and b.blocked_id = p_a))
+$$;
+
+-- DEC-108: whether the current user and p_user are friends.
+create or replace function app.is_friend(p_user uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.friendship f
+                 where f.user_low = least(p_user, app.current_user_id()) and f.user_high = greatest(p_user, app.current_user_id()))
+$$;
+
+-- BR-SOC-002: the public fields of a user, for anyone signed in except users blocked either way.
+create or replace function app.public_user(p_user uuid)
+returns table (id uuid, username text, first_name text, last_name text, profile_icon text, profile_photo_version integer)
+language sql stable security definer set search_path = ''
+as $$
+  select u.id, u.username::text, u.first_name::text, u.last_name::text, u.profile_icon::text, u.profile_photo_version
+  from app.app_user u
+  where u.id = p_user and app.current_user_id() is not null
+    and not app.is_blocked_between(u.id, app.current_user_id())
+$$;
+
+-- The public fields of a user the current user has a friendship, a friend request or a block with, so the
+-- change feed can name them; a blocked user stays named on the blocker's list of blocks.
+create or replace function app.related_user(p_user uuid)
+returns table (id uuid, username text, first_name text, last_name text, profile_icon text, profile_photo_version integer)
+language sql stable security definer set search_path = ''
+as $$
+  select u.id, u.username::text, u.first_name::text, u.last_name::text, u.profile_icon::text, u.profile_photo_version
+  from app.app_user u
+  where u.id = p_user and (
+    app.is_friend(p_user)
+    or exists (select 1 from app.friend_request r
+               where (r.sender_id = app.current_user_id() and r.receiver_id = p_user)
+                  or (r.receiver_id = app.current_user_id() and r.sender_id = p_user))
+    or exists (select 1 from app.user_block b where b.blocker_id = app.current_user_id() and b.blocked_id = p_user))
+$$;
+
+-- BR-SOC-001: users whose first name, last name or username contains every fragment (already lowercase and
+-- accent-free, DEC-092), ordered by username; never the searcher or users blocked either way.
+create or replace function app.search_users(p_fragments text[], p_limit integer, p_offset integer)
+returns table (id uuid, username text, first_name text, last_name text, profile_icon text, profile_photo_version integer)
+language sql stable security definer set search_path = ''
+as $$
+  select u.id, u.username::text, u.first_name::text, u.last_name::text, u.profile_icon::text, u.profile_photo_version
+  from app.app_user u
+  where app.current_user_id() is not null and u.id <> app.current_user_id()
+    and not app.is_blocked_between(u.id, app.current_user_id())
+    and not exists (
+      select 1 from unnest(p_fragments) as f(fragment)
+      where strpos(app.normalize_key(u.first_name), f.fragment) = 0
+        and strpos(app.normalize_key(u.last_name), f.fragment) = 0
+        and strpos(app.normalize_key(u.username), f.fragment) = 0)
+  order by u.username, u.id
+  limit least(greatest(p_limit, 0), 50) offset greatest(p_offset, 0)
+$$;
+
+-- The username of any user, or null when there is none: to block or report a user who blocked the
+-- current user, and to keep the reported username (BR-SOC-005, BR-SOC-006).
+create or replace function app.username_of(p_user uuid)
+returns text language sql stable security definer set search_path = ''
+as $$ select u.username::text from app.app_user u where u.id = p_user and app.current_user_id() is not null $$;
+
+-- AFTER UPDATE of public fields: friendships, friend requests and blocks naming this user are touched, so
+-- the other users' change feeds bring the new names, username or photo (BR-SOC-002).
+create or replace function app.tg_touch_social_rows()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if (new.username, new.first_name, new.last_name, new.profile_icon, new.profile_photo_version)
+     is distinct from (old.username, old.first_name, old.last_name, old.profile_icon, old.profile_photo_version) then
+    update app.friendship set updated_at = now() where user_low = new.id or user_high = new.id;
+    update app.friend_request set updated_at = now() where sender_id = new.id or receiver_id = new.id;
+    update app.user_block set updated_at = now() where blocked_id = new.id;
+  end if;
+  return null;
+end $$;
+create or replace trigger touch_social_rows after update on app.app_user
+  for each row execute function app.tg_touch_social_rows();
+
+-- AFTER DELETE of a row two users see: one tombstone for each of them. Arguments: the two user columns.
+create or replace function app.tg_record_pair_tombstone()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_old jsonb := to_jsonb(old);
+begin
+  insert into app.tombstone (table_name, row_id, user_id, version)
+  values (tg_table_name, (v_old ->> 'id')::uuid, (v_old ->> tg_argv[0])::uuid, nextval('app.change_seq')),
+         (tg_table_name, (v_old ->> 'id')::uuid, (v_old ->> tg_argv[1])::uuid, nextval('app.change_seq'));
+  return null;
+end $$;
+
 -- Resolves the signed-in Firebase user to the app user id, before app.user_id is set.
 create or replace function app.user_id_for_firebase_uid(p_firebase_uid text)
 returns uuid language sql stable security definer set search_path = ''
@@ -1322,7 +1494,7 @@ begin
     select c.table_name from information_schema.columns c
     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
     where c.table_schema = 'app' and c.column_name = 'user_id' and t.table_type = 'BASE TABLE'
-      and c.table_name not in ('app_user', 'device', 'username_lookup', 'user_currency', 'home_card',
+      and c.table_name not in ('app_user', 'device', 'user_search', 'user_currency', 'home_card',
                                'notification_preference', 'tombstone')
     order by 1
   loop
@@ -1481,7 +1653,8 @@ begin
       ('shopping_list', 'owner_id', 'list', 'id'), ('shopping_item', 'created_by', 'list', 'list_id'),
       ('grp', 'owner_id', 'group', 'id'), ('grp_budget', 'created_by', 'group', 'group_id'),
       ('split', 'user_id', 'group', 'group_id'), ('split_share', 'user_id', 'none', ''),
-      ('grp_activity', 'actor_id', 'group', 'group_id')
+      ('grp_activity', 'actor_id', 'group', 'group_id'),
+      ('user_block', 'blocker_id', 'none', '')
     ) as v(table_name, owner_column, scope, scope_column)
   loop
     execute format('create or replace trigger record_tombstone after delete on app.%I
@@ -1489,6 +1662,11 @@ begin
                    r.table_name, r.owner_column, r.scope, r.scope_column);
   end loop;
 end $$;
+
+create or replace trigger record_tombstone after delete on app.friendship
+  for each row execute function app.tg_record_pair_tombstone('user_low', 'user_high');
+create or replace trigger record_tombstone after delete on app.friend_request
+  for each row execute function app.tg_record_pair_tombstone('sender_id', 'receiver_id');
 
 -- Child rows bump their parent: (child table, parent table, parent key, child foreign key).
 do $$
@@ -1623,7 +1801,7 @@ begin
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
                                'goal', 'goal_account', 'home_card', 'home_account', 'notification',
-                               'notification_preference', 'command_log', 'username_lookup']) as t loop
+                               'notification_preference', 'command_log', 'user_search']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);
   end loop;
 
@@ -1684,6 +1862,24 @@ begin
   perform app.set_policy('grp_activity', 'backend_read', 'select', 'yfa_backend', 'app.is_group_member(group_id)');
   perform app.set_policy('grp_activity', 'backend_insert', 'insert', 'yfa_backend', null,
     'actor_id = app.current_user_id() and app.is_group_member(group_id)');
+
+  -- Social (SOC): requests are seen by both users; friendships by both friends; blocks only by the blocker.
+  perform app.set_policy('friend_request', 'backend_read', 'select', 'yfa_backend',
+    'sender_id = app.current_user_id() or receiver_id = app.current_user_id()');
+  perform app.set_policy('friend_request', 'backend_send', 'insert', 'yfa_backend', null, 'sender_id = app.current_user_id()');
+  perform app.set_policy('friend_request', 'backend_answer', 'update', 'yfa_backend',
+    'sender_id = app.current_user_id() or receiver_id = app.current_user_id()',
+    'sender_id = app.current_user_id() or receiver_id = app.current_user_id()');
+  perform app.set_policy('friendship', 'backend_read', 'select', 'yfa_backend',
+    'app.current_user_id() in (user_low, user_high)');
+  perform app.set_policy('friendship', 'backend_insert', 'insert', 'yfa_backend', null,
+    'app.current_user_id() in (user_low, user_high)');
+  perform app.set_policy('friendship', 'backend_delete', 'delete', 'yfa_backend',
+    'app.current_user_id() in (user_low, user_high)');
+  perform app.set_policy('user_block', 'backend_own', 'all', 'yfa_backend',
+    'blocker_id = app.current_user_id()', 'blocker_id = app.current_user_id()');
+  -- Reports are written, never read, by the backend.
+  perform app.set_policy('user_report', 'backend_insert', 'insert', 'yfa_backend', null, 'reporter_id = app.current_user_id()');
 
   -- Splits (FR-GRP-006): the payer manages the split; each member answers their own share.
   perform app.set_policy('split', 'backend_read', 'select', 'yfa_backend', 'app.is_split_party(id)');
@@ -1912,7 +2108,8 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('debts', 'ntf_debts', 6, '09:00', 'scheduled'),
   ('goals', 'ntf_goals', 7, null, 'event'),
   ('sharing', 'ntf_sharing', 8, null, 'event'),
-  ('warranties', 'ntf_warranties', 9, null, 'scheduled')
+  ('friends', 'ntf_friends', 9, null, 'event'),
+  ('warranties', 'ntf_warranties', 10, null, 'scheduled')
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 
@@ -2147,6 +2344,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('ntf_debts', 'notification_type', null),
   ('ntf_goals', 'notification_type', null),
   ('ntf_sharing', 'notification_type', null),
+  ('ntf_friends', 'notification_type', null),
   ('ntf_warranties', 'notification_type', null),
   ('act_add', 'action', null),
   ('act_edit', 'action', null),

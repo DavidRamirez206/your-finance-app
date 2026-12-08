@@ -51,11 +51,11 @@ class PhotoController(
         return ResponseEntity.noContent().build()
     }
 
-    /** The owner and the people they share a list or group with (BR-AUT-011, `app.user_directory`). */
+    /** Part of the public profile: any signed-in user except one blocked either way (BR-AUT-011, DEC-108). */
     @GetMapping("/v1/users/{id}/photo")
     fun link(@PathVariable id: UUID, request: HttpServletRequest): ResponseEntity<Any> {
         val version = userTransaction.run(CurrentUser.of(request)) { db ->
-            db.sql("select profile_photo_version from app.user_directory where id = ?").param(id).query { rs, _ -> rs.getObject(1) as Int? }.list().firstOrNull()
+            db.sql("select profile_photo_version from app.public_user(?)").param(id).query { rs, _ -> rs.getObject(1) as Int? }.list().firstOrNull()
         } ?: return ResponseEntity.notFound().build()
         val expiresAt = clock.instant().plus(LINK_TTL)
         return ResponseEntity.ok(mapOf("url" to storage.signedLink(id, LINK_TTL), "photoVersion" to version, "expiresAt" to expiresAt.toString()))

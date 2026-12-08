@@ -15,33 +15,20 @@ sealed interface LinkOutcome {
 }
 
 /**
- * FR-CPT-005: links a counterparty to the user with exactly that username (BR-CPT-003, BR-AUT-008). An
- * unknown username, the user's own and a text that cannot be a username get the same answer; lookups are
- * limited to [LIMIT] per hour per user (NFR-PRIV-002).
+ * FR-CPT-005: links a counterparty to a friend of the user (BR-CPT-003, DEC-108). Anyone who is not a
+ * current friend, the user included, gets the same answer.
  */
 @Component
 class CounterpartyLinks {
-    fun link(db: JdbcClient, userId: UUID, counterpartyId: UUID, username: String?): LinkOutcome {
+    fun link(db: JdbcClient, userId: UUID, counterpartyId: UUID, friendId: UUID?): LinkOutcome {
         db.sql("select id from app.counterparty where id = ? for update").param(counterpartyId).query(UUID::class.java).list().firstOrNull()
             ?: return LinkOutcome.Refused("BR-XCT-008", "not_found")
-        val wanted = when (val checked = Counterparties.checkUsername(username)) {
-            is RuleResult.Rejected -> return LinkOutcome.Refused("BR-CPT-003", "no_match")
-            is RuleResult.Ok -> checked.value ?: return LinkOutcome.Refused("BR-CPT-003", "no_match")
-        }
-        db.sql("delete from app.username_lookup where user_id = ? and looked_at < now() - interval '1 day'").param(userId).update()
-        val recent = db.sql("select count(*) from app.username_lookup where user_id = ? and looked_at > now() - interval '1 hour'")
-            .param(userId).query(Long::class.java).single()
-        if (recent >= LIMIT) return LinkOutcome.Refused("BR-CPT-003", "too_many_attempts")
-        db.sql("insert into app.username_lookup (user_id) values (?)").param(userId).update()
-
-        val linked = db.sql("select app.user_id_for_username(?)").param(wanted).query(UUID::class.java).list().firstOrNull()
-            ?: return LinkOutcome.Refused("BR-CPT-003", "no_match")
-        db.sql("update app.counterparty set linked_user_id = ? where id = ?").params(linked, counterpartyId).update()
+        val isFriend = friendId != null && friendId != userId &&
+            db.sql("select app.is_friend(?)").param(friendId).query(Boolean::class.java).single()
+        (Counterparties.checkLinkTarget(isFriend) as? RuleResult.Rejected)?.let { return LinkOutcome.Refused(it.violation.ruleId, it.violation.detail) }
+        db.sql("update app.counterparty set linked_user_id = ? where id = ?").params(friendId, counterpartyId).update()
+        val username = db.sql("select app.username_of(?)").param(friendId).query(String::class.java).single()
         val version = db.sql("select version from app.counterparty where id = ?").param(counterpartyId).query(Long::class.java).single()
-        return LinkOutcome.Linked(wanted, version)
-    }
-
-    companion object {
-        const val LIMIT = 30L
+        return LinkOutcome.Linked(username, version)
     }
 }

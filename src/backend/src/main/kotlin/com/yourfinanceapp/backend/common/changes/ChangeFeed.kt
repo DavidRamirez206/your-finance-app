@@ -50,7 +50,8 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         val size = limit.coerceIn(1, MAX_PAGE)
         // Read before the user's transaction starts: a transaction inside another would replace its user.
         val synced = tables
-        return userTransaction.runAfterSharedWriters(CurrentUser.of(request)) { db -> page(db, synced, since, size) }
+        val userId = CurrentUser.of(request)
+        return userTransaction.runAfterSharedWriters(userId) { db -> page(db, userId, synced, since, size) }
     }
 
     private sealed interface Item {
@@ -65,7 +66,7 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         override val version get() = tombstone.version
     }
 
-    private fun page(db: JdbcClient, tables: List<String>, since: Long, size: Int): ChangePage {
+    private fun page(db: JdbcClient, userId: UUID, tables: List<String>, since: Long, size: Int): ChangePage {
         // Up to size + 1 candidates from every table; the page is the first `size` by version.
         val items = mutableListOf<Item>()
         for (table in tables) {
@@ -102,6 +103,23 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val username = db.sql("select app.linked_username(?::uuid)").param(row.path("id").asText()).query(String::class.java).list().firstOrNull()
             row.put("linked_username", username)
         }
+        // BR-SOC-002, BR-SOC-003: friendships, requests and blocks name the other user with public fields
+        // only, and the sender of a declined request sees it just as no longer pending.
+        changes.filter { it.table in SOCIAL }.forEach { change ->
+            val row = change.row as ObjectNode
+            fun id(field: String) = UUID.fromString(row.path(field).asText())
+            val other = when (change.table) {
+                "friendship" -> listOf(id("user_low"), id("user_high")).first { it != userId }.also { row.put("friend_id", it.toString()) }
+                "friend_request" -> if (id("sender_id") == userId) id("receiver_id") else id("sender_id")
+                else -> id("blocked_id")
+            }
+            if (change.table == "friend_request" && id("sender_id") == userId && row.path("state").asText() == "declined") {
+                row.put("state", "closed")
+                row.putNull("answered_at")
+            }
+            val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(other).query(String::class.java).list().firstOrNull()
+            row.set<JsonNode>("other", user?.let(mapper::readTree) ?: mapper.nullNode())
+        }
         return ChangePage(
             changes = changes,
             tombstones = taken.filterIsInstance<GoneItem>().map { it.tombstone },
@@ -112,5 +130,6 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
 
     private companion object {
         const val MAX_PAGE = 1_000
+        val SOCIAL = setOf("friendship", "friend_request", "user_block")
     }
 }

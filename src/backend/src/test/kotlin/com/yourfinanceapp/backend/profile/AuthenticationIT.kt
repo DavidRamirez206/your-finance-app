@@ -247,7 +247,19 @@ class AuthenticationIT : IntegrationTest() {
         TestDatabase.asOwner("insert into app.shopping_list (id, owner_id, name, currency) values ('$list', '${ana.id}', 'Market', 'COP')")
         TestDatabase.asOwner("insert into app.list_member (list_id, user_id, state, joined_at) values ('$list', '${luis.id}', 'member', now())")
         assertEquals(200, call(luis, get("/v1/users/${ana.id}/photo")).status)
-        assertEquals(404, call(stranger, get("/v1/users/${ana.id}/photo")).status)
+        // Part of the public profile since DEC-108.
+        assertEquals(200, call(stranger, get("/v1/users/${ana.id}/photo")).status)
+    }
+
+    @Test
+    fun `AC-AUT-014-06 public, except for blocked users`() {
+        val ana = registerUser()
+        val marta = registerUser()
+        val pedro = registerUser()
+        putPhoto(ana, webp())
+        assertEquals(204, call(ana, put("/v1/blocks/${pedro.id}")).status)
+        assertEquals(200, call(marta, get("/v1/users/${ana.id}/photo")).status)
+        assertEquals(404, call(pedro, get("/v1/users/${ana.id}/photo")).status)
     }
 
     @Test

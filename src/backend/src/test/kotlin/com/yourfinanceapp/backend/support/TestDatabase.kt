@@ -39,4 +39,12 @@ object TestDatabase {
             connection.createStatement().use { it.execute(sql) }
         }
     }
+
+    /** The first column of the first row of a query run as the database owner, as text. */
+    fun queryAsOwner(sql: String): String =
+        DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery(sql).use { rows -> check(rows.next()) { "no rows: $sql" }; rows.getString(1) }
+            }
+        }
 }
