@@ -68,7 +68,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 |---|---|
 | `common.security` | Token verification, the filter that resolves the signed-in user |
 | `common.db` | `UserTransaction`: every query runs in a transaction that first sets `app.user_id` (ADR-0022). `SystemDatabase`: the `yfa_system` role, for jobs only |
-| `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health` |
+| `common.web` | `Server-Time` header on every response (ADR-0004); `GET /health`; `Outcomes`: refusals as rule id and message key (BR-XCT-017) |
 | `common.commands` | `POST /v1/commands`: idempotency, time check, rejections (ADR-0002) |
 | `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
 | `common.jobs` | `POST /internal/jobs/hourly` and `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
@@ -85,6 +85,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
 | `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
 | `settings` | `UpdatePreferences`: language, local currency, appearance mode, theme, hide amounts, number format, month start day and email opt-out (BR-AUT-010); automatic names follow the language (BR-PLN-014). `POST /v1/account-deletion`: all data or the profile, only after a sign-in at most 5 minutes old (FR-SET-009, FR-SET-010, BR-SET-008, ADR-0025); the profile's Firebase user is deleted too |
+| `sharing` | Invitations (`POST /v1/invitations`, answer, cancel), leaving and removing members (`DELETE /v1/memberships/…`) of every shared thing, with succession and the hand-over on deletions in the database (FR-SHR-001 to FR-SHR-003, FR-SHR-006, ADR-0030); the invitee and the inviter are notified after commit |
 | `social` | User search (`GET /v1/users`, 20 per page, 30 a minute), public profile (`GET /v1/users/{id}`), friend requests (send, answer, cancel), friends, blocks, reports and terms of use (FR-SOC-001 to FR-SOC-008); the receiver is notified after commit by an observer (ADR-0029, BR-NOT-008) |
 | `tags` | `CreateTag`, `UpdateTag`, `DeleteTag` (FR-TAG-001, FR-TAG-003, FR-TAG-004, BR-TAG-001, BR-TAG-002); a refusal names the budgets that use the tag |
 
