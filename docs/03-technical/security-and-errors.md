@@ -59,7 +59,10 @@ FR-XCT-011, BR-XCT-017 (DEC-087): the user reads plain words, never a code.
 
 - Release builds: turn on R8 (shrinking and obfuscation) with its keep rules, checked on a phone with a
   release build before the beta.
-- Phase 6: the catalog of messages for every rule id and reason, with their transitions (UI-XCT-008).
+- The catalog of messages for every rule id and reason is written per build step, from the social step on
+  (`UserMessages` and each domain's messages in the app, with a test that every reason the code gives has a
+  text of its own); the domains built before it get theirs in one review before phase 6. Their
+  transitions stay in phase 6 (UI-XCT-008).
 - Phase 6: every screen launches work through one handler that turns any exception into a message, and
   hides its content from screenshots and the recent-apps view while amounts are hidden or the app is
   locked (NFR-SEC-005, NFR-PRIV-003).
