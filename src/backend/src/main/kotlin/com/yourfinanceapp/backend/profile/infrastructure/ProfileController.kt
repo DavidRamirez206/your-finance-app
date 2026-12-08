@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.profile
+package com.yourfinanceapp.backend.profile.infrastructure
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser

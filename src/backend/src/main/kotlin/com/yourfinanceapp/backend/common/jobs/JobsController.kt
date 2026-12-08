@@ -1,8 +1,8 @@
 package com.yourfinanceapp.backend.common.jobs
 
-import com.yourfinanceapp.backend.currencies.RatesJob
-import com.yourfinanceapp.backend.notifications.RemindersJob
-import com.yourfinanceapp.backend.planned.PlannedPaymentsJob
+import com.yourfinanceapp.backend.currencies.application.RatesJob
+import com.yourfinanceapp.backend.notifications.application.RemindersJob
+import com.yourfinanceapp.backend.planned.application.PlannedPaymentsJob
 import java.security.MessageDigest
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus

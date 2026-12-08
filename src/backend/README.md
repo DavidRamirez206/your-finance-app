@@ -45,9 +45,22 @@ at `PORT`. The Android emulator reaches it at `http://10.0.2.2:8080` and a phone
 
 ## Layout
 
-One package per domain, plus `common` for what every domain uses. Tests mirror the same packages.
+One package per domain; inside it, one package per layer of the clean architecture. The domain layer
+itself is the `rules` module (`com.yourfinanceapp.rules`): entities, calculations and checks in pure
+Kotlin, shared with the app, with no dependency on Spring, the database or Firebase. Tests mirror the
+domain packages.
 
-| Package `com.yourfinanceapp.backend.` | Contents |
+| Layer | Package | Contents | May depend on |
+|---|---|---|---|
+| Domain | `com.yourfinanceapp.rules.*` (module `rules`) | Rules, validations, calculations | the Kotlin standard library only |
+| Application | `com.yourfinanceapp.backend.<domain>.application` | Use cases: command handlers, scheduled work, and the ports they need (`RateProvider`, `PushSender`) | domain, `common` |
+| Infrastructure | `com.yourfinanceapp.backend.<domain>.infrastructure` | Adapters: HTTP controllers, Frankfurter and BANREP, Firebase Cloud Messaging | application, domain, `common` |
+| Shared infrastructure | `com.yourfinanceapp.backend.common.*` | Security, database access with row level security, the command and change-feed endpoints, the job endpoints, Firebase | domain |
+
+Persistence goes through `JdbcClient` inside each use case, in the transaction `UserTransaction` opens
+with the user set for row level security (ADR-0022): the SQL stays next to the rule it serves.
+
+| Domain package `com.yourfinanceapp.backend.` | Contents |
 |---|---|
 | `common.security` | Token verification, the filter that resolves the signed-in user |
 | `common.db` | `UserTransaction`: every query runs in a transaction that first sets `app.user_id` (ADR-0022). `SystemDatabase`: the `yfa_system` role, for jobs only |
@@ -63,7 +76,7 @@ One package per domain, plus `common` for what every domain uses. Tests mirror t
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
-| `notifications` | Inbox (`MarkNotificationsRead`), preferences and reminder times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job: planned-payment reminders and the app usage reminder (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
+| `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
 | `settings` | `UpdatePreferences`: language and local currency; automatic names follow the language (BR-PLN-014) |
 
 ## Scheduled jobs

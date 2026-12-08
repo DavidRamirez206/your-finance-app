@@ -4,6 +4,7 @@ import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate

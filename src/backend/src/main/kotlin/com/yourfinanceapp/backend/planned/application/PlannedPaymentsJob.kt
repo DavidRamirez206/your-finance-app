@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.planned
+package com.yourfinanceapp.backend.planned.application
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction

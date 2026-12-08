@@ -1,8 +1,8 @@
 package com.yourfinanceapp.backend.support
 
-import com.yourfinanceapp.backend.currencies.FrankfurterRateProvider
-import com.yourfinanceapp.backend.currencies.ProviderRate
-import com.yourfinanceapp.backend.currencies.RateProvider
+import com.yourfinanceapp.backend.currencies.application.ProviderRate
+import com.yourfinanceapp.backend.currencies.application.RateProvider
+import com.yourfinanceapp.backend.currencies.infrastructure.FrankfurterRateProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.TreeMap

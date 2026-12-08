@@ -1,10 +1,10 @@
-package com.yourfinanceapp.backend.transactions
+package com.yourfinanceapp.backend.transactions.application
 
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.installments.InstallmentPlans
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions

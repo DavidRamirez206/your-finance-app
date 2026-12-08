@@ -3,6 +3,7 @@ package com.yourfinanceapp.backend.notifications
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.jobs.JobsController
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
+import com.yourfinanceapp.backend.notifications.application.RemindersJob
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.FakePushSender
 import com.yourfinanceapp.backend.support.IntegrationTest

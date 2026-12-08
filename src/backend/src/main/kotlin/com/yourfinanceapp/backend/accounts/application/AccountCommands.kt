@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.accounts
+package com.yourfinanceapp.backend.accounts.application
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -7,7 +7,7 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.installments.InstallmentPlans
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.interest.Amortization

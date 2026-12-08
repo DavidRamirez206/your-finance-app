@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.planned
 
+import com.yourfinanceapp.backend.planned.application.PlannedPaymentsJob
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser

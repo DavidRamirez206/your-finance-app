@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.notifications
+package com.yourfinanceapp.backend.notifications.infrastructure
 
 import com.google.firebase.messaging.AndroidConfig
 import com.google.firebase.messaging.AndroidNotification
@@ -8,25 +8,11 @@ import com.google.firebase.messaging.MessagingErrorCode
 import com.google.firebase.messaging.MulticastMessage
 import com.google.firebase.messaging.Notification
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
+import com.yourfinanceapp.backend.notifications.application.Push
+import com.yourfinanceapp.backend.notifications.application.PushSender
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
-
-/** One push: the inbox entry it announces and the texts already written in the user's language. */
-data class Push(
-    val notificationId: String,
-    val type: String,
-    val title: String,
-    val body: String,
-    val targetType: String?,
-    val targetId: String?,
-)
-
-/** Sends pushes to devices (ADR-0012). */
-interface PushSender {
-    /** Sends [push] to every token; returns the tokens the push service says no longer exist. */
-    fun send(tokens: List<String>, push: Push): Set<String>
-}
 
 /** Firebase Cloud Messaging, with the Firebase Admin credentials of the environment. */
 @Component

@@ -1,5 +1,7 @@
 package com.yourfinanceapp.backend.currencies
 
+import com.yourfinanceapp.backend.currencies.application.ProviderRate
+import com.yourfinanceapp.backend.currencies.infrastructure.FrankfurterRateProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.test.Test

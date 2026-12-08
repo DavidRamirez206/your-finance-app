@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.notifications
+package com.yourfinanceapp.backend.notifications.application
 
 import com.yourfinanceapp.rules.money.NumberFormat
 import java.time.LocalDate

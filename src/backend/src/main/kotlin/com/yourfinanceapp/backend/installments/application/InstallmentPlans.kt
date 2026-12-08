@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.installments
+package com.yourfinanceapp.backend.installments.application
 
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.interest.Installment

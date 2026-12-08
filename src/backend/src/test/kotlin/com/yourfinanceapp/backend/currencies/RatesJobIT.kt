@@ -1,6 +1,7 @@
 package com.yourfinanceapp.backend.currencies
 
 import com.yourfinanceapp.backend.common.jobs.JobsController
+import com.yourfinanceapp.backend.currencies.application.RatesJob
 import com.yourfinanceapp.backend.support.FakeRateProvider
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase

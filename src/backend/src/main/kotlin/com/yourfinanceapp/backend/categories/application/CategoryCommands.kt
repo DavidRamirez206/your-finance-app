@@ -1,11 +1,11 @@
-package com.yourfinanceapp.backend.categories
+package com.yourfinanceapp.backend.categories.application
 
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.installments.InstallmentPlans
-import com.yourfinanceapp.backend.transactions.TransactionLedger
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.category.Categories
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient

@@ -1,4 +1,4 @@
-package com.yourfinanceapp.backend.notifications
+package com.yourfinanceapp.backend.notifications.application
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.rules.money.NumberFormat

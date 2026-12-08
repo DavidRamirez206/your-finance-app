@@ -1,7 +1,7 @@
 package com.yourfinanceapp.backend.support
 
-import com.yourfinanceapp.backend.notifications.Push
-import com.yourfinanceapp.backend.notifications.PushSender
+import com.yourfinanceapp.backend.notifications.application.Push
+import com.yourfinanceapp.backend.notifications.application.PushSender
 import java.util.concurrent.CopyOnWriteArrayList
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component

@@ -1,13 +1,13 @@
-package com.yourfinanceapp.backend.transactions
+package com.yourfinanceapp.backend.transactions.application
 
-import com.yourfinanceapp.backend.accounts.AlertWatcher
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.yourfinanceapp.backend.accounts.application.AlertWatcher
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.installments.InstallmentPlans
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.currency.RateTable

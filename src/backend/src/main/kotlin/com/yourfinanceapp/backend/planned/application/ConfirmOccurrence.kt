@@ -1,12 +1,12 @@
-package com.yourfinanceapp.backend.planned
+package com.yourfinanceapp.backend.planned.application
 
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.installments.InstallmentPlans
-import com.yourfinanceapp.backend.transactions.TransactionLedger
-import com.yourfinanceapp.backend.transactions.TransactionPayload
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.backend.transactions.application.TransactionPayload
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.interest.InstallmentPayment
 import com.yourfinanceapp.rules.ledger.PaymentMethod

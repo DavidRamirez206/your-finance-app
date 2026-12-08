@@ -1,10 +1,10 @@
-package com.yourfinanceapp.backend.planned
+package com.yourfinanceapp.backend.planned.application
 
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
-import com.yourfinanceapp.backend.transactions.TransactionIdPayload
-import com.yourfinanceapp.backend.transactions.TransactionLedger
+import com.yourfinanceapp.backend.transactions.application.TransactionIdPayload
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.planned.PlannedPayments
 import java.util.UUID
 import org.springframework.stereotype.Component

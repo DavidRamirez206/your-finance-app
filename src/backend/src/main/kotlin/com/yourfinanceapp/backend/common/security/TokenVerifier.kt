@@ -1,8 +1,8 @@
 package com.yourfinanceapp.backend.common.security
 
 import com.google.firebase.auth.FirebaseAuth
-import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.google.firebase.auth.FirebaseAuthException
+import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty

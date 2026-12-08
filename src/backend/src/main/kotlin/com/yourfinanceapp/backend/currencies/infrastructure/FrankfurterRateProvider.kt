@@ -1,6 +1,8 @@
-package com.yourfinanceapp.backend.currencies
+package com.yourfinanceapp.backend.currencies.infrastructure
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.yourfinanceapp.backend.currencies.application.ProviderRate
+import com.yourfinanceapp.backend.currencies.application.RateProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -9,21 +11,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
-
-/**
- * One rate: units of [currency] per 1 USD. [date] is the day its provider published it, which can be
- * earlier than the day asked for. [source] says where it came from, as stored in `exchange_rate.source`.
- */
-data class ProviderRate(val date: LocalDate, val currency: String, val unitsPerUsd: BigDecimal, val source: String)
-
-/** Source of exchange rates (ADR-0005). Only the backend calls it. */
-interface RateProvider {
-    /** The latest rates of [currencies]; a currency without rates is left out. */
-    fun latest(currencies: Collection<String>): List<ProviderRate>
-
-    /** The rates in force on [date]: those of that day, or of the latest earlier day with rates. */
-    fun on(date: LocalDate, currencies: Collection<String>): List<ProviderRate>
-}
 
 /**
  * Frankfurter API version 2, the public instance or a self-hosted one (`yfa.rates.url`). COP comes from

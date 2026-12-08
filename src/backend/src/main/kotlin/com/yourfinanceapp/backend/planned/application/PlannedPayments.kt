@@ -1,9 +1,9 @@
-package com.yourfinanceapp.backend.planned
+package com.yourfinanceapp.backend.planned.application
 
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
-import com.yourfinanceapp.backend.transactions.TransactionLedger
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionType

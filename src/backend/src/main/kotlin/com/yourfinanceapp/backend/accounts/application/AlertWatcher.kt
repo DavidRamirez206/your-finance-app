@@ -1,8 +1,8 @@
-package com.yourfinanceapp.backend.accounts
+package com.yourfinanceapp.backend.accounts.application
 
-import com.yourfinanceapp.backend.notifications.NotificationTexts
-import com.yourfinanceapp.backend.notifications.Notifier
-import com.yourfinanceapp.backend.notifications.Target
+import com.yourfinanceapp.backend.notifications.application.NotificationTexts
+import com.yourfinanceapp.backend.notifications.application.Notifier
+import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.ledger.AccountLimits
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.notification.AlertKind
