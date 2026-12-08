@@ -36,12 +36,14 @@ class SupabasePhotoStorage(
 ) : PhotoStorage {
     private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
 
-    private fun request(path: String) = HttpRequest.newBuilder(URI.create("${baseUrl.trimEnd('/')}/storage/v1/$path"))
-        .timeout(Duration.ofSeconds(15))
-        .header("apikey", secretKey)
+    private fun request(path: String): HttpRequest.Builder {
+        check(baseUrl.isNotBlank() && secretKey.isNotBlank()) { "photo storage is not configured" }
+        return HttpRequest.newBuilder(URI.create("${baseUrl.trimEnd('/')}/storage/v1/$path"))
+            .timeout(Duration.ofSeconds(15))
+            .header("apikey", secretKey)
+    }
 
     private fun send(request: HttpRequest, accept: (Int) -> Boolean = { it in 200..299 }): String {
-        check(baseUrl.isNotBlank() && secretKey.isNotBlank()) { "photo storage is not configured" }
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         check(accept(response.statusCode())) { "photo storage answered ${response.statusCode()}" }
         return response.body()

@@ -13,11 +13,15 @@ import org.springframework.stereotype.Component
 class FakePhotoStorage : PhotoStorage {
     val files = ConcurrentHashMap<UUID, ByteArray>()
 
+    /** When true, deleting fails as the real service can. */
+    @Volatile var failDeletes = false
+
     override fun put(userId: UUID, webp: ByteArray) {
         files[userId] = webp
     }
 
     override fun delete(userId: UUID) {
+        check(!failDeletes) { "storage unavailable" }
         files.remove(userId)
     }
 
