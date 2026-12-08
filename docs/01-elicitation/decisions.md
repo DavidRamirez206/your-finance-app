@@ -1219,3 +1219,11 @@
 - **Answers:** —
 - **Decision:** Every text of the app uses the Plus Jakarta Sans typeface, falling back to the system's sans-serif typeface. It applies in phase 6 (screens); the typeface is bundled in the app like the icons.
 - **Changes:** UI-XCT-009 (new).
+
+### DEC-132 — Inputs never carry code, a photo is only a picture, no XML is read
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** (1) Texts the user writes are refused when they carry code (BR-XCT-018); they are refused, not cleaned, so what is stored is what the user wrote. (2) The profile photo must be, by its content, an image of the declared type; the stored WebP carries nothing after the picture (BR-AUT-011). (3) The backend reads JSON only: a request with an XML body (including external entities) or any type other than the one an endpoint declares is refused with 415 before any work; the app parses no XML received from outside. (4) For the screens phase, user texts are always shown as plain text, never interpreted as HTML or loaded in a web view (UI-XCT-010).
+- **Changes:** BR-XCT-018 (new), BR-AUT-011, UI-XCT-010 (new).

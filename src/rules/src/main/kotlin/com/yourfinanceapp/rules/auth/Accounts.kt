@@ -2,6 +2,7 @@ package com.yourfinanceapp.rules.auth
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.icon.IconCatalog
+import com.yourfinanceapp.rules.text.SafeText
 import com.yourfinanceapp.rules.text.TextLimits
 import java.time.Duration
 import java.time.Instant
@@ -32,7 +33,7 @@ object Credentials {
         return when {
             trimmed.isEmpty() -> RuleResult.rejected("BR-AUT-001", "email")
             trimmed.length > EMAIL_MAX -> RuleResult.rejected("BR-AUT-002", "email")
-            !emailFormat.matches(trimmed) -> RuleResult.rejected("BR-AUT-001", "email")
+            !emailFormat.matches(trimmed) || !SafeText.isSafe(trimmed) || '<' in trimmed || '>' in trimmed -> RuleResult.rejected("BR-AUT-001", "email")
             else -> RuleResult.ok(trimmed)
         }
     }
@@ -50,9 +51,9 @@ object Credentials {
     /** BR-AUT-002: first and last name of 1–50 characters each. */
     fun checkNames(firstName: String, lastName: String): RuleResult<Pair<String, String>> {
         val first = TextLimits.checkRequired(firstName, TextLimits.PERSON_NAME, "BR-AUT-002")
-        if (first is RuleResult.Rejected) return RuleResult.rejected("BR-AUT-002", "firstName")
+        if (first is RuleResult.Rejected) return if (first.violation.ruleId == SafeText.RULE) first else RuleResult.rejected("BR-AUT-002", "firstName")
         val last = TextLimits.checkRequired(lastName, TextLimits.PERSON_NAME, "BR-AUT-002")
-        if (last is RuleResult.Rejected) return RuleResult.rejected("BR-AUT-002", "lastName")
+        if (last is RuleResult.Rejected) return if (last.violation.ruleId == SafeText.RULE) last else RuleResult.rejected("BR-AUT-002", "lastName")
         return RuleResult.ok((first as RuleResult.Ok).value to (last as RuleResult.Ok).value)
     }
 
@@ -98,21 +99,50 @@ object ProfilePhotos {
     private val alwaysDecoded = setOf("image/jpeg", "image/png", "image/webp")
     private const val HEIC_FROM_SDK = 28
 
-    /** BR-AUT-011: the image picked on the device, before it is cropped and reduced. */
-    fun checkSource(mimeType: String?, sizeBytes: Long, androidSdk: Int): RuleResult<Unit> {
+    /**
+     * BR-AUT-011: the image picked on the device, before it is cropped and reduced. [header] is the start of
+     * the file (at least [HEADER_BYTES]); its signature must be an image of the declared type (DEC-132), so a
+     * file named as a picture that is something else is refused.
+     */
+    fun checkSource(mimeType: String?, sizeBytes: Long, androidSdk: Int, header: ByteArray): RuleResult<Unit> {
         val type = mimeType?.lowercase()
         val supported = type in alwaysDecoded || (type in setOf("image/heic", "image/heif") && androidSdk >= HEIC_FROM_SDK)
+        val actual = sniff(header)
         return when {
             !supported -> RuleResult.rejected("BR-AUT-011", "format")
+            actual == null || family(actual) != family(type!!) -> RuleResult.rejected("BR-AUT-011", "content")
             sizeBytes > SOURCE_MAX_BYTES -> RuleResult.rejected("BR-AUT-011", "size")
             else -> RuleResult.ok(Unit)
         }
     }
 
-    /** What the server stores: a WebP image of 512 × 512 pixels, at most 1 MB. */
+    const val HEADER_BYTES = 32
+
+    /** The image type a file's first bytes show, whatever its name or declared type; null when none of ours. */
+    fun sniff(header: ByteArray): String? {
+        fun u(at: Int) = if (at < header.size) header[at].toInt() and 0xFF else -1
+        fun text(at: Int) = if (header.size >= at + 4) String(header, at, 4, Charsets.US_ASCII) else ""
+        return when {
+            u(0) == 0xFF && u(1) == 0xD8 && u(2) == 0xFF -> "image/jpeg"
+            listOf(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A).withIndex().all { (i, b) -> u(i) == b } -> "image/png"
+            text(0) == "RIFF" && text(8) == "WEBP" -> "image/webp"
+            text(4) == "ftyp" && text(8) in setOf("heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1") -> "image/heic"
+            else -> null
+        }
+    }
+
+    private fun family(type: String) = if (type == "image/heif") "image/heic" else type
+
+    /**
+     * What the server stores: a WebP image of 512 × 512 pixels, at most 1 MB, and nothing after it: the
+     * RIFF length covers the whole file, so no other content can travel appended to the picture (DEC-132).
+     */
     fun checkStored(bytes: ByteArray): RuleResult<Unit> {
         if (bytes.size > STORED_MAX_BYTES) return RuleResult.rejected("BR-AUT-011", "size")
         val size = webpSize(bytes) ?: return RuleResult.rejected("BR-AUT-011", "format")
+        val riff = (bytes[4].toLong() and 0xFF) or ((bytes[5].toLong() and 0xFF) shl 8) or
+            ((bytes[6].toLong() and 0xFF) shl 16) or ((bytes[7].toLong() and 0xFF) shl 24)
+        if (riff + 8 != bytes.size.toLong()) return RuleResult.rejected("BR-AUT-011", "format")
         return if (size == SIDE to SIDE) RuleResult.ok(Unit) else RuleResult.rejected("BR-AUT-011", "dimensions")
     }
 

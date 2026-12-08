@@ -24,6 +24,7 @@ object TextLimits {
         val trimmed = text.trim()
         return when {
             trimmed.isEmpty() -> RuleResult.rejected(ruleId, "required")
+            !SafeText.isSafe(trimmed) -> RuleResult.rejected(SafeText.RULE, "markup")
             trimmed.length > max -> RuleResult.rejected(ruleId, "at most $max characters")
             else -> RuleResult.ok(trimmed)
         }
@@ -33,10 +34,41 @@ object TextLimits {
         val trimmed = text?.trim().orEmpty()
         return when {
             trimmed.isEmpty() -> RuleResult.ok(null)
+            !SafeText.isSafe(trimmed) -> RuleResult.rejected(SafeText.RULE, "markup")
             trimmed.length > max -> RuleResult.rejected(ruleId, "at most $max characters")
             else -> RuleResult.ok(trimmed)
         }
     }
+}
+
+/**
+ * BR-XCT-018 (DEC-132): a text the user writes never carries code. Refused, never silently changed:
+ * - markup: `<` followed by a letter, `/`, `!` or `?` (an HTML or XML tag, a comment, a declaration);
+ * - script addresses: `javascript:`, `vbscript:` or `data:text/html`, also with spaces or letter case in between;
+ * - numeric character references (`&#60;`, `&#x3c;`), the usual way to hide the above;
+ * - control characters other than line break and tab, and the direction overrides that disguise text.
+ * A `<` on its own ("a < b") is allowed.
+ */
+object SafeText {
+    const val RULE = "BR-XCT-018"
+
+    private val tag = Regex("<[A-Za-z/!?]")
+    private val reference = Regex("&#[xX]?[0-9A-Fa-f]+;?")
+    private val schemes = listOf("javascript:", "vbscript:", "data:text/html")
+
+    fun isSafe(text: String): Boolean {
+        if (text.any { forbidden(it) }) return false
+        if (tag.containsMatchIn(text) || reference.containsMatchIn(text)) return false
+        val squeezed = text.filterNot { it.isWhitespace() }.lowercase()
+        return schemes.none { it in squeezed }
+    }
+
+    /** [RuleResult] form of [isSafe], for texts checked outside [TextLimits]. */
+    fun check(text: String?): RuleResult<Unit> =
+        if (text == null || isSafe(text)) RuleResult.ok(Unit) else RuleResult.rejected(RULE, "markup")
+
+    private fun forbidden(c: Char): Boolean =
+        (c < ' ' && c != '\n' && c != '\t') || c == '\u007F' || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069'
 }
 
 /** Usernames (FR-AUT-007, FR-AUT-008, BR-AUT-007). */

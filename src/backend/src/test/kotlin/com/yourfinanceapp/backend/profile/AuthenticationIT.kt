@@ -47,8 +47,9 @@ class AuthenticationIT : IntegrationTest() {
     /** The header of a 512 × 512 WebP image, enough for the server's checks, and some bytes of image. */
     private fun webp(): ByteArray {
         fun le24(v: Int) = byteArrayOf((v and 0xFF).toByte(), (v shr 8 and 0xFF).toByte(), (v shr 16 and 0xFF).toByte())
-        return "RIFF".toByteArray() + ByteArray(4) + "WEBP".toByteArray() + "VP8X".toByteArray() + ByteArray(4) +
-            ByteArray(4) + le24(511) + le24(511) + ByteArray(2000)
+        val rest = "WEBP".toByteArray() + "VP8X".toByteArray() + ByteArray(4) + ByteArray(4) + le24(511) + le24(511) + ByteArray(2000)
+        val size = rest.size
+        return "RIFF".toByteArray() + byteArrayOf((size and 0xFF).toByte(), (size shr 8 and 0xFF).toByte(), (size shr 16 and 0xFF).toByte(), (size shr 24).toByte()) + rest
     }
 
     private fun putPhoto(user: TestUser, bytes: ByteArray) = call(user, put("/v1/profile/photo").contentType("image/webp").content(bytes))

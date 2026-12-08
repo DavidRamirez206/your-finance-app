@@ -211,9 +211,9 @@ currency is in CUR.
 
 ### BR-AUT-011 — One profile photo per user
 
-- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB; HEIC is accepted on Android 9 or later (DEC-099). The photo is shown to the user on every device and to other users in the public profile (BR-SOC-002), search results, chats and shared things, except to users either way blocked (DEC-108). Removing the photo, or deleting the profile, deletes it.
-- **On violation:** An unsupported or larger image is rejected with an explanation.
-- **Source:** DEC-061, DEC-099, DEC-108
+- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB; HEIC is accepted on Android 9 or later (DEC-099). The photo is shown to the user on every device and to other users in the public profile (BR-SOC-002), search results, chats and shared things, except to users either way blocked (DEC-108). Removing the photo, or deleting the profile, deletes it. The first bytes of the source file must be the signature of an image of the declared type (DEC-132): a file only named as a picture (a script, an SVG, an HTML page) is refused. The server accepts only a WebP image whose RIFF length covers the whole file, so nothing travels appended to the picture; any other declared type is refused before it is read.
+- **On violation:** An unsupported or larger image, or a file that is not an image, is rejected with an explanation.
+- **Source:** DEC-061, DEC-099, DEC-108, DEC-132
 - **Status:** assumed
 - **Assumption:** One photo per user and replacement are decided (DEC-061); formats, size, resolution and who sees it are team proposals.
 - **Applies to:** FR-AUT-014

@@ -22,7 +22,7 @@ pure-Kotlin rules module; PostgreSQL; offline-first sync through an outbox and a
 Authentication and Cloud Messaging; Frankfurter exchange rates; Cloud Run + Supabase Free (database and
 profile photos) for the beta; icons bundled in the app; two repositories, backend and Android app.
 
-Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (sharing, chat, events) were accepted on 2026-12-08.
+Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (sharing, chat, events) and ADR-0031 (code coverage) were accepted on 2026-12-08.
 
 ## Decision records
 
@@ -58,5 +58,6 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0028 | Real time for the chat | accepted |
 | ADR-0029 | Domain events, notifications and change notices | accepted |
 | ADR-0030 | Generic sharing: memberships and invitations | accepted |
+| ADR-0031 | Code coverage with JaCoCo | accepted |
 
 Totals: 26 accepted.

@@ -4,6 +4,7 @@ import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.profile.application.PublicProfileChanged
 import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.text.SafeText
 import com.yourfinanceapp.rules.text.TextLimits
 import com.yourfinanceapp.rules.text.Usernames
 import jakarta.servlet.http.HttpServletRequest
@@ -96,6 +97,8 @@ class ProfileController(private val userTransaction: UserTransaction, private va
         // BR-AUT-006: a password account verifies its email first; an email from Google is verified (BR-AUT-014).
         if (!identity.emailVerified && !identity.signedInWithGoogle) return rejected("BR-AUT-006", "email_not_verified")
 
+        // BR-XCT-018 first: a name carrying code gets its own answer.
+        if (!SafeText.isSafe(body.firstName.orEmpty()) || !SafeText.isSafe(body.lastName.orEmpty())) return rejected(SafeText.RULE, "markup")
         val firstName = name(body.firstName) ?: return rejected("BR-AUT-002", "firstName")
         val lastName = name(body.lastName) ?: return rejected("BR-AUT-002", "lastName")
         val country = body.country?.trim()?.uppercase()?.takeIf { COUNTRY.matches(it) } ?: return rejected(dataRule, "country")

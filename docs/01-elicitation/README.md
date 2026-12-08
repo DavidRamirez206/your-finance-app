@@ -39,12 +39,12 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 10 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 12 | 17 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| XCT | Cross-cutting | specified | 12 | 18 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 8 | 7 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | specified | 6 | 7 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | specified | 2 | 3 | 0 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **239** | **229** | **49** | **1 (0)** | |
+| | **Total** | | **239** | **230** | **49** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

@@ -243,6 +243,14 @@ handling.
 - **Status:** confirmed
 - **Applies to:** FR-XCT-011, FR-XCT-007, FR-XCT-010, every FR that saves a change or sends a notification
 
+### BR-XCT-018 — Texts never carry code
+
+- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names) is refused, never silently changed, when it contains: `<` followed by a letter, `/`, `!` or `?` (a tag, comment or declaration of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces or a different letter case in between; a numeric character reference (`&#60;`, `&#x3c;`); a control character other than line break and tab; or a text-direction override. A `<` on its own ("a < b") and `&` ("Rent & bills") are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`.
+- **On violation:** The change is refused and nothing is saved; the message says the text cannot contain code or web tags.
+- **Source:** DEC-132
+- **Status:** confirmed
+- **Applies to:** every FR that stores a text written by the user; FR-SOC-007
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |

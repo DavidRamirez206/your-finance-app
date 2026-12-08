@@ -2,6 +2,7 @@ package com.yourfinanceapp.rules.counterparty
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.Search
+import com.yourfinanceapp.rules.text.SafeText
 import com.yourfinanceapp.rules.text.TextKey
 import com.yourfinanceapp.rules.text.TextLimits
 
@@ -24,11 +25,11 @@ object Counterparties {
     fun checkNames(firstName: String?, lastName: String?): RuleResult<CounterpartyNames> {
         val first = when (val r = TextLimits.checkRequired(firstName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> r.value
-            is RuleResult.Rejected -> return RuleResult.rejected("BR-CPT-001", "first_name ${r.violation.detail}")
+            is RuleResult.Rejected -> return if (r.violation.ruleId == SafeText.RULE) r else RuleResult.rejected("BR-CPT-001", "first_name ${r.violation.detail}")
         }
         val last = when (val r = TextLimits.checkRequired(lastName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> r.value
-            is RuleResult.Rejected -> return RuleResult.rejected("BR-CPT-001", "last_name ${r.violation.detail}")
+            is RuleResult.Rejected -> return if (r.violation.ruleId == SafeText.RULE) r else RuleResult.rejected("BR-CPT-001", "last_name ${r.violation.detail}")
         }
         return RuleResult.ok(CounterpartyNames(first, last))
     }

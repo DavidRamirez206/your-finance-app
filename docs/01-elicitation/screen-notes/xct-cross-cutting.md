@@ -66,3 +66,10 @@
 - **Detail:** Texts use Plus Jakarta Sans; when it cannot be used, the system's sans-serif typeface. The typeface files are bundled in the app (no download at run time).
 - **Source:** DEC-131
 - **Related:** UI-XCT-008, BR-SET-010
+
+### UI-XCT-010 — Safe inputs and texts
+
+- **Where:** Every input and every place that shows a text written by a user (own or of other users: names, notes, chat, public profile, shared things).
+- **Detail:** Inputs refuse code at once (BR-XCT-018) with the message next to the field. Texts are shown as plain text: never interpreted as HTML, Markdown links or rich text, never loaded in a web view, never used to build a link or intent. The photo picker offers only images (JPEG, PNG, WebP, HEIC) and the app reads the file's content before using it. No screen parses XML coming from a user or the network. Images shared as pictures (share as image) are drawn by the app, never from user markup.
+- **Source:** DEC-132
+- **Related:** BR-XCT-018, BR-AUT-011, UI-XCT-008

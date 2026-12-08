@@ -82,16 +82,16 @@ class AccountsTest {
 
     @Test
     fun `AC-AUT-014-03 too large`() {
-        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkSource("image/jpeg", 12L * 1024 * 1024, 34)))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/jpeg", 10L * 1024 * 1024, 34))
+        assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkSource("image/jpeg", 12L * 1024 * 1024, 34, Headers.jpeg)))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/jpeg", 10L * 1024 * 1024, 34, Headers.jpeg))
     }
 
     @Test
     fun `BR-AUT-011 formats and HEIC from Android 9`() {
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/heic", 1000, 28))
-        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/heic", 1000, 27)))
-        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/gif", 1000, 34)))
-        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/png", 1000, 26))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/heic", 1000, 28, Headers.heic))
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/heic", 1000, 27, Headers.heic)))
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkSource("image/gif", 1000, 34, Headers.gif)))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/png", 1000, 26, Headers.png))
     }
 
     @Test
@@ -115,12 +115,44 @@ class AccountsTest {
         assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(ByteArray(100))))
         assertEquals("BR-AUT-011" to "size", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512) + ByteArray(1024 * 1024))))
     }
+
+    @Test
+    fun `DEC-132 nothing travels appended to the stored photo`() {
+        val script = "<script>alert(1)</script>".toByteArray()
+        assertEquals("BR-AUT-011" to "format", rejected(ProfilePhotos.checkStored(WebpSamples.vp8x(512, 512) + script)))
+    }
+
+    @Test
+    fun `DEC-132 the content of the picked file must be an image of the declared type`() {
+        // A script, an SVG or an HTML page named as a picture.
+        for (fake in listOf("<script>alert(1)</script>", "<?xml version=\"1.0\"?><svg/>", "<!DOCTYPE html><html>")) {
+            assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/jpeg", 1000, 34, fake.toByteArray())))
+        }
+        // A real PNG declared as JPEG, and a HEIC declared as HEIF (the same family).
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/jpeg", 1000, 34, Headers.png)))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/heif", 1000, 34, Headers.heic))
+        assertIs<RuleResult.Ok<*>>(ProfilePhotos.checkSource("image/webp", 1000, 34, WebpSamples.vp8x(10, 10)))
+        assertEquals("BR-AUT-011" to "content", rejected(ProfilePhotos.checkSource("image/png", 1000, 34, ByteArray(0))))
+    }
+}
+
+/** First bytes of each accepted picture type. */
+object Headers {
+    val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(28)
+    val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(24)
+    val heic = ByteArray(4) + "ftypheic".toByteArray() + ByteArray(20)
+    val gif = "GIF89a".toByteArray() + ByteArray(26)
 }
 
 /** Headers of WebP images, enough to read their size. */
 object WebpSamples {
-    private fun riff(chunk: String, body: ByteArray): ByteArray =
-        "RIFF".toByteArray() + ByteArray(4) + "WEBP".toByteArray() + chunk.toByteArray() + ByteArray(4) + body
+    /** The RIFF length covers everything after its own field, as in a real file. */
+    private fun riff(chunk: String, body: ByteArray): ByteArray {
+        val rest = "WEBP".toByteArray() + chunk.toByteArray() + ByteArray(4) + body
+        return "RIFF".toByteArray() + le32(rest.size) + rest
+    }
+
+    private fun le32(v: Int) = byteArrayOf((v and 0xFF).toByte(), (v shr 8 and 0xFF).toByte(), (v shr 16 and 0xFF).toByte(), (v shr 24 and 0xFF).toByte())
 
     private fun le24(v: Int) = byteArrayOf((v and 0xFF).toByte(), (v shr 8 and 0xFF).toByte(), (v shr 16 and 0xFF).toByte())
 
