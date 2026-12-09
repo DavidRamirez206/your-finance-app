@@ -29,8 +29,8 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CAT | Categories & subcategories | built | 9 | 10 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | specified | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | specified | 13 | 14 | 1 | 3 (2) | [dbt-debts.md](domains/dbt-debts.md) |
-| PLN | Planned payments & recurrence | specified | 11 | 17 | 1 | 2 (1) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
+| DBT | Debts | specified | 13 | 14 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| PLN | Planned payments & recurrence | specified | 11 | 17 | 1 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 8 | 6 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 23 | 15 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | specified | 6 | 7 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | specified | 2 | 3 | 0 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **239** | **233** | **49** | **6 (3)** | |
+| | **Total** | | **239** | **233** | **49** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

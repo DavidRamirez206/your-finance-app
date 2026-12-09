@@ -205,25 +205,25 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-012 — Linked debts
 
-- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty.
+- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty. The debt keeps its currency; accounts in another currency convert at the rate of the day, editable, and the friend gets the currency when they do not have it (DEC-143).
 - **On violation:** —
-- **Source:** DEC-113, DEC-106
+- **Source:** DEC-113, DEC-106, DEC-143
 - **Status:** confirmed
 - **Applies to:** FR-DBT-010 to FR-DBT-013
 
 ### BR-DBT-013 — Accepting, declining and changing
 
-- **Rule:** Accepting asks the borrower for the account where the money arrived and records it there. Declining deletes the debt and the lender's movement; when that movement is no longer the latest of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told. A change of amount, currency or due date is pending until the other accepts it, and then applies to both under the latest-transaction rule; declined, nothing changes.
+- **Rule:** Accepting asks the borrower for the account where the money arrived and records it there. Declining deletes the debt and the lender's movement; when that movement is no longer the latest of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told. A change of amount, currency or due date is pending until the other accepts it, and then applies to both under the latest-transaction rule; declined, nothing changes. An accepted change of amount is an adjustment, positive or negative, that does not touch recorded movements and cannot leave the pending balance below zero; the currency cannot change after acceptance (DEC-142).
 - **On violation:** The change is not applied.
-- **Source:** DEC-113, DEC-124
+- **Source:** DEC-113, DEC-124, DEC-142
 - **Status:** confirmed
 - **Applies to:** FR-DBT-011, FR-DBT-013
 
 ### BR-DBT-014 — Repayments of a linked debt
 
-- **Rule:** The borrower records a repayment from their own account; it needs a connection. It counts as a repayment for both from that moment. The lender confirms it by choosing the account where it arrived, which records the lender's movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005).
+- **Rule:** The borrower records a repayment from their own account; it needs a connection. It counts as a repayment for both from that moment. The lender confirms it by choosing the account where it arrived, which records the lender's movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005). A rejected repayment whose movement is still the latest of the borrower's account is deleted; otherwise it stays as the borrower's ordinary expense marked "Rejected repayment", without a category, and the borrower is told (DEC-141).
 - **On violation:** The repayment is not recorded.
-- **Source:** DEC-113
+- **Source:** DEC-113, DEC-141
 - **Status:** confirmed
 - **Applies to:** FR-DBT-012
 

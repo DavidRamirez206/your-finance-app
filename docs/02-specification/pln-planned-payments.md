@@ -572,6 +572,14 @@ Private to the owner.
   Given "Rent" owned by Ana
   When Luis looks for changing its amount
   Then it is not offered
+- **AC-PLN-009-09 — Category of the payment (BR-PLN-016)**
+  Given "Rent" with Ana's category "Housing"
+  When Luis records April's payment choosing his category "Home"
+  Then the expense has Luis's "Home", and in May "Home" is proposed to him again
+- **AC-PLN-009-10 — One payment closes it (BR-PLN-016)**
+  Given April's "Rent" with reminders for Ana, Luis and Marta
+  When Marta records the payment
+  Then the occurrence is paid for everyone, no other reminder of it is sent, and the chat of "House" shows the payment
 
 **Traceability:** FR-PLN-009 · BR-PLN-015 to BR-PLN-017, BR-ACC-019 · DEC-114, DEC-117, DEC-125, DEC-126
 
@@ -595,6 +603,14 @@ Private to the owner.
   Given Luis's share due on 1 April with a reminder
   When the reminder goes out
   Then only Luis gets it
+- **AC-PLN-010-03 — The member chooses the source account (BR-PLN-015)**
+  Given Luis's new share of "Rent"
+  When he accepts it choosing "Bank", and later changes it to "Savings"
+  Then his planned transfer of 500,000.00 comes from "Savings" into "House"
+- **AC-PLN-010-04 — Confirmed online, once (BR-PLN-015)**
+  Given Luis's share due on 1 April
+  When he confirms it and the answer is lost and sent again
+  Then one transfer is recorded; without a connection nothing is recorded
 
 **Traceability:** FR-PLN-010 · BR-PLN-015, BR-ACC-020, BR-ACC-022 · DEC-114
 

@@ -1292,3 +1292,43 @@
 - **Answers:** —
 - **Decision:** Every change that needs the server (shared lists, groups, joint accounts) is sent with an idempotency key generated on the device, the command id. The server keeps the outcome under that key, accepted or rejected, and when the same key arrives again it answers the same without applying the change twice. When the connection drops halfway, the device sends the same change again with the same key by itself, for at most 20 seconds since the first attempt (waits of 1, 2, 4 and 8 seconds between attempts; the limit set by the client is 30 seconds), while the user reads that it is being sent. When no answer comes in that time the change is never queued: the user reads that it was not saved and can try again, which sends the same change with the same key, or give it up. A shared list is changed this way too; a list only the user is in keeps working offline through the queue.
 - **Changes:** BR-XCT-009, FR-XCT-005, AC-XCT-005-07 to AC-XCT-005-09 (new).
+
+### DEC-141 — A rejected repayment of a linked debt
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-002
+- **Decision:** As with a declined linked debt (DEC-124): when the lender rejects a repayment and the borrower's movement is still the latest transaction of its account, the movement is deleted and the account gets the money back. Otherwise the movement stays as an ordinary expense of the borrower, no longer part of the debt, marked "Rejected repayment", without a category until the borrower assigns one, and the borrower is told so they can correct it. Either way the repayment stops counting for both.
+- **Changes:** BR-DBT-014, FR-DBT-012, AC-DBT-012-03, AC-DBT-012-05 (new).
+
+### DEC-142 — Changing an accepted linked debt
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-003
+- **Decision:** An accepted change of amount does not touch the movements already recorded: it is an adjustment of the debt, positive or negative, shown to both in its history, and the pending balance is recalculated. The pending balance cannot become negative: an adjustment that would leave it below zero is refused. The currency cannot change once the debt is accepted; to correct it, the debt is deleted under the deletion rules in force and another one is created. A change of due date still applies to both when the other accepts it.
+- **Changes:** BR-DBT-013, FR-DBT-013, AC-DBT-013-03, AC-DBT-013-04 (new).
+
+### DEC-143 — A linked debt in a currency the friend does not have
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-004
+- **Decision:** It is allowed. The debt keeps its currency. The account where the money arrives and the accounts repayments come from may be in any currency: the amount in the account is converted with the rate of the day, which the user can edit, as in any movement between currencies (BR-DBT-003). When the friend does not have the debt's currency among theirs, it is added so the debt can be shown.
+- **Changes:** BR-DBT-012, FR-DBT-011, FR-DBT-012, AC-DBT-011-04 (new).
+
+### DEC-144 — Each member's share of a shared fixed expense
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-PLN-004
+- **Decision:** Each member's share is a transfer from one of their own accounts into the joint account. The member receives it as a planned payment of their own, of type transfer, with the date of the expense; they choose the source account when accepting their share and can change it later. Its reminder comes at the time the member chose for planned-payment reminders (DEC-085). Confirming it records the transfer and needs a connection (online write with an idempotency key, DEC-140). Planned payments of type transfer exist only for this; they are not offered as a general feature.
+- **Changes:** BR-PLN-001, BR-PLN-015, FR-PLN-010, AC-PLN-010-03, AC-PLN-010-04 (new).
+
+### DEC-145 — The payment of a shared fixed expense: category and reminder
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-PLN-005
+- **Decision:** The owner sets one of their categories as the plan's default category. When another member records the payment, they choose one of their own categories when confirming, and the app remembers it for that member for the next times. The reminder of the payment reaches every member on the payment date, at each one's own time. The first member who records the payment closes that occurrence for everyone, and the others' reminders of it are cancelled. The payment posts its event in the membership chat.
+- **Changes:** BR-PLN-016, FR-PLN-009, AC-PLN-009-09, AC-PLN-009-10 (new).

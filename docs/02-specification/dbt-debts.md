@@ -592,6 +592,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given Ana's linked debt of 200,000.00 from "Wallet", followed by an expense of hers in "Wallet"
   When Luis declines
   Then Ana keeps a lent debt of 200,000.00 with counterparty "Luis" unlinked, "Wallet" does not change, and Ana is told
+- **AC-DBT-011-04 — Another currency (BR-DBT-012)**
+  Given Ana's linked debt of 100.00 USD to Luis, who has only COP
+  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,000.00, changed to 4,100.00
+  Then USD is among his currencies, his debt is 100.00 USD and "Bank" gained 410,000.00 COP
 
 **Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-124
 
@@ -624,6 +628,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given Luis without a connection
   When he tries to repay
   Then nothing is recorded and he is told a connection is needed
+- **AC-DBT-012-05 — Rejected when no longer the latest (BR-DBT-014)**
+  Given Luis's repayment of 50,000.00 from "Bank", followed by an expense of his in "Bank"
+  When Ana rejects the repayment
+  Then 200,000.00 is pending for both, the 50,000.00 stays in "Bank" as Luis's expense marked "Rejected repayment" without a category, and Luis is told
 
 **Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113
 
@@ -644,5 +652,13 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the linked debt
   When Luis changes his note
   Then Ana's note does not change and nothing needs acceptance
+- **AC-DBT-013-03 — Adjusting the amount (BR-DBT-013)**
+  Given the accepted linked debt of 200,000.00 with 50,000.00 repaid
+  When Ana proposes an adjustment of −30,000.00 and Luis accepts
+  Then both see the adjustment in the history and 120,000.00 pending, and no account changes; an adjustment of −200,000.00 is refused
+- **AC-DBT-013-04 — The currency does not change (BR-DBT-013)**
+  Given the accepted linked debt in COP
+  When Ana looks for changing its currency
+  Then it is not offered
 
 **Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113

@@ -96,7 +96,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-001 — Required data and limits
 
-- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional.
+- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional. The only planned transfers are the shares of shared fixed expenses (DEC-144).
 - **On violation:** The planned payment is not saved.
 - **Source:** SRC L229-258; DEC-023
 - **Status:** assumed
@@ -217,17 +217,17 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-015 — Shares of a shared fixed expense
 
-- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022).
+- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022). A share is a planned transfer of the member from one of their accounts, chosen when accepting it and changeable, with the expense's date and the member's reminder time; confirming it is an online write (DEC-144).
 - **On violation:** The plan is not saved.
-- **Source:** DEC-114, DEC-125
+- **Source:** DEC-114, DEC-125, DEC-144
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009, FR-PLN-010
 
 ### BR-PLN-016 — Payments of the plan
 
-- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat.
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat. The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145).
 - **On violation:** —
-- **Source:** DEC-114, DEC-117, DEC-126
+- **Source:** DEC-114, DEC-117, DEC-126, DEC-145
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
 
