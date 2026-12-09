@@ -213,9 +213,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-013 — Accepting, declining and changing
 
-- **Rule:** Accepting asks the borrower for the account where the money arrived and records it there. Declining deletes the debt and the lender's movement; when that movement is no longer the latest of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told. A change of amount, currency or due date is pending until the other accepts it, and then applies to both under the latest-transaction rule; declined, nothing changes. An accepted change of amount is an adjustment, positive or negative, that does not touch recorded movements and cannot leave the pending balance below zero; the currency cannot change after acceptance (DEC-142).
+- **Rule:** Accepting asks the borrower for the account where the money arrived and records it there. Declining deletes the debt and the lender's movement; when that movement is no longer the latest of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told. A change of amount, currency or due date is pending until the other accepts it, and then applies to both under the latest-transaction rule; declined, nothing changes. An accepted change of amount is an adjustment, positive or negative, that does not touch recorded movements and cannot leave the pending balance below zero; the currency cannot change after acceptance (DEC-142). Neither party deletes the movements of a linked debt; corrections are adjustments or rejected repayments (DEC-149).
 - **On violation:** The change is not applied.
-- **Source:** DEC-113, DEC-124, DEC-142
+- **Source:** DEC-113, DEC-124, DEC-142, DEC-149
 - **Status:** confirmed
 - **Applies to:** FR-DBT-011, FR-DBT-013
 

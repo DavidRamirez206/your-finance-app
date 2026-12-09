@@ -464,7 +464,7 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-113, BR-DBT-001
 - **Context:** In an ordinary debt the user deletes its latest movement (the creation deletes the debt; a repayment or increase is undone). In a linked debt the other person's debt depends on those movements: deleting the lender's creation or the borrower's repayment on one side only would leave the two sides different.
 - **Impact:** FR-DBT-009 for linked debts. Until it is answered, the movements of a linked debt are not deleted; they change only through accepting, declining, rejecting and adjusting.
@@ -472,4 +472,5 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
   1. Not deleted, as now: the lender withdraws nothing; a wrong amount is corrected with an adjustment (DEC-142) and a wrong repayment is rejected by the lender.
   2. The lender can withdraw the debt while the friend has not answered, with the usual latest-transaction rule; the friend is told.
 - **Recommended default:** Option 2 for a debt not yet answered, option 1 afterwards.
+- **Answer:** DEC-149.
 - **Affects:** BR-DBT-001, FR-DBT-009, FR-DBT-010

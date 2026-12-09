@@ -660,5 +660,9 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the accepted linked debt in COP
   When Ana looks for changing its currency
   Then it is not offered
+- **AC-DBT-013-05 — Movements are not deleted (BR-DBT-013)**
+  Given the accepted linked debt with Luis's repayment of 50,000.00 as the latest movement of his account
+  When Ana deletes her creation of the debt or Luis deletes his repayment
+  Then both are refused and both still see 150,000.00 pending
 
-**Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113
+**Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-149

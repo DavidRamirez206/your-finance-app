@@ -1332,3 +1332,35 @@
 - **Answers:** Q-PLN-005
 - **Decision:** The owner sets one of their categories as the plan's default category. When another member records the payment, they choose one of their own categories when confirming, and the app remembers it for that member for the next times. The reminder of the payment reaches every member on the payment date, at each one's own time. The first member who records the payment closes that occurrence for everyone, and the others' reminders of it are cancelled. The payment posts its event in the membership chat.
 - **Changes:** BR-PLN-016, FR-PLN-009, AC-PLN-009-09, AC-PLN-009-10 (new).
+
+### DEC-146 — Shared fixed expense: currency, reminders, notices and members
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared fixed expense is in its joint account's currency. Its payment reminder always falls on the payment date, whatever reminder the owner chose. The reminder of a share reaches every member who has not confirmed it, also before they accept it. Every member is told when the owner creates, changes or deletes it. Its members are the members of its joint account (DEC-114): there is no membership of its own, and ADR-0030 is amended accordingly.
+- **Changes:** BR-PLN-015, BR-PLN-016, BR-PLN-017; FR-PLN-009; AC-PLN-009-11 (new); ADR-0030 (amended).
+
+### DEC-147 — Accepting a share of a shared fixed expense is an online write
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Accepting one's share, which chooses its source account, needs a connection, as accepting an invitation does; so does changing the source account later. Both are online writes with an idempotency key (DEC-140, BR-XCT-009): nothing is queued for later.
+- **Changes:** BR-PLN-015; FR-PLN-010; AC-PLN-010-05 (new).
+
+### DEC-148 — A shared fixed expense passes to the joint account's new owner
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the owner of a joint account leaves it or deletes their data or profile, its shared fixed expenses do not end: they pass to the account's new owner, the longest-standing member (BR-SHR-004), and every member is told. The former owner's personal planned payments on the account follow BR-ACC-026 as before; shared fixed expenses do not count for it. The expense's category becomes one of the new owner's: the category they last used to pay it; otherwise, when the former owner's category was one of the default catalog, the new owner's category of the same default entry; otherwise (a category of the former owner's own, or one the new owner deleted) the expense has no category until the new owner chooses one, they are asked to, and whoever records a payment meanwhile chooses their own.
+- **Changes:** BR-PLN-016, BR-PLN-017, BR-ACC-026; FR-PLN-009; AC-PLN-009-12, AC-PLN-009-13, AC-ACC-021-08 (new).
+
+### DEC-149 — Movements of a linked debt are not deleted
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-005
+- **Decision:** Neither party deletes the movements of a linked debt (its creation, repayments or increases). A wrong amount is corrected with an adjustment accepted by both (DEC-142); a wrong repayment is rejected by the lender (DEC-141).
+- **Changes:** BR-DBT-013; FR-DBT-013; AC-DBT-013-05 (new).

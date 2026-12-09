@@ -20,7 +20,7 @@ groups already have their own member tables (`list_member`, `grp_member`).
 ### Option 1 — One membership table and one invitation table for every kind
 
 - **Tables:** `membership (kind, thing_id, user_id, role, joined_at)` with `kind` in `list`, `group`,
-  `account`, `goal`, `shared_plan`; `invitation (id, kind, thing_id, inviter_id, invitee_id, state,
+  `account`; `invitation (id, kind, thing_id, inviter_id, invitee_id, state,
   created_at, answered_at)`. A partial unique index keeps one pending invitation per thing and invitee
   and one owner per thing. `list_member` and `grp_member` are migrated into `membership` by `data.sql`
   and dropped once empty. The migration is idempotent and runs on the database already created; the
@@ -54,3 +54,7 @@ expiries or jobs for them.
 - **Positive:** sharing rules live in one place.
 - **Negative / trade-offs:** `data.sql` migration of `list_member` and `grp_member`; every shared
   table's policies are rewritten with `app.is_member`.
+
+- **Amendment accepted on 2026-12-09 (DEC-146):** a shared fixed expense has no membership of its own: its
+  members are the members of its joint account (DEC-114), so `shared_plan` is not a `kind`. The expense
+  passes to the account's new owner when the owner leaves (DEC-148).

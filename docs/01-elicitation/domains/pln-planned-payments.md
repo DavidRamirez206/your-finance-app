@@ -217,25 +217,25 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-015 — Shares of a shared fixed expense
 
-- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022). A share is a planned transfer of the member from one of their accounts, chosen when accepting it and changeable, with the expense's date and the member's reminder time; confirming it is an online write (DEC-144).
+- **Rule:** The shares add up exactly to the expense's amount. In equal parts, the amount is divided among the members, and the cents left go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33). By amount per person, the owner sets each share. Each share is a planned transfer of its member, with that member's reminders, confirmed by that member (BR-ACC-022). A share is a planned transfer of the member from one of their accounts, chosen when accepting it and changeable, with the expense's date and the member's reminder time; confirming it is an online write (DEC-144). The expense is in its joint account's currency, and its members are the members of the account (DEC-146). Accepting a share and changing its source account are online writes too (DEC-147).
 - **On violation:** The plan is not saved.
-- **Source:** DEC-114, DEC-125, DEC-144
+- **Source:** DEC-114, DEC-125, DEC-144, DEC-146, DEC-147
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009, FR-PLN-010
 
 ### BR-PLN-016 — Payments of the plan
 
-- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat. The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145).
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat. The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145). The payment reminder always falls on the payment date (DEC-146). Without a category of the expense, whoever records the payment, the owner included, chooses one of their own (DEC-148).
 - **On violation:** —
-- **Source:** DEC-114, DEC-117, DEC-126, DEC-145
+- **Source:** DEC-114, DEC-117, DEC-126, DEC-145, DEC-146, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
 
 ### BR-PLN-017 — Changes and departures
 
-- **Rule:** Only the owner changes amount, split, recurrence or date; changes apply from the next occurrence and every member is told. When a member leaves or deletes their data, an equal split is recalculated among the remaining members, and an amount-per-person share passes to the owner, who can adjust it. Shares already confirmed do not change.
+- **Rule:** Only the owner changes amount, split, recurrence or date; changes apply from the next occurrence and every member is told. When a member leaves or deletes their data, an equal split is recalculated among the remaining members, and an amount-per-person share passes to the owner, who can adjust it. Shares already confirmed do not change. Every member is told when the owner creates, changes or deletes it (DEC-146). When the owner leaves the joint account or deletes their data or profile, the expense passes to the account's new owner with a category of theirs: the one they last paid it with; otherwise, for a default category, their category of the same default entry; otherwise none until they choose one, which they are asked to do; every member is told (DEC-148).
 - **On violation:** —
-- **Source:** DEC-114
+- **Source:** DEC-114, DEC-146, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
 

@@ -1203,5 +1203,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given Ana's joint account "House" in COP, and Luis, its only other member, with his own account "House" and only USD
   When Ana leaves "House"
   Then Luis owns "House (2)" and COP is among his currencies
+- **AC-ACC-021-08 — A shared fixed expense does not stop the owner (BR-ACC-026)**
+  Given Ana owns "House" with the shared fixed expense "Rent" pending for April and no planned payment of her own on it
+  When Ana leaves "House"
+  Then she leaves, and "Rent" passes to Luis (AC-PLN-009-12)
 
-**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137
+**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137, DEC-148

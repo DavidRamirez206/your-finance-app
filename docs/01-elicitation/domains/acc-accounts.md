@@ -389,9 +389,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-026 — Leaving a joint account with planned payments
 
-- **Rule:** A person cannot leave a joint account while they have planned payments charged to it with at least one occurrence still pending; the refusal states how many. When the owner removes a member, that member's planned payments charged to the account end: pending occurrences are deleted, a payment without confirmed occurrences is deleted, and a recurring payment with confirmed occurrences ends on the date of the last confirmed one. An account passed to another member takes the next free name suffix " (2)", " (3)" when that member already has an account with its name, and its currency is added to that member's currencies when missing.
+- **Rule:** A person cannot leave a joint account while they have planned payments charged to it with at least one occurrence still pending; the refusal states how many. When the owner removes a member, that member's planned payments charged to the account end: pending occurrences are deleted, a payment without confirmed occurrences is deleted, and a recurring payment with confirmed occurrences ends on the date of the last confirmed one. An account passed to another member takes the next free name suffix " (2)", " (3)" when that member already has an account with its name, and its currency is added to that member's currencies when missing. Shared fixed expenses do not count: they pass to the account's new owner (DEC-148).
 - **On violation:** Leaving is refused with the number of planned payments.
-- **Source:** DEC-137
+- **Source:** DEC-137, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-ACC-021, FR-SHR-003
 

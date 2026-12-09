@@ -580,8 +580,20 @@ Private to the owner.
   Given April's "Rent" with reminders for Ana, Luis and Marta
   When Marta records the payment
   Then the occurrence is paid for everyone, no other reminder of it is sent, and the chat of "House" shows the payment
+- **AC-PLN-009-11 — In the account's currency, with notice (BR-PLN-015, BR-PLN-017)**
+  Given "House" in COP of Ana, Luis and Marta
+  When Ana creates "Rent" in USD
+  Then it is refused; in COP it is created and Luis and Marta are told, and they are told again when she deletes it
+- **AC-PLN-009-12 — Passes to the new owner (BR-PLN-017)**
+  Given "Rent" of Ana with her default category "Housing", Luis the longest-standing member
+  When Ana leaves "House"
+  Then "Rent" is Luis's with his default category "Housing", its pending occurrences stay, Marta is told and Ana no longer sees it; had Luis paid it before with "Home", it would have "Home"
+- **AC-PLN-009-13 — A category of the former owner's own (BR-PLN-016, BR-PLN-017)**
+  Given "Rent" of Ana with her own category "Flat"
+  When Ana leaves "House" and Luis has never paid it
+  Then "Rent" is Luis's without a category, he is asked to choose one, and recording April's payment asks him for one
 
-**Traceability:** FR-PLN-009 · BR-PLN-015 to BR-PLN-017, BR-ACC-019 · DEC-114, DEC-117, DEC-125, DEC-126
+**Traceability:** FR-PLN-009 · BR-PLN-015 to BR-PLN-017, BR-ACC-019 · DEC-114, DEC-117, DEC-125, DEC-126, DEC-146, DEC-148
 
 ### FR-PLN-010 — Pay one's share of a shared fixed expense
 
@@ -611,8 +623,12 @@ Private to the owner.
   Given Luis's share due on 1 April
   When he confirms it and the answer is lost and sent again
   Then one transfer is recorded; without a connection nothing is recorded
+- **AC-PLN-010-05 — Accepted online (BR-PLN-015)**
+  Given Luis's new share of "Rent" and no connection
+  When he accepts it choosing "Bank", or later changes it to "Savings"
+  Then nothing is saved or queued and he is told a connection is needed; with a connection, sent twice with the same key, it is saved once
 
-**Traceability:** FR-PLN-010 · BR-PLN-015, BR-ACC-020, BR-ACC-022 · DEC-114
+**Traceability:** FR-PLN-010 · BR-PLN-015, BR-ACC-020, BR-ACC-022, BR-XCT-009 · DEC-114, DEC-140, DEC-147
 
 ### FR-PLN-011 — Who paid
 

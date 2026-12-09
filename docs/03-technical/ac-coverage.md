@@ -3,23 +3,23 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 659 of 784 criteria covered (84 %).
+**Total:** 665 of 790 criteria covered (84 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
-| ACC | specified | 78 | 93 | 84 % |
+| ACC | specified | 79 | 94 | 84 % |
 | AUT | built | 57 | 57 | 100 % |
 | BUD | built | 22 | 22 | 100 % |
 | CAT | built | 34 | 34 | 100 % |
 | CHT | specified | 3 | 18 | 17 % |
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
-| DBT | built | 50 | 50 | 100 % |
+| DBT | built | 51 | 51 | 100 % |
 | GOL | built | 22 | 22 | 100 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
-| PLN | specified | 46 | 51 | 90 % |
+| PLN | specified | 50 | 55 | 91 % |
 | SET | specified | 23 | 31 | 74 % |
 | SHP | built | 22 | 22 | 100 % |
 | SHR | specified | 26 | 26 | 100 % |
