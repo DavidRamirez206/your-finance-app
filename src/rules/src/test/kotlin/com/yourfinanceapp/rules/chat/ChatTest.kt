@@ -89,11 +89,14 @@ class ChatTest {
         val messages = listOf(
             PendingMessage("b", 2, PendingState.PENDING),
             PendingMessage("a", 1, PendingState.PENDING),
-            PendingMessage("w", 0, PendingState.WAITING, waitUntil = t("2026-03-10T10:00:40Z")),
+            PendingMessage("w", 5, PendingState.WAITING, waitUntil = t("2026-03-10T10:00:40Z")),
             PendingMessage("x", 3, PendingState.NOT_SENT),
             PendingMessage("v", 4, PendingState.WAITING, waitUntil = t("2026-03-10T10:00:30Z")),
+            PendingMessage("c", 6, PendingState.PENDING),
         )
+        // A message still waiting holds back the ones written after it.
         assertEquals(listOf("a", "b", "v"), PendingMessages.due(messages, now).map { it.id })
+        assertEquals(listOf("a", "b", "v", "w", "c"), PendingMessages.due(messages, t("2026-03-10T10:00:40Z")).map { it.id })
         assertEquals(false, PendingMessages.canChange(messages[3]))
         assertEquals(true, PendingMessages.canChange(messages[0]))
     }

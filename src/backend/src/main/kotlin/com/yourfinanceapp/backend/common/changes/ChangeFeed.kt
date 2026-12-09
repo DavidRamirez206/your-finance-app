@@ -181,6 +181,14 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(other).query(String::class.java).list().firstOrNull()
             row.set<JsonNode>("other", user?.let(mapper::readTree) ?: mapper.nullNode())
         }
+        // DEC-155: a deleted message keeps its text hidden on the server; the people of a chat come with
+        // their public fields, so a group shows who writes even when they are not friends of the reader.
+        changes.filter { it.table == "chat_message" && it.row.path("deleted").asBoolean() }.forEach { (it.row as ObjectNode).putNull("body") }
+        changes.filter { it.table == "conversation_member" }.forEach { change ->
+            val row = change.row as ObjectNode
+            val user = db.sql("select to_jsonb(u)::text from app.related_user(?) u").param(UUID.fromString(row.path("user_id").asText())).query(String::class.java).list().firstOrNull()
+            row.set<JsonNode>("member", user?.let(mapper::readTree) ?: mapper.nullNode())
+        }
         // ADR-0030: a membership names its member and an invitation the other person, with public fields
         // only; an invitation also carries the thing's name, which the invitee cannot read yet (FR-SHR-002).
         changes.filter { it.table in SHARING }.forEach { change ->

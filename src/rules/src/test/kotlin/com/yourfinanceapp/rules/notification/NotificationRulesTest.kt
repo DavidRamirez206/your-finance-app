@@ -25,7 +25,7 @@ class NotificationRulesTest {
     @Test
     fun `AC-NOT-003-01 types listed`() {
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
+            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties", "chat"),
             NotificationType.entries.map { it.code },
         )
         assertTrue(NotificationType.entries.all { it.enabledByDefault })

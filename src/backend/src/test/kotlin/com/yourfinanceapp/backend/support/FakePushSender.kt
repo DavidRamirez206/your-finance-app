@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.support
 
+import com.yourfinanceapp.backend.notifications.application.ChatPush
 import com.yourfinanceapp.backend.notifications.application.Push
 import com.yourfinanceapp.backend.notifications.application.PushSender
 import java.util.concurrent.CopyOnWriteArrayList
@@ -17,11 +18,13 @@ class FakePushSender : PushSender {
 
     val sent = CopyOnWriteArrayList<Sent>()
     val notices = CopyOnWriteArrayList<Notice>()
+    val chats = CopyOnWriteArrayList<Pair<List<String>, ChatPush>>()
     val gone = mutableSetOf<String>()
 
     fun reset() {
         sent.clear()
         notices.clear()
+        chats.clear()
         gone.clear()
     }
 
@@ -33,6 +36,14 @@ class FakePushSender : PushSender {
 
     override fun send(tokens: List<String>, push: Push): Set<String> {
         sent += Sent(tokens, push)
+        return tokens.filter { it in gone }.toSet()
+    }
+
+    /** The chat pushes the devices holding [token] received. */
+    fun chatsTo(token: String): List<ChatPush> = chats.filter { token in it.first }.map { it.second }
+
+    override fun sendChat(tokens: List<String>, push: ChatPush): Set<String> {
+        chats += tokens to push
         return tokens.filter { it in gone }.toSet()
     }
 

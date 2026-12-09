@@ -1465,6 +1465,46 @@ create table if not exists app.chat_message (
 comment on table app.chat_message is 'Messages of a chat. Events (spent, withdrew, joined, left) are posted by the system for the author named; the device writes their text in the reader''s language (FR-CHT-003, BR-ACC-019). Time and order are the server''s (BR-CHT-007).';
 comment on column app.chat_message.author_name is 'First and last name of the author when the message was posted, so former members are still named; cleared with the profile (BR-CHT-006).';
 
+-- One-to-one and free group chats (FR-CHT-001, FR-CHT-002, DEC-155). Additive while the app is tried out.
+alter table app.conversation add column if not exists name text check (name is null or char_length(name) between 1 and 30);
+-- A one-to-one chat is the pair of users, once: '<lower id>:<higher id>'.
+alter table app.conversation add column if not exists direct_key text;
+create unique index if not exists conversation_direct_key_idx on app.conversation (direct_key) where direct_key is not null;
+
+create table if not exists app.conversation_member (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references app.conversation (id) on delete cascade,
+  user_id         uuid not null references app.app_user (id) on delete cascade,
+  role            text not null default 'member' check (role in ('manager', 'member')),
+  joined_at       timestamptz not null default now(),
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  version         bigint not null default 0,
+  constraint conversation_member_once unique (conversation_id, user_id)
+);
+comment on table app.conversation_member is 'People of a one-to-one or free group chat; in a group the manager renames and removes, and joined_at orders the succession (BR-CHT-005).';
+create index if not exists conversation_member_user_idx on app.conversation_member (user_id);
+
+-- BR-CHT-007: the server orders messages; BR-CHT-003: edited and deleted marks, the text of a deleted
+-- message stays hidden on the server (DEC-155).
+create sequence if not exists app.chat_message_position_seq;
+alter table app.chat_message add column if not exists position bigint not null default nextval('app.chat_message_position_seq');
+alter table app.chat_message add column if not exists edited boolean not null default false;
+alter table app.chat_message add column if not exists deleted boolean not null default false;
+create index if not exists chat_message_conversation_position_idx on app.chat_message (conversation_id, position);
+create index if not exists chat_message_author_received_idx on app.chat_message (author_id, received_at);
+
+-- Who has a chat open on a server instance right now (ADR-0028): those get the message live, the rest a
+-- push. Written by the instance holding the socket; a row older than 2 minutes without a refresh is stale.
+create table if not exists app.chat_presence (
+  user_id         uuid not null references app.app_user (id) on delete cascade,
+  conversation_id uuid not null references app.conversation (id) on delete cascade,
+  instance_id     text not null,
+  seen_at         timestamptz not null default now(),
+  primary key (user_id, conversation_id, instance_id)
+);
+comment on table app.chat_presence is 'Open chats per user and server instance (ADR-0028); stale after 2 minutes without a refresh.';
+
 -- -----------------------------------------------------------------------------
 -- 14d. Groups (GRP, DEC-138)
 -- -----------------------------------------------------------------------------
@@ -1709,6 +1749,9 @@ returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists (select 1 from app.membership m
                  where m.kind = p_kind and m.thing_id = p_thing_id and m.user_id = app.current_user_id())
+      -- A one-to-one or free group chat: its people (DEC-155).
+      or (p_kind = 'chat' and exists (select 1 from app.conversation_member c
+                                      where c.conversation_id = p_thing_id and c.user_id = app.current_user_id()))
 $$;
 
 create or replace function app.is_owner(p_kind text, p_thing_id uuid)
@@ -2062,7 +2105,10 @@ as $$
                where (i.inviter_id = app.current_user_id() and i.invitee_id = p_user)
                   or (i.invitee_id = app.current_user_id() and i.inviter_id = p_user)
                   -- Members see who is invited to their thing.
-                  or (i.invitee_id = p_user and i.state = 'pending' and app.is_member(i.kind, i.thing_id))))
+                  or (i.invitee_id = p_user and i.state = 'pending' and app.is_member(i.kind, i.thing_id)))
+    -- DEC-155: the people of the current user's one-to-one and group chats.
+    or exists (select 1 from app.conversation_member m
+               where m.user_id = p_user and app.is_member('chat', m.conversation_id)))
 $$;
 
 -- BR-SOC-001: users whose first name, last name or username contains every fragment (already lowercase and
@@ -2972,6 +3018,162 @@ end $$;
 
 -- BEFORE UPDATE of a chat message: when the author's profile is deleted (the foreign key clears author_id),
 -- the name goes too and the message reads "Deleted user" (BR-CHT-006).
+-- Chats (FR-CHT-001 to FR-CHT-004, BR-CHT-004, BR-CHT-005, DEC-155).
+-- Whether the current user sees a chat: its people, or the members of its shared thing.
+create or replace function app.in_conversation(p_conversation uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.conversation c
+                 where c.id = p_conversation
+                   and case when c.kind = 'membership' then app.is_member(c.thing_kind, c.thing_id)
+                            else app.is_member('chat', c.id) end)
+$$;
+
+-- ADR-0028: whether [p_user] sees a chat, asked by the instance that holds the user's socket (system role).
+create or replace function app.sees_conversation(p_user uuid, p_conversation uuid)
+returns boolean language sql stable set search_path = ''
+as $$
+  select exists (select 1 from app.conversation_member m where m.conversation_id = p_conversation and m.user_id = p_user)
+      or exists (select 1 from app.conversation c join app.membership s on s.kind = c.thing_kind and s.thing_id = c.thing_id
+                 where c.id = p_conversation and s.user_id = p_user)
+$$;
+
+-- BR-CHT-002: when the server received the current user's messages of the last [p_seconds], every chat.
+create or replace function app.my_recent_messages(p_seconds integer)
+returns setof timestamptz language sql stable security definer set search_path = ''
+as $$
+  select received_at from app.chat_message
+  where author_id = app.current_user_id() and kind = 'text' and received_at > now() - make_interval(secs => p_seconds)
+$$;
+
+-- Whether the current user writes in a chat now (BR-CHT-004): one to one, friends without a block.
+create or replace function app.can_write(p_conversation uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select app.in_conversation(p_conversation) and coalesce((
+    select case when c.kind <> 'direct' then true
+                else exists (select 1 from app.conversation_member o
+                             where o.conversation_id = c.id and o.user_id <> app.current_user_id()
+                               and app.is_friend(o.user_id) and not app.is_blocked_between(o.user_id, app.current_user_id()))
+           end
+    from app.conversation c where c.id = p_conversation), false)
+$$;
+
+-- The one-to-one chat with a friend, created once (FR-CHT-001).
+create or replace function app.open_direct_chat(p_other uuid)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me  uuid := app.current_user_id();
+  v_key text := least(v_me, p_other)::text || ':' || greatest(v_me, p_other)::text;
+  v_id  uuid;
+begin
+  select id into v_id from app.conversation where direct_key = v_key;
+  if v_id is not null then
+    return v_id;
+  end if;
+  if v_me is null or p_other = v_me or not app.is_friend(p_other) or app.is_blocked_between(v_me, p_other) then
+    raise exception 'BR-CHT-004: one-to-one chats are between friends without a block' using errcode = '42501';
+  end if;
+  insert into app.conversation (id, kind, direct_key) values (gen_random_uuid(), 'direct', v_key)
+  on conflict (direct_key) where direct_key is not null do nothing
+  returning id into v_id;
+  if v_id is null then
+    select id into v_id from app.conversation where direct_key = v_key;
+    return v_id;
+  end if;
+  insert into app.conversation_member (conversation_id, user_id, role) values (v_id, v_me, 'member'), (v_id, p_other, 'member');
+  return v_id;
+end $$;
+
+-- A free group chat with the creator as manager and friends of theirs (BR-CHT-005).
+create or replace function app.create_group_chat(p_id uuid, p_name text, p_people uuid[])
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me uuid := app.current_user_id();
+  v_person uuid;
+begin
+  if v_me is null or cardinality(p_people) < 1 or cardinality(p_people) > 9 then
+    raise exception 'BR-CHT-005: a group chat has 2 to 10 people' using errcode = '23514';
+  end if;
+  foreach v_person in array p_people loop
+    if v_person = v_me or not app.is_friend(v_person) then
+      raise exception 'BR-CHT-005: only friends of the creator are added' using errcode = '42501';
+    end if;
+  end loop;
+  insert into app.conversation (id, kind, name) values (p_id, 'group', p_name);
+  insert into app.conversation_member (conversation_id, user_id, role, joined_at) values (p_id, v_me, 'manager', now());
+  insert into app.conversation_member (conversation_id, user_id, role, joined_at)
+  select p_id, u, 'member', now() + (ord * interval '1 microsecond') from unnest(p_people) with ordinality as t(u, ord);
+end $$;
+
+-- The manager adds friends of theirs, up to 10 people (BR-CHT-005).
+create or replace function app.add_to_group_chat(p_conversation uuid, p_people uuid[])
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me uuid := app.current_user_id();
+  v_person uuid;
+begin
+  if not exists (select 1 from app.conversation_member where conversation_id = p_conversation and user_id = v_me and role = 'manager') then
+    raise exception 'BR-CHT-005: only the manager adds people' using errcode = '42501';
+  end if;
+  foreach v_person in array p_people loop
+    if not app.is_friend(v_person) then
+      raise exception 'BR-CHT-005: only friends of the manager are added' using errcode = '42501';
+    end if;
+  end loop;
+  insert into app.conversation_member (conversation_id, user_id, role, joined_at)
+  select p_conversation, u, 'member', now() + (ord * interval '1 microsecond') from unnest(p_people) with ordinality as t(u, ord)
+  on conflict (conversation_id, user_id) do nothing;
+  if (select count(*) from app.conversation_member where conversation_id = p_conversation) > 10 then
+    raise exception 'BR-CHT-005: at most 10 people' using errcode = '23514';
+  end if;
+end $$;
+
+-- A person leaves a group chat, or the manager removes them. The manager's place goes to the person who
+-- joined earliest; with nobody left the chat is deleted (BR-CHT-005).
+create or replace function app.leave_group_chat(p_conversation uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me uuid := app.current_user_id();
+begin
+  if p_user <> v_me and not exists (select 1 from app.conversation_member
+                                    where conversation_id = p_conversation and user_id = v_me and role = 'manager') then
+    raise exception 'BR-CHT-005: only the manager removes people' using errcode = '42501';
+  end if;
+  -- The trigger on conversation_member hands the chat over or deletes it.
+  delete from app.conversation_member where conversation_id = p_conversation and user_id = p_user;
+end $$;
+
+create or replace function app.chat_after_member_left(p_conversation uuid, p_role text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if (select kind from app.conversation where id = p_conversation) <> 'group' then
+    return;
+  end if;
+  if not exists (select 1 from app.conversation_member where conversation_id = p_conversation) then
+    delete from app.conversation where id = p_conversation;
+  elsif p_role = 'manager' then
+    update app.conversation_member set role = 'manager'
+    where id = (select id from app.conversation_member where conversation_id = p_conversation order by joined_at, user_id limit 1);
+  end if;
+end $$;
+
+-- A deleted profile leaves its group chats the same way (BR-CHT-005, BR-CHT-006).
+create or replace function app.tg_conversation_member_gone()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from app.conversation where id = old.conversation_id) then
+    perform app.chat_after_member_left(old.conversation_id, old.role);
+  end if;
+  return null;
+end $$;
+
 create or replace function app.tg_chat_author_deleted()
 returns trigger language plpgsql set search_path = ''
 as $$
@@ -3018,6 +3220,8 @@ begin
       ('grp', 'owner_id', 'group', 'id'), ('grp_budget', 'created_by', 'group', 'group_id'),
       ('split', 'user_id', 'group', 'group_id'), ('split_share', 'user_id', 'none', ''),
       ('debt_link', 'lender_id', 'none', ''),
+      -- Someone who leaves a chat, or is removed, reaches their devices and those of the rest (DEC-155).
+      ('conversation_member', 'user_id', 'chat', 'conversation_id'),
       ('plan_member', 'user_id', 'none', ''), ('share_payment', 'user_id', 'none', ''),
       ('grp_activity', 'actor_id', 'group', 'group_id'),
       ('user_block', 'blocker_id', 'none', '')
@@ -3148,6 +3352,8 @@ create or replace trigger thing_deleted after delete on app.account
   for each row execute function app.tg_thing_deleted('account');
 create or replace trigger chat_author_deleted before update of author_id on app.chat_message
   for each row execute function app.tg_chat_author_deleted();
+create or replace trigger conversation_member_gone after delete on app.conversation_member
+  for each row execute function app.tg_conversation_member_gone();
 -- A linked debt that goes reaches the friend's devices too.
 create or replace trigger record_borrower_tombstone after delete on app.debt_link
   for each row execute function app.tg_record_tombstone('borrower_id', 'none', '');
@@ -3353,10 +3559,17 @@ begin
   perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend', touches);
   perform app.set_policy('account_member_setting', 'backend_own', 'all', 'yfa_backend',
     'user_id = app.current_user_id()', 'user_id = app.current_user_id() and app.is_member(''account'', account_id)');
-  perform app.set_policy('conversation', 'backend_read', 'select', 'yfa_backend',
-    'kind = ''membership'' and app.is_member(thing_kind, thing_id)');
-  perform app.set_policy('chat_message', 'backend_read', 'select', 'yfa_backend',
-    'exists (select 1 from app.conversation c where c.id = conversation_id and c.kind = ''membership'' and app.is_member(c.thing_kind, c.thing_id))');
+  -- Chats: their people, or the members of their shared thing (BR-CHT-004, DEC-155).
+  perform app.set_policy('conversation', 'backend_read', 'select', 'yfa_backend', 'app.in_conversation(id)');
+  perform app.set_policy('conversation', 'backend_rename', 'update', 'yfa_backend',
+    'kind = ''group'' and exists (select 1 from app.conversation_member m where m.conversation_id = id and m.user_id = app.current_user_id() and m.role = ''manager'')',
+    'kind = ''group''');
+  perform app.set_policy('conversation_member', 'backend_read', 'select', 'yfa_backend', 'app.in_conversation(conversation_id)');
+  perform app.set_policy('chat_message', 'backend_read', 'select', 'yfa_backend', 'app.in_conversation(conversation_id)');
+  perform app.set_policy('chat_message', 'backend_write', 'insert', 'yfa_backend', null,
+    'author_id = app.current_user_id() and kind = ''text'' and app.can_write(conversation_id)');
+  perform app.set_policy('chat_message', 'backend_change', 'update', 'yfa_backend',
+    'author_id = app.current_user_id() and kind = ''text''', 'author_id = app.current_user_id() and kind = ''text''');
 end $$;
 -- Groups (BR-GRP-002): members read the accounts others share with the group and their transactions, and
 -- the expenses attached to it; nothing else of anyone's finances.
@@ -3521,8 +3734,9 @@ revoke execute on function app.hand_over(uuid), app.leave_thing(uuid, text, uuid
 revoke execute on function app.orphan_joint_transactions(uuid, uuid), app.forget_account(uuid, uuid),
   app.hand_account_over(uuid, uuid), app.hand_shared_plans_over(uuid, uuid), app.unshare_if_alone(uuid), app.membership_conversation(text, uuid),
   app.end_planned_payments(uuid, uuid), app.hide_from(uuid, uuid[], uuid[]), app.leave_group(uuid, uuid),
-  app.linked_counterparty(uuid, uuid), app.account_transactions(uuid)
+  app.linked_counterparty(uuid, uuid), app.account_transactions(uuid), app.chat_after_member_left(uuid, text)
   from yfa_backend, yfa_system;
+revoke execute on function app.sees_conversation(uuid, uuid) from yfa_backend;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;
 -- Views read other users' rows with the owner's rights, so they are strictly read only.
@@ -3638,7 +3852,8 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('sharing', 'ntf_sharing', 8, null, 'event'),
   ('joint_account_activity', 'ntf_joint_account_activity', 9, null, 'event'),
   ('friends', 'ntf_friends', 10, null, 'event'),
-  ('warranties', 'ntf_warranties', 11, '09:00', 'scheduled')
+  ('warranties', 'ntf_warranties', 11, '09:00', 'scheduled'),
+  ('chat', 'ntf_chat', 12, null, 'event')
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 
@@ -3684,7 +3899,7 @@ insert into app.card_kind (code, has_period, position) values
   ('assets', true, 21)
 on conflict (code) do update set has_period = excluded.has_period, position = excluded.position;
 
--- 258 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).
+-- 259 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).
 insert into app.icon_catalog (key, icon_group, theme) values
   ('cat_food_food_drinks', 'category', 'food'),
   ('cat_food_groceries', 'category', 'food'),
@@ -3876,6 +4091,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('ntf_joint_account_activity', 'notification_type', null),
   ('ntf_friends', 'notification_type', null),
   ('ntf_warranties', 'notification_type', null),
+  ('ntf_chat', 'notification_type', null),
   ('act_add', 'action', null),
   ('act_edit', 'action', null),
   ('act_delete', 'action', null),

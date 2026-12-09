@@ -59,7 +59,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-001 — Notification types
 
-- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), joint account activity, friends and chat messages (BR-NOT-008). All are on by default. Each type is scheduled or event (BR-NOT-006).
+- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), joint account activity, friends and chat messages (BR-NOT-008); a chat message arrives as a push only, never in the list (DEC-156). All are on by default. Each type is scheduled or event (BR-NOT-006).
 - **On violation:** —
 - **Source:** SRC L178; DEC-040, DEC-016, DEC-086
 - **Status:** assumed

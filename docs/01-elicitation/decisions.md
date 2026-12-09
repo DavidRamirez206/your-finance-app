@@ -1412,3 +1412,11 @@
 - **Answers:** —
 - **Decision:** New chat messages written without a connection wait on the device as pending and are sent when the connection returns, in the order written and each on its own; a refused one stays marked "Not sent" with its reason (copy or discard, no retry) and does not hold back the others. A pending message can be changed or removed on the device until it is sent. Each message has an id made on the device, so a retry never duplicates it; its time and place come from the server's clock. Editing, deleting and creating or changing chats need a connection; the 15-minute window counts from the server's receipt. The text is 1 to 1,000 Unicode code points with the text rules of BR-XCT-020. The limit is 30 messages in any 60 seconds by the server's clock; beyond it the server answers with the seconds left and the device sends the message by itself then. A deleted message keeps its text hidden on the server, never shown in the app, and can still be reported, the report keeping that text; everyone, the author included, sees "Message deleted". The NOTIFY payload carries only ids. Only chat messages use high-priority push. Writing one to one needs friendship and no block; in group and membership chats a block changes nothing; reporting works in every chat. The chat cannot be opened without the current version of the terms (YFA_CHAT_TERMS_VERSION).
 - **Changes:** DEC-128 (sending chat messages no longer needs a connection; the rest of the chat actions still do); FR-CHT-007 and BR-CHT-008 (new); BR-CHT-001, BR-CHT-002, BR-CHT-003, BR-CHT-007; AC-CHT-006-04 (revised); AC-CHT-007-01 to AC-CHT-007-04 (new); ADR-0028 (amended).
+
+### DEC-156 — Chat notifications
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A chat message reaches the participants without that chat open as a high-priority push of the "chat" type, never as an entry of the in-app notification list; the chat itself shows what is unread. Other chat notices, such as being added to a group chat, go to the list as well. Pushes of one chat replace each other: the last message with the number of new ones.
+- **Changes:** BR-NOT-001 (chat type, push only for messages); FR-CHT-006.

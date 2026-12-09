@@ -200,6 +200,29 @@ class Friends(
         return done(id)
     }
 
+    /**
+     * BR-SOC-006: a message of any chat the user sees, also one already deleted (DEC-155); the report keeps
+     * the text as it is now, whatever happens to the message later.
+     */
+    fun reportMessage(db: JdbcClient, userId: UUID, messageId: UUID, reason: String?, text: String?): Outcome<UUID> {
+        val report = when (val checked = Reports.check(reason, text)) {
+            is RuleResult.Rejected -> return refused(checked.violation.ruleId, checked.violation.detail)
+            is RuleResult.Ok -> checked.value
+        }
+        class Message(val author: UUID?, val body: String?)
+        val message = db.sql("select author_id, body from app.chat_message where id = ? and kind = 'text'").param(messageId)
+            .query { rs, _ -> Message(rs.getObject(1, UUID::class.java), rs.getString(2)) }.list().firstOrNull()
+            ?: return refused("BR-SOC-006", "not_found", notFound = true)
+        val author = message.author ?: return refused("BR-SOC-006", "not_found", notFound = true)
+        if (author == userId) return refused("BR-SOC-006", "self")
+        val username = db.sql("select app.username_of(?)").param(author).query(String::class.java).list().firstOrNull()
+            ?: return refused("BR-SOC-006", "not_found", notFound = true)
+        val id = UUID.randomUUID()
+        db.sql("insert into app.user_report (id, reporter_id, reported_user_id, reported_username, message_id, reported_text, reason, text) values (?, ?, ?, ?, ?, ?, ?, ?)")
+            .params(id, userId, author, username, messageId, message.body, report.reason.code, report.text).update()
+        return done(id)
+    }
+
     /** BR-SOC-007: the version in force and the one the user accepted. */
     fun terms(db: JdbcClient, userId: UUID): Map<String, Any?> {
         val accepted = db.sql("select chat_terms_version from app.app_user where id = ?").param(userId).query { rs, _ -> rs.getObject(1) as Int? }.list().single()

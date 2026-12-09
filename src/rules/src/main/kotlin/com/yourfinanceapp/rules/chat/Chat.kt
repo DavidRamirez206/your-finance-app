@@ -105,10 +105,14 @@ data class PendingMessage(val id: String, val writtenAt: Long, val state: Pendin
 
 /** BR-CHT-008: messages written without a connection go in the order written, each on its own. */
 object PendingMessages {
-    /** The messages to send now, in the order written: pending ones, and waiting ones whose time came. */
+    /**
+     * The messages to send now, in the order written: pending ones and waiting ones whose time came, up to
+     * the first one still waiting, so a later message never goes before it. "Not sent" ones are skipped.
+     */
     fun due(messages: Collection<PendingMessage>, now: Instant): List<PendingMessage> = messages
-        .filter { it.state == PendingState.PENDING || (it.state == PendingState.WAITING && !now.isBefore(it.waitUntil ?: now)) }
+        .filter { it.state != PendingState.NOT_SENT }
         .sortedBy { it.writtenAt }
+        .takeWhile { it.state == PendingState.PENDING || !now.isBefore(it.waitUntil ?: now) }
 
     /** Until it is sent, a message can be changed or removed on the device; not one marked "Not sent". */
     fun canChange(message: PendingMessage): Boolean = message.state != PendingState.NOT_SENT
