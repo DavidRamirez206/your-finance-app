@@ -335,6 +335,10 @@ A user sees and edits only their own profile.
   Given Ana signed in on two phones
   When she logs out on one
   Then the other stays signed in
+- **AC-AUT-006-03 — Nothing of the account stays on the device (DEC-159)**
+  Given Ana, with data, a PIN lock, a registration kept for her email, notifications shown and pushes registered on a phone
+  When she logs out there and Luis signs in on it
+  Then the server no longer sends Ana's pushes to that phone, every local table is empty and the database file compacted, the lock, the kept registration, the notifications shown and the state in memory are gone, and Luis sees only his own data
 - **AC-AUT-006-02 — Pending warning**
   Given 2 pending changes
   When she logs out

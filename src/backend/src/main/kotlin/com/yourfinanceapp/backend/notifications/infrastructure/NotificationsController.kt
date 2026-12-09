@@ -1,5 +1,7 @@
 package com.yourfinanceapp.backend.notifications.infrastructure
 
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.DeleteMapping
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
@@ -63,6 +65,18 @@ class NotificationsController(private val users: UserTransaction, private val sy
             ).params(id, userId, token, zone).update()
             db.sql("update app.app_user set time_zone = ? where id = ? and time_zone <> ?").params(zone, userId, zone).update()
         }
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build()
+    }
+
+    /**
+     * DEC-159: signing out forgets this installation for the signed-in user, so the phone gets no more of
+     * that user's pushes. Forgetting one that is not there is not an error.
+     */
+    @DeleteMapping("/v1/devices/{installationId}")
+    fun forget(@PathVariable installationId: UUID, request: HttpServletRequest): ResponseEntity<Void> {
+        val userId = CurrentUser.of(request)
+        val id = UUID.nameUUIDFromBytes("device:$userId:$installationId".toByteArray())
+        users.run(userId) { db -> db.sql("delete from app.device where id = ?").param(id).update() }
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build()
     }
 

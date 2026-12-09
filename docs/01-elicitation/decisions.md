@@ -1436,3 +1436,11 @@
 - **Answers:** —
 - **Decision:** The personal streak counts only a real opening of the app, in the foreground, signed in and, when the PIN or fingerprint lock is on, after unlocking; the app tells the server with an explicit call. The background safety sync, change notices, scheduled work and any other background call never count. If the opening had no connection and the connection comes while the app is still in the foreground, it counts on the day the server receives it. Each day is recorded with its local date in the profile's time zone at that moment; changing the zone later keeps the days already counted. The chat streak counts the day each message reaches the server (Bogotá), messages written offline included; a message deleted later still counts, edits never count. Ending the friendship or a block ends the chat streak; a new friendship starts from zero. Others see the current and best personal streak in the profile; the chat streak only the two. Streaks are computed when read, always with the server's time.
 - **Changes:** BR-STK-001, BR-STK-002; FR-STK-001, FR-STK-002 (AC-STK-001-06 to AC-STK-001-08 and AC-STK-002-06 to AC-STK-002-08, new; AC-STK-002-05 revised).
+
+### DEC-159 — What signing out removes from the device
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Signing out leaves nothing of the account on the device for the next one. While the session still exists, the server forgets the installation for that user (`DELETE /v1/devices/{installationId}`) and the push token is dropped, so no more of that user's pushes arrive; a push still on its way is not shown while nobody is signed in. Every local table is emptied and the database compacted (`VACUUM`, then the write-ahead log truncated), so removed rows do not remain in free pages. The PIN or fingerprint lock is turned off and its key removed; the registration kept for an email and its resend times are removed; the notifications shown are cleared; the history filters and the chat socket held in memory are reset. Each step runs on its own: one that fails never keeps the session open.
+- **Changes:** FR-AUT-006 (AC-AUT-006-03, new); ADR-0012 (devices are forgotten on sign-out).

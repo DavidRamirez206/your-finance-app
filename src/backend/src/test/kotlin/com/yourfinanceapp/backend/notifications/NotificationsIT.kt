@@ -392,4 +392,21 @@ class NotificationsIT : IntegrationTest() {
     fun `ADR-0012 a device's time zone must be valid`() {
         assertEquals(400, register(registerUser(), "phone", zone = "Mars/Olympus"))
     }
+
+    @Test
+    fun `AC-AUT-006-03 a phone signed out gets no more of that user's pushes`() {
+        val user = registerUser()
+        val installation = UUID.randomUUID()
+        register(user, "signed-out-phone", installation = installation)
+        register(user, "other-phone")
+        val forget = { id: UUID -> mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/devices/$id").header(FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.status }
+        assertEquals(204, forget(installation))
+        // Forgetting it again, or one never registered, is not an error.
+        assertEquals(204, forget(installation))
+        assertEquals(204, forget(UUID.randomUUID()))
+        val checking = account(user, 6_000_000, extra = mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 5_000_000))
+        move(user, checking, "expense", 1_000_000)
+        assertEquals(emptyList(), push.receivedBy("signed-out-phone"))
+        assertEquals(1, push.receivedBy("other-phone").size)
+    }
 }
