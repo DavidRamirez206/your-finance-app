@@ -51,6 +51,14 @@ connected to different instances.
 
 Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-110), with the adjustments of DEC-117 to DEC-120 (DEC-116).
 
+## Amendments
+
+- 2026-12-09, product owner (DEC-155): new messages written without a connection wait on the device as
+  pending and are posted when the connection returns, in order and each on its own; the client id keeps
+  every retry from duplicating. Editing, deleting and changing chats still need a connection. The sending
+  limit is 30 messages in any 60 seconds by the server's clock; beyond it the server answers with the
+  seconds left and the device sends the message by itself then. Only chat messages use high-priority push.
+
 ## Consequences
 
 - **Positive:** chat in real time with the accepted stack.

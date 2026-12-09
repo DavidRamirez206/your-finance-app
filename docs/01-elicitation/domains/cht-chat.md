@@ -46,6 +46,13 @@ membership chat of each shared thing, where its events also appear.
 - **Reason:** DEC-128: chat actions need a connection; offline, messages can only be read (BR-XCT-009).
 - **Rules:** BR-CHT-007
 
+### FR-CHT-007 — Messages written without a connection
+
+- **Statement:** The user can write a new message without a connection; the device keeps it as pending and sends it when the connection returns, without duplicates. Editing, deleting and creating or changing chats still need a connection.
+- **Source:** DEC-155
+- **Status:** confirmed
+- **Rules:** BR-CHT-007, BR-CHT-008
+
 ### FR-CHT-006 — Receive messages
 
 - **Statement:** The system shall deliver a message at once to a recipient who has that chat open and as a push notification otherwise.
@@ -57,7 +64,7 @@ membership chat of each shared thing, where its events also appear.
 
 ### BR-CHT-001 — Content
 
-- **Rule:** A message is text with emoji, 1 to 1,000 characters after trimming spaces at both ends. No attachments.
+- **Rule:** A message is text with emoji, 1 to 1,000 Unicode code points after trimming spaces at both ends, following the text rules of BR-XCT-020 (emoji and line breaks allowed). No attachments.
 - **On violation:** The message is not sent.
 - **Source:** DEC-110
 - **Status:** confirmed
@@ -65,17 +72,17 @@ membership chat of each shared thing, where its events also appear.
 
 ### BR-CHT-002 — Sending limit
 
-- **Rule:** A user sends at most 30 messages per minute, across all chats. Beyond it, the message waits and the user is told when it can go.
-- **On violation:** The message is not sent until the minute passes.
-- **Source:** DEC-110
+- **Rule:** A user sends at most 30 messages in any 60 seconds by the server's clock (a moving window), across all chats. Beyond it, the server refuses the message with the seconds left; the device holds it as waiting, tells the user when it can go and sends it by itself then, with the same id.
+- **On violation:** The message waits on the device until the window allows it.
+- **Source:** DEC-110, DEC-155
 - **Status:** confirmed
 - **Applies to:** FR-CHT-001 to FR-CHT-003
 
 ### BR-CHT-003 — Editing and deleting
 
-- **Rule:** During 15 minutes after the server received it, the author can edit a message (it shows "edited") or delete it (the others see "Message deleted"). After that it cannot change. A report keeps the version reported (BR-SOC-006).
+- **Rule:** During 15 minutes after the server received it, by the server's clock, the author can edit a message (it shows "edited") or delete it (everyone, the author included, sees "Message deleted"). Both need a connection. After that it cannot change. A deleted message keeps its text hidden on the server, never shown in the app; it can still be reported, and the report keeps that text. A report keeps the version reported (BR-SOC-006).
 - **On violation:** The change is refused.
-- **Source:** DEC-110
+- **Source:** DEC-110, DEC-155
 - **Status:** confirmed
 - **Applies to:** FR-CHT-004
 
@@ -105,11 +112,19 @@ membership chat of each shared thing, where its events also appear.
 
 ### BR-CHT-007 — Order and time of messages
 
-- **Rule:** A message gets its time and its place in the chat when it reaches the server, by the server's clock. Sending needs a connection (BR-XCT-009); offline, the messages already on the device can be read.
+- **Rule:** A message gets its time and its place in the chat when it reaches the server, by the server's clock; the phone's clock never orders messages. Each message carries an id made on the device: sending it again, after a reconnection or a retry, never duplicates it. Offline, the messages already on the device can be read and new ones wait as pending (FR-CHT-007).
 - **On violation:** —
-- **Source:** DEC-110, DEC-111, DEC-128
+- **Source:** DEC-110, DEC-111, DEC-128, DEC-155
 - **Status:** confirmed
 - **Applies to:** FR-CHT-006
+
+### BR-CHT-008 — Pending messages
+
+- **Rule:** Messages written without a connection are sent in the order they were written, each one on its own: one refused does not hold back the others. Until it is sent, a pending message can be changed or removed on the device, and nobody else sees it. A pending message that reaches the server when writing in that chat is no longer allowed (BR-CHT-004) stays on the device marked "Not sent" with the reason; the user can copy its text or discard it, and it is not retried.
+- **On violation:** —
+- **Source:** DEC-155
+- **Status:** confirmed
+- **Applies to:** FR-CHT-007
 
 ## NFR candidates
 

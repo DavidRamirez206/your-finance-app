@@ -150,6 +150,39 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
 
 **Traceability:** FR-CHT-005 · BR-CHT-007, BR-XCT-009 · DEC-110, DEC-128
 
+### FR-CHT-007 — Messages written without a connection
+
+**Actor:** user · **Trigger:** sending without a connection
+
+**Main flow**
+1. The device keeps the new message as pending, with its own id (BR-CHT-007).
+2. When the connection returns, pending messages go in the order written, each on its own (BR-CHT-008); the server gives each its time and place.
+
+**Alternative and error flows**
+- **A1 — No longer allowed** (BR-CHT-004, BR-CHT-008): the message stays marked "Not sent" with the reason; the user copies or discards it.
+- **A2 — Over the limit** (BR-CHT-002): it waits and goes by itself when the window allows it.
+
+**Acceptance criteria**
+
+- **AC-CHT-007-01 — Sent once on reconnection (BR-CHT-007)**
+  Given Ana wrote "a" and then "b" to Luis without a connection
+  When the connection returns and the answer to "a" is lost, so it is sent again
+  Then Luis has "a" once and then "b", each with the server's time
+- **AC-CHT-007-02 — One refused, the others go (BR-CHT-008)**
+  Given Ana wrote to Luis and to the group chat "Trip" without a connection, and Luis ended the friendship meanwhile
+  When the connection returns
+  Then the message to Luis shows "Not sent" with the reason and the one to "Trip" is sent
+- **AC-CHT-007-03 — Changed before leaving (BR-CHT-008)**
+  Given Ana's pending message "helo"
+  When she changes it to "hello" without a connection, and later removes another pending one
+  Then only "hello" reaches the chat
+- **AC-CHT-007-04 — Edits need a connection (BR-CHT-003, BR-XCT-009)**
+  Given Ana's message already sent and no connection
+  When she tries to edit or delete it
+  Then she is told a connection is needed and nothing changes
+
+**Traceability:** FR-CHT-007 · BR-CHT-002, BR-CHT-003, BR-CHT-004, BR-CHT-007, BR-CHT-008 · DEC-155
+
 ### FR-CHT-006 — Receive messages
 
 **Actor:** system · **Trigger:** a message reaches the server
@@ -173,9 +206,9 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   When Luis opens the chat
   Then her messages remain, with author "Deleted user"
 
-- **AC-CHT-006-04 — Read offline, not write (BR-XCT-009)**
+- **AC-CHT-006-04 — Read offline, write pending (BR-CHT-007, DEC-155)**
   Given Ana's device holds her chat with Luis and loses its connection
-  When she opens the chat and then tries to send "hola"
-  Then she reads every message already on the device, "hola" is not sent nor kept for later, and she is told a connection is needed
+  When she opens the chat and then sends "hola"
+  Then she reads every message already on the device, "hola" waits as pending, and it reaches Luis once, when the connection returns
 
 **Traceability:** FR-CHT-006 · BR-CHT-006, BR-CHT-007, BR-NOT-008, BR-XCT-009 · DEC-110, DEC-118, DEC-128
