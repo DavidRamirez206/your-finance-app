@@ -3,7 +3,7 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 609 of 771 criteria covered (79 %).
+**Total:** 614 of 776 criteria covered (79 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
@@ -16,7 +16,7 @@ A criterion is covered when at least one test carries its id in its name.
 | CUR | built | 17 | 17 | 100 % |
 | DBT | specified | 35 | 46 | 76 % |
 | GOL | specified | 12 | 22 | 55 % |
-| GRP | built | 24 | 24 | 100 % |
+| GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
 | PLN | specified | 32 | 47 | 68 % |
@@ -29,7 +29,7 @@ A criterion is covered when at least one test carries its id in its name.
 | TAG | built | 15 | 15 | 100 % |
 | TRX | built | 102 | 102 | 100 % |
 | WAR | specified | 7 | 8 | 88 % |
-| XCT | specified | 25 | 51 | 49 % |
+| XCT | specified | 28 | 54 | 52 % |
 
 ## Criteria without a test
 
@@ -88,3 +88,9 @@ AC-WAR-005-01
 ### XCT (specified) — 26 missing
 
 AC-XCT-001-04, AC-XCT-002-01, AC-XCT-002-02, AC-XCT-004-01, AC-XCT-004-02, AC-XCT-005-01, AC-XCT-005-02, AC-XCT-005-03, AC-XCT-005-04, AC-XCT-005-06, AC-XCT-006-01, AC-XCT-006-02, AC-XCT-006-03, AC-XCT-006-04, AC-XCT-007-01, AC-XCT-007-02, AC-XCT-008-01, AC-XCT-008-02, AC-XCT-009-01, AC-XCT-009-02, AC-XCT-010-01, AC-XCT-010-02, AC-XCT-011-01, AC-XCT-011-02, AC-XCT-011-04, AC-XCT-012-01
+
+## Criteria pending for a stated reason
+
+From `ac-pending.md`; each one leaves this list when a test carries its id.
+
+- AC-ACC-019-02 — Each member counts only their own transactions of a joint account in statistics and budgets: it waits until statistics and budgets exist in the app.

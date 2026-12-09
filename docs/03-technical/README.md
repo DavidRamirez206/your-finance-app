@@ -8,6 +8,7 @@ specification in `../02-specification/`.
 | `constraints.md` | Constraints CON-001 to CON-012 |
 | `nfr.md` | 32 non-functional requirements with fit criteria (two relaxed for the beta) |
 | [`ac-coverage.md`](ac-coverage.md) | Acceptance criteria covered by tests, per domain. Generated at the end of each stage of work; never edited by hand. |
+| [`ac-pending.md`](ac-pending.md) | Criteria left without a test on purpose, each with its reason; the coverage report lists them. |
 | `adr/` | Architecture decision records |
 | `architecture.md` | System context, containers, API, command catalog, key flows |
 | `data-model.md` | Logical model, PostgreSQL tables, invariant enforcement, retention |

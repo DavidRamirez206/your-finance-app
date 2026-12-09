@@ -565,6 +565,15 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(true, ok(online(ana, house, "RecordTransaction", payload, command, at)).body.path("replayed").asBoolean())
         assertEquals(999_000, balance(ana, house))
         assertEquals(1, notices(luis).size)
+        // DEC-140: a refusal is kept under its key too, and answered the same even when it would now pass.
+        val refusedKey = UUID.randomUUID()
+        val tooMuch = expense(ana, house, 5_000_000)
+        assertEquals("BR-ACC-004", rule(online(ana, house, "RecordTransaction", tooMuch, refusedKey, at)))
+        ok(online(ana, house, "RecordTransaction", transfer(account(ana, "Wallet", 9_000_000), house, 9_000_000)))
+        val again = online(ana, house, "RecordTransaction", tooMuch, refusedKey, at)
+        assertEquals("BR-ACC-004", rule(again))
+        assertEquals(true, again.body.path("replayed").asBoolean())
+        assertEquals(9_999_000, balance(ana, house))
     }
 
     @Test

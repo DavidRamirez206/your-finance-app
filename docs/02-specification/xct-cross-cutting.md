@@ -328,11 +328,23 @@ The queue and its contents belong to the device and user that made the changes.
   Given local data that does not open with the key the device has
   When the app starts
   Then the same happens as in AC-XCT-005-05
+- **AC-XCT-005-07 — Answer lost after saving (BR-XCT-009)**
+  Given Ana adds "Milk" to a shared list and the server saves it, but its answer is lost on the way back
+  When the device sends the same change again by itself with the same key
+  Then the server answers the same, "Milk" is on the list once, and Ana is told it was saved
+- **AC-XCT-005-08 — Connection drops before reaching the server (BR-XCT-009)**
+  Given Ana records a transfer into the joint account "House" and the connection drops before it arrives
+  When the connection returns within 20 seconds
+  Then the device has sent it again by itself and it is recorded once; meanwhile Ana read that it was being sent
+- **AC-XCT-005-09 — Retries run out (BR-XCT-009)**
+  Given no answer comes for 20 seconds
+  When the retries end
+  Then nothing is queued, Ana reads that it was not saved and can try again; trying again sends the same change with the same key
 
 **Edge cases**
 - Signing out with pending changes asks for confirmation, warning that they will be lost.
 
-**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009, BR-XCT-021 · DEC-014, DEC-059, DEC-128, DEC-135
+**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009, BR-XCT-021 · DEC-014, DEC-059, DEC-128, DEC-135, DEC-140
 
 ### FR-XCT-006 — Upload pending changes
 
