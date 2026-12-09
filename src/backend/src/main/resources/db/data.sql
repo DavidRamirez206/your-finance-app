@@ -369,6 +369,9 @@ comment on table app.user_search is 'User searches per user, counted to limit th
 -- BR-SOC-007: the version of the terms of use the user accepted, needed to use the chat.
 alter table app.app_user add column if not exists chat_terms_version integer;
 alter table app.app_user add column if not exists chat_terms_accepted_at timestamptz;
+-- DEC-160: the feminine theme's "White text" option; ADR-0034: the app's sounds (on by default).
+alter table app.app_user add column if not exists white_text boolean not null default false;
+alter table app.app_user add column if not exists sounds_enabled boolean not null default true;
 comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (

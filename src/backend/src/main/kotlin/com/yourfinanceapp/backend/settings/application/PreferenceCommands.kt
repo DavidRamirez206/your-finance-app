@@ -22,6 +22,10 @@ data class PreferencesPayload(
     val numberFormat: String? = null,
     val monthStartDay: Int? = null,
     val emailOptOut: Boolean? = null,
+    /** DEC-160: white text on the feminine theme's colors. */
+    val whiteText: Boolean? = null,
+    /** ADR-0034: the app's sounds. */
+    val soundsEnabled: Boolean? = null,
 )
 
 /**
@@ -65,6 +69,8 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
         }
         payload.monthStartDay?.let { set("month_start_day", MonthStart.check(it).orReject()) }
         payload.emailOptOut?.let { set("email_opt_out", it) }
+        payload.whiteText?.let { set("white_text", it) }
+        payload.soundsEnabled?.let { set("sounds_enabled", it) }
         return mapOf("version" to db.sql("select version from app.app_user where id = ?").param(context.userId).query(Long::class.java).single())
     }
 
