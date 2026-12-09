@@ -3,7 +3,7 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 630 of 776 criteria covered (81 %).
+**Total:** 659 of 784 criteria covered (84 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
@@ -14,12 +14,12 @@ A criterion is covered when at least one test carries its id in its name.
 | CHT | specified | 3 | 18 | 17 % |
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
-| DBT | specified | 35 | 46 | 76 % |
+| DBT | built | 50 | 50 | 100 % |
 | GOL | built | 22 | 22 | 100 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
-| PLN | specified | 32 | 47 | 68 % |
+| PLN | specified | 46 | 51 | 90 % |
 | SET | specified | 23 | 31 | 74 % |
 | SHP | built | 22 | 22 | 100 % |
 | SHR | specified | 26 | 26 | 100 % |
@@ -41,10 +41,6 @@ AC-ACC-001-11, AC-ACC-002-01, AC-ACC-002-02, AC-ACC-006-01, AC-ACC-006-02, AC-AC
 
 AC-CHT-001-01, AC-CHT-001-02, AC-CHT-001-03, AC-CHT-001-04, AC-CHT-002-01, AC-CHT-002-02, AC-CHT-002-03, AC-CHT-002-04, AC-CHT-004-01, AC-CHT-004-02, AC-CHT-004-03, AC-CHT-006-01, AC-CHT-006-02, AC-CHT-006-03, AC-CHT-006-04
 
-### DBT (specified) — 11 missing
-
-AC-DBT-010-01, AC-DBT-010-02, AC-DBT-011-01, AC-DBT-011-02, AC-DBT-011-03, AC-DBT-012-01, AC-DBT-012-02, AC-DBT-012-03, AC-DBT-012-04, AC-DBT-013-01, AC-DBT-013-02
-
 ### HOM (specified) — 25 missing
 
 AC-HOM-001-01, AC-HOM-002-01, AC-HOM-002-02, AC-HOM-003-01, AC-HOM-004-01, AC-HOM-004-02, AC-HOM-005-01, AC-HOM-005-02, AC-HOM-006-01, AC-HOM-007-01, AC-HOM-007-02, AC-HOM-008-01, AC-HOM-008-02, AC-HOM-008-03, AC-HOM-008-04, AC-HOM-009-01, AC-HOM-009-02, AC-HOM-010-01, AC-HOM-010-02, AC-HOM-011-01, AC-HOM-012-01, AC-HOM-012-02, AC-HOM-013-01, AC-HOM-014-01, AC-HOM-014-02
@@ -53,9 +49,9 @@ AC-HOM-001-01, AC-HOM-002-01, AC-HOM-002-02, AC-HOM-003-01, AC-HOM-004-01, AC-HO
 
 AC-NOT-004-01, AC-NOT-004-02, AC-NOT-006-01, AC-NOT-006-02, AC-NOT-006-03, AC-NOT-006-04
 
-### PLN (specified) — 15 missing
+### PLN (specified) — 5 missing
 
-AC-PLN-001-08, AC-PLN-002-01, AC-PLN-002-02, AC-PLN-003-04, AC-PLN-004-02, AC-PLN-009-01, AC-PLN-009-02, AC-PLN-009-04, AC-PLN-009-05, AC-PLN-009-06, AC-PLN-009-07, AC-PLN-009-08, AC-PLN-010-01, AC-PLN-010-02, AC-PLN-011-01
+AC-PLN-001-08, AC-PLN-002-01, AC-PLN-002-02, AC-PLN-003-04, AC-PLN-004-02
 
 ### SET (specified) — 8 missing
 
