@@ -730,7 +730,7 @@ Private to the owner.
 1. The system computes recurring debt payments (BR-STA-007) and income (gross where recorded) and the ratio (BR-STA-006).
 
 **Alternative and error flows**
-- **A1 — No income** (BR-STA-006): not available.
+- **A1 — No income** (BR-STA-006): the card shows "No income yet" ("Sin ingresos aún") instead of a percentage (DEC-154).
 
 **Postconditions**
 - The card states whether gross or net income was used.
@@ -739,7 +739,7 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| period | enum | yes | BR-STA-004 | this month | BR-STA-006 |
+| — | — | — | the last complete month by the month start day, else the current month; not chosen by the user | — | BR-STA-006, DEC-154 |
 
 **Acceptance criteria**
 
@@ -956,6 +956,18 @@ Private to the owner.
   Given a user with no lent debts
   When gauges are computed
   Then the receivables gauge is not available
+- **AC-STA-022-07 — Payables look at the last complete month (BR-STA-006, DEC-154)**
+  Given today 2026-03-10, month start day 1, history since January, payments of 10,000.00 due in February and 20,000.00 in March, and February income 40,000.00 net with 50,000.00 gross
+  When gauges are computed
+  Then payables use February: 10,000.00 ÷ 50,000.00 = 20%; with month start day 15 the month is 15 January to 14 February
+- **AC-STA-022-08 — No complete month yet (DEC-154)**
+  Given history since 2026-03-01 and today 2026-03-10
+  When gauges are computed
+  Then payables use March
+- **AC-STA-022-09 — No income yet (DEC-154)**
+  Given no income in the month used
+  When gauges are computed
+  Then payables show "No income yet" ("Sin ingresos aún") instead of a percentage
 
 **Edge cases**
 - Values exactly on a limit fall in the higher band for "≥" limits, as written in BR-STA-014.

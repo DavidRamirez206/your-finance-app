@@ -933,6 +933,7 @@ create table if not exists app.home_card (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   kind       app.code not null references app.card_kind (code),
   position   smallint not null check (position >= 1),
+  period     app.card_period,
   created_at timestamptz not null default now(),
   primary key (user_id, kind),
   constraint home_card_position_unique unique (user_id, position) deferrable initially deferred
@@ -950,16 +951,12 @@ create table if not exists app.card_setting (
 );
 comment on table app.card_setting is 'Period chosen for each dashboard card, on the home and in statistics (FR-HOM-012, FR-STA-023, DEC-153).';
 
--- The period used to live on the home card: moved to card_setting once.
-do $$
-begin
-  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'home_card' and column_name = 'period') then
-    insert into app.card_setting (user_id, kind, period)
-    select user_id, kind, period from app.home_card where period is not null
-    on conflict do nothing;
-    alter table app.home_card drop column period;
-  end if;
-end $$;
+-- The period used to live on the home card: copied to card_setting. home_card.period stays, unused, so
+-- versions of the server still running keep working (changes stay additive while the app is tried out).
+comment on column app.home_card.period is 'Unused since DEC-153; the period of a card is in card_setting.';
+insert into app.card_setting (user_id, kind, period)
+select user_id, kind, period from app.home_card where period is not null and period <> 'this_month'
+on conflict do nothing;
 
 create table if not exists app.home_account (
   user_id    uuid not null,
@@ -3680,7 +3677,7 @@ insert into app.card_kind (code, has_period, position) values
   ('spending_by_nature', true, 14),
   ('credit_utilization', false, 15),
   ('utilization_by_card', true, 16),
-  ('debt_to_income', true, 17),
+  ('debt_to_income', false, 17),  -- DEC-154
   ('recurring_debt_payments', true, 18),
   ('money_flow', true, 19),
   ('income_expense_ledger', true, 20),

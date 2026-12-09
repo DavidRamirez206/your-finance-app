@@ -1396,3 +1396,11 @@
 - **Answers:** —
 - **Decision:** Each dashboard card has one period per user, the same on the home and in the statistics area; it is stored in the profile, reaches every device (BR-HOM-006) and is kept when the card leaves the home. A card never set shows its default period. The upcoming planned payments card, the utilization by credit card card and the assets card have a period, as their specifications state.
 - **Changes:** FR-STA-023 and AC-STA-023-02 (kept in the profile); data model (`card_setting`).
+
+### DEC-154 — Month of the debt-to-income ratio
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The payables gauge (BR-STA-014) and the debt-to-income card (FR-STA-017) use the last complete month by the user's month start day; while the user has no complete month yet, the current month. When that month has no income, no percentage is shown but the state "No income yet" ("Sin ingresos aún"). The debt-to-income card uses exactly this rule, so it has no period of its own on the home or in statistics. The expenses gauge, which the device did not compute yet, follows BR-STA-014 as written.
+- **Changes:** FR-STA-017 (period and A1); FR-STA-022 (AC-STA-022-07 to AC-STA-022-09, new); card catalog (`debt_to_income` without period).

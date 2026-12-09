@@ -31,7 +31,7 @@ enum class CardKind(val code: String, val periods: CardPeriods, val defaultPerio
     SPENDING_BY_NATURE("spending_by_nature", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     CREDIT_UTILIZATION("credit_utilization", CardPeriods.NONE, null),
     UTILIZATION_BY_CARD("utilization_by_card", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
-    DEBT_TO_INCOME("debt_to_income", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
+    DEBT_TO_INCOME("debt_to_income", CardPeriods.NONE, null), // DEC-154: its month is fixed by rule
     RECURRING_DEBT_PAYMENTS("recurring_debt_payments", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     MONEY_FLOW("money_flow", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     INCOME_EXPENSE_LEDGER("income_expense_ledger", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
