@@ -57,36 +57,39 @@ of the ngrok account (`https://<your-domain>.ngrok-free.dev`). The database stay
 test runs every change to `data.sql` is additive only: new tables, new columns with a default and new
 functions, never a dropped or renamed column.
 
-### 1. The server, from its own worktree
-
-`scripts/test-server.sh` runs the backend from a separate git worktree (`../yfa-test-server` by default)
-checked out at a commit you choose, so later work in this repository does not change what is being tested.
-It uses the repository's `.env` through a link (never a copy) and keeps the computer from suspending while
-it runs (`systemd-inhibit`).
-
-```bash
-scripts/test-server.sh start <commit>     # e.g. scripts/test-server.sh start 9d15ac7
-scripts/test-server.sh status             # commit, process and port 8080
-scripts/test-server.sh logs               # follow the log (~/.local/state/yfa-test-server/server.log)
-scripts/test-server.sh update <commit>    # stop, move to another commit, start again
-scripts/test-server.sh stop               # stop the server and let the computer suspend again
-```
-
-Run `data.sql` in Supabase from the commit being tested before starting it. The worktree is removed with
-`git worktree remove ../yfa-test-server` once the test is over.
-
-### 2. The tunnel
+### 1. ngrok, once
 
 ```bash
 sudo snap install ngrok                         # or the .deb/.tgz from https://ngrok.com/download
-ngrok config add-authtoken <token>              # once; the token is in the ngrok dashboard, stored in ~/.config/ngrok
-ngrok http --url=https://<your-domain>.ngrok-free.dev 8080
+ngrok config add-authtoken <token>              # the token is in the ngrok dashboard; stored in ~/.config/ngrok
+mkdir -p ~/.config/yfa
+echo 'NGROK_URL=https://<your-domain>.ngrok-free.dev' > ~/.config/yfa/test-server.conf
 ```
 
 The tunnel forwards HTTPS to `localhost:8080`, WebSocket upgrades included, so the chat socket of ADR-0028
 works through it once the chat is built. Debug builds of the app send `ngrok-skip-browser-warning` to ngrok
-domains, so the tunnel never answers the app with its browser warning page. Leave the command running in
-its own terminal; `http://127.0.0.1:4040` shows every request that went through it.
+domains, so the tunnel never answers the app with its browser warning page. `http://127.0.0.1:4040` shows
+every request that went through it.
+
+### 2. Server and tunnel, from their own worktree
+
+`scripts/test-server.sh` runs the backend from a separate git worktree (`../yfa-test-server` by default)
+checked out at a commit you choose, so later work in this repository does not change what is being
+tested, and starts the ngrok tunnel to the address of `~/.config/yfa/test-server.conf` (another file
+with `YFA_TEST_CONF`; only its `NGROK_URL` line is read). It uses the repository's `.env` through a link
+(never a copy) and keeps the computer from suspending while it runs (`systemd-inhibit`).
+
+```bash
+scripts/test-server.sh start <commit>     # server and tunnel
+scripts/test-server.sh status             # commit, server, port 8080, tunnel and its public address
+scripts/test-server.sh logs               # follow both logs (~/.local/state/yfa-test-server/)
+scripts/test-server.sh update <commit>    # stop, move to another commit, start again
+scripts/test-server.sh stop               # stop both and let the computer suspend again
+```
+
+Run `data.sql` in Supabase from the commit being tested before starting it. The worktree is removed with
+`git worktree remove ../yfa-test-server` once the test is over. The app's README explains how to build
+the matching app commit from its own worktree.
 
 ### 3. Scheduled jobs on this computer
 
@@ -107,8 +110,8 @@ crontab -e
 15 12 * * * /path/to/your-finance-app/scripts/local-jobs.sh daily
 ```
 
-Cron uses the computer's time zone. ADR-0023 fixes no time for the daily job; 12:15 in Bogotá (17:15 UTC)
-comes after the daily publication of the exchange rates the job stores (ADR-0005). Each call adds one line
+Cron uses the computer's time zone. The daily job runs at 12:15 in Bogotá (17:15 UTC), after the daily
+publication of the exchange rates it stores (ADR-0023). Each call adds one line
 to `~/.local/state/yfa-test-server/jobs.log` with the answer and its HTTP status:
 
 ```bash
