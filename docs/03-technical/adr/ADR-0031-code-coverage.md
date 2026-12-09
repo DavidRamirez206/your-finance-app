@@ -36,6 +36,8 @@ service; it only runs with the tests).
 - The goal is at least 95 % of lines and of branches in each repository, reached with tests of behavior;
   no minimum is enforced, the figure is reported, not used to fail a build.
 - The HTML reports of both repositories add a column with the percentage of covered lines (`gradle/jacoco-lines.js`).
+- 2026-12-09, product owner: the app's `DebugActivity` (source set `debug`, a page to try the data layer
+  by hand, never in a release build) is left out of the measurement, like generated code.
 
 ## Consequences
 
