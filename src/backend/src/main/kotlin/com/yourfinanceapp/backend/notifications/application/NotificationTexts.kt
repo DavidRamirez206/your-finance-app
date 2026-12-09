@@ -68,6 +68,31 @@ object NotificationTexts {
     fun invitationAccepted(reader: Reader, person: String, thing: String): NotificationText =
         if (reader.spanish) NotificationText("Nuevo miembro", "$person se unió a $thing.") else NotificationText("New member", "$person joined $thing.")
 
+    /** BR-SHP-004: [person] changed items of the shopping list [list]; grouped per 10 minutes. */
+    fun listItemsChanged(reader: Reader, person: String, list: String): NotificationText =
+        if (reader.spanish) NotificationText("Lista actualizada", "$person cambió productos de $list.")
+        else NotificationText("List updated", "$person changed items of $list.")
+
+    /** BR-SHP-003: the owner deleted the shopping list [list]; [person] is null when the owner is no longer known. */
+    fun thingDeleted(reader: Reader, person: String?, list: String): NotificationText = when {
+        reader.spanish && person != null -> NotificationText("Lista eliminada", "$person eliminó la lista $list.")
+        reader.spanish -> NotificationText("Lista eliminada", "La lista $list fue eliminada.")
+        person != null -> NotificationText("List deleted", "$person deleted the list $list.")
+        else -> NotificationText("List deleted", "The list $list was deleted.")
+    }
+
+    /** FR-SHR-003, BR-SHP-004: [person] left [thing]. */
+    fun memberLeft(reader: Reader, person: String, thing: String): NotificationText =
+        if (reader.spanish) NotificationText("Un miembro salió", "$person salió de $thing.") else NotificationText("A member left", "$person left $thing.")
+
+    /** FR-SHR-003, BR-SHP-004: the owner removed the user from [thing], a shared thing of [kind]. */
+    fun accessRemoved(reader: Reader, kind: String, thing: String): NotificationText =
+        if (reader.spanish) {
+            NotificationText("Ya no eres miembro", "Ya no tienes acceso a ${KIND_ES[kind] ?: ""} $thing.".replace("  ", " "))
+        } else {
+            NotificationText("You are no longer a member", "You no longer have access to ${KIND_EN[kind] ?: ""} $thing.".replace("  ", " "))
+        }
+
     private val KIND_EN = mapOf(
         "list" to "the shopping list", "group" to "the group", "account" to "the joint account",
         "goal" to "the shared goal", "shared_plan" to "the shared fixed expense",

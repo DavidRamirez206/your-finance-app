@@ -109,8 +109,12 @@ class Memberships(private val events: ApplicationEventPublisher) {
         if (!available(thing.kind)) return refused("BR-SHR-001", "kind")
         val members = members(db, thing)
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
+        val name = thingName(db, thing)
+        val person = db.sql("select first_name || ' ' || last_name from app.app_user where id = ?").param(userId).query(String::class.java).single()
         db.sql("select app.leave(?, ?)").params(thing.kind, thing.id).query { _, _ -> 0 }.list()
         events.publishEvent(MembershipChanged(thing, members - userId))
+        // BR-SHP-004: whoever stays learns of the departure; nobody is left when the thing was deleted.
+        if (name != null) events.publishEvent(MemberLeft(thing, name, person, members - userId))
         return done(Unit)
     }
 
@@ -125,8 +129,12 @@ class Memberships(private val events: ApplicationEventPublisher) {
             .params(thing.kind, thing.id, member).update()
         if (removed == 0) return refused("BR-SHR-001", "not_member")
         events.publishEvent(MembershipChanged(thing, members - userId))
+        thingName(db, thing)?.let { events.publishEvent(AccessRemoved(thing, it, member)) }
         return done(Unit)
     }
+
+    private fun thingName(db: JdbcClient, thing: Thing): String? =
+        db.sql("select app.thing_name(?, ?)").params(thing.kind, thing.id).query(String::class.java).list().firstOrNull()
 
     private fun isOwner(db: JdbcClient, thing: Thing): Boolean =
         db.sql("select app.is_owner(?, ?)").params(thing.kind, thing.id).query(Boolean::class.java).single()

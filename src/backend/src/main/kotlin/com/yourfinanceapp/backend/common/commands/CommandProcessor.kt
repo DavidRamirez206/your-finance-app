@@ -29,7 +29,7 @@ class CommandProcessor(
         val handler = handlers[request.type] ?: throw UnknownCommandType(request.type)
         val receivedAt = clock.instant()
         val rejection = try {
-            return userTransaction.run(userId) { db ->
+            return userTransaction.run(userId, handler.sharedThings(request)) { db ->
                 val previous = db.sql("select outcome, reason from app.command_log where command_id = ?")
                     .param(request.commandId)
                     .query { rs, _ -> rs.getString("outcome") to rs.getString("reason") }

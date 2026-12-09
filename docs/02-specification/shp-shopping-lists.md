@@ -379,7 +379,7 @@ nothing until they accept.
 - A pending invitation.
 
 **Main flow**
-1. Accepting makes the invitee a member; declining removes the invitation. The owner is notified (BR-SHP-004).
+1. Accepting makes the invitee a member and the owner is notified (BR-SHP-004); declining closes the invitation without a notification, and the owner sees it only as closed (BR-SHR-008, DEC-136).
 
 **Alternative and error flows**
 - **A1 — List deleted meanwhile**: the invitation disappears.
@@ -402,12 +402,12 @@ nothing until they accept.
 - **AC-SHP-008-02 — Decline (BR-SHP-004)**
   Given Ana invited
   When she declines
-  Then she does not see "Party" and Luis is notified
+  Then she does not see "Party", and Luis is not notified and sees the invitation as closed (DEC-136)
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-SHP-008 · BR-SHP-004 · DEC-040
+**Traceability:** FR-SHP-008 · BR-SHP-004, BR-SHR-008 · DEC-040, DEC-136
 
 ### FR-SHP-009 — Leave a list or revoke access
 
@@ -423,7 +423,7 @@ nothing until they accept.
 2. The member loses access; the other party is notified (BR-SHP-004).
 
 **Alternative and error flows**
-- **A1 — Owner leaving** (BR-SHP-002): not offered; the owner deletes the list instead.
+- **A1 — Owner leaving** (BR-SHR-004, DEC-136): the member who accepted earliest becomes the owner; with nobody left the list is deleted.
 
 **Postconditions**
 - Items added by the former member stay.
@@ -452,4 +452,4 @@ nothing until they accept.
 **Edge cases**
 - None.
 
-**Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-XCT-010 · DEC-040
+**Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010 · DEC-040, DEC-136

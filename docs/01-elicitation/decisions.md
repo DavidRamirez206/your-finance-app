@@ -1252,3 +1252,11 @@
 - **Decision:** When the device can no longer read the key of its local database (the platform keystore invalidated or deleted it) or the local database does not open with the key it has (it was encrypted with another one), the app does not close: it deletes the local database, creates a new one and downloads everything again from the server. Changes still waiting to be uploaded are lost, and the user is told so with a clear message. When the key that protects the app lock can no longer be read, the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (which turns the lock off); a message says the lock must be set again. Nobody opens the app without signing in.
 - **Changes:** BR-XCT-021, BR-SET-011, AC-XCT-005-05, AC-XCT-005-06, AC-SET-006-04 (new).
 
+
+### DEC-136 — Shopping lists follow the common sharing rules on declines and on the owner leaving
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Two statements of the shopping list specification were written before the common sharing rules and contradict them; the common rules win. A declined invitation to a list notifies nobody: the owner sees it only as closed (BR-SHR-008, DEC-130), so AC-SHP-008-02 no longer says the owner is notified. The owner of a list can leave it like any shared thing: the member who accepted earliest becomes the owner, and with nobody left the list is deleted (BR-SHR-004, DEC-107, DEC-129); this replaces flow A1 of FR-SHP-009.
+- **Changes:** FR-SHP-008, FR-SHP-009, AC-SHP-008-02.

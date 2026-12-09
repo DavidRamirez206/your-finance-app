@@ -40,6 +40,13 @@ interface CommandHandler {
 
     /** Applies the change and returns what the server assigned; throws [CommandRejected] on a broken rule. */
     fun handle(context: CommandContext): Map<String, Any?>
+
+    /**
+     * Shared things (ADR-0030) whose rows the command writes, read from the payload before the transaction
+     * starts: the transaction also takes their locks, after the user's, so the change feed of every member
+     * stays in order (ADR-0002). A payload without them is refused later, when the handler reads it.
+     */
+    fun sharedThings(request: CommandRequest): Collection<UUID> = emptyList()
 }
 
 /**

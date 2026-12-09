@@ -90,7 +90,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
 | `UpdateProfile` (names, country, profile icon) | FR-AUT-008, FR-AUT-010, FR-AUT-012 |
 | `UpdateNotificationPreferences` (types on or off, reminder times), `MarkNotificationsRead` | FR-NOT-001, FR-NOT-003, BR-NOT-005 |
-| `Create/Update/Delete` ShoppingList, item operations | SHP |
+| `CreateShoppingList` (with its items), `UpdateShoppingList`, `DeleteShoppingList`; `AddShoppingItem`, `UpdateShoppingItem`, `CheckShoppingItem`, `RemoveShoppingItem` | SHP. Item commands carry `listId`; every one of them takes the list's lock after the user's (ADR-0030). Only the owner changes or deletes the list; the owner and the members change items (BR-SHP-002). Removing an item already removed is accepted, so two members removing it offline do not stop each other's queue |
 
 Every command carries `commandId`, `recordedAt`, `recordedZone` and the data of the change; the
 handler runs the same `rules` checks as the device.

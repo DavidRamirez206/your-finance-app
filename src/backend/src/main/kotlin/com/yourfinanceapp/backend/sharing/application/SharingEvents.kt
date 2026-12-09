@@ -31,6 +31,12 @@ data class InvitationAnswered(
 /** Members or invitations of a thing changed without a notification: cancelled, left, removed. */
 data class MembershipChanged(val thing: Thing, override val affectedUsers: Set<UUID>) : ChangesForOthers
 
+/** [person] left [thing], named [name]; [others] stay in it (BR-SHP-004). The change notice goes with [MembershipChanged]. */
+data class MemberLeft(val thing: Thing, val name: String, val person: String, val others: Set<UUID>)
+
+/** The owner removed [member] from [thing], named [name] (BR-SHP-004). */
+data class AccessRemoved(val thing: Thing, val name: String, val member: UUID)
+
 /** A deletion handed over shared things and cancelled invitations (BR-SHR-006). */
 data class SharedThingsHandedOver(override val affectedUsers: Set<UUID>) : ChangesForOthers
 
@@ -61,6 +67,24 @@ class SharingNotifications(private val userTransaction: UserTransaction, private
             notifier.notify(db, event.inviterId, NotificationType.SHARING, Target(event.thing.kind, event.thing.id)) {
                 NotificationTexts.invitationAccepted(it, name, thing)
             }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: MemberLeft) {
+        for (user in event.others) {
+            userTransaction.runSeparately(user) { db ->
+                notifier.notify(db, user, NotificationType.SHARING, Target(event.thing.kind, event.thing.id)) {
+                    NotificationTexts.memberLeft(it, event.person, event.name)
+                }
+            }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: AccessRemoved) {
+        userTransaction.runSeparately(event.member) { db ->
+            notifier.notify(db, event.member, NotificationType.SHARING, null) { NotificationTexts.accessRemoved(it, event.thing.kind, event.name) }
         }
     }
 
