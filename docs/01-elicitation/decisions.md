@@ -1372,3 +1372,11 @@
 - **Answers:** —
 - **Decision:** A shared goal is linked to one joint account and its members are that account's members (DEC-112); there is no `goal` membership kind. ADR-0030 is amended accordingly.
 - **Changes:** ADR-0030 (amended).
+
+### DEC-151 — Deletion stays as it is
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Only transactions (and their account entries) are deleted softly. Everything else that the rules allow to delete is deleted for real, with a tombstone for synchronization (ADR-0002); integrity rests on the rules that refuse deleting what is in use and on foreign keys. No `deleted_at` column is added, and `created_at` stays on the tables that hold user data; catalogs, link tables, recalculated states and technical logs do not get it.
+- **Changes:** none.
