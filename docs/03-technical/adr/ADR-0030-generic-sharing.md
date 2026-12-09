@@ -58,3 +58,7 @@ expiries or jobs for them.
 - **Amendment accepted on 2026-12-09 (DEC-146):** a shared fixed expense has no membership of its own: its
   members are the members of its joint account (DEC-114), so `shared_plan` is not a `kind`. The expense
   passes to the account's new owner when the owner leaves (DEC-148).
+
+- **Amendment accepted on 2026-12-09 (DEC-150):** a shared goal has no membership of its own either: it
+  is linked to one joint account and its members are that account's members (DEC-112, BR-GOL-005), so
+  `goal` is not a `kind`. The kinds are `list`, `group` and `account`.

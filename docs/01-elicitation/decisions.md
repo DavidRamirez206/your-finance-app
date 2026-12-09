@@ -1364,3 +1364,11 @@
 - **Answers:** Q-DBT-005
 - **Decision:** Neither party deletes the movements of a linked debt (its creation, repayments or increases). A wrong amount is corrected with an adjustment accepted by both (DEC-142); a wrong repayment is rejected by the lender (DEC-141).
 - **Changes:** BR-DBT-013; FR-DBT-013; AC-DBT-013-05 (new).
+
+### DEC-150 — A shared goal has no membership of its own
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared goal is linked to one joint account and its members are that account's members (DEC-112); there is no `goal` membership kind. ADR-0030 is amended accordingly.
+- **Changes:** ADR-0030 (amended).
