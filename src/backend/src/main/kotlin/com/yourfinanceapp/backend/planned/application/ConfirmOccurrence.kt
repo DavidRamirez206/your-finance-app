@@ -15,6 +15,7 @@ import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
 import com.yourfinanceapp.rules.planned.PlannedConfirmation
+import com.yourfinanceapp.rules.planned.SharedPlans
 import java.util.UUID
 import org.springframework.stereotype.Component
 
@@ -54,7 +55,9 @@ class ConfirmOccurrenceHandler(
         val payload = ledger.payload(context, ConfirmOccurrencePayload::class.java)
         val paymentId = context.db.sql("select planned_payment_id from app.occurrence where id = ?").param(payload.occurrenceId)
             .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
-        val payment = store.lock(context.db, paymentId)
+        val payment = store.lockOwn(context.db, paymentId, context.userId)
+        // DEC-126: the payment of a shared fixed expense has its own command, open to every member.
+        if (payment.split != null) throw CommandRejected(SharedPlans.PAY_RULE, "shared")
         return if (payment.installmentPlanId == null) confirmPlanned(context, payload, payment) else confirmInstallment(context, payload)
     }
 

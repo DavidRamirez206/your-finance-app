@@ -136,6 +136,14 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val joint = db.sql("select app.account_usable(?, ?::uuid)").params(userId, row.path("id").asText()).query(Boolean::class.java).single()
             row.put("access", if (joint) "joint" else "group")
         }
+        // FR-PLN-009: the shared fixed expense of another owner comes read only, without the owner's category,
+        // payee or tags; the reader pays it with a category of their own (DEC-145).
+        changes.filter { it.table == "planned_payment" && it.row.path("user_id").asText() != userId.toString() }.forEach { change ->
+            val row = change.row as ObjectNode
+            listOf("category_id", "counterparty_id").forEach(row::putNull)
+            row.putArray("tag_ids")
+            row.put("access", "joint")
+        }
         // BR-GOL-005: the shared goal of a joint account the reader is in, read only for them.
         changes.filter { it.table == "goal" && it.row.path("user_id").asText() != userId.toString() }.forEach { (it.row as ObjectNode).put("access", "joint") }
         // FR-CPT-005, BR-CPT-003: a counterparty shows the username it links, never the other user's id.

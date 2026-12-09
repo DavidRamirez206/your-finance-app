@@ -157,6 +157,9 @@ class DeleteTransactionHandler(
         // FR-PLN-005: the occurrence it confirmed is pending again.
         if (stored.origin == TransactionOrigin.PLANNED_PAYMENT.code) {
             db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(id).update()
+            // DEC-126, DEC-144: a member's payment of a shared fixed expense, or their confirmed share, is undone too.
+            db.sql("select app.reopen_shared_occurrence(?)").param(id).query { _, _ -> 0 }.list()
+            db.sql("delete from app.share_payment where transaction_id = ?").param(id).update()
         }
         return result(db, id, balances)
     }

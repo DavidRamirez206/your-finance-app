@@ -102,6 +102,10 @@ class JointAccountsController(
 
     companion object {
         /** The commands that write transactions of a joint account (FR-ACC-017, FR-ACC-018, BR-ACC-022). */
-        val TYPES = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence")
+        val TYPES = setOf(
+            "RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence",
+            // FR-PLN-009 to FR-PLN-011: shared fixed expenses are written online through their joint account.
+            "CreatePlannedPayment", "UpdatePlannedPayment", "DeletePlannedPayment", "ConfirmPlanShare", "PaySharedOccurrence",
+        )
     }
 }

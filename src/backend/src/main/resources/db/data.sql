@@ -1486,6 +1486,65 @@ create table if not exists app.debt_link_event (
 comment on table app.debt_link_event is 'Repayments, adjustments and due dates of a linked debt, seen by both (BR-DBT-013, BR-DBT-014).';
 create index if not exists debt_link_event_link_idx on app.debt_link_event (link_id);
 
+-- -----------------------------------------------------------------------------
+-- 14f. Shared fixed expenses (FR-PLN-009 to FR-PLN-011, DEC-114, DEC-117, DEC-125, DEC-126, DEC-144, DEC-145)
+-- -----------------------------------------------------------------------------
+-- The owner's planned payment charged to a joint account, split among the account's members. Each member
+-- keeps what is theirs in rows of their own: the source account of their share, the category remembered for
+-- paying it, and the shares they confirmed. The shares themselves are calculated, never stored.
+alter table app.planned_payment add column if not exists split text;
+alter table app.planned_payment add column if not exists per_person jsonb;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_split' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_split check (
+      (split is null and per_person is null) or (split = 'equal' and per_person is null)
+      or (split = 'per_person' and jsonb_typeof(per_person) = 'object'));
+  end if;
+end $$;
+comment on column app.planned_payment.split is 'equal or per_person on a shared fixed expense (BR-PLN-015); null on any other planned payment.';
+comment on column app.planned_payment.per_person is 'Amount per person set by the owner: member id to amount in minor units (BR-PLN-015).';
+
+-- A transaction that confirms an occurrence may belong to another member of the joint account (DEC-126).
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'occurrence_transaction_fk' and conrelid = 'app.occurrence'::regclass) then
+    alter table app.occurrence drop constraint occurrence_transaction_fk;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'occurrence_transaction_ref' and conrelid = 'app.occurrence'::regclass) then
+    alter table app.occurrence add constraint occurrence_transaction_ref foreign key (transaction_id) references app.transaction (id);
+  end if;
+end $$;
+
+create table if not exists app.plan_member (
+  id                uuid primary key default gen_random_uuid(),
+  plan_id           uuid not null references app.planned_payment (id) on delete cascade,
+  user_id           uuid not null references app.app_user (id) on delete cascade,
+  source_account_id uuid,
+  category_id       uuid,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  version           bigint not null default 0,
+  constraint plan_member_once unique (plan_id, user_id),
+  constraint plan_member_source_fk foreign key (user_id, source_account_id) references app.account (user_id, id) on delete set null (source_account_id),
+  constraint plan_member_category_fk foreign key (user_id, category_id) references app.category (user_id, id) on delete set null (category_id)
+);
+comment on table app.plan_member is 'A member''s own settings of a shared fixed expense: the source account of their share (DEC-144) and the category remembered for its payment (DEC-145).';
+
+create table if not exists app.share_payment (
+  id             uuid primary key,
+  occurrence_id  uuid not null references app.occurrence (id) on delete cascade,
+  user_id        uuid not null references app.app_user (id) on delete cascade,
+  amount_minor   app.amount_minor not null,
+  transaction_id uuid not null references app.transaction (id) on delete cascade,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  version        bigint not null default 0,
+  constraint share_payment_once unique (occurrence_id, user_id)
+);
+comment on table app.share_payment is 'A member''s confirmed share of an occurrence of a shared fixed expense, with its amount at that time (BR-PLN-015, BR-PLN-017).';
+create index if not exists share_payment_transaction_idx on app.share_payment (transaction_id);
+
 -- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
 alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
 do $$
@@ -1829,6 +1888,11 @@ begin
     select 'goal', g.goal_id, old.user_id, nextval('app.change_seq') from app.goal_account g where g.account_id = old.thing_id and g.user_id <> old.user_id;
     perform app.forget_account(old.user_id, old.thing_id);
     perform app.end_planned_payments(old.user_id, old.thing_id);
+    -- The shared fixed expenses of the account go from the person's devices, with their settings (FR-PLN-009).
+    insert into app.tombstone (table_name, row_id, user_id, version)
+    select 'planned_payment', p.id, old.user_id, nextval('app.change_seq') from app.planned_payment p
+    where p.account_id = old.thing_id and p.split is not null and p.user_id <> old.user_id;
+    delete from app.plan_member pm using app.planned_payment p where pm.plan_id = p.id and p.account_id = old.thing_id and pm.user_id = old.user_id;
     perform app.unshare_if_alone(old.thing_id);
   end if;
   if old.kind = 'group' then
@@ -2306,6 +2370,64 @@ as $$
     and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id())
 $$;
 
+
+-- FR-PLN-009: whether the current user is a member of the joint account a shared fixed expense is charged to.
+create or replace function app.sees_shared_plan(p_plan uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.planned_payment p
+                 where p.id = p_plan and p.split is not null and app.is_member('account', p.account_id))
+$$;
+
+create or replace function app.sees_shared_occurrence(p_occurrence uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.occurrence o where o.id = p_occurrence and app.sees_shared_plan(o.planned_payment_id))
+$$;
+
+-- DEC-126, DEC-145: a member's payment closes the occurrence for everyone; false when it was no longer pending.
+create or replace function app.pay_shared_occurrence(p_occurrence uuid, p_transaction uuid, p_rate numeric)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from app.transaction t where t.id = p_transaction and t.user_id = app.current_user_id()) then
+    return false;
+  end if;
+  update app.occurrence set state = 'confirmed', transaction_id = p_transaction, effective_rate = p_rate
+  where id = p_occurrence and state = 'pending' and app.sees_shared_plan(planned_payment_id);
+  return found;
+end $$;
+
+-- FR-PLN-005: deleting the member's payment leaves the occurrence pending again.
+create or replace function app.reopen_shared_occurrence(p_transaction uuid)
+returns void language sql security definer set search_path = ''
+as $$
+  update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null
+  where transaction_id = p_transaction and app.sees_shared_plan(planned_payment_id)
+    and exists (select 1 from app.transaction t where t.id = p_transaction and t.user_id = app.current_user_id())
+$$;
+
+-- An occurrence or a confirmed share of a shared fixed expense that goes reaches the members' devices too;
+-- when the plan itself goes, its own tombstone does.
+create or replace function app.tg_shared_plan_tombstone()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_account uuid;
+  v_plan uuid;
+begin
+  if tg_table_name = 'occurrence' then
+    v_plan := old.planned_payment_id;
+  else
+    select o.planned_payment_id into v_plan from app.occurrence o where o.id = old.occurrence_id;
+  end if;
+  select p.account_id into v_account from app.planned_payment p where p.id = v_plan and p.split is not null;
+  if v_account is not null then
+    insert into app.tombstone (table_name, row_id, user_id, thing_kind, thing_id, version)
+    values (tg_table_name, old.id, old.user_id, 'account', v_account, nextval('app.change_seq'));
+  end if;
+  return null;
+end $$;
 -- BR-GRP-002: whether the current user sees p_account because a member shares it with a group of theirs.
 create or replace function app.is_group_shared_account(p_account uuid)
 returns boolean language sql stable security definer set search_path = ''
@@ -2788,6 +2910,7 @@ begin
       ('grp', 'owner_id', 'group', 'id'), ('grp_budget', 'created_by', 'group', 'group_id'),
       ('split', 'user_id', 'group', 'group_id'), ('split_share', 'user_id', 'none', ''),
       ('debt_link', 'lender_id', 'none', ''),
+      ('plan_member', 'user_id', 'none', ''), ('share_payment', 'user_id', 'none', ''),
       ('grp_activity', 'actor_id', 'group', 'group_id'),
       ('user_block', 'blocker_id', 'none', '')
     ) as v(table_name, owner_column, scope, scope_column)
@@ -2919,6 +3042,13 @@ create or replace trigger chat_author_deleted before update of author_id on app.
 -- A linked debt that goes reaches the friend's devices too.
 create or replace trigger record_borrower_tombstone after delete on app.debt_link
   for each row execute function app.tg_record_tombstone('borrower_id', 'none', '');
+-- A shared fixed expense, its occurrences and its confirmed shares that go reach every member's devices.
+create or replace trigger record_member_tombstone after delete on app.planned_payment
+  for each row when (old.split is not null) execute function app.tg_record_tombstone('user_id', 'account', 'account_id');
+create or replace trigger record_member_tombstone after delete on app.occurrence
+  for each row execute function app.tg_shared_plan_tombstone();
+create or replace trigger record_member_tombstone after delete on app.share_payment
+  for each row execute function app.tg_shared_plan_tombstone();
 create or replace trigger goal_unlinked after delete on app.goal_account
   for each row execute function app.tg_goal_unlinked();
 create or replace trigger group_closing before delete on app.grp
@@ -2998,7 +3128,8 @@ begin
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
                                'goal', 'goal_account', 'home_card', 'home_account', 'notification',
-                               'notification_preference', 'command_log', 'user_search']) as t loop
+                               'notification_preference', 'command_log', 'user_search', 'plan_member',
+                               'share_payment']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);
   end loop;
 
@@ -3135,6 +3266,11 @@ begin
   -- Shared goals (BR-GOL-005): the members of the joint account read the goal set on it and its link.
   perform app.set_policy('goal', 'backend_member_read', 'select', 'yfa_backend', 'app.is_shared_goal_member(id)');
   perform app.set_policy('goal_account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  -- Shared fixed expenses (FR-PLN-009 to FR-PLN-011): the members of the joint account read the plan, its
+  -- occurrences and who confirmed their share; each writes only their own rows.
+  perform app.set_policy('planned_payment', 'backend_member_read', 'select', 'yfa_backend', 'split is not null and app.is_member(''account'', account_id)');
+  perform app.set_policy('occurrence', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_plan(planned_payment_id)');
+  perform app.set_policy('share_payment', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_occurrence(occurrence_id)');
   -- FR-GRP-005: any member's change evaluates the group's budget alerts and keeps their state.
   perform app.set_policy('grp_budget_period_state', 'backend_write', 'all', 'yfa_backend',
     'exists (select 1 from app.grp_budget b where b.id = budget_id)', 'exists (select 1 from app.grp_budget b where b.id = budget_id)');

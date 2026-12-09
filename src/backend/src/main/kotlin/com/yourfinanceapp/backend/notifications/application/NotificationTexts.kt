@@ -182,6 +182,21 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Meta compartida actualizada", "$owner cambió la meta $goal.")
         else NotificationText("Shared goal updated", "$owner changed the goal $goal.")
 
+    /** BR-PLN-017: the owner created, changed or deleted the shared fixed expense [plan]. */
+    fun sharedPlanChanged(reader: Reader, owner: String, plan: String): NotificationText =
+        if (reader.spanish) NotificationText("Gasto fijo compartido actualizado", "$owner cambió el gasto fijo $plan.")
+        else NotificationText("Shared fixed expense updated", "$owner changed the fixed expense $plan.")
+
+    /** FR-PLN-010, DEC-144: the reader's share of [plan], due on [dueDate]. */
+    fun shareReminder(reader: Reader, plan: String, amount: String?, dueDate: LocalDate): NotificationText {
+        val day = reader.date(dueDate)
+        return if (reader.spanish) {
+            NotificationText("Tu parte de $plan", listOfNotNull("Tu parte", amount).joinToString(": ") + ", vence el $day.")
+        } else {
+            NotificationText("Your share of $plan", listOfNotNull("Your share", amount).joinToString(": ") + ", due on $day.")
+        }
+    }
+
     /** FR-BUD-006, FR-BUD-007: the budget [budget] is exceeded, or will be at the current pace. */
     fun budgetAlert(reader: Reader, budget: String, exceeded: Boolean): NotificationText = when {
         reader.spanish && exceeded -> NotificationText("Presupuesto superado", "Superaste el presupuesto $budget.")

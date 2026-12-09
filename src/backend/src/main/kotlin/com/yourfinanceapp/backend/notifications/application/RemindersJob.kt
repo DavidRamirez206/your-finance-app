@@ -5,6 +5,8 @@ import com.yourfinanceapp.rules.debt.DebtStatus
 import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
+import com.yourfinanceapp.backend.planned.application.PlannedPaymentStore
+import com.yourfinanceapp.backend.planned.application.SharedPlanSupport
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.notification.PlannedReminders
 import com.yourfinanceapp.rules.notification.ReminderOffset
@@ -37,6 +39,8 @@ class RemindersJob(
     private val users: UserTransaction,
     private val notifier: Notifier,
     private val clock: Clock,
+    private val plans: PlannedPaymentStore,
+    private val shared: SharedPlanSupport,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -49,6 +53,7 @@ class RemindersJob(
         val amountMinor: Long,
         val currency: String,
         val dueDate: LocalDate,
+        val shared: Boolean,
     )
 
     fun run(now: Instant = clock.instant()): RemindersSent {
@@ -94,7 +99,7 @@ class RemindersJob(
         val due = db.sql(
             """
             select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor,
-              p.reminder, p.name, p.type, p.amount_minor, p.currency
+              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
             where o.state = 'pending' and not o.reminder_sent and p.reminder <> 'none'
             order by o.due_date, p.name
@@ -107,7 +112,7 @@ class RemindersJob(
             )
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
             val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
-            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate)
+            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
         }.list().filterNotNull()
         var sent = 0
         for (occurrence in due) {
@@ -117,8 +122,32 @@ class RemindersJob(
                 NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol), occurrence.dueDate, occurrence.income)
             }
             if (entry != null) sent++
-            // Marked even when the type is off: that day's reminder is over either way.
-            db.sql("update app.occurrence set reminder_sent = true where id = ?").param(occurrence.occurrenceId).update()
+            // Marked even when the type is off: that day's reminder is over either way. The payment of a shared
+            // fixed expense reaches every member that day (DEC-145): its key keeps each from getting it twice.
+            if (!occurrence.shared) db.sql("update app.occurrence set reminder_sent = true where id = ?").param(occurrence.occurrenceId).update()
+        }
+        return sent + remindShares(db, userId, today)
+    }
+
+    /** FR-PLN-010, DEC-144: on the payment date, each member's share they have not confirmed yet, to them only. */
+    private fun remindShares(db: JdbcClient, userId: UUID, today: LocalDate): Int {
+        val due = db.sql(
+            """
+            select o.id, o.planned_payment_id from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
+            where p.split is not null and o.due_date = ? and o.state <> 'skipped'
+              and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id and s.user_id = ?)
+            order by o.id
+            """,
+        ).params(today, userId).query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }.list()
+        var sent = 0
+        for ((occurrenceId, planId) in due) {
+            val plan = plans.read(db, planId)
+            val share = shared.shares(db, plan).firstOrNull { it.userId == userId.toString() } ?: continue
+            val symbol = notifier.symbol(db, plan.currency)
+            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrenceId), "${PLANNED.code}:share:$today:$occurrenceId") { reader ->
+                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol), today)
+            }
+            if (entry != null) sent++
         }
         return sent
     }
