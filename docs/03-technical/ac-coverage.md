@@ -15,7 +15,7 @@ A criterion is covered when at least one test carries its id in its name.
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
 | DBT | specified | 35 | 46 | 76 % |
-| GOL | specified | 22 | 22 | 100 % |
+| GOL | built | 22 | 22 | 100 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
