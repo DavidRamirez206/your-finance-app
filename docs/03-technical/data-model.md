@@ -159,6 +159,18 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - Deleting a member's data keeps their joint transactions without category, payment method, tags or
   their own side of a transfer (`app.orphan_joint_transactions`).
 
+### Linked debts (BR-DBT-012 to BR-DBT-014, DEC-141 to DEC-143)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `debt_link` | id, lender_id, borrower_id, lender_debt_id, borrower_debt_id, currency, amount_minor, due_date, state (pending, accepted), version | one per lent debt; the borrower's debt only once accepted; seen by both |
+| `debt_link_event` | id, link_id, kind (repayment, adjustment, due_date), author_id, amount_minor, due_date, state, borrower_record_id, version | a repayment waits for the lender (confirmed, rejected); an adjustment or a due date waits for the other (accepted, declined) |
+
+- Each person's debt stays their own row; the steps that change the other side go through functions that
+  check the user is one of the two (`app.link_outstanding`, `app.link_due_date`, `app.link_debt_outstanding`).
+- A rejected repayment that cannot be deleted stays as an expense with `transaction.rejected_repayment`,
+  without a category until the borrower gives it one (DEC-141).
+
 ### Shared goals (BR-GOL-005, BR-GOL-006, DEC-112)
 
 - A shared goal is a goal of the owner of a joint savings account linked to that account alone. The

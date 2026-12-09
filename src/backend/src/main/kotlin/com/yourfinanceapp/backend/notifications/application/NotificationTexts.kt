@@ -140,6 +140,43 @@ object NotificationTexts {
     fun goalReached(reader: Reader, goal: String): NotificationText =
         if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal.") else NotificationText("Goal reached", "You reached your goal $goal.")
 
+    /**
+     * FR-DBT-010 to FR-DBT-013: what [person] did in a linked debt with the reader; [amount] is null when the
+     * reader hides amounts or there is none.
+     */
+    fun linkedDebt(reader: Reader, person: String, what: String, amount: String?): NotificationText {
+        val sum = amount?.let { " ($it)" }.orEmpty()
+        return if (reader.spanish) {
+            when (what) {
+                "offered" -> NotificationText("Deuda para aceptar", "$person te prestó dinero$sum. Acéptalo o recházalo.")
+                "accepted" -> NotificationText("Deuda aceptada", "$person aceptó la deuda$sum.")
+                "declined" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; se eliminó con su movimiento.")
+                "declined_kept" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; la conservas como deuda normal, sin vínculo.")
+                "repaid" -> NotificationText("Abono para confirmar", "$person registró un abono$sum. Confírmalo o recházalo.")
+                "confirmed" -> NotificationText("Abono confirmado", "$person confirmó tu abono$sum.")
+                "rejected" -> NotificationText("Abono rechazado", "$person rechazó tu abono; se eliminó su movimiento.")
+                "rejected_kept" -> NotificationText("Abono rechazado", "$person rechazó tu abono; quedó como un gasto tuyo sin categoría. Corrígelo.")
+                "proposed" -> NotificationText("Cambio propuesto", "$person propone un cambio en la deuda.")
+                "change_accepted" -> NotificationText("Cambio aceptado", "$person aceptó el cambio de la deuda.")
+                else -> NotificationText("Cambio rechazado", "$person rechazó el cambio de la deuda.")
+            }
+        } else {
+            when (what) {
+                "offered" -> NotificationText("Debt to accept", "$person lent you money$sum. Accept or decline it.")
+                "accepted" -> NotificationText("Debt accepted", "$person accepted the debt$sum.")
+                "declined" -> NotificationText("Debt declined", "$person declined the debt; it was deleted with its movement.")
+                "declined_kept" -> NotificationText("Debt declined", "$person declined the debt; you keep it as an ordinary debt, unlinked.")
+                "repaid" -> NotificationText("Repayment to confirm", "$person recorded a repayment$sum. Confirm or reject it.")
+                "confirmed" -> NotificationText("Repayment confirmed", "$person confirmed your repayment$sum.")
+                "rejected" -> NotificationText("Repayment rejected", "$person rejected your repayment; its movement was deleted.")
+                "rejected_kept" -> NotificationText("Repayment rejected", "$person rejected your repayment; it stayed as an expense of yours without a category. Correct it.")
+                "proposed" -> NotificationText("Change proposed", "$person proposes a change to the debt.")
+                "change_accepted" -> NotificationText("Change accepted", "$person accepted the change to the debt.")
+                else -> NotificationText("Change declined", "$person declined the change to the debt.")
+            }
+        }
+    }
+
     /** BR-GOL-006: [owner] changed the shared goal [goal]. */
     fun sharedGoalChanged(reader: Reader, owner: String, goal: String): NotificationText =
         if (reader.spanish) NotificationText("Meta compartida actualizada", "$owner cambió la meta $goal.")

@@ -14,6 +14,7 @@ import com.yourfinanceapp.rules.debt.DebtSource
 import com.yourfinanceapp.rules.debt.DebtState
 import com.yourfinanceapp.rules.debt.DebtStatus
 import com.yourfinanceapp.rules.debt.Debts
+import com.yourfinanceapp.rules.debt.LinkedDebts
 import com.yourfinanceapp.rules.debt.DueDates
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.money.Money
@@ -43,6 +44,8 @@ data class CreateDebtPayload(
     val dueDate: LocalDate? = null,
     val note: String? = null,
     val tagIds: List<UUID> = emptyList(),
+    /** FR-DBT-010: a lent debt offered to the friend the counterparty is linked to. */
+    val linked: Boolean = false,
 )
 
 /** A repayment or an increase of an active debt (FR-DBT-004). */
@@ -143,7 +146,7 @@ class DebtMovements(private val ledger: TransactionLedger) {
 
 /** FR-DBT-001, FR-DBT-002: money lent to or borrowed from a person. */
 @Component
-class CreateDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+class CreateDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements, private val links: LinkedDebtSupport) : CommandHandler {
     override val type = "CreateDebt"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -177,13 +180,14 @@ class CreateDebtHandler(private val ledger: TransactionLedger, private val movem
             payload.id, context.userId, kind.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
             payload.dueDate, opened.status.code, payload.transactionId,
         ).update()
+        if (payload.linked) links.offer(context, payload, kind, currency)
         return movements.result(db, payload.id, balances)
     }
 }
 
 /** FR-DBT-004: a repayment (at most the outstanding amount, BR-DBT-004) or an increase; at 0 the debt closes (FR-DBT-009). */
 @Component
-class AddDebtRecordHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+class AddDebtRecordHandler(private val ledger: TransactionLedger, private val movements: DebtMovements, private val links: LinkedDebtSupport) : CommandHandler {
     override val type = "AddDebtRecord"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -191,6 +195,9 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
         val db = context.db
         val debt = movements.lockDebt(db, payload.debtId)
         val action = DebtAction.entries.firstOrNull { it.code == payload.action } ?: throw CommandRejected("BR-DBT-009", "action")
+        // BR-DBT-014: in a linked debt only the borrower records repayments; increases are adjustments (DEC-142).
+        val link = links.linkOf(db, debt.id)
+        if (link != null) links.checkRecord(link, action)
         val next = when (val applied = Debts.applyRecord(debt.state, action, payload.amountMinor)) {
             is RuleResult.Ok -> applied.value
             is RuleResult.Rejected ->
@@ -216,6 +223,7 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
             """,
         ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId).update()
         movements.save(db, debt.id, next)
+        if (link != null) links.repaid(db, link, payload.id, payload.amountMinor)
         return movements.result(db, debt.id, balances)
     }
 }
@@ -255,6 +263,10 @@ class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private v
         if (stored.origin != "debt") throw CommandRejected("BR-XCT-008", "not_found")
         val debtId = db.sql("select origin_ref from app.transaction where id = ?").param(transactionId).query(UUID::class.java).single()
         val debt = movements.lockDebt(db, debtId)
+        // Q-DBT-005: the movements of a linked debt change only through its own steps.
+        if (db.sql("select exists (select 1 from app.debt_link where ? in (lender_debt_id, borrower_debt_id))").param(debt.id).query(Boolean::class.java).single()) {
+            throw CommandRejected(LinkedDebts.LINK_RULE, "linked")
+        }
         val old = ledger.currentDeltas(db, transactionId)
         val accounts = ledger.lockAccounts(db, old.keys)
         ledger.requireLatest(db, transactionId, old.keys)

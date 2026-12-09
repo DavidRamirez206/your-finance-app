@@ -1438,6 +1438,80 @@ create index if not exists grp_shared_account_account_idx on app.grp_shared_acco
 create index if not exists split_share_user_idx on app.split_share (user_id);
 create index if not exists debt_split_share_idx on app.debt (split_share_id) where split_share_id is not null;
 
+-- -----------------------------------------------------------------------------
+-- 14e. Linked debts (FR-DBT-010 to FR-DBT-013, DEC-113, DEC-141 to DEC-143)
+-- -----------------------------------------------------------------------------
+-- A lent debt offered to a friend, and once accepted, the friend's borrowed debt joined to it.
+create table if not exists app.debt_link (
+  id               uuid primary key,
+  lender_id        uuid not null references app.app_user (id) on delete cascade,
+  borrower_id      uuid not null references app.app_user (id) on delete cascade,
+  lender_debt_id   uuid not null references app.debt (id) on delete cascade,
+  borrower_debt_id uuid references app.debt (id) on delete set null,
+  currency         app.currency_code not null references app.currency (code),
+  amount_minor     app.amount_minor not null,
+  due_date         date not null,
+  state            text not null default 'pending' check (state in ('pending', 'accepted')),
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  version          bigint not null default 0,
+  constraint debt_link_two_people check (lender_id <> borrower_id),
+  constraint debt_link_accepted check ((state = 'accepted') = (borrower_debt_id is not null))
+);
+comment on table app.debt_link is 'A linked debt: the lender''s lent debt and, once accepted, the friend''s borrowed debt (BR-DBT-012). Seen by both.';
+create unique index if not exists debt_link_lender_debt_idx on app.debt_link (lender_debt_id);
+create index if not exists debt_link_borrower_idx on app.debt_link (borrower_id);
+
+-- The shared history of a linked debt: repayments waiting for the lender, adjustments and due dates proposed.
+create table if not exists app.debt_link_event (
+  id                 uuid primary key,
+  link_id            uuid not null references app.debt_link (id) on delete cascade,
+  kind               text not null check (kind in ('repayment', 'adjustment', 'due_date')),
+  author_id          uuid references app.app_user (id) on delete set null,
+  amount_minor       bigint,
+  due_date           date,
+  state              text not null default 'pending' check (state in ('pending', 'confirmed', 'rejected', 'accepted', 'declined')),
+  borrower_record_id uuid,
+  created_at         timestamptz not null default now(),
+  decided_at         timestamptz,
+  updated_at         timestamptz not null default now(),
+  version            bigint not null default 0,
+  constraint debt_link_event_shape check (
+    case kind
+      when 'repayment' then amount_minor > 0 and due_date is null
+      when 'adjustment' then amount_minor <> 0 and due_date is null
+      else amount_minor is null and due_date is not null
+    end)
+);
+comment on table app.debt_link_event is 'Repayments, adjustments and due dates of a linked debt, seen by both (BR-DBT-013, BR-DBT-014).';
+create index if not exists debt_link_event_link_idx on app.debt_link_event (link_id);
+
+-- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
+alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_shape' and conrelid = 'app.transaction'::regclass
+                 and pg_get_constraintdef(oid) like '%rejected_repayment%') then
+    alter table app.transaction drop constraint if exists transaction_shape;
+    alter table app.transaction add constraint transaction_shape check (
+      case type
+        when 'transfer' then account_id is null and category_id is null
+                        and (source_account_id is not null or author_id is null)
+                        and (destination_account_id is not null or author_id is null)
+                        and coalesce(source_account_id, destination_account_id) is not null
+                        and source_account_id is distinct from destination_account_id
+        else account_id is not null
+         and (((origin = 'debt') = (category_id is null)) or ((author_id is null or rejected_repayment) and category_id is null)
+              or (rejected_repayment and category_id is not null))
+         and source_account_id is null and destination_account_id is null
+         and destination_amount_minor is null and effective_rate is null
+      end);
+    alter table app.transaction drop constraint if exists transaction_payment_method;
+    alter table app.transaction add constraint transaction_payment_method
+      check (((origin = 'debt') = (payment_method is null)) or ((author_id is null or rejected_repayment) and payment_method is null));
+  end if;
+end $$;
+
 -- Foreign keys without a delete action ("cannot delete what is in use", BR-ACC-009, BR-CAT-004, BR-TAG-002…)
 -- are checked at commit, so deleting a whole profile can cascade through every path first.
 do $$
@@ -2123,6 +2197,59 @@ create or replace function app.owns_account(p_account uuid)
 returns boolean language sql stable security definer set search_path = ''
 as $$ select p_account is not null and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id()) $$;
 
+-- BR-DBT-012: whether the current user is one of the two people of a linked debt.
+create or replace function app.is_link_party(p_link uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from app.debt_link l where l.id = p_link and app.current_user_id() in (l.lender_id, l.borrower_id)) $$;
+
+-- BR-DBT-014, DEC-142: moves the pending balance of the other side's debt of a linked debt the current
+-- user is in by p_delta (a repayment counts for both at once; an adjustment applies to both). It closes at
+-- 0 and opens again above it; it never goes below 0.
+create or replace function app.link_outstanding(p_link uuid, p_debt uuid, p_delta bigint)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not app.is_link_party(p_link)
+     or not exists (select 1 from app.debt_link l where l.id = p_link and p_debt in (l.lender_debt_id, l.borrower_debt_id)) then
+    raise exception 'not a party of the linked debt' using errcode = 'insufficient_privilege';
+  end if;
+  update app.debt set outstanding_minor = outstanding_minor + p_delta,
+                      status = case when outstanding_minor + p_delta = 0 then 'closed' else 'active' end
+  where id = p_debt;
+end $$;
+
+-- DEC-142: the pending balance of either debt of a linked debt the current user is in.
+create or replace function app.link_debt_outstanding(p_link uuid, p_debt uuid)
+returns bigint language sql stable security definer set search_path = ''
+as $$
+  select d.outstanding_minor from app.debt d join app.debt_link l on d.id in (l.lender_debt_id, l.borrower_debt_id)
+  where l.id = p_link and d.id = p_debt and app.is_link_party(p_link)
+$$;
+
+-- DEC-142: a due date accepted by both, kept in each debt's history (BR-DBT-005).
+create or replace function app.link_due_date(p_link uuid, p_due date)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  if not app.is_link_party(p_link) then
+    raise exception 'not a party of the linked debt' using errcode = 'insufficient_privilege';
+  end if;
+  for r in select d.id, d.user_id, d.due_date from app.debt d join app.debt_link l on d.id in (l.lender_debt_id, l.borrower_debt_id) where l.id = p_link loop
+    insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (r.user_id, r.id, r.due_date, p_due);
+    update app.debt set due_date = p_due, overdue_notified = false where id = r.id;
+  end loop;
+end $$;
+
+-- DEC-124, BR-DBT-013: a declined linked debt whose movement the lender can no longer delete stays as the
+-- lender's ordinary debt, with the friend as an unlinked counterparty.
+create or replace function app.unlink_debt(p_debt uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  update app.counterparty set linked_user_id = null where id = (select counterparty_id from app.debt where id = p_debt and user_id = app.current_user_id());
+end $$;
+
 -- Shared goals (BR-GOL-005, BR-GOL-006, DEC-112): a goal linked to a joint account is seen by the account's
 -- members; only its owner changes it.
 create or replace function app.is_shared_goal_member(p_goal uuid)
@@ -2368,6 +2495,11 @@ as $$
   from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
   where sh.id = p_share and sh.user_id = app.current_user_id()
 $$;
+
+-- DEC-113: the current user's counterparty for p_other, linked to them; created with their name when missing.
+create or replace function app.counterparty_for(p_other uuid)
+returns uuid language sql security definer set search_path = ''
+as $$ select app.linked_counterparty(app.current_user_id(), p_other) where app.current_user_id() is not null $$;
 
 -- FR-GRP-006, DEC-138: the current user accepts their pending share. Their borrowed debt goes to p_account
 -- with p_due; the payer's lent debt to the expense's account with the same date; both in the expense's
@@ -2655,6 +2787,7 @@ begin
       ('shopping_list', 'owner_id', 'list', 'id'), ('shopping_item', 'created_by', 'list', 'list_id'),
       ('grp', 'owner_id', 'group', 'id'), ('grp_budget', 'created_by', 'group', 'group_id'),
       ('split', 'user_id', 'group', 'group_id'), ('split_share', 'user_id', 'none', ''),
+      ('debt_link', 'lender_id', 'none', ''),
       ('grp_activity', 'actor_id', 'group', 'group_id'),
       ('user_block', 'blocker_id', 'none', '')
     ) as v(table_name, owner_column, scope, scope_column)
@@ -2783,6 +2916,9 @@ create or replace trigger thing_deleted after delete on app.account
   for each row execute function app.tg_thing_deleted('account');
 create or replace trigger chat_author_deleted before update of author_id on app.chat_message
   for each row execute function app.tg_chat_author_deleted();
+-- A linked debt that goes reaches the friend's devices too.
+create or replace trigger record_borrower_tombstone after delete on app.debt_link
+  for each row execute function app.tg_record_tombstone('borrower_id', 'none', '');
 create or replace trigger goal_unlinked after delete on app.goal_account
   for each row execute function app.tg_goal_unlinked();
 create or replace trigger group_closing before delete on app.grp
@@ -2992,6 +3128,10 @@ begin
     || 'or app.is_group_shared_account(destination_account_id) or (group_id is not null and app.is_group_member(group_id))');
   perform app.set_policy('transaction', 'backend_account_owner_read', 'select', 'yfa_backend',
     'app.owns_account(account_id) or app.owns_account(source_account_id) or app.owns_account(destination_account_id)');
+  -- Linked debts (BR-DBT-012): both people see the link and its history; each writes what is theirs.
+  perform app.set_policy('debt_link', 'backend_parties', 'all', 'yfa_backend',
+    'app.current_user_id() in (lender_id, borrower_id)', 'app.current_user_id() in (lender_id, borrower_id)');
+  perform app.set_policy('debt_link_event', 'backend_parties', 'all', 'yfa_backend', 'app.is_link_party(link_id)', 'app.is_link_party(link_id)');
   -- Shared goals (BR-GOL-005): the members of the joint account read the goal set on it and its link.
   perform app.set_policy('goal', 'backend_member_read', 'select', 'yfa_backend', 'app.is_shared_goal_member(id)');
   perform app.set_policy('goal_account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
