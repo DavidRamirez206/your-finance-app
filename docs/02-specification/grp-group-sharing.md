@@ -206,7 +206,7 @@ Shared data is read-only for others.
 - **AC-GRP-003-06 — Attached expenses stay (BR-GRP-005)**
   Given Marta's expense of 100.00 attached to "Home", counted in its budget "Food"
   When Marta leaves
-  Then the expense is still attached, the members still see it and "Food" still counts it; Marta can attach nothing more to "Home"
+  Then the expense is still attached, the members still see it and "Food" still counts it in the period of the expense's date, the period in course included; Marta can attach nothing more to "Home"
 - **AC-GRP-003-07 — Pending shares are cancelled (BR-GRP-005)**
   Given Ana's split with Luis and Marta, both pending
   When Marta leaves, and later Ana removes Luis

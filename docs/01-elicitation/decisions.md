@@ -1282,13 +1282,13 @@
 - **Date:** 2026-12-09
 - **Decided by:** client
 - **Answers:** —
-- **Decision:** This replaces two assumptions of DEC-138. When a member leaves a group or is removed from it, the expenses they attached stay in the group's history and keep counting in its budgets, in the period of each expense; they attach nothing more to it. Their shares still waiting for an answer are cancelled, and the person who paid is told; debts already accepted stay as they are. When the person deletes their data or their profile, the deletion rule already defined applies (BR-SHR-006). Only the owner of a group creates, changes or deletes its budgets; every member sees them and receives their alerts, the same rule as shared goals and shared fixed expenses.
+- **Decision:** This replaces two assumptions of DEC-138. When a member leaves a group or is removed from it, the expenses they attached stay in the group's history and keep counting in its budgets, each in the period of its own date, the period in course included (confirmed by the client on 2026-12-09); they attach nothing more to it. Their shares still waiting for an answer are cancelled, and the person who paid is told; debts already accepted stay as they are. When the person deletes their data or their profile, the deletion rule already defined applies (BR-SHR-006). Only the owner of a group creates, changes or deletes its budgets; every member sees them and receives their alerts, the same rule as shared goals and shared fixed expenses.
 - **Changes:** BR-GRP-001, BR-GRP-005, FR-GRP-003, FR-GRP-005, AC-GRP-003-05 (withdrawn), AC-GRP-003-06, AC-GRP-003-07, AC-GRP-005-03 (new).
 
 ### DEC-140 — Online writes: idempotency key, automatic retries and no queue
 
 - **Date:** 2026-12-09
-- **Decided by:** client; the retry window is the team's proposal
+- **Decided by:** client; the retry window was proposed by the team and accepted by the client on 2026-12-09
 - **Answers:** —
 - **Decision:** Every change that needs the server (shared lists, groups, joint accounts) is sent with an idempotency key generated on the device, the command id. The server keeps the outcome under that key, accepted or rejected, and when the same key arrives again it answers the same without applying the change twice. When the connection drops halfway, the device sends the same change again with the same key by itself, for at most 20 seconds since the first attempt (waits of 1, 2, 4 and 8 seconds between attempts; the limit set by the client is 30 seconds), while the user reads that it is being sent. When no answer comes in that time the change is never queued: the user reads that it was not saved and can try again, which sends the same change with the same key, or give it up. A shared list is changed this way too; a list only the user is in keeps working offline through the queue.
 - **Changes:** BR-XCT-009, FR-XCT-005, AC-XCT-005-07 to AC-XCT-005-09 (new).
