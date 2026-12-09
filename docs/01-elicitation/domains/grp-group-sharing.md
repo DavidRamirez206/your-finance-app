@@ -70,7 +70,7 @@ conversations.
 
 ### BR-GRP-001 — Roles
 
-- **Rule:** A group has one owner and members. The owner invites, removes and deletes; every member shares their own data and can leave. If the owner leaves, ownership passes to the longest-standing member.
+- **Rule:** A group has one owner and members. The owner invites, removes and deletes, and creates, changes and deletes the group's budgets (DEC-139); every member shares their own data, sees the budgets and can leave. If the owner leaves, ownership passes to the longest-standing member.
 - **On violation:** The action is not offered.
 - **Source:** DEC-016, DEC-057
 - **Status:** confirmed
@@ -102,9 +102,9 @@ conversations.
 
 ### BR-GRP-005 — Leaving stops sharing
 
-- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain. Their expenses stop being attached to the group and their pending shares are declined (DEC-138).
+- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain. The expenses they attached stay in the group's history and budgets; their shares still waiting for an answer are cancelled and the payer is told (DEC-139).
 - **On violation:** —
-- **Source:** DEC-016, DEC-057, DEC-138
+- **Source:** DEC-016, DEC-057, DEC-139
 - **Status:** confirmed
 - **Applies to:** FR-GRP-003, FR-GRP-004
 

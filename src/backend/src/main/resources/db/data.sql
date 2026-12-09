@@ -118,7 +118,7 @@ begin
   perform app.ensure_domain('invitation_state', 'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('group_role',       'text', $c$value in ('owner', 'member')$c$);
   perform app.ensure_domain('split_mode',       'text', $c$value in ('equal', 'amounts', 'percentages')$c$);
-  perform app.ensure_domain('share_state',      'text', $c$value in ('pending', 'accepted', 'declined')$c$);
+  perform app.ensure_domain('share_state',      'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('command_outcome',  'text', $c$value in ('accepted', 'rejected')$c$);
 end $domains$;
 
@@ -1131,7 +1131,7 @@ create table if not exists app.split_share (
   constraint split_share_member_once unique (split_id, user_id),
   constraint split_share_decided check ((state = 'pending') = (decided_at is null))
 );
-comment on table app.split_share is 'Share of each member; the shares add up to the expense (BR-GRP-003, checked at commit).';
+comment on table app.split_share is 'Share of each member; the shares add up to the expense (BR-GRP-003, checked at commit). Cancelled when the member leaves the group before answering (DEC-139).';
 
 do $$
 begin
@@ -2246,8 +2246,9 @@ returns void language plpgsql security definer set search_path = ''
 as $$
 begin
   delete from app.grp_shared_account where group_id = p_group and user_id = p_user;
-  update app.transaction set group_id = null where group_id = p_group and user_id = p_user;
-  update app.split_share set state = 'declined', decided_at = now()
+  -- DEC-139: the expenses the person attached stay in the group's history and budgets; their shares still
+  -- waiting for an answer are cancelled; debts already accepted stay as they are.
+  update app.split_share set state = 'cancelled', decided_at = now()
   where user_id = p_user and state = 'pending' and split_id in (select id from app.split where group_id = p_group);
   perform app.hide_from(
     p_user,
@@ -2256,6 +2257,15 @@ begin
           union
           select unnest(app.account_transactions(s.account_id)) from app.grp_shared_account s where s.group_id = p_group));
 end $$;
+
+-- DEC-139: the payers of the shares p_user has not answered yet in p_group, who are told when p_user leaves.
+create or replace function app.pending_share_payers(p_group uuid, p_user uuid)
+returns setof uuid language sql stable security definer set search_path = ''
+as $$
+  select distinct s.user_id from app.split_share sh join app.split s on s.id = sh.split_id
+  where s.group_id = p_group and sh.user_id = p_user and sh.state = 'pending' and s.user_id <> p_user
+    and (app.current_user_id() = p_user or app.is_owner('group', p_group))
+$$;
 
 -- BEFORE DELETE of a group: while its members still exist, they lose its shared accounts and attached
 -- expenses (BR-GRP-005), before any cascade.
@@ -2841,8 +2851,11 @@ begin
     'user_id = app.current_user_id() and app.is_group_member(group_id)');
   perform app.set_policy('grp_shared_account', 'backend_unshare', 'delete', 'yfa_backend', own);
 
-  perform app.set_policy('grp_budget', 'backend_members', 'all', 'yfa_backend',
-    'app.is_group_member(group_id)', 'app.is_group_member(group_id)');
+  -- DEC-139: every member sees the group's budgets; only the owner creates, changes or deletes them.
+  drop policy if exists backend_members on app.grp_budget;
+  perform app.set_policy('grp_budget', 'backend_read', 'select', 'yfa_backend', 'app.is_group_member(group_id)');
+  perform app.set_policy('grp_budget', 'backend_owner', 'all', 'yfa_backend',
+    'app.is_group_owner(group_id)', 'app.is_group_owner(group_id)');
   perform app.set_policy('grp_budget_period_state', 'backend_read', 'select', 'yfa_backend',
     'exists (select 1 from app.grp_budget b where b.id = budget_id)');
   perform app.set_policy('grp_activity', 'backend_read', 'select', 'yfa_backend', 'app.is_group_member(group_id)');

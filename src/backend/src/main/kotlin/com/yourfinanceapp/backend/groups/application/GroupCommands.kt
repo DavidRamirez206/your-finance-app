@@ -214,7 +214,7 @@ class AttachExpenseToGroupHandler(private val support: GroupSupport, private val
     }
 }
 
-/** FR-GRP-005, BR-BUD-001, BR-BUD-002, DEC-138: a member creates or changes a budget of the group. */
+/** FR-GRP-005, BR-BUD-001, BR-BUD-002, DEC-139: only the owner creates or changes a budget of the group. */
 @Component
 class SaveGroupBudgetHandler(private val support: GroupSupport, private val budgets: GroupBudgetAlerts) : CommandHandler {
     override val type = "SaveGroupBudget"
@@ -224,7 +224,7 @@ class SaveGroupBudgetHandler(private val support: GroupSupport, private val budg
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, GroupBudgetPayload::class.java)
         val db = context.db
-        Groups.checkMember(support.role(db, payload.groupId)).orReject()
+        Groups.checkOwner(support.role(db, payload.groupId)).orReject()
         val period = BudgetPeriod.entries.firstOrNull { it.code == payload.period } ?: throw CommandRejected("BR-BUD-001", "period")
         Budgets.checkDefinition(payload.name, payload.amountMinor, period, payload.startDate, payload.endDate, payload.description).orReject()
         val currency = payload.currency?.trim()?.uppercase()
@@ -261,7 +261,7 @@ class SaveGroupBudgetHandler(private val support: GroupSupport, private val budg
     }
 }
 
-/** FR-GRP-005: a member deletes a budget of the group; repeating it changes nothing. */
+/** FR-GRP-005, DEC-139: only the owner deletes a budget of the group; repeating it changes nothing. */
 @Component
 class DeleteGroupBudgetHandler(private val support: GroupSupport) : CommandHandler {
     override val type = "DeleteGroupBudget"
@@ -270,6 +270,7 @@ class DeleteGroupBudgetHandler(private val support: GroupSupport) : CommandHandl
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, GroupBudgetIdPayload::class.java)
+        Groups.checkOwner(support.role(context.db, payload.groupId)).orReject()
         context.db.sql("delete from app.grp_budget where id = ? and group_id = ?").params(payload.id, payload.groupId).update()
         return emptyMap()
     }

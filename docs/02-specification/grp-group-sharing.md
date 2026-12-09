@@ -37,7 +37,7 @@ Depends on: AUT (usernames), ACC, TRX, BUD, DBT, NOT.
 | expense | Expense being split | reference | yes | recorded by the payer | — | member |
 | mode | equal, amounts, percentages | enum | yes | — | equal | member |
 | shares | Member and amount | list | yes | Σ = expense amount (BR-GRP-003) | — | member |
-| state per share | pending, accepted, declined | enum | yes | — | pending | member |
+| state per share | pending, accepted, declined, cancelled | enum | yes | — | pending | member |
 
 ## 3. States
 
@@ -46,6 +46,7 @@ stateDiagram-v2
     [*] --> Pending: split proposed
     Pending --> Accepted: member accepts (debts created)
     Pending --> Declined: member declines
+    Pending --> Cancelled: member leaves or is removed (DEC-139)
 ```
 
 ## 4. Domain invariants
@@ -61,8 +62,9 @@ stateDiagram-v2
 
 ## 6. Permissions
 
-Owner: invite, remove members, delete the group. Member: share own accounts, create group budgets,
-attach own expenses, propose and answer splits, leave. Shared data is read-only for others.
+Owner: invite, remove members, delete the group, create, change and delete group budgets (DEC-139).
+Member: share own accounts, attach own expenses, propose and answer splits, see the budgets, leave.
+Shared data is read-only for others.
 
 ## 7. Functional requirements
 
@@ -174,7 +176,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 - None.
 
 **Postconditions**
-- Debts created by accepted splits remain (BR-GRP-005). The person's expenses are no longer attached to the group and their pending shares are declined (DEC-138).
+- Debts created by accepted splits remain (BR-GRP-005). The expenses the person attached stay in the group's history and budgets; their shares still waiting for an answer are cancelled and the payer is told (DEC-139).
 
 **Data and validations**
 
@@ -200,15 +202,20 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
   Given Luis asks to leave
   When he declines
   Then he stays
-- **AC-GRP-003-05 — Leaving detaches and declines (BR-GRP-005)**
-  Given Marta with a pending share of a split in "Home" and an expense attached to "Home"
+- **Withdrawn: AC-GRP-003-05 — Leaving detaches and declines** (DEC-139 replaces it with AC-GRP-003-06 and AC-GRP-003-07).
+- **AC-GRP-003-06 — Attached expenses stay (BR-GRP-005)**
+  Given Marta's expense of 100.00 attached to "Home", counted in its budget "Food"
   When Marta leaves
-  Then her share is declined, her expense is no longer attached and no member sees it
+  Then the expense is still attached, the members still see it and "Food" still counts it; Marta can attach nothing more to "Home"
+- **AC-GRP-003-07 — Pending shares are cancelled (BR-GRP-005)**
+  Given Ana's split with Luis and Marta, both pending
+  When Marta leaves, and later Ana removes Luis
+  Then each of their shares is cancelled, no debt is created and Ana is told each time
 
 **Edge cases**
 - The last member leaving deletes the group.
 
-**Traceability:** FR-GRP-003 · BR-GRP-001, BR-GRP-005, BR-XCT-010 · DEC-057, DEC-138
+**Traceability:** FR-GRP-003 · BR-GRP-001, BR-GRP-005, BR-XCT-010 · DEC-057, DEC-138, DEC-139
 
 ### FR-GRP-004 — Share accounts with a group
 
@@ -259,15 +266,15 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 
 **Description:** A budget counting expenses members attach to the group.
 
-**Actor:** member · **Trigger:** creating a group budget
+**Actor:** owner, members · **Trigger:** creating a group budget
 
 **Preconditions**
 - Membership.
 
 **Main flow**
-1. A member creates a budget as in FR-BUD-001, owned by the group.
+1. The owner creates a budget as in FR-BUD-001, owned by the group; only the owner changes or deletes it, and every member sees it (DEC-139).
 2. Members attach their own expenses to the group, or detach them, at any time, older ones included; an expense is attached to one group at most; only attached expenses count (BR-GRP-002); alerts go to every member.
-3. The budget's periods use the month start day and time zone of the member who created it, fixed at creation (DEC-138).
+3. The budget's periods use the month start day and time zone of the owner who created it, fixed at creation (DEC-138).
 
 **Alternative and error flows**
 - None.
@@ -291,11 +298,15 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
   Given Ana's other expenses not attached
   When the budget is computed
   Then they do not count and Luis cannot see them
+- **AC-GRP-005-03 — Only the owner manages the budgets (BR-GRP-001)**
+  Given "Home" owned by Ana with Luis as a member
+  When Luis tries to create, change or delete a budget of "Home"
+  Then it is refused; Ana's budget "Food" is seen by Luis
 
 **Edge cases**
 - An attached expense later deleted stops counting.
 
-**Traceability:** FR-GRP-005 · BR-GRP-002 · DEC-057, DEC-138
+**Traceability:** FR-GRP-005 · BR-GRP-001, BR-GRP-002 · DEC-057, DEC-138, DEC-139
 
 ### FR-GRP-006 — Split a shared expense
 

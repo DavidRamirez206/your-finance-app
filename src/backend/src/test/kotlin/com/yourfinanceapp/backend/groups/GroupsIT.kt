@@ -405,26 +405,45 @@ class GroupsIT : IntegrationTest() {
         assertEquals(204, call(luis, delete("/v1/memberships/group/$home")).status)
         assertEquals(1, debts(luis).size)
         assertEquals(1, debts(ana).size)
-        // Marta leaves with her share pending: it is declined (DEC-138).
+        // Marta leaves with her share pending: it is cancelled (DEC-139).
         assertEquals(204, call(marta, delete("/v1/memberships/group/$home")).status)
-        assertEquals("declined", TestDatabase.queryAsOwner("select state from app.split_share where id = '${shareOf(marta, id)}'"))
+        assertEquals("cancelled", TestDatabase.queryAsOwner("select state from app.split_share where id = '${shareOf(marta, id)}'"))
     }
 
     @Test
-    fun `AC-GRP-003-05 leaving declines pending shares and detaches expenses`() {
+    fun `AC-GRP-003-06 the expenses a member attached stay in the group and its budgets after they leave`() {
+        val (people, home, _) = dinner()
+        val (ana, luis, marta) = people
+        ok(budget(ana, home, 5_000))
+        val groceries = expense(marta, account(marta, "Cash", 1_000_000), 10_000)
+        ok(run(marta, "AttachExpenseToGroup", mapOf("transactionId" to groceries, "groupId" to home)))
+        assertEquals(1, notices(luis, "budgets").size)
+        assertEquals(204, call(marta, delete("/v1/memberships/group/$home")).status)
+        assertEquals(home.toString(), TestDatabase.queryAsOwner("select group_id from app.transaction where id = '$groceries'"))
+        assertTrue(groceries.toString() in ids(luis, "transaction"))
+        assertFalse(groceries.toString() in gone(luis, "transaction"))
+        assertFalse(groceries.toString() in gone(marta, "transaction"))
+        // Gone from the group, Marta attaches nothing more to it.
+        val later = expense(marta, account(marta, "Wallet", 1_000_000), 10_000)
+        assertEquals("error.br_xct_008", refused(run(marta, "AttachExpenseToGroup", mapOf("transactionId" to later, "groupId" to home))))
+    }
+
+    @Test
+    fun `AC-GRP-003-07 pending shares of someone who leaves or is removed are cancelled and the payer is told`() {
         val (people, home, paid) = dinner()
         val (ana, luis, marta) = people
         val id = UUID.randomUUID()
-        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to marta.id)), id))
-        val groceries = expense(marta, account(marta, "Cash", 1_000_000), 10_000)
-        ok(run(marta, "AttachExpenseToGroup", mapOf("transactionId" to groceries, "groupId" to home)))
-        assertTrue(groceries.toString() in ids(luis, "transaction"))
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id), mapOf("userId" to marta.id)), id))
         assertEquals(204, call(marta, delete("/v1/memberships/group/$home")).status)
-        assertEquals("declined", TestDatabase.queryAsOwner("select state from app.split_share where id = '${shareOf(marta, id)}'"))
-        assertEquals("", TestDatabase.queryAsOwner("select coalesce(group_id::text, '') from app.transaction where id = '$groceries'"))
-        assertTrue(groceries.toString() in gone(luis, "transaction"))
-        assertTrue(groceries.toString() in gone(ana, "transaction"))
-        assertFalse(groceries.toString() in gone(marta, "transaction"))
+        assertEquals("cancelled", TestDatabase.queryAsOwner("select state from app.split_share where id = '${shareOf(marta, id)}'"))
+        assertEquals(1, notices(ana, "sharing").count { "cancelled" in it })
+        // Removed by the owner: the same.
+        assertEquals(204, call(ana, delete("/v1/memberships/group/$home/members/${luis.id}")).status)
+        assertEquals("cancelled", TestDatabase.queryAsOwner("select state from app.split_share where id = '${shareOf(luis, id)}'"))
+        assertEquals(2, notices(ana, "sharing").count { "cancelled" in it })
+        assertEquals(0, count("select count(*) from app.debt where split_share_id is not null and user_id = '${ana.id}'"))
+        // A cancelled share is no longer answered.
+        assertEquals("rejected", run(luis, "AnswerSplitShare", mapOf("groupId" to home, "shareId" to shareOf(luis, id), "accept" to false)).outcome)
     }
 
     @Test
@@ -574,7 +593,7 @@ class GroupsIT : IntegrationTest() {
         assertTrue(notices(luis, "sharing").any { "deleted" in it })
     }
     @Test
-    fun `FR-GRP-005 a group budget is changed by a member, with its description, and belongs to one group`() {
+    fun `AC-GRP-005-03 only the owner creates, changes and deletes the group's budgets, and every member sees them`() {
         val ana = registerUser()
         val luis = registerUser()
         val home = group(ana)
@@ -583,16 +602,25 @@ class GroupsIT : IntegrationTest() {
         val id = UUID.randomUUID()
         fun save(user: TestUser, groupId: UUID, vararg changes: Pair<String, Any?>) =
             run(user, "SaveGroupBudget", mapOf("id" to id, "groupId" to groupId, "name" to " Food ", "period" to "weekly", "amountMinor" to 500, "currency" to "cop") + changes)
+        assertEquals("error.br_shr_001", refused(save(luis, home)))
         ok(save(ana, home, "description" to " Weekly market "))
         assertEquals("Food|Weekly market", TestDatabase.queryAsOwner("select name || '|' || description from app.grp_budget where id = '$id'"))
-        ok(save(luis, home, "description" to "  ", "tendencyAlert" to true))
+        assertTrue(id.toString() in ids(luis, "grp_budget"))
+        assertEquals("error.br_shr_001", refused(save(luis, home, "name" to "Mine")))
+        assertEquals("error.br_shr_001", refused(run(luis, "DeleteGroupBudget", mapOf("id" to id, "groupId" to home))))
+        ok(save(ana, home, "description" to "  ", "tendencyAlert" to true))
         assertEquals("true", TestDatabase.queryAsOwner("select (description is null and tendency_alert)::text from app.grp_budget where id = '$id'"))
-        ok(save(luis, home, "description" to "Shared", "period" to "one_time", "startDate" to "2026-01-01", "endDate" to "2026-01-31"))
+        ok(save(ana, home, "description" to "Shared", "period" to "one_time", "startDate" to "2026-01-01", "endDate" to "2026-01-31"))
         assertEquals("Shared 2026-01-01", TestDatabase.queryAsOwner("select description || ' ' || start_date from app.grp_budget where id = '$id'"))
         assertEquals("error.br_xct_008.not_found", refused(save(ana, other)))
         assertEquals("error.br_bud_001.currency", refused(save(ana, home, "currency" to null)))
         assertEquals("error.br_xct_008", refused(save(registerUser(), home)))
         assertEquals(400, run(ana, "SaveGroupBudget", mapOf("id" to id, "groupId" to home, "amountMinor" to "much")).status)
+        // The database refuses a member's write too.
+        val direct = runCatching { asUser(luis) { it.sql("update app.grp_budget set name = 'Mine' where id = ?").param(id).update() } }.getOrDefault(0)
+        assertEquals(0, direct)
+        ok(run(ana, "DeleteGroupBudget", mapOf("id" to id, "groupId" to home)))
+        assertEquals(0, count("select count(*) from app.grp_budget where id = '$id'"))
     }
 
     @Test

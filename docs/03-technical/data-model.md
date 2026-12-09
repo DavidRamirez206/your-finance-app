@@ -169,8 +169,9 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - When something stops being visible to someone (an account no longer shared, an expense detached, a
   member leaving or the group deleted), `app.hide_from` writes tombstones for that person of the
   accounts and transactions they no longer see (`app.sees_account`, `app.sees_transaction`).
-- Leaving a group (`app.leave_group`) stops sharing the person's accounts, detaches their expenses and
-  declines their pending shares; debts already created stay.
+- Leaving a group (`app.leave_group`) stops sharing the person's accounts and cancels their shares still
+  waiting for an answer; the expenses they attached stay attached, and debts already created stay
+  (DEC-139). Only the group's owner writes `grp_budget`; every member reads it.
 - Accepting a share (`app.accept_split_share`) creates both debts, with counterparties linked to the
   other person (`app.linked_counterparty`) and the expense's currency added when missing.
 - New transactions of shared accounts, repayments of split debts, joins and departures are written to

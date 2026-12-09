@@ -43,6 +43,11 @@ data class SplitCancelled(val groupId: UUID, val payer: UUID, val asked: Set<UUI
     override val affectedUsers get() = asked
 }
 
+/** DEC-139: [member] is no longer in the group; the shares they had not answered were cancelled, and their [payers] are told. */
+data class PendingSharesCancelled(val groupId: UUID, val member: UUID, val payers: Set<UUID>) : ChangesForOthers {
+    override val affectedUsers get() = payers
+}
+
 /** FR-GRP-005, BR-BUD-007, BR-BUD-008: a group budget is at risk or exceeded; every member is told. */
 data class GroupBudgetAlert(val groupId: UUID, val budgetId: UUID, val name: String, val exceeded: Boolean, val members: Set<UUID>)
 
@@ -159,6 +164,13 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
     fun on(event: SplitCancelled) {
         for (user in event.asked) {
             tell(user, event.groupId, event.payer, NotificationType.SHARING) { _, reader, group, payer -> NotificationTexts.splitCancelled(reader, payer, group) }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: PendingSharesCancelled) {
+        for (user in event.payers) {
+            tell(user, event.groupId, event.member, NotificationType.SHARING) { _, reader, group, member -> NotificationTexts.shareCancelled(reader, member, group) }
         }
     }
 

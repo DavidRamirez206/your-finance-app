@@ -1,6 +1,7 @@
 package com.yourfinanceapp.backend.sharing.application
 
 import com.yourfinanceapp.backend.common.web.Outcome
+import com.yourfinanceapp.backend.groups.application.PendingSharesCancelled
 import com.yourfinanceapp.backend.common.web.done
 import com.yourfinanceapp.backend.common.web.refused
 import com.yourfinanceapp.rules.RuleResult
@@ -145,12 +146,14 @@ class Memberships(private val events: ApplicationEventPublisher) {
             }
         }
         if (members.size > 1) post(db, thing, userId, "left")
+        val payers = pendingSharePayers(db, thing, userId)
         val name = thingName(db, thing)
         val person = db.sql("select first_name || ' ' || last_name from app.app_user where id = ?").param(userId).query(String::class.java).single()
         db.sql("select app.leave(?, ?)").params(thing.kind, thing.id).query { _, _ -> 0 }.list()
         events.publishEvent(MembershipChanged(thing, members - userId))
         // BR-SHP-004: whoever stays learns of the departure; nobody is left when the thing was deleted.
         events.publishEvent(MemberLeft(thing, name, person, members - userId))
+        if (payers.isNotEmpty()) events.publishEvent(PendingSharesCancelled(thing.id, userId, payers))
         return done(Unit)
     }
 
@@ -163,12 +166,18 @@ class Memberships(private val events: ApplicationEventPublisher) {
         if (member == userId) return refused("BR-SHR-001", "self")
         if (member !in members) return refused("BR-SHR-001", "not_member")
         post(db, thing, member, "left")
+        val payers = pendingSharePayers(db, thing, member)
         // The only owner is the user, who does not remove themselves: the member is a member.
         db.sql("delete from app.membership where kind = ? and thing_id = ? and user_id = ?").params(thing.kind, thing.id, member).update()
         events.publishEvent(MembershipChanged(thing, members - userId))
         events.publishEvent(AccessRemoved(thing, thingName(db, thing), member))
+        if (payers.isNotEmpty()) events.publishEvent(PendingSharesCancelled(thing.id, member, payers))
         return done(Unit)
     }
+
+    /** DEC-139: in a group, who asked [member] for a share they have not answered; it is cancelled when they go. */
+    private fun pendingSharePayers(db: JdbcClient, thing: Thing, member: UUID): Set<UUID> =
+        db.sql("select app.pending_share_payers(?, ?) where ? = 'group'").params(thing.id, member, thing.kind).query(UUID::class.java).set()
 
     /** The thing's name; it exists while someone is in it. */
     private fun thingName(db: JdbcClient, thing: Thing): String =

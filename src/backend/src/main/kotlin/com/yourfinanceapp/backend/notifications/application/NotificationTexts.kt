@@ -131,6 +131,11 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("División cancelada en $group", "$payer canceló la división del gasto; ya no debes tu parte.")
         else NotificationText("Split cancelled in $group", "$payer cancelled the split of the expense; you no longer owe your share.")
 
+    /** DEC-139: [member] is no longer in [group], so the share the reader asked them for was cancelled. */
+    fun shareCancelled(reader: Reader, member: String, group: String): NotificationText =
+        if (reader.spanish) NotificationText("Parte cancelada en $group", "$member ya no está en el grupo; la parte que le pediste se canceló.")
+        else NotificationText("Share cancelled in $group", "$member is no longer in the group; the share you asked them for was cancelled.")
+
     /** FR-GRP-005, BR-BUD-007, BR-BUD-008: the group budget [budget] of [group] is exceeded or at risk. */
     fun groupBudgetAlert(reader: Reader, budget: String, group: String, exceeded: Boolean): NotificationText = when {
         reader.spanish && exceeded -> NotificationText("Presupuesto superado", "El presupuesto $budget del grupo $group se superó.")
