@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.chat.application
 
+import com.yourfinanceapp.rules.chat.ChatMessages
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.notifications.application.ChatPush
@@ -59,9 +60,9 @@ class ChatPushes(private val system: SystemDatabase, private val sender: PushSen
                 union
                 select s.user_id from app.conversation c join app.membership s on s.kind = c.thing_kind and s.thing_id = c.thing_id where c.id = ?
                 except
-                select user_id from app.chat_presence where conversation_id = ? and seen_at > now() - interval '2 minutes'
+                select user_id from app.chat_presence where conversation_id = ? and seen_at > now() - make_interval(secs => ?)
                 """,
-            ).params(event.conversationId, event.conversationId, event.conversationId).query(UUID::class.java).list() - event.authorId
+            ).params(event.conversationId, event.conversationId, event.conversationId, ChatMessages.PRESENCE_TTL.seconds.toInt()).query(UUID::class.java).list() - event.authorId
             val recipients = people.filter { person ->
                 db.sql("select coalesce((select enabled from app.notification_preference where user_id = ? and type = ?), true)")
                     .params(person, NotificationType.CHAT.code).query(Boolean::class.java).single()

@@ -41,6 +41,13 @@ object ChatMessages {
     const val LIMIT = 30
     val LIMIT_WINDOW: Duration = Duration.ofSeconds(60)
 
+    /** DEC-157: the socket refreshes the chat on screen this often; a presence older than [PRESENCE_TTL] stops counting. */
+    val PRESENCE_REFRESH: Duration = Duration.ofSeconds(30)
+    val PRESENCE_TTL: Duration = PRESENCE_REFRESH.multipliedBy(2)
+
+    /** DEC-157: the hidden text of a deleted message is kept this long for reports. */
+    val DELETED_TEXT_KEPT: Duration = Duration.ofDays(30)
+
     /** BR-CHT-001: 1 to 1,000 code points after trimming, with the text rules of BR-XCT-020. */
     fun checkText(text: String): RuleResult<String> = TextLimits.checkRequired(text, TextLimits.MESSAGE, "BR-CHT-001", TextKind.NOTE)
 

@@ -34,9 +34,19 @@ import org.springframework.web.socket.server.HandshakeInterceptor
  * push them.
  */
 @Component
-class ChatSockets(private val system: SystemDatabase, private val mapper: ObjectMapper) {
+class ChatSockets(
+    private val system: SystemDatabase,
+    private val mapper: ObjectMapper,
+    /** Stable across restarts of the same instance, so it can clean what it left behind (DEC-157). */
+    @Value("\${yfa.chat.instance-id:\${HOSTNAME:local}}") val instanceId: String,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
-    val instanceId: String = UUID.randomUUID().toString()
+
+    /** DEC-157: on start, the presence this instance left when it stopped without closing its sockets. */
+    @EventListener(ApplicationReadyEvent::class)
+    fun started() {
+        system.run { db -> db.sql("delete from app.chat_presence where instance_id = ?").param(instanceId).update() }
+    }
 
     private class Open(val session: WebSocketSession, val userId: UUID, @Volatile var conversationId: UUID? = null)
 

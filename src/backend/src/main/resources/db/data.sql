@@ -1491,6 +1491,15 @@ create sequence if not exists app.chat_message_position_seq;
 alter table app.chat_message add column if not exists position bigint not null default nextval('app.chat_message_position_seq');
 alter table app.chat_message add column if not exists edited boolean not null default false;
 alter table app.chat_message add column if not exists deleted boolean not null default false;
+-- DEC-157: when it was deleted; its hidden text is erased 30 days later unless an open report names it.
+alter table app.chat_message add column if not exists deleted_at timestamptz;
+update app.chat_message set deleted_at = updated_at where deleted and deleted_at is null;
+alter table app.chat_message drop constraint if exists chat_message_shape;
+alter table app.chat_message add constraint chat_message_shape check (
+  case kind
+    when 'text' then (body is not null or deleted) and event is null and amount_minor is null
+    else body is null and event in ('spent', 'withdrew', 'joined', 'left') and (amount_minor is null) = (event in ('joined', 'left'))
+  end);
 create index if not exists chat_message_conversation_position_idx on app.chat_message (conversation_id, position);
 create index if not exists chat_message_author_received_idx on app.chat_message (author_id, received_at);
 
@@ -1503,7 +1512,7 @@ create table if not exists app.chat_presence (
   seen_at         timestamptz not null default now(),
   primary key (user_id, conversation_id, instance_id)
 );
-comment on table app.chat_presence is 'Open chats per user and server instance (ADR-0028); stale after 2 minutes without a refresh.';
+comment on table app.chat_presence is 'Open chats per user and server instance (ADR-0028); the socket refreshes it every 30 seconds and it stops counting after 60 (DEC-157).';
 
 -- -----------------------------------------------------------------------------
 -- 14d. Groups (GRP, DEC-138)

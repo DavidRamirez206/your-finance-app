@@ -59,6 +59,10 @@ Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-110), with t
   limit is 30 messages in any 60 seconds by the server's clock; beyond it the server answers with the
   seconds left and the device sends the message by itself then. Only chat messages use high-priority push.
 
+- 2026-12-09, product owner (DEC-157): presence of the chat on screen lives in `chat_presence`, refreshed by
+  the socket every 30 seconds and ignored after 60; each instance has an id stable across restarts
+  (`yfa.chat.instance-id`, by default the host name) and deletes its own presence when it starts.
+
 ## Consequences
 
 - **Positive:** chat in real time with the accepted stack.

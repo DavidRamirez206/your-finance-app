@@ -139,6 +139,14 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   Given Ana's message
   When Luis tries to edit or delete it
   Then it is not possible
+- **AC-CHT-004-04 — Hidden text kept 30 days (DEC-157)**
+  Given Ana deleted her message "You owe me"
+  When the daily job runs 29 days later and again 31 days later
+  Then the hidden text is still on the server the first time and erased the second
+- **AC-CHT-004-05 — An open report keeps it (DEC-157)**
+  Given Luis reported Ana's deleted message and the report is not resolved
+  When the daily job runs 31 days after the deletion
+  Then the hidden text stays; once the report is resolved, the next run erases it
 
 **Traceability:** FR-CHT-004 · BR-CHT-003 · DEC-110
 
@@ -201,6 +209,14 @@ Depends on: SOC (friends, blocks, reports, terms), SHR (memberships, events), NO
   Given Luis has open a one-to-one chat with Ana, then the group chat "Trip", then the chat of "House"
   When messages arrive in each while it is open
   Then each one is delivered live over the same connection
+- **AC-CHT-006-05 — An open chat stops counting by itself (DEC-157)**
+  Given Luis had the chat with Ana on screen and his connection was cut without closing
+  When Ana writes more than 60 seconds after his last refresh
+  Then Luis gets the push again
+- **AC-CHT-006-06 — A restarted instance forgets its open chats (DEC-157)**
+  Given an instance stopped while Luis had a chat open on it
+  When it starts again
+  Then that open chat no longer counts and Luis gets pushes for it
 - **AC-CHT-006-02 — Deleted author (BR-CHT-006)**
   Given Ana wrote to Luis and later deleted her profile
   When Luis opens the chat

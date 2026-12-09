@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.common.jobs
 
+import com.yourfinanceapp.backend.chat.application.ChatRetention
 import com.yourfinanceapp.backend.budgets.application.BudgetsJob
 import com.yourfinanceapp.backend.currencies.application.RatesJob
 import com.yourfinanceapp.backend.notifications.application.RemindersJob
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 
 /** What the daily job did. */
-data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)
+data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int, val deletedChatTextsErased: Int = 0)
 
 /** What the hourly job did. */
 data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int, val overdueDebts: Int, val budgetsEvaluated: Int = 0, val warrantyReminders: Int = 0)
@@ -25,16 +26,17 @@ class JobsController(
     private val plannedPaymentsJob: PlannedPaymentsJob,
     private val remindersJob: RemindersJob,
     private val budgetsJob: BudgetsJob,
+    private val chatRetention: ChatRetention,
     @Value("\${yfa.jobs.token}") private val token: String,
 ) {
 
-    /** Daily job: exchange rates (ADR-0005), then the horizon of planned payments (ADR-0024). */
+    /** Daily job: exchange rates (ADR-0005), the horizon of planned payments (ADR-0024) and old deleted chat texts (DEC-157). */
     @PostMapping("/internal/jobs/daily")
     fun daily(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
         // No body and no detail on a refusal; the token is never logged.
         if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
         val rates = ratesJob.run()
-        return ResponseEntity.ok(DailyJobResult(rates.ratesStored, rates.datesFetched, rates.transactionsFilled, plannedPaymentsJob.run()))
+        return ResponseEntity.ok(DailyJobResult(rates.ratesStored, rates.datesFetched, rates.transactionsFilled, plannedPaymentsJob.run(), chatRetention.run()))
     }
 
     /**

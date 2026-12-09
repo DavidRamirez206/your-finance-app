@@ -62,3 +62,8 @@ expiries or jobs for them.
 - **Amendment accepted on 2026-12-09 (DEC-150):** a shared goal has no membership of its own either: it
   is linked to one joint account and its members are that account's members (DEC-112, BR-GOL-005), so
   `goal` is not a `kind`. The kinds are `list`, `group` and `account`.
+
+- **Amendment accepted on 2026-12-09 (DEC-157):** the people of one-to-one and free group chats are not
+  memberships: they live in `conversation_member`, because one enters a group chat without invitation or
+  acceptance (BR-CHT-005). The ten-people limit and the friends-only rule are the same; the chat of a shared
+  thing still follows that thing's memberships.

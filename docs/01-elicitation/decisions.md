@@ -1420,3 +1420,11 @@
 - **Answers:** —
 - **Decision:** A chat message reaches the participants without that chat open as a high-priority push of the "chat" type, never as an entry of the in-app notification list; the chat itself shows what is unread. Other chat notices, such as being added to a group chat, go to the list as well. Pushes of one chat replace each other: the last message with the number of new ones.
 - **Changes:** BR-NOT-001 (chat type, push only for messages); FR-CHT-006.
+
+### DEC-157 — Chat presence that expires, and how long a deleted text stays
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The socket refreshes the chat on screen every 30 seconds; a presence not refreshed for 60 seconds (two intervals) no longer counts, so a connection cut without closing gets pushes again. Each server instance has an id that survives its restarts and, when it starts, deletes the presence it left. The hidden text of a deleted message is kept 30 days after the deletion for reports; then the daily job erases it, except while an open report names the message, in which case it is erased at the first run after the report is resolved. The privacy policy draft says so. The people of one-to-one and group chats live in their own table, outside the memberships of ADR-0030: one enters a group chat without invitation or acceptance.
+- **Changes:** BR-CHT-003; FR-CHT-004 (AC-CHT-004-04, AC-CHT-004-05, new); FR-CHT-006 (AC-CHT-006-05, AC-CHT-006-06, new); ADR-0028 and ADR-0030 (amended); privacy policy draft.

@@ -162,7 +162,7 @@ class Chats(
 
     /** BR-CHT-003, DEC-155: everyone sees "Message deleted"; the text stays hidden on the server for reports. */
     fun delete(db: JdbcClient, userId: UUID, id: UUID): Outcome<StoredMessage> =
-        change(db, userId, id) { db.sql("update app.chat_message set deleted = true where id = ?").param(id).update() }
+        change(db, userId, id) { db.sql("update app.chat_message set deleted = true, deleted_at = now() where id = ?").param(id).update() }
 
     private fun change(db: JdbcClient, userId: UUID, id: UUID, write: () -> Unit): Outcome<StoredMessage> {
         class Row(val author: UUID?, val receivedAt: Instant, val deleted: Boolean, val conversationId: UUID)

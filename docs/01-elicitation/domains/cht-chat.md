@@ -80,7 +80,7 @@ membership chat of each shared thing, where its events also appear.
 
 ### BR-CHT-003 — Editing and deleting
 
-- **Rule:** During 15 minutes after the server received it, by the server's clock, the author can edit a message (it shows "edited") or delete it (everyone, the author included, sees "Message deleted"). Both need a connection. After that it cannot change. A deleted message keeps its text hidden on the server, never shown in the app; it can still be reported, and the report keeps that text. A report keeps the version reported (BR-SOC-006).
+- **Rule:** During 15 minutes after the server received it, by the server's clock, the author can edit a message (it shows "edited") or delete it (everyone, the author included, sees "Message deleted"). Both need a connection. After that it cannot change. A deleted message keeps its text hidden on the server, never shown in the app, for 30 days, or longer while an open report names it (DEC-157); it can still be reported, and the report keeps that text. A report keeps the version reported (BR-SOC-006).
 - **On violation:** The change is refused.
 - **Source:** DEC-110, DEC-155
 - **Status:** confirmed
