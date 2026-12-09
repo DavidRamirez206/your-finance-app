@@ -35,9 +35,9 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | GOL | Goals | specified | 8 | 6 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 23 | 15 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
 | NOT | Notifications | specified | 6 | 8 | 2 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
-| SHP | Shopping lists | specified | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
+| SHP | Shopping lists | built | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | specified | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
-| GRP | Group sharing | specified | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
+| GRP | Group sharing | built | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 11 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
 | XCT | Cross-cutting | specified | 12 | 21 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 8 | 7 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |

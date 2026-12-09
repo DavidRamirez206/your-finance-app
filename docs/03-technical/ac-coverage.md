@@ -3,47 +3,47 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 529 of 761 criteria covered (70 %).
+**Total:** 609 of 771 criteria covered (79 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
-| ACC | specified | 54 | 90 | 60 % |
+| ACC | specified | 77 | 93 | 83 % |
 | AUT | built | 57 | 57 | 100 % |
 | BUD | specified | 17 | 22 | 77 % |
 | CAT | built | 34 | 34 | 100 % |
-| CHT | specified | 0 | 18 | 0 % |
+| CHT | specified | 3 | 18 | 17 % |
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
 | DBT | specified | 35 | 46 | 76 % |
 | GOL | specified | 12 | 22 | 55 % |
-| GRP | specified | 0 | 20 | 0 % |
+| GRP | built | 24 | 24 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
 | PLN | specified | 32 | 47 | 68 % |
-| SET | specified | 22 | 30 | 73 % |
-| SHP | specified | 0 | 22 | 0 % |
-| SHR | specified | 20 | 26 | 77 % |
+| SET | specified | 23 | 31 | 74 % |
+| SHP | built | 22 | 22 | 100 % |
+| SHR | specified | 26 | 26 | 100 % |
 | SOC | specified | 20 | 28 | 71 % |
 | STA | specified | 37 | 43 | 86 % |
 | STK | specified | 0 | 10 | 0 % |
 | TAG | built | 15 | 15 | 100 % |
 | TRX | built | 102 | 102 | 100 % |
 | WAR | specified | 7 | 8 | 88 % |
-| XCT | specified | 24 | 49 | 49 % |
+| XCT | specified | 25 | 51 | 49 % |
 
 ## Criteria without a test
 
-### ACC (specified) — 36 missing
+### ACC (specified) — 16 missing
 
-AC-ACC-001-11, AC-ACC-002-01, AC-ACC-002-02, AC-ACC-006-01, AC-ACC-006-02, AC-ACC-007-02, AC-ACC-008-01, AC-ACC-008-02, AC-ACC-008-03, AC-ACC-009-04, AC-ACC-009-06, AC-ACC-010-04, AC-ACC-011-04, AC-ACC-013-01, AC-ACC-013-02, AC-ACC-016-01, AC-ACC-016-02, AC-ACC-016-03, AC-ACC-016-04, AC-ACC-017-01, AC-ACC-017-02, AC-ACC-017-03, AC-ACC-017-05, AC-ACC-017-06, AC-ACC-017-07, AC-ACC-017-08, AC-ACC-018-01, AC-ACC-018-02, AC-ACC-019-01, AC-ACC-019-02, AC-ACC-019-03, AC-ACC-020-01, AC-ACC-021-01, AC-ACC-021-02, AC-ACC-021-03, AC-ACC-021-04
+AC-ACC-001-11, AC-ACC-002-01, AC-ACC-002-02, AC-ACC-006-01, AC-ACC-006-02, AC-ACC-007-02, AC-ACC-008-01, AC-ACC-008-02, AC-ACC-008-03, AC-ACC-009-04, AC-ACC-009-06, AC-ACC-010-04, AC-ACC-011-04, AC-ACC-013-01, AC-ACC-013-02, AC-ACC-019-02
 
 ### BUD (specified) — 5 missing
 
 AC-BUD-001-06, AC-BUD-002-01, AC-BUD-004-02, AC-BUD-005-01, AC-BUD-005-02
 
-### CHT (specified) — 18 missing
+### CHT (specified) — 15 missing
 
-AC-CHT-001-01, AC-CHT-001-02, AC-CHT-001-03, AC-CHT-001-04, AC-CHT-002-01, AC-CHT-002-02, AC-CHT-002-03, AC-CHT-002-04, AC-CHT-003-01, AC-CHT-003-03, AC-CHT-003-04, AC-CHT-004-01, AC-CHT-004-02, AC-CHT-004-03, AC-CHT-006-01, AC-CHT-006-02, AC-CHT-006-03, AC-CHT-006-04
+AC-CHT-001-01, AC-CHT-001-02, AC-CHT-001-03, AC-CHT-001-04, AC-CHT-002-01, AC-CHT-002-02, AC-CHT-002-03, AC-CHT-002-04, AC-CHT-004-01, AC-CHT-004-02, AC-CHT-004-03, AC-CHT-006-01, AC-CHT-006-02, AC-CHT-006-03, AC-CHT-006-04
 
 ### DBT (specified) — 11 missing
 
@@ -52,10 +52,6 @@ AC-DBT-010-01, AC-DBT-010-02, AC-DBT-011-01, AC-DBT-011-02, AC-DBT-011-03, AC-DB
 ### GOL (specified) — 10 missing
 
 AC-GOL-001-05, AC-GOL-002-01, AC-GOL-004-03, AC-GOL-005-01, AC-GOL-005-02, AC-GOL-007-01, AC-GOL-007-02, AC-GOL-007-03, AC-GOL-008-01, AC-GOL-008-02
-
-### GRP (specified) — 20 missing
-
-AC-GRP-001-01, AC-GRP-001-02, AC-GRP-001-03, AC-GRP-002-01, AC-GRP-002-02, AC-GRP-002-04, AC-GRP-003-01, AC-GRP-003-02, AC-GRP-003-03, AC-GRP-003-04, AC-GRP-004-01, AC-GRP-004-02, AC-GRP-004-03, AC-GRP-005-01, AC-GRP-005-02, AC-GRP-006-01, AC-GRP-006-02, AC-GRP-006-03, AC-GRP-006-04, AC-GRP-007-01
 
 ### HOM (specified) — 25 missing
 
@@ -73,14 +69,6 @@ AC-PLN-001-08, AC-PLN-002-01, AC-PLN-002-02, AC-PLN-003-04, AC-PLN-004-02, AC-PL
 
 AC-SET-001-01, AC-SET-002-03, AC-SET-002-05, AC-SET-003-01, AC-SET-003-02, AC-SET-003-04, AC-SET-007-01, AC-SET-011-01
 
-### SHP (specified) — 22 missing
-
-AC-SHP-001-01, AC-SHP-001-02, AC-SHP-001-03, AC-SHP-001-04, AC-SHP-002-01, AC-SHP-003-01, AC-SHP-003-02, AC-SHP-003-03, AC-SHP-003-04, AC-SHP-004-01, AC-SHP-005-01, AC-SHP-006-01, AC-SHP-006-02, AC-SHP-006-03, AC-SHP-007-01, AC-SHP-007-03, AC-SHP-007-04, AC-SHP-008-01, AC-SHP-008-02, AC-SHP-009-01, AC-SHP-009-02, AC-SHP-009-03
-
-### SHR (specified) — 6 missing
-
-AC-SHR-003-03, AC-SHR-005-01, AC-SHR-005-02, AC-SHR-005-03, AC-SHR-006-06, AC-SHR-006-07
-
 ### SOC (specified) — 8 missing
 
 AC-SOC-002-01, AC-SOC-005-01, AC-SOC-005-02, AC-SOC-006-01, AC-SOC-006-02, AC-SOC-007-02, AC-SOC-007-05, AC-SOC-008-01
@@ -97,6 +85,6 @@ AC-STK-001-01, AC-STK-001-02, AC-STK-001-03, AC-STK-001-04, AC-STK-001-05, AC-ST
 
 AC-WAR-005-01
 
-### XCT (specified) — 25 missing
+### XCT (specified) — 26 missing
 
-AC-XCT-001-04, AC-XCT-002-01, AC-XCT-002-02, AC-XCT-004-01, AC-XCT-004-02, AC-XCT-005-01, AC-XCT-005-02, AC-XCT-005-03, AC-XCT-005-04, AC-XCT-006-01, AC-XCT-006-02, AC-XCT-006-03, AC-XCT-006-04, AC-XCT-007-01, AC-XCT-007-02, AC-XCT-008-01, AC-XCT-008-02, AC-XCT-009-01, AC-XCT-009-02, AC-XCT-010-01, AC-XCT-010-02, AC-XCT-011-01, AC-XCT-011-02, AC-XCT-011-04, AC-XCT-012-01
+AC-XCT-001-04, AC-XCT-002-01, AC-XCT-002-02, AC-XCT-004-01, AC-XCT-004-02, AC-XCT-005-01, AC-XCT-005-02, AC-XCT-005-03, AC-XCT-005-04, AC-XCT-005-06, AC-XCT-006-01, AC-XCT-006-02, AC-XCT-006-03, AC-XCT-006-04, AC-XCT-007-01, AC-XCT-007-02, AC-XCT-008-01, AC-XCT-008-02, AC-XCT-009-01, AC-XCT-009-02, AC-XCT-010-01, AC-XCT-010-02, AC-XCT-011-01, AC-XCT-011-02, AC-XCT-011-04, AC-XCT-012-01
