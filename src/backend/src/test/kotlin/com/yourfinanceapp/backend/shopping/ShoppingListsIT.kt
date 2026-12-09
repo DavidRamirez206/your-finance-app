@@ -3,6 +3,7 @@ package com.yourfinanceapp.backend.shopping
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.CommandAnswer
+import com.yourfinanceapp.backend.support.FakePushSender
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
@@ -10,6 +11,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
@@ -306,5 +308,20 @@ class ShoppingListsIT : IntegrationTest() {
         assertEquals(listOf("Party"), lists(ana))
         assertEquals(ana.id.toString(), rows(ana, "shopping_list").single().path("owner_id").asText())
         ok(command(ana, "UpdateShoppingList", mapOf("id" to party, "name" to "Mine", "currency" to "COP")))
+    }
+
+    @Autowired private lateinit var push: FakePushSender
+
+    @Test
+    fun `AC-XCT-012-01 an item Ana adds reaches Luis's device as a notice without text that starts a download`() {
+        push.reset()
+        val (luis, ana, party) = pair()
+        val token = "token-" + UUID.randomUUID()
+        assertEquals(204, call(luis, post("/v1/devices"), mapOf("id" to UUID.randomUUID(), "pushToken" to token, "timeZone" to "America/Bogota")).status)
+        ok(add(ana, party, "Ice", 500_000))
+        assertTrue(push.noticesTo(token) >= 1)
+        // The notice carries no text; the change is in Luis's feed for the download it starts.
+        assertTrue(push.notices.filter { token in it.tokens }.all { it.collapseKey == luis.id.toString() })
+        assertTrue("Ice" in items(luis))
     }
 }
