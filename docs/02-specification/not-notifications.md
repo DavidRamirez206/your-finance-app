@@ -28,7 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: on the hour, 00:00–23:00; BR-NOT-006: scheduled types only | planned payments 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: on the hour, 00:00–23:00; BR-NOT-006: scheduled types only | planned payments, overdue debts and warranties 09:00, app usage reminder 20:00 | user |
 
 ## 3. States
 
@@ -166,7 +166,7 @@ Each user sees only their notifications.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
-| reminderTime | time | per scheduled type | on the hour, 00:00–23:00 | 09:00 planned payments, 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
+| reminderTime | time | per scheduled type | on the hour, 00:00–23:00 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
 
 **Acceptance criteria**
 
@@ -181,7 +181,7 @@ Each user sees only their notifications.
 - **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
   Given a new user
   When the notification settings open
-  Then planned payments and overdue debts show 09:00 and the app usage reminder shows 20:00
+  Then planned payments, overdue debts and warranties show 09:00 and the app usage reminder shows 20:00
 - **AC-NOT-003-04 — Time on the hour (BR-NOT-005)**
   Given the planned-payment reminder time
   When the user sets 07:00

@@ -1294,6 +1294,30 @@ on conflict (kind, thing_id, user_id) do nothing;
 alter table app.transaction add column if not exists author_id uuid references app.app_user (id) on delete set null;
 comment on column app.transaction.author_id is 'Author shown to the members of a joint account; null after the author deleted their data or profile (BR-ACC-021, BR-ACC-024).';
 
+-- FR-WAR-003, DEC-152: when the warranty period was set, so a warranty set after that day's reminder time
+-- waits for the next one; a new period sets the reminder up again.
+alter table app.transaction add column if not exists warranty_set_at timestamptz;
+update app.transaction set warranty_set_at = recorded_at where warranty_months is not null and warranty_set_at is null;
+
+create or replace function app.tg_transaction_warranty() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.warranty_months is null then
+    new.warranty_set_at := null;
+  elsif tg_op = 'INSERT' then
+    new.warranty_set_at := coalesce(new.warranty_set_at, new.recorded_at);
+  elsif new.warranty_months is distinct from old.warranty_months then
+    new.warranty_set_at := now();
+    new.warranty_reminder_sent := false;
+  end if;
+  return new;
+end $$;
+drop trigger if exists transaction_warranty on app.transaction;
+create trigger transaction_warranty before insert or update of warranty_months on app.transaction
+  for each row execute function app.tg_transaction_warranty();
+
 -- Accounts are referenced by id alone where a member may use an account they do not own; a trigger
 -- checks that the user owns the account or is a member of it (app.account_usable).
 do $$
@@ -3583,7 +3607,7 @@ insert into app.payment_method (code, allowed_for_income, allowed_for_expense, a
 on conflict (code) do update set allowed_for_income = excluded.allowed_for_income, allowed_for_expense = excluded.allowed_for_expense,
   allowed_for_transfer = excluded.allowed_for_transfer, position = excluded.position;
 
--- BR-NOT-006: timing of each type. Overdue debts and warranty reminders get their default time with their domain.
+-- BR-NOT-006: timing of each type. Overdue debts and warranty reminders at 09:00 by default (DEC-152).
 insert into app.notification_type (code, icon, position, default_remind_at, timing) values
   ('usage_reminder', 'ntf_usage_reminder', 1, '20:00', 'scheduled'),
   ('accounts', 'ntf_accounts', 2, null, 'event'),
@@ -3595,7 +3619,7 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
   ('sharing', 'ntf_sharing', 8, null, 'event'),
   ('joint_account_activity', 'ntf_joint_account_activity', 9, null, 'event'),
   ('friends', 'ntf_friends', 10, null, 'event'),
-  ('warranties', 'ntf_warranties', 11, null, 'scheduled')
+  ('warranties', 'ntf_warranties', 11, '09:00', 'scheduled')
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 

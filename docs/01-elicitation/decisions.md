@@ -1380,3 +1380,11 @@
 - **Answers:** —
 - **Decision:** Only transactions (and their account entries) are deleted softly. Everything else that the rules allow to delete is deleted for real, with a tombstone for synchronization (ADR-0002); integrity rests on the rules that refuse deleting what is in use and on foreign keys. No `deleted_at` column is added, and `created_at` stays on the tables that hold user data; catalogs, link tables, recalculated states and technical logs do not get it.
 - **Changes:** none.
+
+### DEC-152 — Time of warranty reminders
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Warranty reminders are a scheduled type with 09:00 as default time, changeable like the other scheduled types (DEC-085). A warranty set with fewer than 30 days left is reminded at the next chosen time: that same day if the time has not passed yet, otherwise the next day; never at the moment of saving.
+- **Changes:** BR-WAR-003; FR-WAR-003 specification and AC-WAR-003-02 (revised); BR-NOT-001 default times.

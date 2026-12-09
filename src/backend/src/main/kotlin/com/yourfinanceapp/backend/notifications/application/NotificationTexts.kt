@@ -51,6 +51,13 @@ object NotificationTexts {
         }
     }
 
+    /** FR-WAR-003: a warranty expires within 30 days. */
+    fun warrantyReminder(reader: Reader, product: String, expiry: LocalDate): NotificationText {
+        val day = reader.date(expiry)
+        return if (reader.spanish) NotificationText("Garantía por vencer", "La garantía de $product vence el $day.")
+        else NotificationText("Warranty expiring", "The warranty of $product expires on $day.")
+    }
+
     /** FR-NOT-006: another member recorded a transaction in a joint account. */
     fun jointAccountTransaction(reader: Reader, member: String, account: String): NotificationText =
         if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account.")

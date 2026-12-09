@@ -93,7 +93,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-005 — Times of scheduled notifications
 
-- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091) and app usage reminder 20:00 by default. Times are on the hour, 00:00 to 23:00 (24 choices), and apply in the user's time zone. Every hour on the hour the system sends what each user has due once its time has been reached that day, so a time zone whose offset is not whole hours receives it at the first hourly run after its time. Nothing is sent twice for the same user, type, local date and item.
+- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152) and app usage reminder 20:00 by default. Times are on the hour, 00:00 to 23:00 (24 choices), and apply in the user's time zone. Every hour on the hour the system sends what each user has due once its time has been reached that day, so a time zone whose offset is not whole hours receives it at the first hourly run after its time. Nothing is sent twice for the same user, type, local date and item.
 - **On violation:** the time is not saved.
 - **Source:** DEC-085
 - **Status:** confirmed
