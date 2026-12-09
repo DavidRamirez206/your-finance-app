@@ -52,6 +52,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
 | BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
 | BR-SHR-001 to BR-SHR-004, BR-GRP-004 | `sharing/Sharing.kt` |
+| BR-GRP-001, BR-GRP-003, FR-GRP-001, DEC-138 (splits, cancelling) | `group/Groups.kt` |
 | FR-SHR-005 (contributions of a joint account and of a list) | `sharing/Contributions.kt` |
 | BR-SHP-001, BR-SHP-002, BR-SHP-005, FR-SHP-005 (totals) | `shopping/ShoppingLists.kt` |
 
