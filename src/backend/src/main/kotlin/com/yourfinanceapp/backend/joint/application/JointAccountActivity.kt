@@ -49,7 +49,7 @@ class JointAccountWrites(private val events: ApplicationEventPublisher) {
 
     /** BR-ACC-019: no income is recorded in a joint account. */
     fun checkRecord(type: TransactionType, accountId: UUID?, accounts: Map<UUID, LedgerAccount>) {
-        JointAccounts.checkRecord(type, intoJoint = accountId?.let { accounts[it]?.joint } == true).orReject()
+        JointAccounts.checkRecord(type, intoJoint = accountId != null && accounts.getValue(accountId).joint).orReject()
     }
 
     /** BR-ACC-019, FR-CHT-003, FR-NOT-006: after recording [transactionId], for each joint account it touches. */
@@ -68,7 +68,8 @@ class JointAccountWrites(private val events: ApplicationEventPublisher) {
                 .query { rs, _ -> rs.getBoolean(1) to rs.getString(2).trim() }.single()
             if (!joint) continue
             val fromJoint = accountId == row.account || accountId == row.source
-            val activity = JointAccounts.activity(fromJoint, intoJoint = accountId == row.destination) ?: continue
+            // The account is one of the transaction's: money leaves it or comes into it.
+            val activity = if (fromJoint) JointActivity.OUTFLOW else JointActivity.INFLOW
             val event = JointAccounts.event(row.type, fromJoint)
             val amount = if (fromJoint) row.amount else row.destinationAmount ?: row.amount
             if (event != null) {

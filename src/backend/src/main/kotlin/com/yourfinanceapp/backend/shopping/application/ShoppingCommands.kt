@@ -1,12 +1,12 @@
 package com.yourfinanceapp.backend.shopping.application
 
-import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
-import com.yourfinanceapp.backend.common.commands.MalformedPayload
+import com.yourfinanceapp.backend.common.commands.idIn
+import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
@@ -39,18 +39,10 @@ data class ListItemPayload(val listId: UUID, val id: UUID, val name: String = ""
 /** What the item commands share: reading payloads, the user's role and the events after commit. */
 @Component
 class ShoppingSupport(private val mapper: ObjectMapper, private val events: ApplicationEventPublisher) {
-    fun <T> payload(context: CommandContext, type: Class<T>): T =
-        try {
-            mapper.treeToValue(context.request.payload, type)
-        } catch (e: JsonProcessingException) {
-            throw MalformedPayload(e)
-        } catch (e: IllegalArgumentException) {
-            throw MalformedPayload(e)
-        }
+    fun <T> payload(context: CommandContext, type: Class<T>): T = mapper.payloadOf(context, type)
 
     /** The id named by [field] of the payload, when it is one; otherwise the handler refuses the payload. */
-    fun idIn(request: CommandRequest, field: String): Collection<UUID> =
-        runCatching { UUID.fromString(request.payload.path(field).asText()) }.getOrNull()?.let(::listOf).orEmpty()
+    fun idIn(request: CommandRequest, field: String): Collection<UUID> = request.idIn(field)
 
     /**
      * BR-SHP-002: the current user's role on [listId]. A list the user cannot see is `BR-XCT-008`, the same
@@ -63,11 +55,8 @@ class ShoppingSupport(private val mapper: ObjectMapper, private val events: Appl
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         val role = db.sql("select role from app.membership where kind = 'list' and thing_id = ? and user_id = app.current_user_id()")
             .param(listId).query(String::class.java).list().firstOrNull()
-        return when (role) {
-            "owner" -> ListRole.OWNER
-            "member" -> ListRole.MEMBER
-            else -> ListRole.NONE
-        }
+        // A list the user sees is one they are in (row level security).
+        return if (role == "owner") ListRole.OWNER else ListRole.MEMBER
     }
 
     fun item(payload: ItemPayload): ItemFields = ShoppingLists.checkItem(payload.name, payload.priceMinor).orReject()

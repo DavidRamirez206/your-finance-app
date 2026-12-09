@@ -569,4 +569,111 @@ class GroupsIT : IntegrationTest() {
         assertEquals(1, debts(luis).size)
         assertTrue(notices(luis, "sharing").any { "deleted" in it })
     }
+    @Test
+    fun `FR-GRP-005 a group budget is changed by a member, with its description, and belongs to one group`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val home = group(ana)
+        val other = group(ana, "Trip")
+        join(ana, home, luis)
+        val id = UUID.randomUUID()
+        fun save(user: TestUser, groupId: UUID, vararg changes: Pair<String, Any?>) =
+            run(user, "SaveGroupBudget", mapOf("id" to id, "groupId" to groupId, "name" to " Food ", "period" to "weekly", "amountMinor" to 500, "currency" to "cop") + changes)
+        ok(save(ana, home, "description" to " Weekly market "))
+        assertEquals("Food|Weekly market", TestDatabase.queryAsOwner("select name || '|' || description from app.grp_budget where id = '$id'"))
+        ok(save(luis, home, "description" to "  ", "tendencyAlert" to true))
+        assertEquals("true", TestDatabase.queryAsOwner("select (description is null and tendency_alert)::text from app.grp_budget where id = '$id'"))
+        ok(save(luis, home, "description" to "Shared", "period" to "one_time", "startDate" to "2026-01-01", "endDate" to "2026-01-31"))
+        assertEquals("Shared 2026-01-01", TestDatabase.queryAsOwner("select description || ' ' || start_date from app.grp_budget where id = '$id'"))
+        assertEquals("error.br_xct_008.not_found", refused(save(ana, other)))
+        assertEquals("error.br_bud_001.currency", refused(save(ana, home, "currency" to null)))
+        assertEquals("error.br_xct_008", refused(save(registerUser(), home)))
+        assertEquals(400, run(ana, "SaveGroupBudget", mapOf("id" to id, "groupId" to home, "amountMinor" to "much")).status)
+    }
+
+    @Test
+    fun `BR-BUD-007 a group budget at risk tells every member once`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val home = group(ana)
+        join(ana, home, luis)
+        val today = LocalDate.now()
+        ok(run(ana, "SaveGroupBudget", mapOf("id" to UUID.randomUUID(), "groupId" to home, "name" to "Trip", "period" to "one_time", "startDate" to today.minusDays(10), "endDate" to today.plusDays(10), "amountMinor" to 1_000_000, "currency" to "COP", "tendencyAlert" to true)))
+        val paid = expense(ana, account(ana, "Checking", 5_000_000), 600_000)
+        ok(run(ana, "AttachExpenseToGroup", mapOf("transactionId" to paid, "groupId" to home)))
+        assertEquals(1, notices(luis, "budgets").count { "at risk" in it })
+        assertEquals("budget_at_risk", activity(home).last())
+    }
+
+    @Test
+    fun `BR-BUD-005 an expense without a rate to the budget's currency does not count, and an unknown time zone reads as UTC`() {
+        val ana = registerUser()
+        val home = group(ana)
+        asUser(ana) { it.sql("insert into app.user_currency (user_id, code) values (?, 'EUR')").param(ana.id).update() }
+        asUser(ana) { it.sql("update app.app_user set time_zone = 'Nowhere/City' where id = ?").param(ana.id).update() }
+        ok(run(ana, "SaveGroupBudget", mapOf("id" to UUID.randomUUID(), "groupId" to home, "name" to "Euros", "period" to "monthly", "amountMinor" to 1, "currency" to "EUR", "exceededAlert" to true)))
+        TestDatabase.asOwner("delete from app.exchange_rate where rate_date >= current_date - 1")
+        val paid = expense(ana, account(ana, "Checking", 5_000_000), 600_000)
+        ok(run(ana, "AttachExpenseToGroup", mapOf("transactionId" to paid, "groupId" to home)))
+        assertEquals(emptyList(), notices(ana, "budgets"))
+    }
+
+    @Test
+    fun `BR-GRP-003 a split needs an expense, and equal is the default mode`() {
+        val (people, home, paid) = dinner(1_000)
+        val (ana, luis) = people
+        val wallet = account(ana, "Wallet", 1_000)
+        val moved = UUID.randomUUID()
+        ok(run(ana, "RecordTransaction", mapOf("id" to moved, "type" to "transfer", "amountMinor" to 100, "sourceAccountId" to wallet, "destinationAccountId" to account(ana, "Other"), "paymentMethod" to "bank_transfer")))
+        val shares = listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id))
+        assertEquals("error.br_grp_003.not_expense", refused(run(ana, "ProposeSplit", mapOf("id" to UUID.randomUUID(), "groupId" to home, "transactionId" to moved, "shares" to shares))))
+        val id = UUID.randomUUID()
+        ok(run(ana, "ProposeSplit", mapOf("id" to id, "groupId" to home, "transactionId" to paid, "shares" to shares)))
+        assertEquals("equal", TestDatabase.queryAsOwner("select mode from app.split where id = '$id'"))
+        assertEquals(400, run(ana, "ProposeSplit", mapOf("id" to id, "groupId" to home, "transactionId" to paid, "shares" to "everyone")).status)
+    }
+
+    @Test
+    fun `DEC-138 accepting needs the account, both debt ids and an expense that still exists`() {
+        val (people, home, paid) = dinner(1_000)
+        val (ana, luis) = people
+        val id = UUID.randomUUID()
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        val bank = account(luis, "Bank")
+        val due = LocalDate.now().plusDays(5)
+        fun answer(vararg fields: Pair<String, Any?>) = run(luis, "AnswerSplitShare", mapOf("groupId" to home, "shareId" to shareOf(luis, id), "accept" to true) + fields)
+        assertEquals("error.br_dbt_009.account required", refused(answer("dueDate" to due)))
+        assertEquals("error.br_xct_008.debt_id", refused(answer("accountId" to bank, "dueDate" to due)))
+        assertEquals("error.br_xct_008.debt_id", refused(answer("accountId" to bank, "dueDate" to due, "debtId" to UUID.randomUUID())))
+        assertEquals("error.br_xct_008.not_found", refused(run(luis, "AnswerSplitShare", mapOf("groupId" to home, "shareId" to UUID.randomUUID(), "accept" to false))))
+        ok(run(ana, "DeleteTransaction", mapOf("id" to paid)))
+        assertEquals("error.br_grp_003.expense_deleted", refused(accept(luis, home, id, bank)))
+    }
+
+    @Test
+    fun `DEC-138 a share is not accepted when the payer no longer has the expense's account`() {
+        val marta = registerUser()
+        val ana = registerUser()
+        val luis = registerUser()
+        val home = group(ana)
+        join(ana, home, luis)
+        // Ana pays from Marta's joint account, splits the expense and then leaves the account.
+        val house = account(marta, "House", 1_000_000)
+        befriend(marta, ana)
+        val sent = call(marta, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to house, "userIds" to listOf(ana.id)))
+        assertEquals(204, call(ana, post("/v1/invitations/${json(sent).path("ids")[0].asText()}/answer"), mapOf("accept" to true)).status)
+        val paid = UUID.randomUUID()
+        val body = mapOf(
+            "commandId" to UUID.randomUUID(), "type" to "RecordTransaction", "recordedAt" to tick().toString(), "recordedZone" to "America/Bogota",
+            "payload" to mapOf("id" to paid, "type" to "expense", "amountMinor" to 1_000, "accountId" to house, "categoryId" to category(ana), "paymentMethod" to "cash"),
+        )
+        assertEquals(200, call(ana, post("/v1/joint-accounts/$house/transactions"), body).status)
+        val id = UUID.randomUUID()
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        // A joint account's expense attached to a group: its other member, who is not in the group, does not learn of the group.
+        ok(run(ana, "AttachExpenseToGroup", mapOf("transactionId" to paid, "groupId" to home)))
+        assertTrue(rows(marta, "transaction").single { it.path("id").asText() == paid.toString() }.path("group_id").isNull)
+        assertEquals(204, call(ana, delete("/v1/memberships/account/$house")).status)
+        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Bank"))))
+    }
 }

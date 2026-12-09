@@ -71,7 +71,7 @@ data class LedgerAccount(
     val interestRate: BigDecimal?,
     val rateType: RateType?,
     /** The account's owner, whose ledger entries these are (ADR-0027). */
-    val ownerId: UUID? = null,
+    val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
     val joint: Boolean = false,
 ) {
@@ -167,10 +167,10 @@ class TransactionLedger(
      * but never changed by the user (BR-ACC-021).
      */
     fun lockTransaction(db: JdbcClient, id: UUID): StoredTransaction {
-        db.sql("select author_id::text from app.transaction where id = ? and not deleted").param(id).query { rs, _ -> rs.getString(1) ?: "" }
-            .list().firstOrNull()?.let { author ->
-                JointAccounts.checkAuthor(author.ifEmpty { null }, db.sql("select app.current_user_id()::text").query(String::class.java).single()).orReject()
-            }
+        // Read without a row lock: another member's row is visible to the user but never updatable by them.
+        val author = db.sql("select coalesce(author_id::text, '') from app.transaction where id = ? and not deleted").param(id)
+            .query(String::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        JointAccounts.checkAuthor(author.ifEmpty { null }, db.sql("select app.current_user_id()::text").query(String::class.java).single()).orReject()
         return db.sql("select type, origin, recorded_at, recorded_zone from app.transaction where id = ? and not deleted for update")
             .param(id)
             .query { rs, _ ->
@@ -345,7 +345,7 @@ class TransactionLedger(
                         insert into app.account_entry (user_id, account_id, sequence, transaction_id, delta_minor, balance_after_minor, recorded_at)
                         values (?, ?, ?, ?, ?, ?, ?)
                         """,
-                    ).params(account.ownerId ?: userId, id, lastSequence, transactionId, newDelta, balance, recordedAt.atOffset(ZoneOffset.UTC)).update()
+                    ).params(account.ownerId, id, lastSequence, transactionId, newDelta, balance, recordedAt.atOffset(ZoneOffset.UTC)).update()
                 }
             }
             db.sql("update app.account set balance_minor = ?, last_sequence = ? where id = ?").params(balance, lastSequence, id).update()

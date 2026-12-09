@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRequest
+import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
@@ -52,8 +53,7 @@ data class AccountIdPayload(val id: UUID)
 class AccountSupport(private val mapper: ObjectMapper, private val alerts: AlertWatcher) {
 
     /** The account named by the payload's `id`, when it is one. */
-    fun idIn(request: CommandRequest): Collection<UUID> =
-        runCatching { UUID.fromString(request.payload.path("id").asText()) }.getOrNull()?.let(::listOf).orEmpty()
+    fun idIn(request: CommandRequest): Collection<UUID> = request.idIn("id")
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
         try {

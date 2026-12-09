@@ -70,22 +70,23 @@ class AlertWatcher(private val notifier: Notifier) {
     fun memberSettingsChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluateMember(db, userId, accountId, notify = false)
 
     private fun evaluateMember(db: JdbcClient, userId: UUID, accountId: UUID, notify: Boolean) {
+        val account = read(db, accountId) ?: return
+        // An alert that is on has its threshold (constraints of account_member_setting).
         val settings = db.sql(
             """
-            select min_alert_enabled, min_alert_threshold_minor, min_alert_armed, max_alert_enabled, max_alert_threshold_minor, max_alert_armed
+            select min_alert_enabled, coalesce(min_alert_threshold_minor, 0) as min_threshold, min_alert_armed,
+              max_alert_enabled, coalesce(max_alert_threshold_minor, 0) as max_threshold, max_alert_armed
             from app.account_member_setting where account_id = ? and user_id = ?
             """,
         ).params(accountId, userId).query { rs, _ ->
-            fun long(column: String) = rs.getLong(column).takeUnless { rs.wasNull() }
             mapOf(
-                AlertKind.MINIMUM to Triple(rs.getBoolean("min_alert_enabled"), long("min_alert_threshold_minor"), rs.getBoolean("min_alert_armed")),
-                AlertKind.MAXIMUM to Triple(rs.getBoolean("max_alert_enabled"), long("max_alert_threshold_minor"), rs.getBoolean("max_alert_armed")),
+                AlertKind.MINIMUM to Triple(rs.getBoolean("min_alert_enabled"), rs.getLong("min_threshold"), rs.getBoolean("min_alert_armed")),
+                AlertKind.MAXIMUM to Triple(rs.getBoolean("max_alert_enabled"), rs.getLong("max_threshold"), rs.getBoolean("max_alert_armed")),
             )
         }.list().firstOrNull() ?: return
-        val account = read(db, accountId) ?: return
         for ((kind, setting) in settings) {
             val (enabled, threshold, armed) = setting
-            if (!enabled || threshold == null) continue
+            if (!enabled) continue
             val watched = BalanceAlerts.watchedMinor(kind, account.limits, account.balanceMinor)
             val outcome = BalanceAlerts.evaluate(kind, enabled = true, thresholdMinor = threshold, watchedMinor = watched, armed = armed)
             val nextArmed = if (notify) outcome.armed else !condition(kind, watched, threshold)

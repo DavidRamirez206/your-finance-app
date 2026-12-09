@@ -1,13 +1,14 @@
 package com.yourfinanceapp.backend.groups.application
 
-import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
-import com.yourfinanceapp.backend.common.commands.MalformedPayload
+import com.yourfinanceapp.backend.common.commands.idIn
+import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.JointAccounts
@@ -24,7 +25,6 @@ import com.yourfinanceapp.rules.sharing.ShareKind
 import com.yourfinanceapp.rules.sharing.Memberships
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -75,18 +75,10 @@ data class SplitIdPayload(val id: UUID, val groupId: UUID)
 /** What the group commands share: payloads, the user's role, the group's lock and the events after commit. */
 @Component
 class GroupSupport(private val mapper: ObjectMapper, private val events: ApplicationEventPublisher) {
-    fun <T> payload(context: CommandContext, type: Class<T>): T =
-        try {
-            mapper.treeToValue(context.request.payload, type)
-        } catch (e: JsonProcessingException) {
-            throw MalformedPayload(e)
-        } catch (e: IllegalArgumentException) {
-            throw MalformedPayload(e)
-        }
+    fun <T> payload(context: CommandContext, type: Class<T>): T = mapper.payloadOf(context, type)
 
     /** The group named by [field] of the payload, whose lock the command takes (ADR-0030). */
-    fun idIn(request: CommandRequest, field: String): Collection<UUID> =
-        runCatching { UUID.fromString(request.payload.path(field).asText()) }.getOrNull()?.let(::listOf).orEmpty()
+    fun idIn(request: CommandRequest, field: String): Collection<UUID> = request.idIn(field)
 
     /** BR-GRP-001: the current user's role in [groupId]; a group they are not in is not there (BR-XCT-008). */
     fun role(db: JdbcClient, groupId: UUID): GroupRole =
@@ -330,7 +322,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
  * borrowed debt and the payer's lent debt, with no money moving; the payer is told either way.
  */
 @Component
-class AnswerSplitShareHandler(private val support: GroupSupport) : CommandHandler {
+class AnswerSplitShareHandler(private val support: GroupSupport, private val debts: DebtMovements) : CommandHandler {
     override val type = "AnswerSplitShare"
 
     override fun sharedThings(request: CommandRequest) = support.idIn(request, "groupId")
@@ -360,7 +352,7 @@ class AnswerSplitShareHandler(private val support: GroupSupport) : CommandHandle
             val accountId = payload.accountId ?: throw CommandRejected("BR-DBT-009", "account required")
             val debtId = payload.debtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
             val payerDebtId = payload.payerDebtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
-            val today = context.request.recordedAt.atZone(runCatching { ZoneId.of(context.request.recordedZone) }.getOrDefault(ZoneId.of("UTC"))).toLocalDate()
+            val today = debts.today(context.request.recordedAt, context.request.recordedZone)
             Debts.checkDefinition(DebtKind.BORROWED, DebtSource.PERSON, share.amount, payload.dueDate, today, hasCounterparty = true, hasAccount = true).orReject()
             val usable = db.sql("select app.account_usable(app.current_user_id(), ?)").param(accountId).query(Boolean::class.java).single()
             if (!usable) throw CommandRejected("BR-XCT-008", "not_found")

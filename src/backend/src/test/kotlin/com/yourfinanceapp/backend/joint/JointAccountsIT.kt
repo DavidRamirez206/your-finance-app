@@ -582,4 +582,81 @@ class JointAccountsIT : IntegrationTest() {
         assertFalse(house.toString() in gone(ana, "account"))
         assertTrue(notices(luis, "sharing").any { "House" in it })
     }
+    @Test
+    fun `BR-ACC-019 money coming in from another currency is told with the amount that arrived`() {
+        val (ana, luis, house) = house()
+        asUser(ana) { it.sql("insert into app.user_currency (user_id, code) values (?, 'EUR')").param(ana.id).update() }
+        val euros = account(ana, "Euros", 100_000, "checking", "currency" to "EUR")
+        ok(online(ana, house, "RecordTransaction", transfer(euros, house, 10_000) + ("destinationAmountMinor" to 45_000_000)))
+        assertEquals(45_000_000, balance(luis, house))
+        assertEquals(1, notices(luis).size)
+    }
+
+    @Test
+    fun `BR-ACC-022 a loan installment is paid online from the joint account and posted`() {
+        val (ana, luis, house) = house(500_000_000)
+        val loan = account(ana, "Car loan", -100_000_000, "loan", "interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12)
+        val occurrence = asUser(ana) {
+            it.sql("select o.id from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id where p.account_id = ? order by o.due_date limit 1")
+                .param(loan).query(UUID::class.java).single()
+        }
+        val confirm = mapOf("occurrenceId" to occurrence, "payingAccountId" to house, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())
+        assertEquals("BR-ACC-020", rule(command(ana, "ConfirmOccurrence", confirm, recordedAt = tick())))
+        ok(online(ana, house, "ConfirmOccurrence", confirm))
+        assertTrue(balance(luis, house) < 500_000_000)
+        assertEquals(listOf("withdrew", "spent"), chat(house).takeLast(2).map { it.substringBefore(' ') })
+        assertEquals(2, notices(luis).size)
+    }
+
+    @Test
+    fun `FR-ACC-020 a member's maximum alert, and alerts turned off`() {
+        val (ana, luis, house) = house(1_000)
+        val wallet = account(ana, "Wallet", 10_000_000)
+        assertEquals(204, call(luis, put("/v1/joint-accounts/$house/alerts"), mapOf("maxAlertEnabled" to true, "maxAlertThresholdMinor" to 5_000_000)).status)
+        ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 6_000_000)))
+        assertEquals(1, notices(luis, "accounts").size)
+        // Once per crossing; turned off, nothing more.
+        ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 1_000)))
+        assertEquals(1, notices(luis, "accounts").size)
+        assertEquals(204, call(luis, put("/v1/joint-accounts/$house/alerts"), mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 100)).status)
+        assertEquals(204, call(luis, put("/v1/joint-accounts/$house/alerts"), mapOf("minAlertEnabled" to false, "maxAlertEnabled" to false)).status)
+        ok(online(ana, house, "RecordTransaction", transfer(house, wallet, 6_001_000)))
+        assertEquals(1, notices(luis, "accounts").size)
+        assertEquals("false false", TestDatabase.queryAsOwner("select min_alert_enabled || ' ' || max_alert_enabled from app.account_member_setting where account_id = '$house'"))
+    }
+
+    @Test
+    fun `BR-SHR-001 only the owner invites to a joint account, and an unknown account is not there`() {
+        val (_, luis, house) = house()
+        val marta = registerUser()
+        befriend(luis, marta)
+        assertEquals("BR-SHR-001", json(invite(luis, house, marta)).path("ruleId").asText())
+        val nowhere = call(luis, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to UUID.randomUUID(), "userIds" to listOf(marta.id)))
+        assertEquals(404, nowhere.status)
+    }
+
+    @Test
+    fun `BR-ACC-024 nobody changes a deleted member's transaction`() {
+        val (luis, ana, house) = house(20_000_000)
+        val groceries = UUID.randomUUID()
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 3_000_000, groceries)))
+        deleteData(ana, "data")
+        assertEquals("BR-ACC-021", rule(command(luis, "ReclassifyTransaction", mapOf("id" to groceries, "note" to "mine"), recordedAt = tick())))
+        assertEquals("BR-ACC-021", rule(command(luis, "DeleteTransaction", mapOf("id" to groceries), recordedAt = tick())))
+    }
+
+    @Test
+    fun `AC-ACC-018-01 the author edits the latest transaction without changing its amount, and deletes it once`() {
+        val (ana, luis, house) = house()
+        val wallet = account(ana, "Wallet", 1_000_000)
+        val id = UUID.randomUUID()
+        ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 1_000, id)))
+        ok(online(ana, house, "EditTransaction", transfer(wallet, house, 1_000, id) + ("note" to "Rent")))
+        assertEquals(1_000, balance(luis, house))
+        ok(online(ana, house, "DeleteTransaction", mapOf("id" to id)))
+        assertEquals("BR-XCT-008", rule(online(ana, house, "DeleteTransaction", mapOf("id" to id))))
+        assertEquals("BR-XCT-008", rule(online(ana, house, "ReclassifyTransaction", mapOf("id" to UUID.randomUUID(), "note" to "x"))))
+        assertEquals(400, online(ana, house, "RecordTransaction", mapOf("id" to "not-an-id")).status)
+        assertEquals(400, command(ana, "DeleteAccount", mapOf("id" to "not-an-id")).status)
+    }
 }

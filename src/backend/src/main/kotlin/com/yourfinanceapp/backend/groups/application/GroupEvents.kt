@@ -3,7 +3,9 @@ package com.yourfinanceapp.backend.groups.application
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
+import com.yourfinanceapp.backend.notifications.application.NotificationText
 import com.yourfinanceapp.backend.notifications.application.Notifier
+import com.yourfinanceapp.backend.notifications.application.Reader
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.budget.BudgetAlertState
@@ -52,6 +54,12 @@ data class GroupBudgetAlert(val groupId: UUID, val budgetId: UUID, val name: Str
  */
 @Component
 class GroupBudgetAlerts(private val ledger: TransactionLedger, private val events: ApplicationEventPublisher) {
+    private fun alert(db: JdbcClient, groupId: UUID, budget: Budget, exceeded: Boolean, members: Set<UUID>) {
+        db.sql("insert into app.grp_activity (group_id, actor_id, kind, target_id) values (?, app.current_user_id(), ?, ?)")
+            .params(groupId, if (exceeded) "budget_exceeded" else "budget_at_risk", budget.id).update()
+        events.publishEvent(GroupBudgetAlert(groupId, budget.id, budget.name, exceeded, members))
+    }
+
     private data class Budget(
         val id: UUID, val name: String, val period: BudgetPeriod, val start: LocalDate?, val end: LocalDate?, val amount: Long,
         val currency: String, val tendency: Boolean, val exceeded: Boolean, val monthStartDay: Int, val zone: ZoneId,
@@ -101,11 +109,8 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
                 on conflict (budget_id, period_start) do update set tendency_fired = excluded.tendency_fired, exceeded_fired = excluded.exceeded_fired
                 """,
             ).params(budget.id, period.start, outcome.state.tendencyFired, outcome.state.exceededFired).update()
-            for (exceeded in listOfNotNull(true.takeIf { outcome.notifyExceeded }, false.takeIf { outcome.notifyTendency })) {
-                db.sql("insert into app.grp_activity (group_id, actor_id, kind, target_id) values (?, app.current_user_id(), ?, ?)")
-                    .params(groupId, if (exceeded) "budget_exceeded" else "budget_at_risk", budget.id).update()
-                events.publishEvent(GroupBudgetAlert(groupId, budget.id, budget.name, exceeded, members))
-            }
+            if (outcome.notifyExceeded) alert(db, groupId, budget, exceeded = true, members)
+            if (outcome.notifyTendency) alert(db, groupId, budget, exceeded = false, members)
         }
     }
 }
@@ -116,57 +121,51 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
  */
 @Component
 class GroupNotifications(private val userTransaction: UserTransaction, private val notifier: Notifier) {
-    private fun nameOf(db: JdbcClient, user: UUID): String? =
-        db.sql("select first_name || ' ' || last_name from app.related_user(?)").param(user).query(String::class.java).list().firstOrNull()
-
-    private fun groupName(db: JdbcClient, group: UUID): String? =
-        db.sql("select name from app.grp where id = ?").param(group).query(String::class.java).list().firstOrNull()
+    /**
+     * Tells [user], in their own transaction, about [groupId] and what [person] did. Nothing is said when
+     * the group or the person is no longer there for the user by the time this runs.
+     */
+    private fun tell(user: UUID, groupId: UUID, person: UUID, type: NotificationType, text: (JdbcClient, Reader, String, String) -> NotificationText) {
+        userTransaction.runSeparately(user) { db ->
+            val group = db.sql("select name from app.grp where id = ?").param(groupId).query(String::class.java).list().firstOrNull()
+            // The reader's own name is theirs to read; anyone else's only while they are related (BR-SOC-005).
+            val name = db.sql(
+                """
+                select first_name || ' ' || last_name from app.app_user where id = ? and id = app.current_user_id()
+                union all
+                select first_name || ' ' || last_name from app.related_user(?) where id <> app.current_user_id()
+                """,
+            ).params(person, person).query(String::class.java).list().firstOrNull()
+            if (group != null && name != null) notifier.notify(db, user, type, Target("group", groupId)) { text(db, it, group, name) }
+        }
+    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SplitProposed) {
         for ((user, amount) in event.asked) {
-            userTransaction.runSeparately(user) { db ->
-                val group = groupName(db, event.groupId) ?: return@runSeparately
-                val payer = nameOf(db, event.payer) ?: return@runSeparately
-                val symbol = notifier.symbol(db, event.currency)
-                notifier.notify(db, user, NotificationType.SHARING, Target("group", event.groupId)) {
-                    NotificationTexts.splitProposed(it, payer, it.money(amount, symbol), group)
-                }
+            tell(user, event.groupId, event.payer, NotificationType.SHARING) { db, reader, group, payer ->
+                NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency)), group)
             }
         }
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun on(event: SplitAnswered) {
-        userTransaction.runSeparately(event.payer) { db ->
-            val group = groupName(db, event.groupId) ?: return@runSeparately
-            val member = nameOf(db, event.member) ?: return@runSeparately
-            notifier.notify(db, event.payer, NotificationType.SHARING, Target("group", event.groupId)) {
-                NotificationTexts.splitAnswered(it, member, event.accepted, group)
-            }
+    fun on(event: SplitAnswered) =
+        tell(event.payer, event.groupId, event.member, NotificationType.SHARING) { _, reader, group, member ->
+            NotificationTexts.splitAnswered(reader, member, event.accepted, group)
         }
-    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SplitCancelled) {
         for (user in event.asked) {
-            userTransaction.runSeparately(user) { db ->
-                val group = groupName(db, event.groupId) ?: return@runSeparately
-                val payer = nameOf(db, event.payer) ?: return@runSeparately
-                notifier.notify(db, user, NotificationType.SHARING, Target("group", event.groupId)) { NotificationTexts.splitCancelled(it, payer, group) }
-            }
+            tell(user, event.groupId, event.payer, NotificationType.SHARING) { _, reader, group, payer -> NotificationTexts.splitCancelled(reader, payer, group) }
         }
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: GroupBudgetAlert) {
         for (user in event.members) {
-            userTransaction.runSeparately(user) { db ->
-                val group = groupName(db, event.groupId) ?: return@runSeparately
-                notifier.notify(db, user, NotificationType.BUDGETS, Target("group", event.groupId)) {
-                    NotificationTexts.groupBudgetAlert(it, event.name, group, event.exceeded)
-                }
-            }
+            tell(user, event.groupId, user, NotificationType.BUDGETS) { _, reader, group, _ -> NotificationTexts.groupBudgetAlert(reader, event.name, group, event.exceeded) }
         }
     }
 }

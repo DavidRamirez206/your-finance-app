@@ -38,7 +38,24 @@ class NotificationTextsTest {
                     NotificationTexts.invitationAccepted(reader, "Luis", "Party"),
                     NotificationTexts.friendRequestReceived(reader, "Luis"),
                     NotificationTexts.friendRequestAccepted(reader, "Luis"),
-                ) + listOf("list", "group", "account", "goal", "shared_plan", "unknown").map { NotificationTexts.invitationReceived(reader, "Luis", it, "Party") }
+                    NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = true),
+                    NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = false),
+                    NotificationTexts.listItemsChanged(reader, "Luis", "Party"),
+                    NotificationTexts.memberLeft(reader, "Luis", "Party"),
+                    NotificationTexts.splitProposed(reader, "Ana", amount, "Home"),
+                    NotificationTexts.splitAnswered(reader, "Luis", accepted = true, "Home"),
+                    NotificationTexts.splitAnswered(reader, "Luis", accepted = false, "Home"),
+                    NotificationTexts.splitCancelled(reader, "Ana", "Home"),
+                    NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = true),
+                    NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = false),
+                ) + listOf("list", "group", "account", "goal", "shared_plan", "unknown").flatMap {
+                    listOf(
+                        NotificationTexts.invitationReceived(reader, "Luis", it, "Party"),
+                        NotificationTexts.thingDeleted(reader, "Ana", it, "Party"),
+                        NotificationTexts.thingDeleted(reader, null, it, "Party"),
+                        NotificationTexts.accessRemoved(reader, it, "Party"),
+                    )
+                }
             }
         }
     }
@@ -63,5 +80,39 @@ class NotificationTextsTest {
         assertEquals("Luis te invitó a compartir Casa.", NotificationTexts.invitationReceived(es, "Luis", "chat", "Casa").body)
         assertEquals("Nuevo amigo", NotificationTexts.friendRequestAccepted(es, "Luis").title)
         assertEquals("Movimiento en Casa", NotificationTexts.jointAccountTransaction(es, "Luis", "Casa").title)
+    }
+
+    @Test
+    fun `FR-GRP-006 split and group budget texts name the people, the group and the amount unless hidden`() {
+        val en = Reader("en", false, NumberFormat.entries.first())
+        val es = Reader("es", false, NumberFormat.entries.first())
+        val hidden = Reader("es", true, NumberFormat.entries.first())
+        assertEquals("Ana asks you for $ 50.00 of a shared expense.", NotificationTexts.splitProposed(en, "Ana", en.money(5_000, "$"), "Home").body)
+        assertEquals("Ana te pide tu parte de un gasto compartido.", NotificationTexts.splitProposed(hidden, "Ana", hidden.money(5_000, "$"), "Casa").body)
+        assertEquals("Parte aceptada en Casa", NotificationTexts.splitAnswered(es, "Luis", true, "Casa").title)
+        assertEquals("Share declined in Home", NotificationTexts.splitAnswered(en, "Luis", false, "Home").title)
+        assertEquals("División cancelada en Casa", NotificationTexts.splitCancelled(es, "Ana", "Casa").title)
+        assertEquals("El presupuesto Comida del grupo Casa se superó.", NotificationTexts.groupBudgetAlert(es, "Comida", "Casa", true).body)
+        assertEquals("Budget at risk", NotificationTexts.groupBudgetAlert(en, "Food", "Home", false).title)
+    }
+
+    @Test
+    fun `BR-SHP-003 deletions and departures name the kind of thing`() {
+        val en = Reader("en", false, NumberFormat.entries.first())
+        val es = Reader("es", false, NumberFormat.entries.first())
+        assertEquals("Ana deleted the joint account House.", NotificationTexts.thingDeleted(en, "Ana", "account", "House").body)
+        assertEquals("The shopping list Party was deleted.", NotificationTexts.thingDeleted(en, null, "list", "Party").body)
+        assertEquals("Se eliminó el grupo Casa.", NotificationTexts.thingDeleted(es, null, "group", "Casa").body)
+        assertEquals("Ana eliminó Casa.", NotificationTexts.thingDeleted(es, "Ana", "other", "Casa").body)
+        assertEquals("Ya no tienes acceso a Casa.", NotificationTexts.accessRemoved(es, "other", "Casa").body)
+        assertEquals("You no longer have access to the group Home.", NotificationTexts.accessRemoved(en, "group", "Home").body)
+        assertEquals("Luis gastó $ 1.00 de Casa.", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = true).body)
+        assertEquals("Luis withdrew money from Home.", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = false).body)
+        assertEquals("Luis registró un gasto en Casa.", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = true).body)
+        assertEquals("Luis retiró $ 1.00 de Casa.", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = false).body)
+        assertEquals("Luis spent $ 1.00 from Home.", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = true).body)
+        assertEquals("Luis recorded an expense in Home.", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = true).body)
+        assertEquals("Luis retiró dinero de Casa.", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = false).body)
+        assertEquals("Luis withdrew $ 1.00 from Home.", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = false).body)
     }
 }
