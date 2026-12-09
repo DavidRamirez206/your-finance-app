@@ -3,7 +3,7 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 696 of 790 criteria covered (88 %).
+**Total:** 697 of 790 criteria covered (88 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
@@ -28,7 +28,7 @@ A criterion is covered when at least one test carries its id in its name.
 | STK | specified | 0 | 10 | 0 % |
 | TAG | built | 15 | 15 | 100 % |
 | TRX | built | 102 | 102 | 100 % |
-| WAR | specified | 7 | 8 | 88 % |
+| WAR | built | 8 | 8 | 100 % |
 | XCT | specified | 42 | 54 | 78 % |
 
 ## Criteria without a test
@@ -68,10 +68,6 @@ AC-STA-001-01, AC-STA-001-02, AC-STA-002-01, AC-STA-002-02, AC-STA-003-01, AC-ST
 ### STK (specified) — 10 missing
 
 AC-STK-001-01, AC-STK-001-02, AC-STK-001-03, AC-STK-001-04, AC-STK-001-05, AC-STK-002-01, AC-STK-002-02, AC-STK-002-03, AC-STK-002-04, AC-STK-002-05
-
-### WAR (specified) — 1 missing
-
-AC-WAR-005-01
 
 ### XCT (specified) — 12 missing
 

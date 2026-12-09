@@ -191,7 +191,7 @@ class RemindersJob(
      * a warranty set with fewer days left is reminded at the next chosen time.
      */
     private fun remindWarranties(db: JdbcClient, userId: UUID, today: LocalDate, chosen: Instant): Int {
-        class Held(val id: UUID, val product: String, val expiry: LocalDate)
+        class Held(val id: UUID, val product: String?, val expiry: LocalDate)
         val held = db.sql(
             """
             select id, coalesce(warranty_product, note), warranty_months, recorded_at, recorded_zone from app.transaction
@@ -200,7 +200,7 @@ class RemindersJob(
             """,
         ).params(userId, java.sql.Timestamp.from(chosen)).query { rs, _ ->
             val day = rs.getTimestamp(4).toInstant().atZone(ZoneId.of(rs.getString(5))).toLocalDate()
-            Held(rs.getObject(1, UUID::class.java), rs.getString(2) ?: "", Warranties.expiryDate(day, rs.getInt(3)))
+            Held(rs.getObject(1, UUID::class.java), rs.getString(2), Warranties.expiryDate(day, rs.getInt(3)))
         }.list()
         var sent = 0
         for (warranty in held) {

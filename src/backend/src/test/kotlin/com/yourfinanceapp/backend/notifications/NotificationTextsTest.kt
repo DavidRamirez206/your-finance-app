@@ -133,4 +133,16 @@ class NotificationTextsTest {
         assertEquals("Luis retiró dinero de Casa.", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = false).body)
         assertEquals("Luis withdrew $ 1.00 from Home.", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = false).body)
     }
+
+    @Test
+    fun `FR-WAR-003 the warranty reminder names the product when there is one`() {
+        val en = Reader("en", false, NumberFormat.entries.first())
+        val es = Reader("es", false, NumberFormat.entries.first())
+        val day = java.time.LocalDate.parse("2026-06-30")
+        assertEquals("The warranty of Blender expires on June 30.", NotificationTexts.warrantyReminder(en, "Blender", day).body)
+        assertEquals("A warranty expires on June 30.", NotificationTexts.warrantyReminder(en, null, day).body)
+        assertEquals("Garantía por vencer", NotificationTexts.warrantyReminder(es, "Licuadora", day).title)
+        assertTrue(NotificationTexts.warrantyReminder(es, "Licuadora", day).body.startsWith("La garantía de Licuadora vence el "))
+        assertTrue(NotificationTexts.warrantyReminder(es, null, day).body.startsWith("Una garantía vence el "))
+    }
 }
