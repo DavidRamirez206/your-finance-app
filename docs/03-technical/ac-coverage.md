@@ -3,19 +3,19 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 614 of 776 criteria covered (79 %).
+**Total:** 625 of 776 criteria covered (81 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
-| ACC | specified | 77 | 93 | 83 % |
+| ACC | specified | 78 | 93 | 84 % |
 | AUT | built | 57 | 57 | 100 % |
-| BUD | specified | 17 | 22 | 77 % |
+| BUD | built | 22 | 22 | 100 % |
 | CAT | built | 34 | 34 | 100 % |
 | CHT | specified | 3 | 18 | 17 % |
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
 | DBT | specified | 35 | 46 | 76 % |
-| GOL | specified | 12 | 22 | 55 % |
+| GOL | specified | 17 | 22 | 77 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
@@ -33,13 +33,9 @@ A criterion is covered when at least one test carries its id in its name.
 
 ## Criteria without a test
 
-### ACC (specified) — 16 missing
+### ACC (specified) — 15 missing
 
-AC-ACC-001-11, AC-ACC-002-01, AC-ACC-002-02, AC-ACC-006-01, AC-ACC-006-02, AC-ACC-007-02, AC-ACC-008-01, AC-ACC-008-02, AC-ACC-008-03, AC-ACC-009-04, AC-ACC-009-06, AC-ACC-010-04, AC-ACC-011-04, AC-ACC-013-01, AC-ACC-013-02, AC-ACC-019-02
-
-### BUD (specified) — 5 missing
-
-AC-BUD-001-06, AC-BUD-002-01, AC-BUD-004-02, AC-BUD-005-01, AC-BUD-005-02
+AC-ACC-001-11, AC-ACC-002-01, AC-ACC-002-02, AC-ACC-006-01, AC-ACC-006-02, AC-ACC-007-02, AC-ACC-008-01, AC-ACC-008-02, AC-ACC-008-03, AC-ACC-009-04, AC-ACC-009-06, AC-ACC-010-04, AC-ACC-011-04, AC-ACC-013-01, AC-ACC-013-02
 
 ### CHT (specified) — 15 missing
 
@@ -49,9 +45,9 @@ AC-CHT-001-01, AC-CHT-001-02, AC-CHT-001-03, AC-CHT-001-04, AC-CHT-002-01, AC-CH
 
 AC-DBT-010-01, AC-DBT-010-02, AC-DBT-011-01, AC-DBT-011-02, AC-DBT-011-03, AC-DBT-012-01, AC-DBT-012-02, AC-DBT-012-03, AC-DBT-012-04, AC-DBT-013-01, AC-DBT-013-02
 
-### GOL (specified) — 10 missing
+### GOL (specified) — 5 missing
 
-AC-GOL-001-05, AC-GOL-002-01, AC-GOL-004-03, AC-GOL-005-01, AC-GOL-005-02, AC-GOL-007-01, AC-GOL-007-02, AC-GOL-007-03, AC-GOL-008-01, AC-GOL-008-02
+AC-GOL-007-01, AC-GOL-007-02, AC-GOL-007-03, AC-GOL-008-01, AC-GOL-008-02
 
 ### HOM (specified) — 25 missing
 
@@ -93,4 +89,9 @@ AC-XCT-001-04, AC-XCT-002-01, AC-XCT-002-02, AC-XCT-004-01, AC-XCT-004-02, AC-XC
 
 From `ac-pending.md`; each one leaves this list when a test carries its id.
 
-- AC-ACC-019-02 — Each member counts only their own transactions of a joint account in statistics and budgets: it waits until statistics and budgets exist in the app.
+- AC-STA-001-01 — Opening the statistics area on a section is a matter of the screens (phase 6).
+- AC-STA-001-02 — The same: navigation of the statistics area, with the screens (phase 6).
+- AC-STA-002-01 — Sharing a statistics card as an image waits for the screens (phase 6).
+- AC-STA-002-02 — The same: the shared image, with the screens (phase 6).
+- AC-STA-003-01 — The explanation texts of each gauge are written with the screens (phase 6).
+- AC-STA-023-02 — The period kept for each card is stored with the home cards, which are not built yet (HOM).
