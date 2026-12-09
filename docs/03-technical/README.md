@@ -79,7 +79,8 @@ stay counted as not covered, and get integration tests once a Firebase project f
 | `FirebaseIdentityAccounts` | `settings/infrastructure/AccountDeletionController.kt` | Deletes the user from Firebase Authentication |
 | `FcmPushSender` | `notifications/infrastructure/FcmPushSender.kt` | Sends data messages through Firebase Cloud Messaging |
 
-## Pending for the beta preparation
+## Pending after the beta preparation
 
-- `home_card.period` is unused since DEC-153 and stays while the app is tried on the local test server,
-  whose changes to `data.sql` are additive only; drop it in the beta preparation.
+- Tests of the Firebase adapters (`FirebaseIdentity`, `FirebasePushIdentity`, `PushService` in the app;
+  `FirebaseTokenVerifier`, `FcmPushSender` in the backend). When taken up again, the Firebase Local
+  Emulator Suite with a `demo-…` project id runs them without a real project or credentials.

@@ -933,7 +933,6 @@ create table if not exists app.home_card (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   kind       app.code not null references app.card_kind (code),
   position   smallint not null check (position >= 1),
-  period     app.card_period,
   created_at timestamptz not null default now(),
   primary key (user_id, kind),
   constraint home_card_position_unique unique (user_id, position) deferrable initially deferred
@@ -951,12 +950,18 @@ create table if not exists app.card_setting (
 );
 comment on table app.card_setting is 'Period chosen for each dashboard card, on the home and in statistics (FR-HOM-012, FR-STA-023, DEC-153).';
 
--- The period used to live on the home card: copied to card_setting. home_card.period stays, unused, so
--- versions of the server still running keep working (changes stay additive while the app is tried out).
-comment on column app.home_card.period is 'Unused since DEC-153; the period of a card is in card_setting.';
-insert into app.card_setting (user_id, kind, period)
-select user_id, kind, period from app.home_card where period is not null and period <> 'this_month'
-on conflict do nothing;
+-- The period used to live on the home card (before DEC-153): copied once to card_setting, then dropped.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'home_card' and column_name = 'period') then
+    insert into app.card_setting (user_id, kind, period)
+    select user_id, kind, period from app.home_card where period is not null and period <> 'this_month'
+    on conflict do nothing;
+    -- Deferred checks of the rows just copied run now, so later steps can alter card_setting.
+    set constraints all immediate;
+    alter table app.home_card drop column period;
+  end if;
+end $$;
 
 create table if not exists app.home_account (
   user_id    uuid not null,

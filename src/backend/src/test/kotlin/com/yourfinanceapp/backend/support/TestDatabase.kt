@@ -43,6 +43,12 @@ object TestDatabase {
             }
     }
 
+    /** Applies data.sql again, as after a change, on the database as it is now. */
+    fun reapply() {
+        val result = container.execInContainer("psql", "-U", container.username, "-d", container.databaseName, "-v", "ON_ERROR_STOP=1", "-q", "-f", "/data.sql")
+        check(result.exitCode == 0) { "data.sql failed: ${result.stderr}" }
+    }
+
     /** Runs a statement as the database owner, for data that requests cannot write (for example exchange rates). */
     fun asOwner(sql: String) {
         DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use { connection ->
