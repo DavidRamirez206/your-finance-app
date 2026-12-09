@@ -24,6 +24,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-PLN-004, BR-PLN-005 | `recurrence/Recurrence.kt` |
 | BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-TRX-022 | `interest/Interest.kt` |
 | BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
+| BR-ACC-018 to BR-ACC-021, BR-ACC-026, FR-CHT-003 (joint account events) | `account/JointAccounts.kt` |
 | BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |
 | BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 | `ledger/TransactionRules.kt` |
 | BR-XCT-016, UI-SET-005 | `color/TextOnColor.kt` |
@@ -51,6 +52,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
 | BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
 | BR-SHR-001 to BR-SHR-004, BR-GRP-004 | `sharing/Sharing.kt` |
+| FR-SHR-005 (contributions of a joint account and of a list) | `sharing/Contributions.kt` |
 | BR-SHP-001, BR-SHP-002, BR-SHP-005, FR-SHP-005 (totals) | `shopping/ShoppingLists.kt` |
 
 ## Tests
