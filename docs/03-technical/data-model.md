@@ -163,6 +163,9 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 - Members read the accounts others share with the group, those accounts' transactions, and the expenses
   attached to it (`transaction.group_id`); the change feed sends an attached expense without its note.
+- The change feed marks every account and transaction of another person with `access`: `joint` when it
+  belongs to an account the reader uses, `group` when only a group shows it. The app keeps the first with
+  its ledger and the second apart, so shared accounts never count in the reader's totals (FR-GRP-004).
 - When something stops being visible to someone (an account no longer shared, an expense detached, a
   member leaving or the group deleted), `app.hide_from` writes tombstones for that person of the
   accounts and transactions they no longer see (`app.sees_account`, `app.sees_transaction`).

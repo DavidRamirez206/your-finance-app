@@ -157,6 +157,10 @@ class GroupsIT : IntegrationTest() {
         // The shared account's own transactions keep their note; the group knows it is shared.
         assertEquals("Groceries", rows(luis, "transaction").single { it.path("id").asText() == visible.toString() }.path("note").asText())
         assertEquals(checking.toString(), rows(luis, "grp_shared_account").single().path("account_id").asText())
+        // The feed says why Luis sees them: through a group, never as part of his own ledger.
+        assertEquals("group", rows(luis, "account").single { it.path("id").asText() == checking.toString() }.path("access").asText())
+        assertEquals("group", rows(luis, "transaction").single { it.path("id").asText() == visible.toString() }.path("access").asText())
+        assertTrue(rows(ana, "account").single { it.path("id").asText() == checking.toString() }.path("access").isMissingNode)
         // FR-GRP-007: the activity lists new transactions of shared accounts only.
         expense(ana, checking, 1_000)
         expense(ana, savings, 1_000)

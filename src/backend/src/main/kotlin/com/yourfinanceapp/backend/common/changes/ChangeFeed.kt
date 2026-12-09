@@ -108,12 +108,12 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val group = row.path("group_id").takeIf { it.isTextual }?.asText()
             val inGroup = group != null && db.sql("select app.is_group_member(?::uuid)").param(group).query(Boolean::class.java).single()
             if (!inGroup) row.putNull("group_id")
-            val throughAccount = listOf("account_id", "source_account_id", "destination_account_id").any { column ->
-                row.path(column).takeIf { it.isTextual }?.asText()?.let { account ->
-                    db.sql("select app.sees_account(?, ?::uuid)").params(userId, account).query(Boolean::class.java).single()
-                } == true
-            }
+            val accounts = listOf("account_id", "source_account_id", "destination_account_id").mapNotNull { column -> row.path(column).takeIf { it.isTextual }?.asText() }
+            val throughAccount = accounts.any { db.sql("select app.sees_account(?, ?::uuid)").params(userId, it).query(Boolean::class.java).single() }
             if (!throughAccount) row.putNull("note")
+            // Why the reader sees it: `joint`, in an account they use, kept with their own ledger; `group`, shown by a group only.
+            val joint = accounts.any { db.sql("select app.account_usable(?, ?::uuid)").params(userId, it).query(Boolean::class.java).single() }
+            row.put("access", if (joint) "joint" else "group")
             row.putArray("tag_ids")
             val category = row.path("category_id").takeIf { it.isTextual }?.asText()?.let { id ->
                 db.sql("select to_jsonb(c)::text from app.shared_category c where c.id = ?::uuid").param(id).query(String::class.java).list().firstOrNull()
@@ -124,6 +124,8 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val row = change.row as ObjectNode
             listOf("min_alert_threshold_minor", "max_alert_threshold_minor").forEach(row::putNull)
             listOf("min_alert_enabled", "max_alert_enabled", "excluded_from_statistics").forEach { row.put(it, false) }
+            val joint = db.sql("select app.account_usable(?, ?::uuid)").params(userId, row.path("id").asText()).query(Boolean::class.java).single()
+            row.put("access", if (joint) "joint" else "group")
         }
         // FR-CPT-005, BR-CPT-003: a counterparty shows the username it links, never the other user's id.
         changes.filter { it.table == "counterparty" }.forEach { change ->
