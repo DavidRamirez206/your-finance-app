@@ -61,6 +61,10 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0029 | Domain events, notifications and change notices | accepted |
 | ADR-0030 | Generic sharing: memberships and invitations | accepted |
 | ADR-0031 | Code coverage with JaCoCo | accepted |
+| ADR-0032 | UI foundation: Material 3 with an own theme | accepted |
+| ADR-0033 | Motion with Compose, Lottie for celebrations | accepted |
+| ADR-0034 | Sounds and haptics | accepted |
+| ADR-0035 | Icon sets | accepted |
 
 Totals: 26 accepted.
 
