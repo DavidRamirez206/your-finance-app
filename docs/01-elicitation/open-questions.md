@@ -382,3 +382,75 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
 - **Affects:** BR-PLN-016, FR-PLN-009
 - **Answer:** DEC-126 — any member records the payment from the joint account.
 
+
+### Q-DBT-002 — Rejecting a repayment whose movement is no longer the latest
+
+- **Priority:** blocking
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-113, BR-DBT-014
+- **Context:** The borrower records a repayment from their account and it counts for both at once. When the lender rejects it, it is reverted for both and the borrower's account gets the money back. But the borrower may have recorded other transactions in that account meanwhile, and only the latest transaction of an account can be deleted (BR-TRX-010). DEC-124 settled the same situation for a declined debt, not for a rejected repayment.
+- **Impact:** FR-DBT-012 cannot be built without knowing what a rejection does in that case.
+- **Options:**
+  1. The repayment stops counting for both and the borrower's movement stays as an ordinary expense of theirs, which they are told about and handle themselves.
+  2. The lender cannot reject once the borrower's movement is no longer the latest; they can only confirm.
+  3. The rejection records the opposite movement in the borrower's account (the money comes back as a new transaction).
+- **Recommended default:** Option 1, the same idea as DEC-124.
+- **Affects:** BR-DBT-014, FR-DBT-012, AC-DBT-012-03
+
+### Q-DBT-003 — What an accepted change of amount or currency does to what is already recorded
+
+- **Priority:** blocking
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-113, BR-DBT-013
+- **Context:** After acceptance, a change of amount, currency or due date applies to both "under the latest-transaction rule". The due date changes nothing in the accounts. A change of amount or currency, however, would change the movement each one recorded when the debt was created (money out of the lender's account, into the borrower's), and those movements may no longer be the latest of their accounts; there may also be repayments already recorded.
+- **Impact:** FR-DBT-013.
+- **Options:**
+  1. Only the due date can be changed after acceptance; amount and currency change through an increase or a repayment of the debt, as in ordinary debts.
+  2. Amount and currency can be proposed only while both creation movements are still the latest of their accounts and there are no repayments; otherwise the proposal is refused.
+  3. The change adjusts only the debt's figures and each person corrects their own account by hand.
+- **Recommended default:** Option 2.
+- **Affects:** BR-DBT-013, FR-DBT-013, AC-DBT-013-01
+
+### Q-DBT-004 — A linked debt in a currency the friend does not have
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-113
+- **Context:** The lender chooses the debt's currency. The friend may not have that currency among theirs, and the account where the money arrived or the one a repayment comes from may be in another currency.
+- **Impact:** FR-DBT-011, FR-DBT-012.
+- **Options:**
+  1. On accepting, the currency is added to the friend's currencies (as with split debts, DEC-138); when the account is in another currency, the friend enters the amount that moved in it, as in any debt (BR-DBT-003).
+  2. A linked debt can only be accepted by someone who already has the currency.
+- **Recommended default:** Option 1.
+- **Affects:** BR-DBT-012, FR-DBT-011, FR-DBT-012
+
+### Q-PLN-004 — The account and the reminder of each member's share of a shared fixed expense
+
+- **Priority:** blocking
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-114, BR-PLN-015
+- **Context:** Each member's share is a planned transfer of their own into the joint account, "with that member's reminders". Planned payments today are incomes or expenses with one account and a reminder chosen by their owner (BR-PLN-001); a share is created by the owner of the plan for someone else, who has not chosen an account or a reminder.
+- **Impact:** FR-PLN-009, FR-PLN-010.
+- **Options:**
+  1. The share is created without an account and with the plan's reminder; the member chooses the account each time they confirm it, and can change their own reminder.
+  2. Each member sets up their share once (account and reminder) before it starts reminding them.
+- **Recommended default:** Option 1.
+- **Affects:** BR-PLN-015, FR-PLN-009, FR-PLN-010, AC-PLN-010-01, AC-PLN-010-02
+
+### Q-PLN-005 — The payment of the expense itself: category, reminder and who is reminded
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-126, BR-PLN-016
+- **Context:** Any member records the payment of each occurrence from the joint account, as an ordinary outflow. The plan needs a category for that expense, and somebody may want a reminder of the payment itself, besides the reminders of the shares.
+- **Impact:** FR-PLN-009.
+- **Options:**
+  1. The owner chooses the category and one reminder when creating the plan; the reminder of the payment goes to every member, and whoever records it uses the plan's category (read only for the others, as in any joint transaction).
+  2. The payment has no reminder; only the shares remind.
+- **Recommended default:** Option 1.
+- **Affects:** BR-PLN-016, FR-PLN-009, AC-PLN-009-07

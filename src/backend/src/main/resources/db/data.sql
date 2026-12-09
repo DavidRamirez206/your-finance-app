@@ -1587,6 +1587,8 @@ begin
     update app.account set updated_at = now() where id = p_thing_id;
     update app.account_entry set updated_at = now() where account_id = p_thing_id;
     update app.transaction set updated_at = now() where p_thing_id in (account_id, source_account_id, destination_account_id);
+    -- BR-GOL-005: and the shared goal set on it.
+    update app.goal set updated_at = now() where id in (select goal_id from app.goal_account where account_id = p_thing_id);
   end if;
   update app.conversation set updated_at = now() where thing_kind = p_kind and thing_id = p_thing_id;
   update app.chat_message set updated_at = now()
@@ -1748,6 +1750,9 @@ begin
   -- planned payments on it end (DEC-137). Removing the last member makes the account ordinary again
   -- (BR-ACC-025).
   if old.kind = 'account' and old.role = 'member' then
+    -- The shared goal of the account goes from the person's devices with it (BR-GOL-005).
+    insert into app.tombstone (table_name, row_id, user_id, version)
+    select 'goal', g.goal_id, old.user_id, nextval('app.change_seq') from app.goal_account g where g.account_id = old.thing_id and g.user_id <> old.user_id;
     perform app.forget_account(old.user_id, old.thing_id);
     perform app.end_planned_payments(old.user_id, old.thing_id);
     perform app.unshare_if_alone(old.thing_id);
@@ -2112,6 +2117,58 @@ begin
   delete from app.account_member_setting where user_id = p_user and account_id = p_account;
 end $$;
 
+-- Whether the current user owns p_account: its owner reads every transaction that touches it, also what
+-- members who have left recorded in it (BR-ACC-025, BR-GOL-005).
+create or replace function app.owns_account(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select p_account is not null and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id()) $$;
+
+-- Shared goals (BR-GOL-005, BR-GOL-006, DEC-112): a goal linked to a joint account is seen by the account's
+-- members; only its owner changes it.
+create or replace function app.is_shared_goal_member(p_goal uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.goal_account g where g.goal_id = p_goal and app.is_member('account', g.account_id))
+$$;
+
+-- Everyone who sees a goal the current user sees: its owner and the members of its joint account.
+create or replace function app.goal_people(p_goal uuid)
+returns setof uuid language sql stable security definer set search_path = ''
+as $$
+  select g.user_id from app.goal g
+  where g.id = p_goal and (g.user_id = app.current_user_id() or app.is_shared_goal_member(p_goal))
+  union
+  select m.user_id from app.goal_account ga
+  join app.membership m on m.kind = 'account' and m.thing_id = ga.account_id
+  where ga.goal_id = p_goal and app.is_shared_goal_member(p_goal)
+$$;
+
+-- FR-GOL-006, BR-GOL-006: marks a goal the current user sees as reached and answers who is told: everyone
+-- who sees it the first time, nobody afterwards.
+drop function if exists app.mark_goal_reached(uuid);
+create or replace function app.reach_goal(p_goal uuid)
+returns setof uuid language plpgsql security definer set search_path = ''
+as $$
+begin
+  update app.goal set reached_notified = true
+  where id = p_goal and not reached_notified and (user_id = app.current_user_id() or app.is_shared_goal_member(p_goal));
+  if found then
+    return query select app.goal_people(p_goal);
+  end if;
+end $$;
+
+-- AFTER DELETE on goal_account: the other members of the account no longer see the goal (it was deleted,
+-- unlinked, or its owner left the account).
+create or replace function app.tg_goal_unlinked()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into app.tombstone (table_name, row_id, user_id, version)
+  select 'goal', old.goal_id, m.user_id, nextval('app.change_seq')
+  from app.membership m where m.kind = 'account' and m.thing_id = old.account_id and m.user_id <> old.user_id;
+  return null;
+end $$;
+
 -- BR-ACC-009, DEC-123: how many planned payments of other members are charged to an account the current
 -- user owns; their names stay private.
 create or replace function app.member_planned_payments(p_account uuid)
@@ -2153,6 +2210,15 @@ as $$
       or app.sees_account(p_user, t.destination_account_id)
       or (t.group_id is not null and exists (
         select 1 from app.membership m where m.kind = 'group' and m.thing_id = t.group_id and m.user_id = p_user))))
+$$;
+
+-- BR-GOL-005: the name of the author of a joint account's transaction the current user sees, kept when
+-- the author left the account, so their contributions still read under their name.
+create or replace function app.joint_author_name(p_transaction uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select u.first_name || ' ' || u.last_name from app.transaction t join app.app_user u on u.id = t.author_id
+  where t.id = p_transaction and app.sees_transaction(app.current_user_id(), t.id)
 $$;
 
 -- BR-GRP-005: p_user's devices remove the accounts and transactions they no longer see.
@@ -2717,6 +2783,8 @@ create or replace trigger thing_deleted after delete on app.account
   for each row execute function app.tg_thing_deleted('account');
 create or replace trigger chat_author_deleted before update of author_id on app.chat_message
   for each row execute function app.tg_chat_author_deleted();
+create or replace trigger goal_unlinked after delete on app.goal_account
+  for each row execute function app.tg_goal_unlinked();
 create or replace trigger group_closing before delete on app.grp
   for each row execute function app.tg_group_closing();
 create or replace trigger group_share_added after insert on app.grp_shared_account
@@ -2922,6 +2990,11 @@ begin
   perform app.set_policy('transaction', 'backend_group_read', 'select', 'yfa_backend',
     'app.is_group_shared_account(account_id) or app.is_group_shared_account(source_account_id) '
     || 'or app.is_group_shared_account(destination_account_id) or (group_id is not null and app.is_group_member(group_id))');
+  perform app.set_policy('transaction', 'backend_account_owner_read', 'select', 'yfa_backend',
+    'app.owns_account(account_id) or app.owns_account(source_account_id) or app.owns_account(destination_account_id)');
+  -- Shared goals (BR-GOL-005): the members of the joint account read the goal set on it and its link.
+  perform app.set_policy('goal', 'backend_member_read', 'select', 'yfa_backend', 'app.is_shared_goal_member(id)');
+  perform app.set_policy('goal_account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
   -- FR-GRP-005: any member's change evaluates the group's budget alerts and keeps their state.
   perform app.set_policy('grp_budget_period_state', 'backend_write', 'all', 'yfa_backend',
     'exists (select 1 from app.grp_budget b where b.id = budget_id)', 'exists (select 1 from app.grp_budget b where b.id = budget_id)');

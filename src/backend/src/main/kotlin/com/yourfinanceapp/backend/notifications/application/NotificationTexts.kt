@@ -140,6 +140,11 @@ object NotificationTexts {
     fun goalReached(reader: Reader, goal: String): NotificationText =
         if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal.") else NotificationText("Goal reached", "You reached your goal $goal.")
 
+    /** BR-GOL-006: [owner] changed the shared goal [goal]. */
+    fun sharedGoalChanged(reader: Reader, owner: String, goal: String): NotificationText =
+        if (reader.spanish) NotificationText("Meta compartida actualizada", "$owner cambió la meta $goal.")
+        else NotificationText("Shared goal updated", "$owner changed the goal $goal.")
+
     /** FR-BUD-006, FR-BUD-007: the budget [budget] is exceeded, or will be at the current pace. */
     fun budgetAlert(reader: Reader, budget: String, exceeded: Boolean): NotificationText = when {
         reader.spanish && exceeded -> NotificationText("Presupuesto superado", "Superaste el presupuesto $budget.")

@@ -121,6 +121,8 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             // Why the reader sees it: `joint`, in an account they use, kept with their own ledger; `group`, shown by a group only.
             val joint = accounts.any { db.sql("select app.account_usable(?, ?::uuid)").params(userId, it).query(Boolean::class.java).single() }
             row.put("access", if (joint) "joint" else "group")
+            // BR-GOL-005: the author's name stays with the transaction when they leave the account.
+            if (joint) row.put("author_name", db.sql("select app.joint_author_name(?::uuid)").param(row.path("id").asText()).query(String::class.java).list().firstOrNull())
             row.putArray("tag_ids")
             val category = row.path("category_id").takeIf { it.isTextual }?.asText()?.let { id ->
                 db.sql("select to_jsonb(c)::text from app.shared_category c where c.id = ?::uuid").param(id).query(String::class.java).list().firstOrNull()
@@ -134,6 +136,8 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val joint = db.sql("select app.account_usable(?, ?::uuid)").params(userId, row.path("id").asText()).query(Boolean::class.java).single()
             row.put("access", if (joint) "joint" else "group")
         }
+        // BR-GOL-005: the shared goal of a joint account the reader is in, read only for them.
+        changes.filter { it.table == "goal" && it.row.path("user_id").asText() != userId.toString() }.forEach { (it.row as ObjectNode).put("access", "joint") }
         // FR-CPT-005, BR-CPT-003: a counterparty shows the username it links, never the other user's id.
         changes.filter { it.table == "counterparty" }.forEach { change ->
             val row = change.row as ObjectNode

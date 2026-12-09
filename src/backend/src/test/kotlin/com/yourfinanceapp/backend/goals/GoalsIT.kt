@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** Personal goals (FR-GOL-001 to FR-GOL-006). */
 class GoalsIT : IntegrationTest() {
+    @org.springframework.beans.factory.annotation.Autowired lateinit var notifications: com.yourfinanceapp.backend.goals.application.GoalNotifications
+
     private var clock: Instant = Instant.now().minusSeconds(3_600)
 
     private fun tick(): Instant = clock.plusSeconds(10).also { clock = it }
@@ -96,6 +98,7 @@ class GoalsIT : IntegrationTest() {
         assertEquals("error.br_gol_001.icon", refused(run(user, "CreateGoal", goal(id, "icon" to "no_such_icon"))))
         assertEquals("error.br_gol_001.icon", refused(run(user, "CreateGoal", goal(id, "icon" to null))))
         assertEquals(400, run(user, "CreateGoal", mapOf("id" to "not-an-id")).status)
+        assertEquals(400, run(user, "CreateGoal", goal(id, "accountIds" to listOf("not-an-id"))).status)
         assertEquals(0L, TestDatabase.queryAsOwner("select count(*) from app.goal where user_id = '${user.id}'").toLong())
     }
 
@@ -171,5 +174,125 @@ class GoalsIT : IntegrationTest() {
         // A goal the user types the amount of is reached when they type enough.
         ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Bike", "targetMinor" to 1_000, "manualSavedMinor" to 1_000)))
         assertEquals(2, reached(user).size)
+    }
+
+    // ---- shared goals (FR-GOL-007, FR-GOL-008, DEC-112) ----
+
+    private fun call(user: TestUser, method: String, path: String, body: Any? = null): org.springframework.mock.web.MockHttpServletResponse {
+        val builder = when (method) {
+            "POST" -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+            "DELETE" -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path)
+            else -> get(path)
+        }.header(FakeTokenVerifier.HEADER, user.firebaseUid)
+        if (body != null) builder.contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))
+        return mockMvc.perform(builder).andReturn().response
+    }
+
+    /** Ana's joint savings account "Trip", with Luis as a member, and [balance] in it. */
+    private fun trip(balance: Long): Triple<TestUser, TestUser, UUID> {
+        val ana = registerUser()
+        val luis = registerUser()
+        befriend(ana, luis)
+        val trip = account(ana, "Trip", balance)
+        val sent = call(ana, "POST", "/v1/invitations", mapOf("kind" to "account", "thingId" to trip, "userIds" to listOf(luis.id)))
+        val invitation = mapper.readTree(sent.contentAsString).path("ids")[0].asText()
+        assertEquals(204, call(luis, "POST", "/v1/invitations/$invitation/answer", mapOf("accept" to true)).status)
+        return Triple(ana, luis, trip)
+    }
+
+    private fun transferIn(user: TestUser, from: UUID, into: UUID, amount: Long): UUID = UUID.randomUUID().also { id ->
+        val body = mapOf(
+            "commandId" to UUID.randomUUID(), "type" to "RecordTransaction", "recordedAt" to tick().toString(), "recordedZone" to "America/Bogota",
+            "payload" to mapOf("id" to id, "type" to "transfer", "amountMinor" to amount, "sourceAccountId" to from, "destinationAccountId" to into, "paymentMethod" to "bank_transfer"),
+        )
+        val response = call(user, "POST", "/v1/joint-accounts/$into/transactions", body)
+        assertEquals(200, response.status, response.contentAsString)
+    }
+
+    private fun gone(user: TestUser, table: String): Set<String> =
+        mapper.readTree(call(user, "GET", "/v1/changes?since=0&limit=1000").contentAsString).path("tombstones")
+            .filter { it.path("table").asText() == table }.map { it.path("id").asText() }.toSet()
+
+    private fun told(user: TestUser, type: String): List<String> =
+        TestDatabase.queryAsOwner("select coalesce(string_agg(body, '|' order by created_at), '') from app.notification where user_id = '${user.id}' and type = '$type'")
+            .split('|').filter { it.isNotEmpty() }
+
+    @Test
+    fun `AC-GOL-007-01 every member of the joint account sees the shared goal set on it`() {
+        val (ana, luis, trip) = trip(120_000_000)
+        val id = UUID.randomUUID()
+        ok(run(ana, "CreateGoal", goal(id, "name" to "Trip", "targetMinor" to 300_000_000, "accountIds" to listOf(trip))))
+        val seen = rows(luis, "goal").single()
+        assertEquals(listOf(id.toString(), ana.id.toString(), "300000000"), listOf("id", "user_id", "target_minor").map { seen.path(it).asText() })
+        assertEquals(listOf(trip.toString()), seen.path("account_ids").map { it.asText() })
+        assertEquals("joint", seen.path("access").asText())
+        assertTrue(rows(ana, "goal").single().path("access").isMissingNode)
+        // The balance it is measured with is the joint account's, which Luis has too.
+        assertEquals(120_000_000, rows(luis, "account").single { it.path("id").asText() == trip.toString() }.path("balance_minor").asLong())
+        // BR-GOL-005: a goal on a joint account is that account's alone.
+        val other = account(ana, "Other fund")
+        assertEquals("error.br_gol_005", refused(run(ana, "UpdateGoal", goal(id, "accountIds" to listOf(trip, other)))))
+        // Someone who joins later gets the goal with the account.
+        val marta = registerUser()
+        befriend(ana, marta)
+        val sent = call(ana, "POST", "/v1/invitations", mapOf("kind" to "account", "thingId" to trip, "userIds" to listOf(marta.id)))
+        assertEquals(204, call(marta, "POST", "/v1/invitations/${mapper.readTree(sent.contentAsString).path("ids")[0].asText()}/answer", mapOf("accept" to true)).status)
+        assertEquals(1, rows(marta, "goal").size)
+        assertEquals(emptyList(), rows(registerUser(), "goal"))
+    }
+
+    @Test
+    fun `AC-GOL-007-02 only the owner changes a shared goal, and the members are told`() {
+        val (ana, luis, trip) = trip(0)
+        val id = UUID.randomUUID()
+        ok(run(ana, "CreateGoal", goal(id, "name" to "Trip", "accountIds" to listOf(trip))))
+        assertEquals("error.br_gol_006", refused(run(luis, "UpdateGoal", goal(id, "name" to "Mine", "accountIds" to listOf(trip)))))
+        assertEquals("error.br_gol_006", refused(run(luis, "DeleteGoal", mapOf("id" to id))))
+        ok(run(ana, "UpdateGoal", goal(id, "name" to "Japan", "targetMinor" to 500, "accountIds" to listOf(trip))))
+        assertEquals(1, told(luis, "sharing").count { "changed the goal Japan" in it })
+        assertEquals(emptyList(), told(ana, "sharing").filter { "goal" in it })
+        // Someone who no longer sees the owner is told nothing (ADR-0029).
+        notifications.on(com.yourfinanceapp.backend.goals.application.SharedGoalChanged(id, "Japan", registerUser().id, setOf(luis.id)))
+        assertEquals(1, told(luis, "sharing").count { "changed the goal" in it })
+        // No longer on the joint account, it is Ana's own again: Luis is told and stops seeing it.
+        ok(run(ana, "UpdateGoal", goal(id, "name" to "Japan")))
+        assertTrue(id.toString() in gone(luis, "goal"))
+        assertEquals(2, told(luis, "sharing").count { "changed the goal" in it })
+        // Shared again and deleted: gone for both, and Luis is told.
+        ok(run(ana, "UpdateGoal", goal(id, "name" to "Japan", "accountIds" to listOf(trip))))
+        ok(run(ana, "DeleteGoal", mapOf("id" to id)))
+        assertTrue(told(luis, "sharing").any { "deleted" in it && "Japan" in it })
+        assertEquals(emptyList(), rows(luis, "goal"))
+    }
+
+    @Test
+    fun `AC-GOL-007-03 reaching a shared goal notifies every member`() {
+        val (ana, luis, trip) = trip(290_000_000)
+        ok(run(ana, "CreateGoal", goal(UUID.randomUUID(), "name" to "Trip", "targetMinor" to 300_000_000, "accountIds" to listOf(trip))))
+        val bank = account(luis, "Bank", 50_000_000, type = "checking")
+        transferIn(luis, bank, trip, 9_999_999)
+        assertEquals(emptyList(), told(ana, "goals") + told(luis, "goals"))
+        transferIn(luis, bank, trip, 1)
+        assertEquals(listOf("You reached your goal Trip."), told(ana, "goals"))
+        assertEquals(listOf("You reached your goal Trip."), told(luis, "goals"))
+        // Once, for everyone.
+        transferIn(luis, bank, trip, 5)
+        assertEquals(1, told(ana, "goals").size)
+    }
+
+    @Test
+    fun `AC-GOL-008-02 a member who left keeps their name on what they contributed, and loses the goal`() {
+        val (ana, luis, trip) = trip(0)
+        val id = UUID.randomUUID()
+        ok(run(ana, "CreateGoal", goal(id, "name" to "Trip", "accountIds" to listOf(trip))))
+        val bank = account(luis, "Bank", 50_000_000, type = "checking")
+        val paid = transferIn(luis, bank, trip, 50_000_000)
+        assertEquals(204, call(luis, "DELETE", "/v1/memberships/account/$trip").status)
+        assertTrue(id.toString() in gone(luis, "goal"))
+        // AC-GOL-008-01: Ana still reads who put the money in.
+        val row = rows(ana, "transaction").single { it.path("id").asText() == paid.toString() }
+        assertEquals(luis.id.toString(), row.path("author_id").asText())
+        assertEquals("Ana Pérez", row.path("author_name").asText())
+        assertEquals(50_000_000, row.path("amount_minor").asLong())
     }
 }

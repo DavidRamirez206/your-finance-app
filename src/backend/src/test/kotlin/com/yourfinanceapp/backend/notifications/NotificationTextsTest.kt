@@ -48,6 +48,7 @@ class NotificationTextsTest {
                     NotificationTexts.splitCancelled(reader, "Ana", "Home"),
                     NotificationTexts.shareCancelled(reader, "Luis", "Home"),
                     NotificationTexts.goalReached(reader, "Car"),
+                    NotificationTexts.sharedGoalChanged(reader, "Ana", "Trip"),
                     NotificationTexts.budgetAlert(reader, "Food", exceeded = true),
                     NotificationTexts.budgetAlert(reader, "Food", exceeded = false),
                     NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = true),

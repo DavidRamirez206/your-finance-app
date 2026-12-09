@@ -159,6 +159,18 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - Deleting a member's data keeps their joint transactions without category, payment method, tags or
   their own side of a transfer (`app.orphan_joint_transactions`).
 
+### Shared goals (BR-GOL-005, BR-GOL-006, DEC-112)
+
+- A shared goal is a goal of the owner of a joint savings account linked to that account alone. The
+  account's members read the goal and its link (`app.is_shared_goal_member`); only its owner writes it.
+- Joining the account sends the goal with it; leaving it, unlinking the goal or deleting it writes a
+  tombstone of the goal for the members who no longer see it (`tg_goal_unlinked`).
+- Reaching the target marks the goal once and answers everyone who sees it, who are all told
+  (`app.reach_goal`).
+- The owner of an account reads every transaction that touches it, also those of members who left
+  (`app.owns_account`); the change feed sends each of them with its author's name (`author_name`), so
+  contributions still read under that name.
+
 ### What a group shows (BR-GRP-002, DEC-138)
 
 - Members read the accounts others share with the group, those accounts' transactions, and the expenses

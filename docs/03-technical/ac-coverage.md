@@ -3,7 +3,7 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 625 of 776 criteria covered (81 %).
+**Total:** 630 of 776 criteria covered (81 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
@@ -15,7 +15,7 @@ A criterion is covered when at least one test carries its id in its name.
 | CPT | specified | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
 | DBT | specified | 35 | 46 | 76 % |
-| GOL | specified | 17 | 22 | 77 % |
+| GOL | specified | 22 | 22 | 100 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 0 | 25 | 0 % |
 | NOT | specified | 10 | 16 | 62 % |
@@ -44,10 +44,6 @@ AC-CHT-001-01, AC-CHT-001-02, AC-CHT-001-03, AC-CHT-001-04, AC-CHT-002-01, AC-CH
 ### DBT (specified) — 11 missing
 
 AC-DBT-010-01, AC-DBT-010-02, AC-DBT-011-01, AC-DBT-011-02, AC-DBT-011-03, AC-DBT-012-01, AC-DBT-012-02, AC-DBT-012-03, AC-DBT-012-04, AC-DBT-013-01, AC-DBT-013-02
-
-### GOL (specified) — 5 missing
-
-AC-GOL-007-01, AC-GOL-007-02, AC-GOL-007-03, AC-GOL-008-01, AC-GOL-008-02
 
 ### HOM (specified) — 25 missing
 
