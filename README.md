@@ -48,3 +48,77 @@ stay out of the repository (see [`src/backend/README.md`](src/backend/README.md)
   from the specification to the tests.
 - Code coverage (ADR-0031): `./gradlew coverage` runs the tests of `rules` and `backend` (Docker needed)
   and writes `build/reports/jacoco/index.html`.
+
+## Local test server
+
+To try the app on a phone for a few days before the cloud deployment, the backend runs on a developer
+computer and an [ngrok](https://ngrok.com) tunnel publishes it over HTTPS on the free development domain
+of the ngrok account (`https://<your-domain>.ngrok-free.dev`). The database stays in Supabase, so while a
+test runs every change to `data.sql` is additive only: new tables, new columns with a default and new
+functions, never a dropped or renamed column.
+
+### 1. The server, from its own worktree
+
+`scripts/test-server.sh` runs the backend from a separate git worktree (`../yfa-test-server` by default)
+checked out at a commit you choose, so later work in this repository does not change what is being tested.
+It uses the repository's `.env` through a link (never a copy) and keeps the computer from suspending while
+it runs (`systemd-inhibit`).
+
+```bash
+scripts/test-server.sh start <commit>     # e.g. scripts/test-server.sh start 9d15ac7
+scripts/test-server.sh status             # commit, process and port 8080
+scripts/test-server.sh logs               # follow the log (~/.local/state/yfa-test-server/server.log)
+scripts/test-server.sh update <commit>    # stop, move to another commit, start again
+scripts/test-server.sh stop               # stop the server and let the computer suspend again
+```
+
+Run `data.sql` in Supabase from the commit being tested before starting it. The worktree is removed with
+`git worktree remove ../yfa-test-server` once the test is over.
+
+### 2. The tunnel
+
+```bash
+sudo snap install ngrok                         # or the .deb/.tgz from https://ngrok.com/download
+ngrok config add-authtoken <token>              # once; the token is in the ngrok dashboard, stored in ~/.config/ngrok
+ngrok http --url=https://<your-domain>.ngrok-free.dev 8080
+```
+
+The tunnel forwards HTTPS to `localhost:8080`, WebSocket upgrades included, so the chat socket of ADR-0028
+works through it once the chat is built. Debug builds of the app send `ngrok-skip-browser-warning` to ngrok
+domains, so the tunnel never answers the app with its browser warning page. Leave the command running in
+its own terminal; `http://127.0.0.1:4040` shows every request that went through it.
+
+### 3. Scheduled jobs on this computer
+
+`scripts/local-jobs.sh hourly|daily` calls `/internal/jobs/hourly` and `/internal/jobs/daily` with the
+header `X-Jobs-Token` (ADR-0023). The token is read from `~/.config/yfa/jobs-token` (another file with
+`YFA_JOBS_TOKEN_FILE`), which must have mode 600; it is never written in the script or in crontab, and it
+is sent on standard input so it does not show in the process list. The same value goes in
+`YFA_JOBS_TOKEN` of `.env`.
+
+```bash
+mkdir -p ~/.config/yfa && (umask 077 && openssl rand -hex 32 > ~/.config/yfa/jobs-token)
+chmod 600 ~/.config/yfa/jobs-token
+crontab -e
+```
+
+```
+0 * * * * /path/to/your-finance-app/scripts/local-jobs.sh hourly
+15 12 * * * /path/to/your-finance-app/scripts/local-jobs.sh daily
+```
+
+Cron uses the computer's time zone. ADR-0023 fixes no time for the daily job; 12:15 in Bogotá (17:15 UTC)
+comes after the daily publication of the exchange rates the job stores (ADR-0005). Each call adds one line
+to `~/.local/state/yfa-test-server/jobs.log` with the answer and its HTTP status:
+
+```bash
+tail -n 20 ~/.local/state/yfa-test-server/jobs.log
+grep CRON /var/log/syslog | tail      # whether cron ran the jobs at all
+```
+
+### 4. Keeping the computer awake
+
+`test-server.sh start` holds a `systemd-inhibit` lock against sleep and idle suspension until `stop`.
+On GNOME also check *Settings → Power → Automatic Suspend* (off while plugged in), and closing the lid
+still suspends unless `HandleLidSwitch=ignore` is set in `/etc/systemd/logind.conf`
+(`sudo systemctl restart systemd-logind` afterwards). `systemd-inhibit --list` shows the lock.
