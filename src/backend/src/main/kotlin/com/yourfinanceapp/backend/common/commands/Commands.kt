@@ -45,6 +45,16 @@ class CommandContext(
     val online: Boolean get() = jointAccountId != null
 }
 
+/**
+ * Looks at the user's data after a command of one of its [types] was applied, inside the same database
+ * transaction: alerts that depend on several commands (budgets, goals) are evaluated in one place.
+ */
+interface CommandObserver {
+    val types: Set<String>
+
+    fun after(context: CommandContext)
+}
+
 /** Handles one command type inside the user's database transaction. */
 interface CommandHandler {
     val type: String

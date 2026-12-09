@@ -47,6 +47,9 @@ class NotificationTextsTest {
                     NotificationTexts.splitAnswered(reader, "Luis", accepted = false, "Home"),
                     NotificationTexts.splitCancelled(reader, "Ana", "Home"),
                     NotificationTexts.shareCancelled(reader, "Luis", "Home"),
+                    NotificationTexts.goalReached(reader, "Car"),
+                    NotificationTexts.budgetAlert(reader, "Food", exceeded = true),
+                    NotificationTexts.budgetAlert(reader, "Food", exceeded = false),
                     NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = true),
                     NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = false),
                 ) + listOf("list", "group", "account", "goal", "shared_plan", "unknown").flatMap {
@@ -94,6 +97,9 @@ class NotificationTextsTest {
         assertEquals("Share declined in Home", NotificationTexts.splitAnswered(en, "Luis", false, "Home").title)
         assertEquals("División cancelada en Casa", NotificationTexts.splitCancelled(es, "Ana", "Casa").title)
         assertEquals("Parte cancelada en Casa", NotificationTexts.shareCancelled(es, "Luis", "Casa").title)
+        assertEquals("Alcanzaste tu meta Carro.", NotificationTexts.goalReached(es, "Carro").body)
+        assertEquals("You exceeded the budget Food.", NotificationTexts.budgetAlert(en, "Food", true).body)
+        assertEquals("Presupuesto en riesgo", NotificationTexts.budgetAlert(es, "Comida", false).title)
         assertEquals("Share cancelled in Home", NotificationTexts.shareCancelled(en, "Luis", "Home").title)
         assertEquals("El presupuesto Comida del grupo Casa se superó.", NotificationTexts.groupBudgetAlert(es, "Comida", "Casa", true).body)
         assertEquals("Budget at risk", NotificationTexts.groupBudgetAlert(en, "Food", "Home", false).title)

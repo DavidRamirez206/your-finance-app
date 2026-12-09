@@ -97,6 +97,13 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val tags = db.sql(tagQueries.getValue(change.table)).param(change.row.path("id").asText()).query(String::class.java).list()
             (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
         }
+        // A budget travels with its scope and a goal with its linked accounts (BR-BUD-003, BR-GOL-002).
+        for ((table, field, query) in SETS) {
+            changes.filter { it.table == table }.forEach { change ->
+                val ids = db.sql(query).param(change.row.path("id").asText()).query(String::class.java).list()
+                (change.row as ObjectNode).putArray(field).apply { ids.forEach(::add) }
+            }
+        }
         // ADR-0027, BR-ACC-021: another member's transaction in a joint account comes with its category, read
         // only, and without the author's counterparty, warranty, group or tags; the account of another owner
         // comes without the owner's alerts and statistics choice (each member's alerts are their own).
@@ -183,6 +190,13 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
     }
 
     private companion object {
+        val SETS = listOf(
+            Triple("budget", "category_ids", "select category_id::text from app.budget_category where budget_id = ?::uuid order by 1"),
+            Triple("budget", "account_ids", "select account_id::text from app.budget_account where budget_id = ?::uuid order by 1"),
+            Triple("budget", "tag_ids", "select tag_id::text from app.budget_tag where budget_id = ?::uuid order by 1"),
+            Triple("goal", "account_ids", "select account_id::text from app.goal_account where goal_id = ?::uuid order by 1"),
+        )
+
         const val MAX_PAGE = 1_000
         val SOCIAL = setOf("friendship", "friend_request", "user_block")
         val SHARING = setOf("membership", "invitation")

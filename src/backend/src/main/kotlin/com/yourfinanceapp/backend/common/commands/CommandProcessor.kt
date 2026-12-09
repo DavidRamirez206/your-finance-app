@@ -19,6 +19,7 @@ class UnknownCommandType(val type: String) : RuntimeException("unknown command t
 @Service
 class CommandProcessor(
     handlers: List<CommandHandler>,
+    private val observers: List<CommandObserver>,
     private val userTransaction: UserTransaction,
     private val clock: Clock,
 ) {
@@ -44,7 +45,9 @@ class CommandProcessor(
                 if (request.recordedAt.isAfter(receivedAt.plus(CLOCK_TOLERANCE))) {
                     throw CommandRejected("BR-XCT-007", "recorded_in_future")
                 }
-                val result = handler.handle(CommandContext(db, userId, request, receivedAt, jointAccountId))
+                val context = CommandContext(db, userId, request, receivedAt, jointAccountId)
+                val result = handler.handle(context)
+                observers.filter { request.type in it.types }.forEach { it.after(context) }
                 logCommand(db, userId, request, CommandResponse.ACCEPTED, null)
                 CommandResponse(CommandResponse.ACCEPTED, result = result)
             }

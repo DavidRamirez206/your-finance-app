@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.common.jobs
 
+import com.yourfinanceapp.backend.budgets.application.BudgetsJob
 import com.yourfinanceapp.backend.currencies.application.RatesJob
 import com.yourfinanceapp.backend.notifications.application.RemindersJob
 import com.yourfinanceapp.backend.planned.application.PlannedPaymentsJob
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController
 data class DailyJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int, val occurrencesCreated: Int)
 
 /** What the hourly job did. */
-data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int, val overdueDebts: Int)
+data class HourlyJobResult(val plannedPaymentReminders: Int, val usageReminders: Int, val overdueDebts: Int, val budgetsEvaluated: Int = 0)
 
 /** Scheduled jobs, called by the scheduler with its token (ADR-0023); never by the app. */
 @RestController
@@ -23,6 +24,7 @@ class JobsController(
     private val ratesJob: RatesJob,
     private val plannedPaymentsJob: PlannedPaymentsJob,
     private val remindersJob: RemindersJob,
+    private val budgetsJob: BudgetsJob,
     @Value("\${yfa.jobs.token}") private val token: String,
 ) {
 
@@ -43,7 +45,7 @@ class JobsController(
     fun hourly(@RequestHeader(name = HEADER, required = false) given: String?): ResponseEntity<Any> {
         if (!authorized(given)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
         val sent = remindersJob.run()
-        return ResponseEntity.ok(HourlyJobResult(sent.plannedPayments, sent.usage, sent.overdueDebts))
+        return ResponseEntity.ok(HourlyJobResult(sent.plannedPayments, sent.usage, sent.overdueDebts, budgetsJob.run()))
     }
 
     private fun authorized(given: String?): Boolean =

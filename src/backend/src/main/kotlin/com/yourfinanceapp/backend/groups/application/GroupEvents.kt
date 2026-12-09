@@ -70,7 +70,7 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
         val currency: String, val tendency: Boolean, val exceeded: Boolean, val monthStartDay: Int, val zone: ZoneId,
     )
 
-    fun evaluate(db: JdbcClient, groupId: UUID, now: Instant = Instant.now()) {
+    fun evaluate(db: JdbcClient, groupId: UUID, now: Instant = Instant.now(), notify: Boolean = true) {
         val budgets = db.sql(
             """
             select id, name, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, month_start_day, time_zone
@@ -114,8 +114,9 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
                 on conflict (budget_id, period_start) do update set tendency_fired = excluded.tendency_fired, exceeded_fired = excluded.exceeded_fired
                 """,
             ).params(budget.id, period.start, outcome.state.tendencyFired, outcome.state.exceededFired).update()
-            if (outcome.notifyExceeded) alert(db, groupId, budget, exceeded = true, members)
-            if (outcome.notifyTendency) alert(db, groupId, budget, exceeded = false, members)
+            // BR-BUD-008: saving a budget only records where it stands; an alert turned on while it already holds does not notify.
+            if (notify && outcome.notifyExceeded) alert(db, groupId, budget, exceeded = true, members)
+            if (notify && outcome.notifyTendency) alert(db, groupId, budget, exceeded = false, members)
         }
     }
 }

@@ -136,6 +136,18 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Parte cancelada en $group", "$member ya no está en el grupo; la parte que le pediste se canceló.")
         else NotificationText("Share cancelled in $group", "$member is no longer in the group; the share you asked them for was cancelled.")
 
+    /** FR-GOL-006: the goal [goal] reached its target. */
+    fun goalReached(reader: Reader, goal: String): NotificationText =
+        if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal.") else NotificationText("Goal reached", "You reached your goal $goal.")
+
+    /** FR-BUD-006, FR-BUD-007: the budget [budget] is exceeded, or will be at the current pace. */
+    fun budgetAlert(reader: Reader, budget: String, exceeded: Boolean): NotificationText = when {
+        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "Superaste el presupuesto $budget.")
+        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, superarás el presupuesto $budget.")
+        exceeded -> NotificationText("Budget exceeded", "You exceeded the budget $budget.")
+        else -> NotificationText("Budget at risk", "At this pace, you will exceed the budget $budget.")
+    }
+
     /** FR-GRP-005, BR-BUD-007, BR-BUD-008: the group budget [budget] of [group] is exceeded or at risk. */
     fun groupBudgetAlert(reader: Reader, budget: String, group: String, exceeded: Boolean): NotificationText = when {
         reader.spanish && exceeded -> NotificationText("Presupuesto superado", "El presupuesto $budget del grupo $group se superó.")

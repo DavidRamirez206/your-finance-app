@@ -256,7 +256,7 @@ class SaveGroupBudgetHandler(private val support: GroupSupport, private val budg
             ).update()
             else -> throw CommandRejected("BR-XCT-008", "not_found")
         }
-        budgets.evaluate(db, payload.groupId)
+        budgets.evaluate(db, payload.groupId, notify = false)
         return support.version(db, "grp_budget", payload.id)
     }
 }

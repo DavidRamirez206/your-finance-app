@@ -86,7 +86,8 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `Create/Update/Delete` Category, Tag, Counterparty; `SetCategoryVisibility` | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007). A counterparty is in use only by references that are not deleted (DEC-093) |
 | `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
-| `Create/Update/Delete` Budget, Goal | BUD, GOL |
+| `CreateBudget`, `UpdateBudget`, `DeleteBudget` | BUD. The payload carries the budget's data and its scope (`categoryIds`, `accountIds`, `tagIds`); the change feed sends the scope with the budget. Its alerts are evaluated after every command that changes transactions, and every hour for the projection (FR-BUD-006); saving a budget only records where it stands, without notifying (BR-BUD-008). Only the user's own transactions count (BR-ACC-023) |
+| `CreateGoal`, `UpdateGoal`, `DeleteGoal` | GOL. The payload carries the goal's data and its linked savings accounts (`accountIds`); the change feed sends them with the goal. After every command that changes balances, a goal that reaches its target notifies once (FR-GOL-006) |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
 | `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
 | `UpdateProfile` (names, country, profile icon) | FR-AUT-008, FR-AUT-010, FR-AUT-012 |
