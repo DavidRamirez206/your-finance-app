@@ -1485,6 +1485,16 @@ create table if not exists app.conversation_member (
 comment on table app.conversation_member is 'People of a one-to-one or free group chat; in a group the manager renames and removes, and joined_at orders the succession (BR-CHT-005).';
 create index if not exists conversation_member_user_idx on app.conversation_member (user_id);
 
+-- Streaks (FR-STK-001, BR-STK-001, DEC-158): the days a real opening of the app counted, with the local
+-- date of the profile's time zone when the server received it. Never shown to others, only the streak.
+create table if not exists app.streak_day (
+  user_id     uuid not null references app.app_user (id) on delete cascade,
+  day         date not null,
+  recorded_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+comment on table app.streak_day is 'Days the personal streak counted (BR-STK-001, DEC-158); computed into a streak when read (BR-STK-003).';
+
 -- BR-CHT-007: the server orders messages; BR-CHT-003: edited and deleted marks, the text of a deleted
 -- message stays hidden on the server (DEC-155).
 create sequence if not exists app.chat_message_position_seq;
@@ -2232,7 +2242,7 @@ begin
     select c.table_name from information_schema.columns c
     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
     where c.table_schema = 'app' and c.column_name = 'user_id' and t.table_type = 'BASE TABLE'
-      and c.table_name not in ('app_user', 'device', 'user_search', 'user_currency', 'home_card', 'card_setting',
+      and c.table_name not in ('app_user', 'device', 'user_search', 'user_currency', 'home_card', 'card_setting', 'streak_day',
                                'notification_preference', 'tombstone')
     order by 1
   loop
@@ -3038,6 +3048,32 @@ as $$
                             else app.is_member('chat', c.id) end)
 $$;
 
+-- BR-STK-001, BR-SOC-002: the days of anyone's personal streak; the backend turns them into the two numbers
+-- of the public profile and never shows the days.
+create or replace function app.streak_days_of(p_user uuid)
+returns setof date language sql stable security definer set search_path = ''
+as $$ select day from app.streak_day where user_id = p_user $$;
+
+-- BR-STK-001: today in that user's profile zone, by the server's clock.
+create or replace function app.streak_today_of(p_user uuid)
+returns date language sql stable security definer set search_path = ''
+as $$ select (now() at time zone time_zone)::date from app.app_user where id = p_user $$;
+
+-- BR-STK-002, DEC-158: the Bogotá days each person wrote in a one-to-one chat of the current user, deleted
+-- messages included, with the day the two became friends (null when they are not friends now).
+create or replace function app.chat_streak_days(p_conversation uuid)
+returns table (author_id uuid, day date, friends_since date)
+language sql stable security definer set search_path = ''
+as $$
+  select m.author_id, (m.received_at at time zone 'America/Bogota')::date,
+         (select (f.created_at at time zone 'America/Bogota')::date from app.friendship f
+          join app.conversation_member a on a.conversation_id = c.id join app.conversation_member b on b.conversation_id = c.id
+          where a.user_id < b.user_id and f.user_low = a.user_id and f.user_high = b.user_id)
+  from app.conversation c join app.chat_message m on m.conversation_id = c.id
+  where c.id = p_conversation and c.kind = 'direct' and m.kind = 'text' and m.author_id is not null
+    and app.is_member('chat', c.id)
+$$;
+
 -- ADR-0028: whether [p_user] sees a chat, asked by the instance that holds the user's socket (system role).
 create or replace function app.sees_conversation(p_user uuid, p_conversation uuid)
 returns boolean language sql stable set search_path = ''
@@ -3451,7 +3487,7 @@ begin
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
-                               'goal', 'goal_account', 'home_card', 'home_account', 'card_setting', 'notification',
+                               'goal', 'goal_account', 'home_card', 'home_account', 'card_setting', 'streak_day', 'notification',
                                'notification_preference', 'command_log', 'user_search', 'plan_member',
                                'share_payment']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);

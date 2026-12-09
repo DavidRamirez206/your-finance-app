@@ -3,7 +3,7 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 747 of 797 criteria covered (94 %).
+**Total:** 767 of 807 criteria covered (95 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
@@ -11,21 +11,21 @@ A criterion is covered when at least one test carries its id in its name.
 | AUT | built | 57 | 57 | 100 % |
 | BUD | built | 22 | 22 | 100 % |
 | CAT | built | 34 | 34 | 100 % |
-| CHT | specified | 22 | 22 | 100 % |
+| CHT | built | 26 | 26 | 100 % |
 | CPT | built | 14 | 14 | 100 % |
 | CUR | built | 17 | 17 | 100 % |
 | DBT | built | 51 | 51 | 100 % |
 | GOL | built | 22 | 22 | 100 % |
 | GRP | built | 26 | 26 | 100 % |
 | HOM | specified | 20 | 25 | 80 % |
-| NOT | specified | 16 | 16 | 100 % |
+| NOT | built | 16 | 16 | 100 % |
 | PLN | specified | 52 | 55 | 95 % |
 | SET | specified | 23 | 31 | 74 % |
 | SHP | built | 22 | 22 | 100 % |
 | SHR | built | 26 | 26 | 100 % |
-| SOC | specified | 27 | 28 | 96 % |
+| SOC | specified | 28 | 28 | 100 % |
 | STA | specified | 41 | 46 | 89 % |
-| STK | specified | 0 | 10 | 0 % |
+| STK | built | 15 | 16 | 94 % |
 | TAG | built | 15 | 15 | 100 % |
 | TRX | built | 102 | 102 | 100 % |
 | WAR | built | 8 | 8 | 100 % |
@@ -49,17 +49,13 @@ AC-PLN-001-08, AC-PLN-003-04, AC-PLN-004-02
 
 AC-SET-001-01, AC-SET-002-03, AC-SET-002-05, AC-SET-003-01, AC-SET-003-02, AC-SET-003-04, AC-SET-007-01, AC-SET-011-01
 
-### SOC (specified) — 1 missing
-
-AC-SOC-002-01
-
 ### STA (specified) — 5 missing
 
 AC-STA-001-01, AC-STA-001-02, AC-STA-002-01, AC-STA-002-02, AC-STA-003-01
 
-### STK (specified) — 10 missing
+### STK (built) — 1 missing
 
-AC-STK-001-01, AC-STK-001-02, AC-STK-001-03, AC-STK-001-04, AC-STK-001-05, AC-STK-002-01, AC-STK-002-02, AC-STK-002-03, AC-STK-002-04, AC-STK-002-05
+AC-STK-001-04
 
 ### XCT (specified) — 12 missing
 

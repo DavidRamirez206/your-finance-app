@@ -1,5 +1,7 @@
 package com.yourfinanceapp.backend.social.infrastructure
 
+import com.yourfinanceapp.backend.common.web.done
+import com.yourfinanceapp.backend.streaks.StreakReader
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.social.application.Friends
@@ -33,7 +35,7 @@ data class TermsBody(val version: Int? = null)
  * uploaded commands (BR-XCT-009); what they change reaches every device through the change feed.
  */
 @RestController
-class SocialController(private val userTransaction: UserTransaction, private val friends: Friends) {
+class SocialController(private val userTransaction: UserTransaction, private val friends: Friends, private val streaks: StreakReader) {
 
     @GetMapping("/v1/users")
     fun search(@RequestParam(defaultValue = "") query: String, @RequestParam(defaultValue = "0") page: Int, request: HttpServletRequest): ResponseEntity<Any> {
@@ -46,8 +48,15 @@ class SocialController(private val userTransaction: UserTransaction, private val
     @GetMapping("/v1/users/{id}")
     fun profile(@PathVariable id: UUID, request: HttpServletRequest): ResponseEntity<Any> {
         val userId = CurrentUser.of(request)
-        return respond(userTransaction.run(userId) { db -> friends.profile(db, userId, id) }) { (user, relation) ->
-            ResponseEntity.ok(json(user) + mapOf("relation" to relation.state, "requestId" to relation.requestId))
+        val outcome = userTransaction.run(userId) { db ->
+            when (val found = friends.profile(db, userId, id)) {
+                is Outcome.Done -> done(Triple(found.value.first, found.value.second, streaks.personal(db, id)))
+                is Outcome.Refused -> found
+            }
+        }
+        return respond(outcome) { (user, relation, streak) ->
+            // BR-SOC-002, AC-SOC-002-01: the current and best personal streak, never which days counted.
+            ResponseEntity.ok(json(user) + mapOf("relation" to relation.state, "requestId" to relation.requestId, "currentStreak" to streak.current, "bestStreak" to streak.best))
         }
     }
 

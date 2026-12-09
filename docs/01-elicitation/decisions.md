@@ -1428,3 +1428,11 @@
 - **Answers:** —
 - **Decision:** The socket refreshes the chat on screen every 30 seconds; a presence not refreshed for 60 seconds (two intervals) no longer counts, so a connection cut without closing gets pushes again. Each server instance has an id that survives its restarts and, when it starts, deletes the presence it left. The hidden text of a deleted message is kept 30 days after the deletion for reports; then the daily job erases it, except while an open report names the message, in which case it is erased at the first run after the report is resolved. The privacy policy draft says so. The people of one-to-one and group chats live in their own table, outside the memberships of ADR-0030: one enters a group chat without invitation or acceptance.
 - **Changes:** BR-CHT-003; FR-CHT-004 (AC-CHT-004-04, AC-CHT-004-05, new); FR-CHT-006 (AC-CHT-006-05, AC-CHT-006-06, new); ADR-0028 and ADR-0030 (amended); privacy policy draft.
+
+### DEC-158 — What counts for a streak
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The personal streak counts only a real opening of the app, in the foreground, signed in and, when the PIN or fingerprint lock is on, after unlocking; the app tells the server with an explicit call. The background safety sync, change notices, scheduled work and any other background call never count. If the opening had no connection and the connection comes while the app is still in the foreground, it counts on the day the server receives it. Each day is recorded with its local date in the profile's time zone at that moment; changing the zone later keeps the days already counted. The chat streak counts the day each message reaches the server (Bogotá), messages written offline included; a message deleted later still counts, edits never count. Ending the friendship or a block ends the chat streak; a new friendship starts from zero. Others see the current and best personal streak in the profile; the chat streak only the two. Streaks are computed when read, always with the server's time.
+- **Changes:** BR-STK-001, BR-STK-002; FR-STK-001, FR-STK-002 (AC-STK-001-06 to AC-STK-001-08 and AC-STK-002-06 to AC-STK-002-08, new; AC-STK-002-05 revised).
