@@ -26,7 +26,7 @@ Tags have no lifecycle beyond creation and deletion.
 ## 4. Domain invariants
 
 - BR-TAG-001 — Tag names are unique per user.
-- BR-TAG-002 — Referenced tags cannot be deleted.
+- BR-TAG-002 — Tags referenced by transactions that are not deleted, planned payments or budgets cannot be deleted.
 - BR-TRX-006 — A record carries at most three distinct tags.
 
 ## 5. Events and notifications
@@ -215,11 +215,15 @@ Each user's tags are private.
   Given an unused tag
   When the user declines the confirmation
   Then it still exists
+- **AC-TAG-004-04 — Only deleted transactions (BR-TAG-002)**
+  Given "Trip" attached only to an expense that was deleted
+  When the user deletes "Trip" and confirms
+  Then "Trip" no longer exists and the deleted expense has no tags
 
 **Edge cases**
-- A tag used only by a soft-deleted transaction is in use.
+- A tag used only by deleted transactions is not in use; those transactions lose it when it is deleted (DEC-096).
 
-**Traceability:** FR-TAG-004 · BR-TAG-002, BR-XCT-010 · DEC-020 · SRC L420
+**Traceability:** FR-TAG-004 · BR-TAG-002, BR-XCT-010 · DEC-020, DEC-096 · SRC L420
 
 ### FR-TAG-005 — Attach and detach tags
 

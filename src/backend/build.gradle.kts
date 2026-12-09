@@ -1,5 +1,6 @@
 // Backend service (ADR-0007, ADR-0009): Spring Boot on Java 21, schema only from src/main/resources/db/data.sql.
 plugins {
+    jacoco
     kotlin("jvm")
     kotlin("plugin.spring")
     id("org.springframework.boot")
@@ -22,12 +23,15 @@ extra["testcontainers.version"] = "1.21.4"
 dependencies {
     implementation(project(":rules"))
     implementation("org.springframework.boot:spring-boot-starter-web")
+    // ADR-0028: the chat socket.
+    implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("com.google.firebase:firebase-admin:9.4.3")
     implementation("org.postgresql:postgresql")
 
+    testImplementation(testFixtures(project(":rules")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(kotlin("test"))
     testImplementation("org.testcontainers:postgresql")
@@ -54,5 +58,18 @@ tasks.test {
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// ADR-0031: code coverage of the tests; this module's report is in build/reports/jacoco/test/html/index.html.
+jacoco {
+    toolVersion = "0.8.14"
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.test)
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
     }
 }

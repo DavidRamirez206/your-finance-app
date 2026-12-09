@@ -45,3 +45,6 @@ Accepted on 2026-12-07: Option 1; if encryption costs more than 20% on the searc
 - Local schema versions: from the first version that reaches beta users every change has a Room migration
   with its test; only the debug variant may delete the local database and download it again, and it
   logs whether changes that were never uploaded are lost.
+- The fingerprint uses the system biometric prompt through `androidx.biometric` (strong biometrics only);
+  where the device has none, the fingerprint is not offered (BR-SET-005).
+

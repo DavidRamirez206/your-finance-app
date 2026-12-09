@@ -51,13 +51,31 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/profile` | Complete registration: names, country, local currency; returns the generated username |
 | `GET /v1/changes?since=<cursor>` | Change feed: rows of the user with `version > cursor`, plus tombstones; paginated |
 | `POST /v1/commands` | One command; idempotent by `commandId`; answers `accepted` (with server-assigned sequences and versions) or `rejected` (with a rule id and message key) |
+| `GET /v1/profile` | The profile; when the identity provider gives a new verified email, it replaces the stored one (BR-AUT-009) |
+| `PUT /v1/profile/username` | Change the username (online only, BR-AUT-007) |
 | `PUT /v1/profile/photo`, `DELETE /v1/profile/photo` | Set (overwriting the previous one) or remove the profile photo (online only) |
-| `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for the owner and members of shared lists |
+| `GET /v1/users/{id}/photo` | Short-lived signed link to a profile photo, for any signed-in user not blocked either way (BR-AUT-011, DEC-108) |
 | `POST /v1/devices` | Register a push token and the device time zone; the zone becomes the user's, for reminders |
 | `GET /v1/notification-preferences` | Every notification type with its state and, for scheduled types, its time (BR-NOT-001, BR-NOT-005, BR-NOT-006) |
 | `GET /v1/currencies?ratesSince=<date>` | Currencies the app offers, the user's currencies with the local one, and the stored rates of the user's currencies from that date on (last 400 days when omitted); the device keeps them for offline conversions (FR-CUR-004) |
-| `POST /v1/lists/{id}/invitations`, `POST /v1/invitations/{id}/answer` | Shopping list sharing (online only) |
-| `POST /v1/account-deletion` | Delete all data or the profile (online only, password re-check through Firebase) |
+| `PUT /v1/counterparties/{id}/link` | Link a counterparty to a friend, by the friend's id (online only, DEC-108); anyone else gets the same answer, and the change feed shows the linked username (FR-CPT-005, BR-CPT-003) |
+| `GET /v1/users?q=&page=` | User search: public fields, 20 per page, 30 per minute (FR-SOC-001). ADR-0030 |
+| `GET /v1/users/{id}` | Public profile with the personal streak (FR-SOC-002, FR-STK-001). |
+| `POST /v1/friend-requests`, `POST /v1/friend-requests/{id}/answer`, `DELETE /v1/friend-requests/{id}`, `DELETE /v1/friends/{id}` | Friends (FR-SOC-003 to FR-SOC-005). |
+| `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). |
+| `POST /v1/invitations`, `POST /v1/invitations/{id}/answer`, `DELETE /v1/invitations/{id}` | Invite friends to any shared thing (`kind`, `thingId`, `userIds`; all or none), answer, cancel (FR-SHR-001, FR-SHR-002). Online only. ADR-0030 |
+| `DELETE /v1/memberships/{kind}/{thingId}`, `DELETE /v1/memberships/{kind}/{thingId}/members/{userId}` | Leave a shared thing, with succession; the owner removes a member (FR-SHR-003, BR-SHR-004). Online only. ADR-0030 |
+| `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction` or `ConfirmOccurrence`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
+| `PUT /v1/joint-accounts/{id}/alerts` | A member who is not the owner sets their own balance alerts on the joint account (FR-ACC-020) |
+| `POST /v1/chat/direct` | The one-to-one chat with a friend, created once (FR-CHT-001, BR-CHT-004). Online |
+| `POST /v1/chat/groups`, `PUT /v1/chat/groups/{id}/name`, `POST /v1/chat/groups/{id}/people`, `DELETE /v1/chat/groups/{id}/people/{userId}` | Free group chats: friends of the manager, at most 10 people, succession to the longest-standing member, deleted when nobody is left (FR-CHT-002, BR-CHT-005). Online |
+| `POST /v1/chat/messages` | A message with the id the device made: the same id again answers with the stored message (BR-CHT-007). The server gives it its time and place (`position`). Beyond 30 messages in any 60 seconds it answers `429` with `details.retryAfterSeconds` and the device sends it by itself then (BR-CHT-002). Written offline, it waits on the device and goes in the order written, each on its own (FR-CHT-007, DEC-155). In the same transaction `pg_notify('chat', '<chat id>:<message id>')`; after commit, a high-priority push of type `chat` (collapse key: the chat) to participants without that chat open, unless they turned chat notifications off (DEC-156). ADR-0028 |
+| `PUT /v1/chat/messages/{id}`, `DELETE /v1/chat/messages/{id}` | Edit or delete during 15 minutes after the server received it, by the server's clock (BR-CHT-003). A deleted message keeps its text hidden on the server; the change feed sends it without text. Online |
+| `DELETE /v1/devices/{installationId}` | Signing out forgets this installation for the signed-in user, so its pushes stop (DEC-159) |
+| `POST /v1/streak/opened`, `GET /v1/streak`, `GET /v1/chat/{id}/streak` | Streaks (FR-STK-001, FR-STK-002, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. Streaks are computed when read, by the server's clock; the chat streak only for the two people of a one-to-one chat. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
+| `GET /v1/chat/socket` (WebSocket) | Signed in with the `Authorization` header. The device sends `{"type":"show","conversationId":…}` for the chat on screen, `ping` every 30 seconds and `hide`; the server answers `refused` for a chat the user does not see and sends `{"type":"message","message":{…}}` with each message of the chat shown. Presence lives in `chat_presence`, refreshed every 30 seconds and ignored after 60, and each instance deletes its own on start (DEC-157), so no instance pushes a message to someone who has that chat open. One `LISTEN chat` connection per instance (FR-CHT-006, DEC-118). ADR-0028 |
+| `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
+| `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
 
@@ -65,18 +83,23 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 
 | Command | Covers |
 |---|---|
-| `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010 |
+| `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
-| `Create/Update/Delete` Category, Tag, Counterparty | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007) |
-| `CreateDebt`, `AddDebtRecord`, `ExtendDueDate` | DBT |
+| `UnlinkCounterparty` | CPT. Removes the link to a user; works offline |
+| `Create/Update/Delete` Category, Tag, Counterparty; `SetCategoryVisibility` | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007). A counterparty is in use only by references that are not deleted (DEC-093) |
+| `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags. `CreateDebt` with `linked` offers a lent debt to the friend its counterparty is linked to (FR-DBT-010); in a linked debt only the borrower records repayments, nothing increases it and its movements are not deleted (Q-DBT-005) |
+| `AnswerLinkedDebt`, `AnswerLinkedRepayment`, `ProposeLinkedChange`, `AnswerLinkedChange` | FR-DBT-011 to FR-DBT-013. The friend accepts a linked debt into one of their accounts (any currency, DEC-143) or declines it; the lender confirms a repayment into one of their accounts or rejects it; either proposes an adjustment of the amount or a new due date, which the other answers (DEC-142). What changes the other person's own accounts (a declined debt, DEC-124; a rejected repayment, DEC-141) runs in that person's transaction after commit. Online only (BR-XCT-009) |
 | `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
-| `Create/Update/Delete` Budget, Goal | BUD, GOL |
+| `CreateBudget`, `UpdateBudget`, `DeleteBudget` | BUD. The payload carries the budget's data and its scope (`categoryIds`, `accountIds`, `tagIds`); the change feed sends the scope with the budget. Its alerts are evaluated after every command that changes transactions, and every hour for the projection (FR-BUD-006); saving a budget only records where it stands, without notifying (BR-BUD-008). Only the user's own transactions count (BR-ACC-023) |
+| `CreateGoal`, `UpdateGoal`, `DeleteGoal` | GOL. The payload carries the goal's data and its linked savings accounts (`accountIds`); the change feed sends them with the goal. After every command that changes balances, a goal that reaches its target notifies once (FR-GOL-006). A goal linked to a joint account is a shared goal: the command takes the account's lock, only the owner changes or deletes it, the other members are told of each change, and reaching it notifies every member (BR-GOL-005, BR-GOL-006) |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
-| `UpdatePreferences` (language, local currency), `UpdateHomeLayout` | SET, FR-CUR-007, HOM |
+| `UpdatePreferences` (language, local currency); `SetHomeCards` (the movable cards in order), `SetHomeAccounts` (1 to 3 own accounts of the accounts card) and `SetCardPeriod` (one period per card, on the home and in statistics, DEC-153); the profile row of the change feed carries `home_cards`, `home_accounts` and `card_periods` | SET, FR-CUR-007, HOM, FR-STA-023 |
+| `UpdateProfile` (names, country, profile icon) | FR-AUT-008, FR-AUT-010, FR-AUT-012 |
 | `UpdateNotificationPreferences` (types on or off, reminder times), `MarkNotificationsRead` | FR-NOT-001, FR-NOT-003, BR-NOT-005 |
-| `Create/Update/Delete` ShoppingList, item operations | SHP |
+| `CreateShoppingList` (with its items), `UpdateShoppingList`, `DeleteShoppingList`; `AddShoppingItem`, `UpdateShoppingItem`, `CheckShoppingItem`, `RemoveShoppingItem` | SHP. Item commands carry `listId`; every one of them takes the list's lock after the user's (ADR-0030). Only the owner changes or deletes the list; the owner and the members change items (BR-SHP-002). Removing an item already removed is accepted, so two members removing it offline do not stop each other's queue |
+| `CreateGroup`, `UpdateGroup`, `DeleteGroup`; `ShareAccountWithGroup`, `StopSharingAccount`; `AttachExpenseToGroup`; `SaveGroupBudget`, `DeleteGroupBudget`; `ProposeSplit`, `AnswerSplitShare`, `CancelSplit` | GRP. Every command names its group (`id` or `groupId`) and takes the group's lock after the user's (ADR-0030). Only the owner renames or deletes the group (BR-GRP-001); the owner also keeps the group's budgets (DEC-139); every member shares their own accounts, attaches their own expenses (`groupId` null detaches) and splits their own expenses. Accepting a share carries the member's `accountId`, `dueDate` and the ids of both debts (DEC-138). Group budget alerts are evaluated when an expense is attached and when a budget is saved |
 
 Every command carries `commandId`, `recordedAt`, `recordedZone` and the data of the change; the
 handler runs the same `rules` checks as the device.
@@ -99,9 +122,9 @@ Request of `POST /v1/commands`:
 | Answer | Body |
 |---|---|
 | `200` | `{"outcome": "accepted", "result": {…}}` with what the server assigned (versions, sequences). A retry of a command already accepted answers `{"outcome": "accepted", "replayed": true}`; the device then reads the data from the change feed |
-| `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key |
+| `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key, so after a rejection the app sends the change again under a new command id; after a technical failure it keeps the same id. A rejected recording still in the queue is corrected in place: the correction replaces its payload and drops the queued edits that followed it (BR-XCT-005) |
 | `400` | `{"error": "malformed_command"}`: unknown type or a payload that does not fit it |
-| `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) |
+| `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) / `{"error": "email_not_verified"}` (a password account whose email is not verified yet, BR-AUT-006) |
 
 A command whose `recordedAt` is more than 2 minutes after its receipt is rejected with `BR-XCT-007`.
 So is a command that records a transaction with a `recordedAt` earlier than the latest transaction
@@ -237,6 +260,16 @@ raised by the device itself when an upload stops (FR-XCT-007). Every notificatio
 inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
 the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
 
+Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
+implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,
+`ChangeNotices` sends each of them one FCM data message `{"type":"changes"}` without text, normal
+priority, `collapse_key` = the user's id, valid for 12 hours. It is not a notification: no preference
+stops it and nothing reaches the inbox (BR-NOT-008). The app answers it with its usual download; it also
+downloads when opened, after uploading its outbox and every 12 hours, and never polls. Today the social
+events use it (requests sent, answered or cancelled, friendships ended, blocks, public profile changes,
+deleted profiles); sharing, joint accounts and chat join with their domains. A notice lost because the
+instance stopped right after the commit is repaired by the next opening or the 12-hour sync.
+
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
 under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the
@@ -274,7 +307,7 @@ the new version in the change feed and download the photo through a signed link 
 ## 5. Cross-cutting concerns
 
 - **Authentication and sessions:** Firebase ID tokens on every call; several devices per user (FR-AUT-013); deleting the profile revokes every token.
-- **Authorization and sharing:** every query is scoped by `user_id`; shopping lists check membership and role (BR-SHP-002).
+- **Authorization and sharing:** every query is scoped by `user_id`; shared things check membership and role in `app.membership` (BR-SHP-002, ADR-0030).
 - **Internationalization and formats:** ADR-0013; notifications rendered in the user's language.
 - **Errors:** business rejections carry the rule id (for example `BR-ACC-004`) and a message key translated on the device.
 - **Logging and monitoring:** ADR-0019; no personal data in logs.

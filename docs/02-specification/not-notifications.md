@@ -28,7 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: on the hour, 00:00–23:00; BR-NOT-006: scheduled types only | planned payments 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: on the hour, 00:00–23:00; BR-NOT-006: scheduled types only | planned payments, overdue debts and warranties 09:00, app usage reminder 20:00 | user |
 
 ## 3. States
 
@@ -166,7 +166,7 @@ Each user sees only their notifications.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
-| reminderTime | time | per scheduled type | on the hour, 00:00–23:00 | 09:00 planned payments, 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
+| reminderTime | time | per scheduled type | on the hour, 00:00–23:00 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
 
 **Acceptance criteria**
 
@@ -181,7 +181,7 @@ Each user sees only their notifications.
 - **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
   Given a new user
   When the notification settings open
-  Then planned payments show 09:00 and the app usage reminder shows 20:00
+  Then planned payments, overdue debts and warranties show 09:00 and the app usage reminder shows 20:00
 - **AC-NOT-003-04 — Time on the hour (BR-NOT-005)**
   Given the planned-payment reminder time
   When the user sets 07:00
@@ -283,3 +283,31 @@ Each user sees only their notifications.
 - BR-NOT-007: deleted transactions count as recorded (product owner, pending the client).
 
 **Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007 · DEC-055, DEC-085, DEC-086 · SRC L178
+
+### FR-NOT-006 — Joint account activity
+
+**Actor:** system · **Trigger:** a member records a transaction in a joint account
+
+**Main flow**
+1. The other members get "<member> recorded a transaction in <account>" (joint account activity type, BR-NOT-008), with amounts hidden when hide amounts is on (NFR-PRIV-003).
+
+**Acceptance criteria**
+
+- **AC-NOT-006-01 — Others are told (BR-NOT-008)**
+  Given the joint account "House" of Ana and Luis
+  When Ana records a transfer into it
+  Then Luis gets "Ana recorded a transaction in House" and Ana gets nothing
+- **AC-NOT-006-02 — Can be turned off (BR-NOT-002)**
+  Given Luis turned joint account activity off
+  When Ana records a transaction in "House"
+  Then Luis gets no push and no inbox entry
+- **AC-NOT-006-04 — Its own type, on by default (BR-NOT-008)**
+  Given Luis never changed his notification preferences and turned chat notifications off
+  When Ana spends 40,000.00 from "House"
+  Then Luis gets the joint account activity notification
+- **AC-NOT-006-03 — Sync notices are not notifications (BR-NOT-008)**
+  Given Luis turned every notification type off
+  When Ana changes something they share
+  Then Luis's device still learns there are changes, and Luis sees nothing
+
+**Traceability:** FR-NOT-006 · BR-NOT-001, BR-NOT-002, BR-NOT-008 · DEC-104, DEC-115, DEC-117, DEC-119

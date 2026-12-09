@@ -24,13 +24,22 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-PLN-004, BR-PLN-005 | `recurrence/Recurrence.kt` |
 | BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-TRX-022 | `interest/Interest.kt` |
 | BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
+| BR-ACC-018 to BR-ACC-021, BR-ACC-026, FR-CHT-003 (joint account events) | `account/JointAccounts.kt` |
 | BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |
 | BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 | `ledger/TransactionRules.kt` |
 | BR-XCT-016, UI-SET-005 | `color/TextOnColor.kt` |
-| Transaction types and origins (BR-DBT-002) | `ledger/Transactions.kt` |
+| Transaction types and origins (BR-DBT-002); debt movements take no category (BR-DBT-010) | `ledger/Transactions.kt` |
 | BR-CUR-002, BR-CUR-005, BR-CUR-006 (rates by date, cross rates, conversion) | `currency/Currency.kt` |
 | BR-BUD-001 to BR-BUD-008 | `budget/Budgets.kt` |
 | BR-GOL-001 to BR-GOL-004, FR-GOL-006 | `goal/Goals.kt` |
+| BR-CPT-001, BR-CPT-003, BR-CPT-004, FR-CPT-002 | `counterparty/Counterparties.kt` |
+| BR-XCT-012 (search by fragments, DEC-092) | `text/Search.kt` |
+| FR-TRX-013 to FR-TRX-024: period filters, kind filter, running balance account, allowed actions (BR-TRX-017, BR-TRX-019 to BR-TRX-021) | `ledger/History.kt` |
+| BR-CAT-004 to BR-CAT-006: deletion, most frequent, visibility | `category/Categories.kt` |
+| BR-CAT-010, BR-XCT-015: icon catalog and its feminine versions | `icon/IconCatalog.kt` |
+| BR-TAG-001, BR-TAG-002: tag name and color, deletion | `tag/Tags.kt` |
+| BR-SET-004 to BR-SET-006, BR-SET-008 to BR-SET-010: appearance, month start day, app lock, email opt-out, recent sign-in (ADR-0025), series colors | `settings/Settings.kt` |
+| BR-AUT-001 to BR-AUT-005, BR-AUT-011: registration fields, password policy, verification resends (DEC-097), profile photo source and stored image, crop placed by dragging (DEC-099, DEC-100), profile icons | `auth/Accounts.kt` |
 | BR-DBT-003 to BR-DBT-009, FR-DBT-007 to FR-DBT-009 | `debt/Debts.kt` |
 | BR-HOM-002, BR-STA-004 (period options) | `time/PeriodOptions.kt` |
 | BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |
@@ -41,6 +50,11 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-STA-014 | `statistics/Gauges.kt` |
 | BR-NOT-001 to BR-NOT-003, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
+| BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
+| BR-SHR-001 to BR-SHR-004, BR-GRP-004 | `sharing/Sharing.kt` |
+| BR-GRP-001, BR-GRP-003, FR-GRP-001, DEC-138 (splits, cancelling) | `group/Groups.kt` |
+| FR-SHR-005 (contributions of a joint account and of a list) | `sharing/Contributions.kt` |
+| BR-SHP-001, BR-SHP-002, BR-SHP-005, FR-SHP-005 (totals) | `shopping/ShoppingLists.kt` |
 
 ## Tests
 

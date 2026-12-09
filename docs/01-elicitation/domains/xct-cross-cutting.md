@@ -82,7 +82,22 @@ handling.
 - **Statement:** The system shall validate every input and enforce a maximum length on every text field.
 - **Source:** SRC L444; DEC-023
 - **Status:** confirmed
-- **Rules:** BR-XCT-004
+- **Rules:** BR-XCT-004, BR-XCT-018, BR-XCT-019, BR-XCT-020
+
+### FR-XCT-011 — Understandable messages
+
+- **Statement:** The system shall tell the user the outcome of every change and every failure, including invalid input, with a message in the user's language that describes what happened and, for a failure, what the user can do.
+- **Source:** DEC-087; SRC L446
+- **Status:** confirmed
+- **Rules:** BR-XCT-017
+- **Screen notes:** UI-XCT-008
+
+### FR-XCT-012 — Changes of others reach the device
+
+- **Statement:** The system shall bring to a member's device the changes other people make to what they share, without the device asking periodically: the device syncs when the app opens, when the server tells it there are changes, after uploading its own changes and, as a safety net, every 12 hours.
+- **Source:** DEC-115
+- **Status:** confirmed
+- **Rules:** BR-NOT-008
 
 ## Business rules
 
@@ -113,7 +128,7 @@ handling.
 
 ### BR-XCT-004 — Default text limits
 
-- **Rule:** Unless a domain sets another limit: names and titles 30 characters, person names 50, notes and descriptions 500, search queries 100. Limits count spaces. Leading and trailing spaces are removed before validating.
+- **Rule:** Unless a domain sets another limit: names and titles 30 characters, person names 50, notes and descriptions 500, search queries 100. Limits count spaces. Leading and trailing spaces are removed before validating. A "character" is a Unicode code point, counted after NFC normalization (BR-XCT-019, DEC-133): the same measure on the device, on the server and in the database (`char_length`).
 - **On violation:** Longer input cannot be entered.
 - **Source:** SRC L444; DEC-023, DEC-034
 - **Status:** assumed
@@ -157,11 +172,10 @@ handling.
 
 ### BR-XCT-009 — Operations that need connectivity
 
-- **Rule:** Registration, login, password recovery, email change, username change, setting or removing the profile photo, invitations and every sharing action, data deletion and refreshing exchange rates require connectivity. Everything else works offline.
-- **On violation:** The operation is not offered offline, with an explanation.
-- **Source:** DEC-014, DEC-061
-- **Status:** assumed
-- **Assumption:** Team proposal; these operations need the server to check other users or to be secure.
+- **Rule:** These operations require connectivity: registration, login, password recovery, email change, username change, setting or removing the profile photo, data deletion, refreshing exchange rates; searching users and opening another user's profile, even one whose public fields the device holds; every friend action (sending, answering or cancelling a request, unfriending, blocking, unblocking, reporting, accepting the terms of use); every chat action (sending, editing or deleting a message, creating or changing a group chat); and every action on a shared thing (invitations, membership, transactions of joint accounts, changes to shared lists, groups, goals and fixed expenses). Offline, the chat messages, friends and shared things already on the device stay readable. Everything else works offline.
+- **On violation:** The operation is refused on the device before anything is sent, with a message saying a connection is needed (BR-XCT-017); nothing is kept to be sent later. A change sent whose answer does not come is sent again by itself with the same idempotency key for at most 20 seconds; after that it is reported as not saved, with the option to try again, and it is never queued (DEC-140).
+- **Source:** DEC-014, DEC-061, DEC-128, DEC-140
+- **Status:** confirmed
 - **Applies to:** FR-XCT-005
 
 ### BR-XCT-010 — Confirmation rules
@@ -182,9 +196,9 @@ handling.
 
 ### BR-XCT-012 — Search matching
 
-- **Rule:** The query is split into words by spaces. A result matches if it contains any of the words, ignoring letter case and accents. Results matching more words come first. Results refresh as the user types.
+- **Rule:** The query is split into fragments at spaces; repeated spaces and empty fragments are ignored. A result matches when every fragment is contained, as a substring ignoring letter case and accents, in at least one of its searched texts; fragments may appear in any order and in different texts. A query of one character already searches; a query without fragments matches everything. Results keep the list's own order and refresh as the user types.
 - **On violation:** —
-- **Source:** SRC L64, L450; DEC-024
+- **Source:** SRC L64, L450; DEC-024, DEC-092
 - **Status:** confirmed
 - **Applies to:** FR-XCT-003, FR-TRX-014, FR-ACC-007, FR-TAG-002, FR-CPT-002, FR-PLN-002
 
@@ -221,6 +235,46 @@ handling.
 - **Assumption:** White on dark and black on light, the live preview, deriving the text color and the palette's chosen text colors are decided (DEC-068, DEC-069); the 0.30 threshold and semibold text are team proposals. For custom colors black text has at least 7:1 contrast and white text at least 3:1. Some palette colors with white text by design (amber, yellow and lime in the neutral palette; most feminine colors, provisionally, Q-SET-002) stay at 1.6:1 to 2.5:1.
 - **Applies to:** FR-ACC-003, FR-TAG-001, FR-GOL-001, FR-GRP-001
 
+### BR-XCT-017 — Content of messages
+
+- **Rule:** A message to the user (notification, success or error) never contains identifiers, rule or error codes, technical names, exception text or values the user cannot interpret; it names things as the user knows them (the account, category or counterparty names, amounts in the user's number format). An invalid input says which field is wrong and why (empty, too long, wrong format, out of range). A change saved on the device is reported as done without waiting for the server. When the server cannot be reached for an operation that needs it (BR-XCT-009), the message says so and that the user can try again; when an unexpected error happens, the message says the change could not be saved and nothing was lost.
+- **On violation:** —
+- **Source:** DEC-087
+- **Status:** confirmed
+- **Applies to:** FR-XCT-011, FR-XCT-007, FR-XCT-010, every FR that saves a change or sends a notification
+
+### BR-XCT-018 — Texts never carry code
+
+- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names, chat messages) is refused, never silently changed, when it contains: `<` followed by a letter; `</`, `<?` followed by a letter; `<!` followed by a letter, `-` or `[` (a tag, comment, declaration or CDATA of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces, a different letter case or full-width letters in between (checked on an NFKC copy that is never stored); a numeric character reference (`&#60;`, `&#x3c;`); or a character refused by BR-XCT-020 for every kind of text. "<3", "</3", "a < b", "x->y", "<<", "Rent & bills" and "data: 5 GB" are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`. This refusal is an extra layer: the main protection is that texts are always shown as plain text (UI-XCT-010).
+- **On violation:** The change is refused and nothing is saved; the message says the text cannot contain code or web tags.
+- **Source:** DEC-132, DEC-133
+- **Status:** confirmed
+- **Applies to:** every FR that stores a text written by the user; FR-SOC-007
+
+### BR-XCT-019 — Normalizing, measuring and cutting texts
+
+- **Rule:** Every text is normalized to Unicode NFC and trimmed before it is checked, compared and stored, on the device and on the server, so "é" typed as one character or as "e" + U+0301 is the same text and the same name. Lengths are counted in code points (👨‍👩‍👧 counts 5), as PostgreSQL's `char_length` does; the counter shown to the user uses the same measure. Wherever a text is shortened (plan names, notification and chat previews, search queries), the cut ends at the last whole grapheme that fits: never inside an emoji sequence, a surrogate pair or a letter with its accents. The accent-free search form (BR-XCT-012) is only an internal search key: it is never shown, and never replaces the stored text.
+- **On violation:** —
+- **Source:** DEC-133
+- **Status:** confirmed
+- **Applies to:** FR-XCT-010, FR-XCT-003, BR-PLN-014, BR-CHT-001
+
+### BR-XCT-020 — Characters a text may contain
+
+- **Rule:** Checked code point by code point, with an explicit list (never whole Unicode categories, so emoji sequences keep working). Every text refuses: C0 controls U+0000–U+001F (line break and tab allowed in notes, descriptions, report texts and chat), U+007F, C1 controls U+0080–U+009F, and the direction overrides U+202A–U+202E and U+2066–U+2069. Names (one line: names of accounts, categories, tags, counterparties, profiles, lists, groups, titles, product names) also refuse: a line break or tab (own reason, "line_break"); U+200B, U+2060, U+FEFF and U+00AD; U+200D and U+FE0F outside an emoji sequence; U+20E3 without a keycap base; tag characters U+E0020–U+E007F outside a flag sequence that starts with U+1F3F4 and ends with U+E007F ("invisible"). A name of only spaces or invisible characters is empty. A text with U+0000 that reaches the server through any path is refused as a bad request (400), never stored. Usernames stay limited to ASCII letters, digits, dot and underscore (BR-AUT-007), so letters of other alphabets that look alike cannot pass for another user.
+- **On violation:** The change is refused and nothing is saved; the message says the name must fit on one line, or that it has hidden characters, or (control and direction characters) the BR-XCT-018 message.
+- **Source:** DEC-133
+- **Status:** confirmed
+- **Applies to:** FR-XCT-010; every FR that stores a text written by the user
+
+### BR-XCT-021 — Local data that can no longer be opened
+
+- **Rule:** When the key of the local data on the device can no longer be read (invalidated or deleted by the device) or the local data does not open with it (it was protected with another key), the app keeps running: the local data is deleted, created again empty and downloaded again from the server. Changes that were still waiting to be uploaded are lost.
+- **On violation:** —; the user is told that the data on this device was downloaded again and that changes not yet uploaded were lost.
+- **Source:** DEC-135
+- **Status:** confirmed
+- **Applies to:** FR-XCT-005, FR-XCT-006
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |
@@ -232,6 +286,7 @@ handling.
 | SRC L444 | Every input is validated. | security |
 | DEC-014 | Every core operation works offline and syncs later without data loss. | offline, reliability |
 | DEC-029 | Android only for now. | compatibility |
+| DEC-087 | Messages never show identifiers or technical data; a change saved on the device is reported at once, whatever the server's state. | usability, reliability |
 
 ## Referenced from other domains
 

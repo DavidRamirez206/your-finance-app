@@ -4,10 +4,14 @@ import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRequest
+import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
+import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.interest.Amortization
@@ -18,6 +22,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
@@ -46,6 +51,9 @@ data class AccountIdPayload(val id: UUID)
 /** Shared steps of the account commands. */
 @Component
 class AccountSupport(private val mapper: ObjectMapper, private val alerts: AlertWatcher) {
+
+    /** The account named by the payload's `id`, when it is one. */
+    fun idIn(request: CommandRequest): Collection<UUID> = request.idIn("id")
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
         try {
@@ -163,15 +171,20 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
 class UpdateAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans) : CommandHandler {
     override val type = "UpdateAccount"
 
-    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long)
+    /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
+
+    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AccountPayload::class.java)
         val db = context.db
-        val current = db.sql("select type, currency, initial_balance_minor, balance_minor from app.account where id = ? for update")
+        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id() from app.account where id = ? for update")
             .param(payload.id)
-            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4)) }
+            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5)) }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
+        if (!current.owned) throw CommandRejected("BR-SHR-001", "not_owner")
         // BR-ACC-008: any transaction, even a deleted one, locks currency, type and initial balance.
         val hasTransactions = db.sql("select exists (select 1 from app.account_entry where account_id = ?)")
             .param(payload.id).query(Boolean::class.java).single()
@@ -218,14 +231,21 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
 
 /** FR-ACC-010: deletes an account that nothing references (BR-ACC-009), naming what does otherwise. */
 @Component
-class DeleteAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans) : CommandHandler {
+class DeleteAccountHandler(
+    private val support: AccountSupport,
+    private val plans: InstallmentPlans,
+    private val events: ApplicationEventPublisher,
+) : CommandHandler {
     override val type = "DeleteAccount"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val id = support.payload(context, AccountIdPayload::class.java).id
         val db = context.db
-        db.sql("select id from app.account where id = ? for update").param(id).query(UUID::class.java).list().firstOrNull()
+        val owned = db.sql("select user_id = app.current_user_id() from app.account where id = ? for update").param(id).query(Boolean::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
 
         fun count(sql: String, vararg params: Any) = db.sql(sql).params(*params).query(Long::class.java).single()
         fun names(sql: String) = db.sql(sql).param(id).query(String::class.java).list()
@@ -243,10 +263,17 @@ class DeleteAccountHandler(private val support: AccountSupport, private val plan
             .takeIf { it.isNotEmpty() }?.let { references["goals"] = it }
         count("select count(*) from app.debt where ? in (account_id, debt_account_id)", id)
             .takeIf { it > 0 }?.let { references["debts"] = it }
+        // BR-ACC-009, DEC-123: the other members' planned payments on a joint account count, without their names.
+        count("select app.member_planned_payments(?)", id).takeIf { it > 0 }?.let { references["memberPlannedPayments"] = it }
         if (references.isNotEmpty()) throw CommandRejected("BR-ACC-009", details = references)
 
         plans.deleteForAccount(db, id)
+        // FR-ACC-021: every member of a joint account is told it was deleted.
+        val name = db.sql("select name from app.account where id = ?").param(id).query(String::class.java).single()
+        val members = db.sql("select user_id from app.membership where kind = 'account' and thing_id = ? and role = 'member'")
+            .param(id).query(UUID::class.java).set()
         db.sql("delete from app.account where id = ?").param(id).update()
+        if (members.isNotEmpty()) events.publishEvent(SharedThingDeleted(Thing("account", id), name, context.userId, members))
         return emptyMap()
     }
 }

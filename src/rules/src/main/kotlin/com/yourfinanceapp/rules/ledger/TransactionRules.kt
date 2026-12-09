@@ -165,9 +165,20 @@ object Transactions {
         )
     }
 
-    /** BR-TRX-011 and BR-TRX-024: an older transaction changes note, category and tags; a transfer has no category. */
-    fun checkReclassification(type: TransactionType, categoryType: TransactionType?, note: String?, tagIds: List<String>): RuleResult<Pair<String?, List<String>>> {
-        if (type == TransactionType.TRANSFER) {
+    /**
+     * BR-TRX-011 and BR-TRX-024: an older transaction changes note, category and tags; a transfer has no
+     * category. BR-DBT-010: a debt movement changes note and tags only and never gets a category.
+     */
+    fun checkReclassification(
+        type: TransactionType,
+        categoryType: TransactionType?,
+        note: String?,
+        tagIds: List<String>,
+        origin: TransactionOrigin = TransactionOrigin.MANUAL,
+    ): RuleResult<Pair<String?, List<String>>> {
+        if (origin == TransactionOrigin.DEBT) {
+            if (categoryType != null) return RuleResult.rejected("BR-DBT-010", "debt movements have no category")
+        } else if (type == TransactionType.TRANSFER) {
             if (categoryType != null) return RuleResult.rejected("BR-TRX-024", "transfers have no category")
         } else {
             if (categoryType == null) return RuleResult.rejected("BR-TRX-002", "the category is required")

@@ -440,6 +440,18 @@ class TransactionCommandsIT : IntegrationTest() {
         assertEquals(sameTime, latest(user, wallet))
     }
 
+    @Test
+    fun `AC-XCT-006-04 an expense another device uploaded first leaves no room for this one`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", balance = 5_000_000)
+        // Phone 2 uploads 20,000.00 while phone 1, offline, records 40,000.00 a few minutes later.
+        accepted(expense(user, wallet, 2_000_000, recordedAt = Instant.parse("2026-03-10T14:00:00Z")).second)
+        val phone1 = expense(user, wallet, 4_000_000, recordedAt = Instant.parse("2026-03-10T14:05:00Z")).second
+        assertEquals(422, phone1.status)
+        assertEquals("BR-ACC-004", phone1.ruleId, phone1.body.toString())
+        assertEquals(3_000_000L, balance(user, wallet))
+    }
+
     // ---- FR-TRX-025: full edit ----
 
     @Test

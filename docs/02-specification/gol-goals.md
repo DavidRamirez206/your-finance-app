@@ -339,3 +339,47 @@ Private to the owner.
 - The event is a team proposal.
 
 **Traceability:** FR-GOL-006 · SRC L178
+
+### FR-GOL-007 — Shared goal
+
+**Actor:** owner of a joint savings account · **Trigger:** creating a goal on it
+
+**Main flow**
+1. The owner creates a goal and links it to the joint account (BR-GOL-005); every member sees it.
+
+**Acceptance criteria**
+
+- **AC-GOL-007-01 — Progress is the joint account's balance (BR-GOL-005)**
+  Given the joint savings account "Trip" of Ana and Luis with 1,200,000.00 and a shared goal of 3,000,000.00 COP
+  When a member looks at the goal
+  Then saved is 1,200,000.00 and 40%
+- **AC-GOL-007-02 — Only the owner changes it (BR-GOL-006)**
+  Given the goal owned by Ana
+  When Luis looks for editing its target
+  Then it is not offered; when Ana changes it, Luis is told
+- **AC-GOL-007-03 — Reaching it notifies everyone (BR-GOL-006)**
+  Given the goal at 2,900,000.00
+  When Luis transfers 100,000.00 into "Trip"
+  Then Ana and Luis are notified that the goal was reached
+
+**Traceability:** FR-GOL-007 · BR-GOL-005, BR-GOL-006, BR-GOL-002 · DEC-112
+
+### FR-GOL-008 — Contributions to a shared goal
+
+**Actor:** member · **Trigger:** looking at a shared goal
+
+**Main flow**
+1. The system shows the total and each member's contribution (BR-SHR-007).
+
+**Acceptance criteria**
+
+- **AC-GOL-008-01 — Each member's part (BR-SHR-007)**
+  Given Ana transferred 700,000.00 and Luis 500,000.00 into "Trip"
+  When a member looks at the goal
+  Then the total is 1,200,000.00, Ana 700,000.00 and Luis 500,000.00
+- **AC-GOL-008-02 — A member who left (BR-GOL-005)**
+  Given Luis contributed 500,000.00 and then left "Trip"
+  When Ana looks at the goal
+  Then Luis's 500,000.00 still count, under his name
+
+**Traceability:** FR-GOL-008 · BR-GOL-005, BR-SHR-007 · DEC-112

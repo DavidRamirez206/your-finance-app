@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-Shopping lists hold priced items in one currency and can be shared with other users by exact username.
+Shopping lists hold priced items in one currency and can be shared with friends (DEC-107, DEC-108).
 The owner manages the list and its members; members work on the items. Lists never create transactions.
 
 Depends on: AUT (usernames), NOT (sharing notifications), XCT.
@@ -324,7 +324,7 @@ nothing until they accept.
 
 ### FR-SHP-007 — Invite a member
 
-**Description:** By exact username; no suggestions.
+**Description:** By choosing friends, with the common invitation mechanism (FR-SHR-001).
 
 **Actor:** owner · **Trigger:** inviting
 
@@ -332,7 +332,7 @@ nothing until they accept.
 - Connectivity; the user is the owner.
 
 **Main flow**
-1. The owner types an exact username (BR-AUT-008); the server validates it.
+1. The owner chooses one or more friends (BR-SHR-003); the server checks the friendship and the size (BR-SHR-002).
 2. An invitation is created and the invitee is notified (BR-SHP-004).
 
 **Alternative and error flows**
@@ -346,7 +346,7 @@ nothing until they accept.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| username | text | yes | exact | — | BR-AUT-008, BR-SHP-002 |
+| friends | users | yes | current friends; ≤ 10 people with the owner | — | BR-SHR-002, BR-SHR-003, BR-SHP-002 |
 
 **Acceptance criteria**
 
@@ -354,10 +354,11 @@ nothing until they accept.
   Given Luis owns "Party"
   When he invites "ana.perez"
   Then Ana receives an invitation notification and does not yet see the list
-- **AC-SHP-007-02 — No suggestions (BR-AUT-008)**
-  Given Luis typing "ana"
-  When he looks at the field
-  Then no user is suggested
+- **Withdrawn: AC-SHP-007-02 — No suggestions** (DEC-108: the owner chooses among friends).
+- **AC-SHP-007-04 — Only friends (BR-SHR-003)**
+  Given Luis is friends with Ana and not with Marta
+  When he invites people to "Party"
+  Then Ana is offered and Marta is not
 - **AC-SHP-007-03 — Only the owner invites (BR-SHP-002)**
   Given Ana member of "Party"
   When she looks for invite
@@ -366,7 +367,7 @@ nothing until they accept.
 **Edge cases**
 - Inviting oneself is refused.
 
-**Traceability:** FR-SHP-007 · BR-AUT-008, BR-SHP-002, BR-SHP-004 · DEC-027, DEC-040 · SRC L264
+**Traceability:** FR-SHP-007 · BR-AUT-008, BR-SHP-002, BR-SHP-004, BR-SHR-002, BR-SHR-003 · DEC-027, DEC-040, DEC-107 · SRC L264
 
 ### FR-SHP-008 — Accept or decline an invitation
 
@@ -378,7 +379,7 @@ nothing until they accept.
 - A pending invitation.
 
 **Main flow**
-1. Accepting makes the invitee a member; declining removes the invitation. The owner is notified (BR-SHP-004).
+1. Accepting makes the invitee a member and the owner is notified (BR-SHP-004); declining closes the invitation without a notification, and the owner sees it only as closed (BR-SHR-008, DEC-136).
 
 **Alternative and error flows**
 - **A1 — List deleted meanwhile**: the invitation disappears.
@@ -401,12 +402,12 @@ nothing until they accept.
 - **AC-SHP-008-02 — Decline (BR-SHP-004)**
   Given Ana invited
   When she declines
-  Then she does not see "Party" and Luis is notified
+  Then she does not see "Party", and Luis is not notified and sees the invitation as closed (DEC-136)
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-SHP-008 · BR-SHP-004 · DEC-040
+**Traceability:** FR-SHP-008 · BR-SHP-004, BR-SHR-008 · DEC-040, DEC-136
 
 ### FR-SHP-009 — Leave a list or revoke access
 
@@ -422,7 +423,7 @@ nothing until they accept.
 2. The member loses access; the other party is notified (BR-SHP-004).
 
 **Alternative and error flows**
-- **A1 — Owner leaving** (BR-SHP-002): not offered; the owner deletes the list instead.
+- **A1 — Owner leaving** (BR-SHR-004, DEC-136): the member who accepted earliest becomes the owner; with nobody left the list is deleted.
 
 **Postconditions**
 - Items added by the former member stay.
@@ -451,4 +452,4 @@ nothing until they accept.
 **Edge cases**
 - None.
 
-**Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-XCT-010 · DEC-040
+**Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010 · DEC-040, DEC-136

@@ -9,6 +9,7 @@ import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.currency.RateTable
 import com.yourfinanceapp.rules.interest.Amortization
@@ -31,6 +32,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
@@ -68,9 +70,16 @@ data class LedgerAccount(
     val lastSequence: Long,
     val interestRate: BigDecimal?,
     val rateType: RateType?,
+    /** The account's owner, whose ledger entries these are (ADR-0027). */
+    val ownerId: UUID,
+    /** Someone besides the owner is a member (BR-ACC-025). */
+    val joint: Boolean = false,
 ) {
     val limits: AccountLimits get() = AccountLimits(type, creditLimitMinor)
 }
+
+/** The balance of a joint account changed; its members' alerts are checked after commit (FR-ACC-020). */
+data class JointBalanceChanged(val accountId: UUID)
 
 /** A stored transaction, read under a row lock. */
 data class StoredTransaction(val id: UUID, val type: TransactionType, val origin: String, val recordedAt: Instant, val recordedZone: String)
@@ -91,7 +100,12 @@ class PreparedTransaction(
 
 /** Shared steps of the transaction commands: locks, checks and the effect on account balances. */
 @Component
-class TransactionLedger(private val mapper: ObjectMapper, private val plans: InstallmentPlans, private val alerts: AlertWatcher) {
+class TransactionLedger(
+    private val mapper: ObjectMapper,
+    private val plans: InstallmentPlans,
+    private val alerts: AlertWatcher,
+    private val events: ApplicationEventPublisher,
+) {
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
         try {
@@ -102,12 +116,19 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
             throw MalformedPayload(e)
         }
 
-    /** Locks the accounts in a fixed order (by id), so two commands never wait for each other. */
-    fun lockAccounts(db: JdbcClient, ids: Collection<UUID>): Map<UUID, LedgerAccount> =
-        ids.distinct().sorted().associateWith { id ->
-            db.sql(
+    /**
+     * Locks the accounts in a fixed order (by id), so two commands never wait for each other. Each account's
+     * advisory lock comes first: the lock of a shared thing (ADR-0030), which a joint account is, so a write
+     * and an acceptance that makes the account joint never interleave. A joint account is written only
+     * online, through its own endpoint ([online], BR-ACC-020).
+     */
+    fun lockAccounts(db: JdbcClient, ids: Collection<UUID>, online: Boolean = false): Map<UUID, LedgerAccount> {
+        val sorted = ids.distinct().sorted()
+        sorted.forEach { db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))").param(it.toString()).query { _, _ -> 0 }.list() }
+        return sorted.associateWith { id ->
+            val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, user_id, app.is_joint(id) as joint
                 from app.account where id = ? for update
                 """,
             ).param(id).query { rs, _ ->
@@ -120,12 +141,37 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
                     lastSequence = rs.getLong("last_sequence"),
                     interestRate = rs.getBigDecimal("interest_rate"),
                     rateType = rs.getString("rate_type")?.let { code -> RateType.entries.first { it.code == code } },
+                    ownerId = rs.getObject("user_id", UUID::class.java),
+                    joint = rs.getBoolean("joint"),
                 )
             }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+            if (account.joint && !online) throw CommandRejected(JointAccounts.ONLINE_RULE, "online_only", mapOf("accountId" to id))
+            account
         }
+    }
 
-    fun lockTransaction(db: JdbcClient, id: UUID): StoredTransaction =
-        db.sql("select type, origin, recorded_at, recorded_zone from app.transaction where id = ? and not deleted for update")
+    /** BR-ACC-020: a change that touches a joint account without changing balances is online too. */
+    fun requireOnlineFor(db: JdbcClient, transactionId: UUID, online: Boolean) {
+        if (online) return
+        val joint = db.sql(
+            """
+            select exists (select 1 from app.transaction t where t.id = ?
+              and (app.is_joint(t.account_id) or app.is_joint(t.source_account_id) or app.is_joint(t.destination_account_id)))
+            """,
+        ).param(transactionId).query(Boolean::class.java).single()
+        if (joint) throw CommandRejected(JointAccounts.ONLINE_RULE, "online_only")
+    }
+
+    /**
+     * The user's transaction under a row lock. Another member's transaction of a joint account is visible
+     * but never changed by the user (BR-ACC-021).
+     */
+    fun lockTransaction(db: JdbcClient, id: UUID): StoredTransaction {
+        // Read without a row lock: another member's row is visible to the user but never updatable by them.
+        val author = db.sql("select coalesce(author_id::text, '') from app.transaction where id = ? and not deleted").param(id)
+            .query(String::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        JointAccounts.checkAuthor(author.ifEmpty { null }, db.sql("select app.current_user_id()::text").query(String::class.java).single()).orReject()
+        return db.sql("select type, origin, recorded_at, recorded_zone from app.transaction where id = ? and not deleted for update")
             .param(id)
             .query { rs, _ ->
                 StoredTransaction(
@@ -133,6 +179,7 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
                     rs.getObject("recorded_at", java.time.OffsetDateTime::class.java).toInstant(), rs.getString("recorded_zone"),
                 )
             }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+    }
 
     fun categoryType(db: JdbcClient, categoryId: UUID?): TransactionType? =
         categoryId?.let { id ->
@@ -182,7 +229,7 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
-        val product = TextLimits.checkOptional(payload.warrantyProduct, TextLimits.NAME, "FR-WAR-005").orReject()
+        val product = TextLimits.checkOptional(payload.warrantyProduct, TextLimits.NAME, "FR-WAR-005", com.yourfinanceapp.rules.text.TextKind.NAME).orReject()
         if (product != null && draft.warrantyMonths == null) throw CommandRejected("FR-WAR-005")
 
         val deltas = Transactions.effects(draft).associate { effect ->
@@ -298,12 +345,15 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
                         insert into app.account_entry (user_id, account_id, sequence, transaction_id, delta_minor, balance_after_minor, recorded_at)
                         values (?, ?, ?, ?, ?, ?, ?)
                         """,
-                    ).params(userId, id, lastSequence, transactionId, newDelta, balance, recordedAt.atOffset(ZoneOffset.UTC)).update()
+                    ).params(account.ownerId, id, lastSequence, transactionId, newDelta, balance, recordedAt.atOffset(ZoneOffset.UTC)).update()
                 }
             }
             db.sql("update app.account set balance_minor = ?, last_sequence = ? where id = ?").params(balance, lastSequence, id).update()
-            // BR-ACC-006, BR-ACC-007: a crossing notifies once.
-            if (balance != account.balanceMinor) alerts.balanceChanged(db, userId, id)
+            // BR-ACC-006, BR-ACC-007: a crossing notifies once. Each member of a joint account has their own
+            // alerts, read in their own transaction after this one commits (FR-ACC-020).
+            if (balance != account.balanceMinor) {
+                if (account.joint) events.publishEvent(JointBalanceChanged(id)) else alerts.balanceChanged(db, userId, id)
+            }
         }
         return balances
     }
@@ -323,6 +373,12 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
      */
     fun localRate(db: JdbcClient, userId: UUID, currency: String, date: LocalDate): BigDecimal? {
         val local = db.sql("select local_currency from app.app_user where id = ?").param(userId).query(String::class.java).single().trim()
+        return rate(db, currency, local, date)
+    }
+
+    /** D06: the rate from [currency] to [target] of [date], the latest stored on or before it; null when none is. */
+    fun rate(db: JdbcClient, currency: String, target: String, date: LocalDate): BigDecimal? {
+        val local = target
         if (local == currency) return BigDecimal.ONE
         val known = db.sql("select exists (select 1 from app.exchange_rate where rate_date >= ?)").param(date).query(Boolean::class.java).single()
         if (!known) return null
@@ -346,6 +402,19 @@ class TransactionLedger(private val mapper: ObjectMapper, private val plans: Ins
     fun replacePlan(db: JdbcClient, userId: UUID, prepared: PreparedTransaction, recordedAt: Instant, zone: String) {
         val transactionId = prepared.payload.id
         plans.deleteForOrigin(db, transactionId)
+        // BR-DBT-011: money borrowed from a bank loan is repaid in fixed installments over the loan's term.
+        val main = prepared.mainAccount
+        if (prepared.draft.type == TransactionType.TRANSFER && main.type == AccountType.LOAN) {
+            val term = db.sql("select term_months from app.account where id = ?").param(main.id).query(Int::class.java).single()
+            val monthlyRate = Rates.monthly(main.interestRate!!, main.rateType!!)
+            val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
+            plans.create(
+                db, userId, planId(transactionId), main.id, transactionId, plans.name(db, main.id, prepared.draft.note, null),
+                prepared.draft.amountMinor, monthlyRate, InstallmentPlans.FIXED_INSTALLMENT,
+                start, Amortization.fixedInstallment(prepared.draft.amountMinor, term, monthlyRate, start),
+            )
+            return
+        }
         if (prepared.draft.installments <= 1) return
         val card = prepared.mainAccount
         val monthlyRate = Rates.monthly(card.interestRate!!, card.rateType!!)

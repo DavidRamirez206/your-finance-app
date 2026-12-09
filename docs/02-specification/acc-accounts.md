@@ -536,10 +536,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Acceptance criteria**
 
-- **AC-ACC-007-01 — Any word matches (BR-XCT-012)**
+- **AC-ACC-007-01 — Every fragment (BR-XCT-012)**
   Given accounts "Bank savings", "Wallet" and "Bank checking"
-  When the user searches "wallet checking"
-  Then "Wallet" and "Bank checking" are listed and "Bank savings" is not
+  When the user searches "ch bank"
+  Then only "Bank checking" is listed
 - **AC-ACC-007-02 — Case and accents ignored (BR-XCT-012)**
   Given an account "Ahórros"
   When the user searches "ahorros"
@@ -1009,3 +1009,203 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - First due date and rounding treatment (BR-ACC-014) are team proposals.
 
 **Traceability:** FR-ACC-015 · BR-ACC-012, BR-ACC-014, BR-ACC-016 · DEC-046
+
+### FR-ACC-016 — Share an account as a joint account
+
+**Description:** Joint accounts (DEC-104): several users record transactions in one account.
+
+**Actor:** owner · **Trigger:** sharing an account
+
+**Preconditions**
+- Connectivity; the account is not a debt account (BR-ACC-018).
+
+**Main flow**
+1. The owner chooses to share the account; the system warns that members will see its whole history; the owner confirms.
+2. The owner invites friends (FR-SHR-001); each one who accepts becomes a member.
+
+**Alternative and error flows**
+- **A1 — Debt account**: sharing is not offered.
+- **A2 — Account shared with a group**: it cannot become joint until it stops being shared with the group (BR-ACC-018).
+
+**Postconditions**
+- Members see the account, its balance and its whole history.
+
+**Acceptance criteria**
+
+- **AC-ACC-016-01 — Share an existing account (BR-ACC-025)**
+  Given Ana's savings account "House" with 12 transactions
+  When she shares it, accepts the history warning and Luis accepts her invitation
+  Then Luis sees "House" with its balance and its 12 transactions
+- **AC-ACC-016-02 — Debt accounts excluded (BR-ACC-018)**
+  Given Ana's credit card "Visa"
+  When she looks for sharing it
+  Then it is not offered
+- **AC-ACC-016-04 — Every other type can be joint (BR-ACC-018)**
+  Given Ana's investment account "Fund" and her mortgage "Flat"
+  When she looks for sharing them
+  Then "Fund" can be shared and "Flat" cannot
+- **AC-ACC-016-03 — Never with a group (BR-ACC-018)**
+  Given the joint account "House"
+  When Ana shares accounts with her group "Family"
+  Then "House" is not offered
+
+**Traceability:** FR-ACC-016 · BR-ACC-018, BR-ACC-025, BR-SHR-001 to BR-SHR-003 · DEC-104, DEC-122
+
+### FR-ACC-017 — Record transactions in a joint account
+
+**Actor:** member · **Trigger:** recording a transaction in a joint account
+
+**Preconditions**
+- Connectivity (BR-ACC-020).
+
+**Main flow**
+1. A member transfers money from one of their accounts into the joint account; it goes straight to the server, not to the outbox.
+2. The device shows it as saved only when the server confirms it; the other members are notified (FR-NOT-006).
+3. An expense or a transfer out is recorded the same way; it posts an event in the account's membership chat and notifies the other members (BR-ACC-019). Nobody approves it.
+
+**Alternative and error flows**
+- **A1 — Offline**: recording is refused with a notice; the account shows its last copy.
+- **A2 — Another member recorded first**: rejected with a clear message; the device refreshes the account.
+
+**Acceptance criteria**
+
+- **AC-ACC-017-01 — Transfer in, confirmed by the server (BR-ACC-020)**
+  Given Ana's "Wallet" with 300,000.00 and the joint account "House" with 0.00
+  When she transfers 100,000.00 into "House" and the server confirms
+  Then "House" shows 100,000.00 for Ana and Luis, "Wallet" 200,000.00, and the transfer's author is Ana
+- **AC-ACC-017-02 — Offline (BR-ACC-020)**
+  Given Ana has no connection
+  When she tries to record a transfer into "House"
+  Then nothing is recorded or queued and she is told a connection is needed; "House" still shows its last balance
+- **AC-ACC-017-03 — Someone recorded first (BR-ACC-020)**
+  Given Ana's device last saw "House" before Luis's latest transfer
+  When Ana's transfer reaches the server after Luis's
+  Then if it breaks the latest-transaction or balance rule it is rejected with a clear message and her device refreshes "House"; otherwise it is recorded after Luis's
+- **Withdrawn: AC-ACC-017-04** — An expense needs approval (DEC-117: outflows are not approved)
+- **AC-ACC-017-05 — Not through the outbox (BR-ACC-020)**
+  Given Ana records a transfer into "House" online
+  When the server answers
+  Then her outbox never held it
+- **AC-ACC-017-06 — Outflow recorded directly (BR-ACC-019)**
+  Given the joint account "House" of Ana, Luis and Marta with 500,000.00
+  When Ana records an expense of 120,000.00 from it
+  Then it is recorded at once with author Ana, the balance is 380,000.00, the membership chat shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
+- **AC-ACC-017-07 — No incomes (BR-ACC-019)**
+  Given the joint account "House"
+  When Ana records an income of 50,000.00 in it
+  Then it is refused; she can transfer it from one of her accounts
+- **AC-ACC-017-08 — Outflow without balance (BR-ACC-004)**
+  Given "House" with 100,000.00
+  When Luis records a transfer out of 150,000.00
+  Then it is refused and nothing is posted or notified
+
+**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-121
+
+### FR-ACC-018 — Edit or delete a joint account transaction
+
+**Actor:** author · **Trigger:** editing or deleting
+
+**Preconditions**
+- Connectivity.
+
+**Main flow**
+1. Only the author is offered the change, under the latest-transaction rule (BR-TRX-009).
+
+**Acceptance criteria**
+
+- **AC-ACC-018-01 — Only the author (BR-ACC-021)**
+  Given Luis's transfer into "House"
+  When Ana looks at it
+  Then she cannot edit or delete it
+- **AC-ACC-018-02 — Latest transaction (BR-TRX-009)**
+  Given Ana's transfer into "House" followed by Luis's
+  When Ana edits the amount of hers
+  Then it is refused; she can still change its note
+
+**Traceability:** FR-ACC-018 · BR-ACC-021, BR-TRX-009 · DEC-104, DEC-117
+
+### FR-ACC-019 — A joint account in each member's views
+
+**Actor:** system · **Trigger:** showing accounts, totals, statistics and budgets
+
+**Main flow**
+1. The joint account is listed for every member and counted in every member's total (BR-ACC-023).
+2. Each member's spending statistics and budgets count only the transactions they recorded.
+
+**Acceptance criteria**
+
+- **AC-ACC-019-01 — In every total (BR-ACC-023)**
+  Given Ana's "Wallet" with 100,000.00 and the joint account "House" with 400,000.00 shared with Luis, whose "Bank" has 50,000.00
+  When each looks at the total balance
+  Then Ana sees 500,000.00 and Luis 450,000.00
+- **AC-ACC-019-02 — Only own transactions in statistics and budgets (BR-ACC-023)**
+  Given in March Ana's expense of 80,000.00 "Groceries" from "House" and Luis's of 30,000.00 "Groceries" from "House"
+  When each looks at March spending by category and at their "Food" budget
+  Then Ana counts 80,000.00 and Luis 30,000.00
+- **AC-ACC-019-03 — Category read-only for others (BR-ACC-021)**
+  Given Ana's expense from "House" in her custom category "Market" with her tag "Weekly"
+  When Luis looks at it
+  Then he sees "Market" with its icon and color, cannot change it, and does not see the tag
+
+**Traceability:** FR-ACC-019 · BR-ACC-021, BR-ACC-023 · DEC-104
+
+### FR-ACC-020 — Balance alerts of a joint account
+
+**Actor:** member · **Trigger:** setting alerts
+
+**Main flow**
+1. Each member sets their own minimum and maximum alerts (BR-ACC-006, BR-ACC-007).
+
+**Acceptance criteria**
+
+- **AC-ACC-020-01 — Per member (BR-ACC-006)**
+  Given on "House" Ana set a minimum of 100,000.00 and Luis none
+  When the balance drops to 90,000.00
+  Then only Ana gets the alert
+
+**Traceability:** FR-ACC-020 · BR-ACC-006, BR-ACC-007 · DEC-104
+
+### FR-ACC-021 — Manage a joint account
+
+**Actor:** owner, member · **Trigger:** editing, removing, leaving
+
+**Main flow**
+1. The owner edits the account's fields (BR-ACC-008 still applies) and removes members; a member leaves (FR-SHR-003).
+2. The owner deletes it only while nothing references it (BR-ACC-009); every member is told. Otherwise the owner can leave it.
+
+**Acceptance criteria**
+
+- **AC-ACC-021-01 — Only the owner edits (BR-SHR-001)**
+  Given the joint account "House" owned by Ana
+  When Luis looks for editing its name
+  Then it is not offered
+- **AC-ACC-021-02 — Owner leaves (BR-SHR-004)**
+  Given "House" owned by Ana with Luis (oldest) and Marta
+  When Ana leaves
+  Then Luis owns "House" and Ana no longer sees it
+- **AC-ACC-021-03 — Not deleted with transactions (BR-ACC-009)**
+  Given "House" owned by Ana with transactions of Ana and Luis
+  When Ana tries to delete it
+  Then it is refused, and leaving it is offered
+- **AC-ACC-021-04 — Deleted when unused (BR-ACC-009)**
+  Given "Trip" owned by Ana, shared with Luis, without transactions or references
+  When Ana deletes it after confirming
+  Then it disappears for both and Luis is told
+- **AC-ACC-021-05 — Not left with planned payments (BR-ACC-026)**
+  Given Luis's planned payment "Gas" on "House" with a pending occurrence
+  When Luis tries to leave "House"
+  Then it is refused, telling him he has 1 planned payment on it
+- **AC-ACC-021-06 — A removed member's planned payments end (BR-ACC-026)**
+  Given Luis's one-off payment "Gas" pending on "House" and his monthly "Rent" on "House" with one confirmed occurrence
+  When Ana removes Luis
+  Then "Gas" is deleted, "Rent" ends on its last confirmed date without pending occurrences, and Luis no longer sees "House"
+- **AC-ACC-021-07 — The account received keeps a unique name (BR-ACC-026)**
+  Given Ana's joint account "House" in COP, and Luis, its only other member, with his own account "House" and only USD
+  When Ana leaves "House"
+  Then Luis owns "House (2)" and COP is among his currencies
+- **AC-ACC-021-08 — A shared fixed expense does not stop the owner (BR-ACC-026)**
+  Given Ana owns "House" with the shared fixed expense "Rent" pending for April and no planned payment of her own on it
+  When Ana leaves "House"
+  Then she leaves, and "Rent" passes to Luis (AC-PLN-009-12)
+
+**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137, DEC-148

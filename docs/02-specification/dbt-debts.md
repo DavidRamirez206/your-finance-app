@@ -21,7 +21,7 @@ Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
 | kind | lent or borrowed | enum | yes | — | — | user |
-| source | person, bank loan, credit card | enum | yes | lent is always person | person | user |
+| source | person | enum | yes | bank borrowing has no debt record (BR-DBT-011) | person | system |
 | counterparty | Other party (person source) | reference | person source | from the registry (BR-DBT-007) | — | user |
 | debtAccount | Loan or credit card account (bank sources) | reference | bank sources | loan or credit card | — | user |
 | account | Account money left or entered at creation | reference | yes | — | — | user |
@@ -143,6 +143,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a loan filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-001-08 — No category or payment method (BR-DBT-010)**
+  Given the loan of AC-DBT-001-01
+  When it is recorded
+  Then its transaction has no category and no payment method
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -229,7 +233,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - **A1 — Above available credit** (BR-ACC-004): rejected.
 
 **Postconditions**
-- The loan or card balance decreased by the amount; the plan's installments are planned payments; the debt is tracked through the plan.
+- The loan or card balance decreased by the amount; the plan's installments are planned payments; the debt is followed through the account and its plan, with no debt record (BR-DBT-011).
 
 **Data and validations**
 
@@ -315,6 +319,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a record filled in
   When the user declines the confirmation
   Then nothing changes
+- **AC-DBT-004-07 — Old record: note and tags only (BR-DBT-010, BR-TRX-011)**
+  Given a repayment that is no longer the latest of its account
+  When the user changes its note and tags and confirms
+  Then they are saved; giving it a category is rejected
 
 **Edge cases**
 - Records on a closed debt are not possible; deleting the closing record reopens it first.
@@ -458,13 +466,13 @@ Debts are private to their owner. Debts created by group splits (later release) 
 
 **Description:** One notification when an active debt passes its due date.
 
-**Actor:** system · **Trigger:** start of the day after the due date, device time zone
+**Actor:** system · **Trigger:** the time chosen for debts (09:00 by default, BR-NOT-005) on the day after the due date, in the user's time zone
 
 **Preconditions**
 - Debts notification type on.
 
 **Main flow**
-1. At the start of the day after the due date, if the debt is still active, the system notifies once.
+1. On the day after the due date, once the time chosen for debts is reached, if the debt is still active, the system notifies once.
 
 **Alternative and error flows**
 - None.
@@ -537,3 +545,124 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - Automatic closing and reopening are team proposals.
 
 **Traceability:** FR-DBT-009 · SRC L187-189
+
+### FR-DBT-010 — Lend to a friend with a linked debt
+
+**Actor:** lender · **Trigger:** recording a lent debt
+
+**Preconditions**
+- Connectivity; the counterparty is a friend.
+
+**Main flow**
+1. The user records a lent debt (FR-DBT-001) choosing a friend; the movement goes out of their account.
+2. The friend receives it to accept or decline (FR-DBT-011).
+
+**Acceptance criteria**
+
+- **AC-DBT-010-01 — Offered to the friend (BR-DBT-012)**
+  Given Ana and Luis are friends
+  When Ana lends Luis 200,000.00 from "Wallet" as a linked debt
+  Then Ana has a lent debt of 200,000.00, "Wallet" lost 200,000.00 and Luis has it to accept
+- **AC-DBT-010-02 — Only friends (BR-SHR-003)**
+  Given Ana and Marta are not friends
+  When Ana records a linked debt
+  Then Marta is not offered
+
+**Traceability:** FR-DBT-010 · BR-DBT-012, BR-SHR-003 · DEC-113
+
+### FR-DBT-011 — Accept or decline a linked debt
+
+**Actor:** borrower · **Trigger:** linked debt received
+
+**Main flow**
+1. Accepting asks for the account where the money arrived and records it there as a borrowed debt.
+2. Declining deletes the debt for both (BR-DBT-013).
+
+**Acceptance criteria**
+
+- **AC-DBT-011-01 — Accept (BR-DBT-013)**
+  Given Ana's linked debt of 200,000.00 to Luis
+  When Luis accepts it into "Bank"
+  Then Luis has a borrowed debt of 200,000.00, "Bank" gained 200,000.00, and both see the same pending balance
+- **AC-DBT-011-02 — Decline (BR-DBT-013)**
+  Given Ana's linked debt of 200,000.00, still the latest transaction of "Wallet"
+  When Luis declines
+  Then the debt and Ana's movement are deleted and "Wallet" gets the 200,000.00 back
+- **AC-DBT-011-03 — Declined when no longer the latest (BR-DBT-013)**
+  Given Ana's linked debt of 200,000.00 from "Wallet", followed by an expense of hers in "Wallet"
+  When Luis declines
+  Then Ana keeps a lent debt of 200,000.00 with counterparty "Luis" unlinked, "Wallet" does not change, and Ana is told
+- **AC-DBT-011-04 — Another currency (BR-DBT-012)**
+  Given Ana's linked debt of 100.00 USD to Luis, who has only COP
+  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,000.00, changed to 4,100.00
+  Then USD is among his currencies, his debt is 100.00 USD and "Bank" gained 410,000.00 COP
+
+**Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-124
+
+### FR-DBT-012 — Repay a linked debt
+
+**Actor:** borrower, lender · **Trigger:** recording a repayment
+
+**Preconditions**
+- Connectivity.
+
+**Main flow**
+1. The borrower records a repayment from one of their accounts; it counts for both at once.
+2. The lender confirms it choosing the account where it arrived, or rejects it.
+
+**Acceptance criteria**
+
+- **AC-DBT-012-01 — Counts at once (BR-DBT-014)**
+  Given the accepted linked debt of 200,000.00
+  When Luis repays 50,000.00 from "Bank"
+  Then both see 150,000.00 pending and Ana has it to confirm
+- **AC-DBT-012-02 — Confirm (BR-DBT-014)**
+  Given Luis's repayment of 50,000.00
+  When Ana confirms it into "Wallet"
+  Then "Wallet" gained 50,000.00
+- **AC-DBT-012-03 — Reject (BR-DBT-014)**
+  Given Luis's repayment of 50,000.00
+  When Ana rejects it
+  Then it is reverted for both: 200,000.00 pending and "Bank" gets the 50,000.00 back
+- **AC-DBT-012-04 — Offline (BR-DBT-014)**
+  Given Luis without a connection
+  When he tries to repay
+  Then nothing is recorded and he is told a connection is needed
+- **AC-DBT-012-05 — Rejected when no longer the latest (BR-DBT-014)**
+  Given Luis's repayment of 50,000.00 from "Bank", followed by an expense of his in "Bank"
+  When Ana rejects the repayment
+  Then 200,000.00 is pending for both, the 50,000.00 stays in "Bank" as Luis's expense marked "Rejected repayment" without a category, and Luis is told
+
+**Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113
+
+### FR-DBT-013 — Change a linked debt
+
+**Actor:** lender or borrower · **Trigger:** changing amount, currency or due date
+
+**Main flow**
+1. The change is proposed; it applies to both only when the other accepts it.
+
+**Acceptance criteria**
+
+- **AC-DBT-013-01 — Needs the other (BR-DBT-013)**
+  Given the accepted linked debt due 30 April
+  When Ana proposes 31 May and Luis accepts
+  Then both see 31 May; had he declined, both would still see 30 April
+- **AC-DBT-013-02 — Notes are personal (BR-DBT-012)**
+  Given the linked debt
+  When Luis changes his note
+  Then Ana's note does not change and nothing needs acceptance
+- **AC-DBT-013-03 — Adjusting the amount (BR-DBT-013)**
+  Given the accepted linked debt of 200,000.00 with 50,000.00 repaid
+  When Ana proposes an adjustment of −30,000.00 and Luis accepts
+  Then both see the adjustment in the history and 120,000.00 pending, and no account changes; an adjustment of −200,000.00 is refused
+- **AC-DBT-013-04 — The currency does not change (BR-DBT-013)**
+  Given the accepted linked debt in COP
+  When Ana looks for changing its currency
+  Then it is not offered
+- **AC-DBT-013-05 — Movements are not deleted (BR-DBT-013)**
+  Given the accepted linked debt with Luis's repayment of 50,000.00 as the latest movement of his account
+  When Ana deletes her creation of the debt or Luis deletes his repayment
+  Then both are refused and both still see 150,000.00 pending
+
+**Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-149

@@ -139,4 +139,18 @@ class GoalRulesTest {
         assertTrue(Goals.progress(300_000_000, 400_000_000).reached)
         assertTrue(Goals.progress(400_000_000, 400_000_000).reached)
     }
+
+    @Test
+    fun `BR-GOL-005 a shared goal is linked to exactly one joint account`() {
+        assertIs<RuleResult.Ok<Unit>>(Goals.checkShared(linkedAccounts = 3, jointAccounts = 0))
+        assertIs<RuleResult.Ok<Unit>>(Goals.checkShared(linkedAccounts = 1, jointAccounts = 1))
+        assertIs<RuleResult.Ok<Unit>>(Goals.checkShared(linkedAccounts = 0, jointAccounts = 0))
+        assertEquals("BR-GOL-005", rejectedRule(Goals.checkShared(linkedAccounts = 2, jointAccounts = 1)))
+    }
+
+    @Test
+    fun `BR-GOL-006 only the owner changes a shared goal`() {
+        assertIs<RuleResult.Ok<Unit>>(Goals.checkOwner(true))
+        assertEquals("BR-GOL-006", rejectedRule(Goals.checkOwner(false)))
+    }
 }

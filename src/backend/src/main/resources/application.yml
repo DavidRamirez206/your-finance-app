@@ -14,6 +14,9 @@ spring:
     password: ${YFA_DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
+      data-source-properties:
+        # PostgreSQL quotes row values in the detail of its errors: keep them out of exception messages and logs.
+        logServerErrorDetail: false
   jackson:
     default-property-inclusion: non_null
 
@@ -43,3 +46,14 @@ yfa:
   auth:
     # firebase: verify Firebase ID tokens. fake: local runs and tests only.
     mode: ${YFA_AUTH_MODE:firebase}
+    # Web API key of the Firebase project, to ask Firebase to send recovery emails (ADR-0026).
+    web-api-key: ${FIREBASE_WEB_API_KEY:}
+  chat:
+    # Version of the terms of use in force (BR-SOC-007); raising it asks every user to accept again.
+    terms-version: ${YFA_CHAT_TERMS_VERSION:1}
+  photos:
+    # supabase: profile photos in Supabase Storage (ADR-0020). fake: tests only.
+    mode: ${YFA_PHOTOS_MODE:supabase}
+    supabase-url: ${YFA_SUPABASE_URL:}
+    # Secret API key (sb_secret_…), sent only in the apikey header; never a JWT.
+    secret-key: ${YFA_SUPABASE_SECRET_KEY:}

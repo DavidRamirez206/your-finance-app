@@ -25,7 +25,8 @@ class AuthenticationFilter(
 ) : OncePerRequestFilter() {
 
     // Paths reach here in normal form (SecurityHeadersFilter), so the raw URI is the endpoint that will run.
-    override fun shouldNotFilter(request: HttpServletRequest): Boolean = request.requestURI == "/health" || request.requestURI.startsWith("/internal/")
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean =
+        request.requestURI == "/health" || request.requestURI.startsWith("/internal/") || request.requestURI == PASSWORD_RECOVERY_PATH
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
         val identity = try {
@@ -36,6 +37,11 @@ class AuthenticationFilter(
             return refuse(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "unavailable")
         } ?: return refuse(response, HttpServletResponse.SC_UNAUTHORIZED, "unauthenticated")
         request.setAttribute(CurrentUser.IDENTITY, identity)
+        val registering = request.requestURI == PROFILE_PATH && request.method == "POST"
+        // BR-AUT-006: a password account uses nothing until its email is verified; a Google email is (BR-AUT-014).
+        if (!identity.emailVerified && !identity.signedInWithGoogle && !registering) {
+            return refuse(response, HttpServletResponse.SC_FORBIDDEN, "email_not_verified")
+        }
         val userId = userTransaction.resolveUserId(identity.firebaseUid)
         if (userId == null) {
             // Only completing the registration is possible before the profile exists.
@@ -48,6 +54,9 @@ class AuthenticationFilter(
 
     companion object {
         const val PROFILE_PATH = "/v1/profile"
+
+        /** ADR-0026: asked before signing in, so it carries no token. */
+        const val PASSWORD_RECOVERY_PATH = "/v1/password-recovery"
     }
 
     private fun refuse(response: HttpServletResponse, status: Int, error: String) {

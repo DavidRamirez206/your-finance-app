@@ -6,7 +6,9 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.category.Categories
+import com.yourfinanceapp.rules.category.CategoryReferences
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
@@ -102,5 +104,65 @@ class UpdateCategoryHandler(private val ledger: TransactionLedger, private val p
         // BR-PLN-014: automatic names made of this category follow it.
         plans.refreshNames(db)
         return mapOf("version" to db.sql("select version from app.category where id = ?").param(payload.id).query(Long::class.java).single())
+    }
+}
+
+data class CategoryVisibilityPayload(val id: UUID, val visible: Boolean)
+
+data class CategoryIdPayload(val id: UUID)
+
+/**
+ * FR-CAT-005, BR-CAT-006: hiding a category hides its subcategories; a subcategory is shown only while
+ * its category is. Records, history and statistics keep hidden categories.
+ */
+@Component
+class SetCategoryVisibilityHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "SetCategoryVisibility"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, CategoryVisibilityPayload::class.java)
+        val db = context.db
+        val parentVisible = db.sql(
+            "select p.visible from app.category c left join app.category p on p.id = c.parent_id where c.id = ? for update of c",
+        ).param(payload.id).query { rs, _ -> rs.getObject(1) as Boolean? }.list().also { if (it.isEmpty()) throw CommandRejected("BR-XCT-008", "not_found") }.first()
+        val visible = Categories.checkVisibility(payload.visible, parentVisible).orReject()
+        db.sql("update app.category set visible = ? where id = ?").params(visible, payload.id).update()
+        if (!visible) db.sql("update app.category set visible = false where parent_id = ? and visible").param(payload.id).update()
+        return mapOf("version" to db.sql("select version from app.category where id = ?").param(payload.id).query(Long::class.java).single())
+    }
+}
+
+/**
+ * FR-CAT-006, BR-CAT-004: refused while a transaction (deleted ones too), planned payment or budget
+ * references it, or while it has subcategories; the rejection names what references it and the app
+ * suggests hiding it.
+ */
+@Component
+class DeleteCategoryHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "DeleteCategory"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = ledger.payload(context, CategoryIdPayload::class.java).id
+        val db = context.db
+        db.sql("select id from app.category where id = ? for update").param(id).query(UUID::class.java).list().firstOrNull()
+            ?: throw CommandRejected("BR-XCT-008", "not_found")
+        fun count(sql: String) = db.sql(sql).param(id).query(Long::class.java).single()
+        val references = CategoryReferences(
+            transactions = count("select count(*) from app.transaction where category_id = ?"),
+            plannedPayments = count("select count(*) from app.planned_payment where category_id = ?"),
+            budgets = count("select count(*) from app.budget_category where category_id = ?"),
+            subcategories = count("select count(*) from app.category where parent_id = ?"),
+        )
+        val checked = Categories.checkDelete(references)
+        if (checked is RuleResult.Rejected) {
+            val details = linkedMapOf<String, Any?>()
+            if (references.subcategories > 0) details["subcategories"] = references.subcategories
+            if (references.transactions > 0) details["transactions"] = references.transactions
+            if (references.plannedPayments > 0) details["plannedPayments"] = references.plannedPayments
+            if (references.budgets > 0) details["budgets"] = references.budgets
+            throw CommandRejected("BR-CAT-004", checked.violation.detail, details)
+        }
+        db.sql("delete from app.category where id = ?").param(id).update()
+        return emptyMap()
     }
 }

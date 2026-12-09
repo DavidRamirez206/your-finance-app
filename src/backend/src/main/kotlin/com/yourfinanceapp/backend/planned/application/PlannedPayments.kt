@@ -12,7 +12,11 @@ import com.yourfinanceapp.rules.planned.Horizon
 import com.yourfinanceapp.rules.planned.OccurrenceIds
 import com.yourfinanceapp.rules.planned.PlannedDraft
 import com.yourfinanceapp.rules.planned.PlannedPayments
+import com.yourfinanceapp.rules.planned.PlanSplit
 import com.yourfinanceapp.rules.planned.RecurrenceSpec
+import com.yourfinanceapp.rules.planned.SharedPlans
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.ObjectMapper
 import java.sql.ResultSet
 import java.time.LocalDate
 import java.time.ZoneId
@@ -59,6 +63,10 @@ data class PlannedPaymentPayload(
     val reminder: String = "none",
     /** Null for a one-time planned payment. */
     val recurrence: RecurrencePayload? = null,
+    /** FR-PLN-009: equal or per_person on a shared fixed expense charged to a joint account; null otherwise. */
+    val split: String? = null,
+    /** BR-PLN-015: member id to amount, when [split] is per_person. */
+    val perPerson: Map<UUID, Long>? = null,
 )
 
 /** A stored planned payment, as far as the commands need it. */
@@ -67,7 +75,8 @@ class StoredPlanned(
     val type: String,
     val name: String,
     val description: String?,
-    val categoryId: UUID,
+    /** Null only on a shared fixed expense passed to a new owner who has not chosen one yet (DEC-148). */
+    val categoryId: UUID?,
     val accountId: UUID,
     val amountMinor: Long,
     val currency: String,
@@ -77,11 +86,31 @@ class StoredPlanned(
     val recurrence: RecurrenceSpec?,
     val installmentPlanId: UUID?,
     val tagIds: List<UUID>,
+    val userId: UUID,
+    /** FR-PLN-009: the split of a shared fixed expense; null on any other planned payment. */
+    val split: String?,
+    val perPerson: Map<UUID, Long>,
 )
 
 /** Planned payments and their occurrences (PLN, ADR-0024). */
 @Component
-class PlannedPaymentStore(private val ledger: TransactionLedger) {
+class PlannedPaymentStore(private val ledger: TransactionLedger, private val mapper: ObjectMapper) {
+    private val perPersonType = object : TypeReference<Map<String, Long>>() {}
+
+    /**
+     * A planned payment the current user can read without locking it: their own, or the shared fixed
+     * expense of a joint account they are in (FR-PLN-009).
+     */
+    fun read(db: JdbcClient, id: UUID): StoredPlanned =
+        db.sql("select * from app.planned_payment where id = ?").param(id).query { rs, _ -> read(db, rs) }.list().firstOrNull()
+            ?: throw CommandRejected("BR-XCT-008", "not_found")
+
+    /** BR-PLN-017: a shared fixed expense is changed only by its owner; the others are told why. */
+    fun lockOwn(db: JdbcClient, id: UUID, userId: UUID): StoredPlanned {
+        val owner = db.sql("select user_id from app.planned_payment where id = ?").param(id).query(UUID::class.java).list().firstOrNull()
+        if (owner != null && owner != userId) SharedPlans.checkOwner(false).orRefuse()
+        return lock(db, id)
+    }
 
     /** The user's day when the command was recorded: what "today" means for its rules. */
     fun today(context: CommandContext): LocalDate = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
@@ -106,6 +135,8 @@ class PlannedPaymentStore(private val ledger: TransactionLedger) {
             rs.getObject("counterparty_id", UUID::class.java), rs.getObject("payment_date", LocalDate::class.java), recurrence,
             rs.getObject("installment_plan_id", UUID::class.java),
             db.sql("select tag_id from app.planned_payment_tag where planned_payment_id = ? order by tag_id").param(id).query(UUID::class.java).list(),
+            rs.getObject("user_id", UUID::class.java), rs.getString("split"),
+            rs.getString("per_person")?.let { json -> mapper.readValue(json, perPersonType).mapKeys { UUID.fromString(it.key) } }.orEmpty(),
         )
     }
 
@@ -140,25 +171,26 @@ class PlannedPaymentStore(private val ledger: TransactionLedger) {
             draft.paymentMethod!!.code, payload.counterpartyId, if (r == null) "one_time" else "recurring", draft.paymentDate, draft.reminder,
             r?.unit, r?.every, r?.weekdays, r?.monthlyMode, r?.monthDay, r?.ordinal, r?.weekday, r?.end, r?.untilDate, r?.count,
         )
+        val shared = listOf(payload.split, payload.perPerson?.takeIf { payload.split == PlanSplit.PER_PERSON.code }?.let { amounts -> mapper.writeValueAsString(amounts.mapKeys { it.key.toString() }) })
         if (insert) {
             db.sql(
                 """
                 insert into app.planned_payment (type, name, description, category_id, account_id, amount_minor, currency, payment_method,
                   counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every, rec_weekdays, rec_monthly_mode, rec_month_day,
-                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, id, user_id)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, split, per_person, id, user_id)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
                 """,
-            ).params(values + listOf(payload.id, userId)).update()
+            ).params(values + shared + listOf(payload.id, userId)).update()
         } else {
             db.sql(
                 """
                 update app.planned_payment set type = ?, name = ?, description = ?, category_id = ?, account_id = ?, amount_minor = ?,
                   currency = ?, payment_method = ?, counterparty_id = ?, frequency = ?, payment_date = ?, reminder = ?, rec_unit = ?,
                   rec_every = ?, rec_weekdays = ?, rec_monthly_mode = ?, rec_month_day = ?, rec_ordinal = ?, rec_weekday = ?, rec_end = ?,
-                  rec_until = ?, rec_count = ?
+                  rec_until = ?, rec_count = ?, split = ?, per_person = ?::jsonb
                 where id = ?
                 """,
-            ).params(values + listOf(payload.id)).update()
+            ).params(values + shared + listOf(payload.id)).update()
         }
         replaceTags(db, userId, payload.id, payload.tagIds)
     }
@@ -198,7 +230,13 @@ class PlannedPaymentStore(private val ledger: TransactionLedger) {
     fun extend(db: JdbcClient, userId: UUID, payment: StoredPlanned, today: LocalDate, regenerate: Boolean = false): Int {
         if (payment.installmentPlanId != null) return 0
         if (regenerate) {
-            db.sql("delete from app.occurrence where planned_payment_id = ? and state = 'pending' and due_date >= ?").params(payment.id, today).update()
+            // A member's confirmed share keeps its occurrence (BR-PLN-017).
+            db.sql(
+                """
+                delete from app.occurrence o where o.planned_payment_id = ? and o.state = 'pending' and o.due_date >= ?
+                  and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id)
+                """,
+            ).params(payment.id, today).update()
         }
         val existing = db.sql("select due_date from app.occurrence where planned_payment_id = ?").param(payment.id).query(LocalDate::class.java).list()
         val recurrence = payment.recurrence?.let { PlannedPayments.build(it).orReject() }
@@ -211,6 +249,6 @@ class PlannedPaymentStore(private val ledger: TransactionLedger) {
 
     /** The daily completion of every recurring planned payment of the user in the current transaction. */
     fun extendAll(db: JdbcClient, userId: UUID, today: LocalDate): Int =
-        db.sql("select id from app.planned_payment where frequency = 'recurring' and installment_plan_id is null order by id")
-            .query(UUID::class.java).list().sumOf { extend(db, userId, lock(db, it), today) }
+        db.sql("select id from app.planned_payment where user_id = ? and frequency = 'recurring' and installment_plan_id is null order by id")
+            .param(userId).query(UUID::class.java).list().sumOf { extend(db, userId, lock(db, it), today) }
 }

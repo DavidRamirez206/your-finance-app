@@ -49,7 +49,7 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Effects |
 |---|---|---|---|---|
 | — | Unverified | registration confirmed | BR-AUT-001 to BR-AUT-004 | verification email sent |
-| Unverified | Verified | valid link | link not expired (24 hours) | login allowed |
+| Unverified | Verified | valid link | link not expired (DEC-097) | login allowed |
 | — | Verified | first sign-in with Google completed | BR-AUT-012 | account created without a verification email (BR-AUT-014) |
 | Unverified | Verified | sign-in with Google using the same email | BR-AUT-013 | accounts linked |
 
@@ -97,7 +97,7 @@ A user sees and edits only their own profile.
 |---|---|---|---|---|---|
 | firstName, lastName | text | yes | 1–50 | — | BR-AUT-002 |
 | email | text | yes | valid, ≤ 254, unique | — | BR-AUT-001 |
-| password, confirmation | secret | yes | 8–64, letter and digit; equal | — | BR-AUT-003, BR-AUT-004 |
+| password, confirmation | secret | yes | 8–64, at least one digit; equal | — | BR-AUT-003, BR-AUT-004 |
 | country, localCurrency | codes | yes | — | — | BR-AUT-001 |
 
 **Acceptance criteria**
@@ -121,7 +121,7 @@ A user sees and edits only their own profile.
 - **AC-AUT-001-05 — Weak password (BR-AUT-004)**
   Given password "abcdefgh"
   When it is submitted
-  Then it is rejected for missing a digit; "abcdefg1" is accepted
+  Then it is rejected for missing a digit; "abcdefg1" and "12345678" are accepted (DEC-102)
 
 **Edge cases**
 - Emails differing only in letter case are the same email.
@@ -129,7 +129,7 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Length limits and password policy are team proposals.
 
-**Traceability:** FR-AUT-001 · BR-AUT-001, BR-AUT-002, BR-AUT-003, BR-AUT-004 · DEC-008 · SRC L444
+**Traceability:** FR-AUT-001 · BR-AUT-001, BR-AUT-002, BR-AUT-003, BR-AUT-004 · DEC-008, DEC-102 · SRC L444
 
 ### FR-AUT-002 — Require email verification
 
@@ -141,7 +141,7 @@ A user sees and edits only their own profile.
 - None.
 
 **Main flow**
-1. The system sends an email with a single-use link valid for 24 hours and tells the user to also check spam.
+1. The system sends an email with a single-use link, valid for as long as the identity service sets (DEC-097), and tells the user to also check spam.
 2. Using the link verifies the email.
 
 **Alternative and error flows**
@@ -154,7 +154,7 @@ A user sees and edits only their own profile.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| link | token | yes | single use, 24 hours | — | BR-AUT-006 |
+| link | token | yes | single use, validity of the identity service | — | BR-AUT-006 |
 
 **Acceptance criteria**
 
@@ -163,7 +163,7 @@ A user sees and edits only their own profile.
   When she logs in with correct credentials
   Then access is denied with a message to verify the email and an option to resend it
 - **AC-AUT-002-02 — Verified (BR-AUT-006)**
-  Given Ana uses the link within 24 hours
+  Given Ana uses the link while it is valid
   When she logs in
   Then access is granted
 
@@ -171,9 +171,9 @@ A user sees and edits only their own profile.
 - A used link cannot be used again.
 
 **Assumptions**
-- The 24-hour validity is a team proposal.
+- The validity is the identity service's (DEC-097).
 
-**Traceability:** FR-AUT-002 · BR-AUT-006 · SRC L446
+**Traceability:** FR-AUT-002 · BR-AUT-006 · DEC-097 · SRC L446
 
 ### FR-AUT-003 — Resend the verification email
 
@@ -335,6 +335,10 @@ A user sees and edits only their own profile.
   Given Ana signed in on two phones
   When she logs out on one
   Then the other stays signed in
+- **AC-AUT-006-03 — Nothing of the account stays on the device (DEC-159)**
+  Given Ana, with data, a PIN lock, a registration kept for her email, notifications shown and pushes registered on a phone
+  When she logs out there and Luis signs in on it
+  Then the server no longer sends Ana's pushes to that phone, every local table is empty and the database file compacted, the lock, the kept registration, the notifications shown and the state in memory are gone, and Luis sees only his own data
 - **AC-AUT-006-02 — Pending warning**
   Given 2 pending changes
   When she logs out
@@ -443,7 +447,7 @@ A user sees and edits only their own profile.
 - Connectivity.
 
 **Main flow**
-1. The user enters a new email; the system checks it is unused and sends a verification link to it (BR-AUT-009).
+1. The user enters a new email; the system warns that verifying it will end the session on every device (DEC-103) and, once the user confirms, checks it is unused and sends a verification link to it (BR-AUT-009).
 2. On verification, the new email replaces the old one; a security notice goes to the old address.
 
 **Alternative and error flows**
@@ -468,11 +472,15 @@ A user sees and edits only their own profile.
   Given she verifies the new email
   When she logs in with "ana@example.com"
   Then access is denied, and "ana.new@example.com" works
+- **AC-AUT-009-03 — Warned before every session ends (BR-AUT-009)**
+  Given Ana signed in on a phone and a tablet
+  When she asks to change her email to "ana.new@example.com"
+  Then before anything is sent she is told "When you confirm the new email, you will be signed out on all your devices." ("Cuando confirmes el correo nuevo, se cerrará tu sesión en todos tus dispositivos."); declining sends nothing
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-AUT-009 · BR-AUT-009 · SRC L274
+**Traceability:** FR-AUT-009 · BR-AUT-009 · DEC-103 · SRC L274
 
 ### FR-AUT-010 — Choose a profile icon
 
@@ -640,7 +648,7 @@ A user sees and edits only their own profile.
 - The user is logged in and has connectivity (BR-XCT-009).
 
 **Main flow**
-1. The user takes or picks a photo and adjusts the square crop.
+1. The user takes or picks a photo and, when it is larger than the circular frame, drags it to choose the part that shows in the circle (DEC-100).
 2. The system reduces it to 512 × 512 pixels and stores it as the user's only profile photo, replacing any previous one (BR-AUT-011).
 3. The photo is shown instead of the profile icon on every device of the user.
 
@@ -680,6 +688,59 @@ A user sees and edits only their own profile.
   Given Ana shares a shopping list with Luis and has a profile photo
   When Luis opens the list's members
   Then he sees Ana's photo next to her username
+- **AC-AUT-014-06 — Public, except for blocked users (BR-AUT-011)**
+  Given Ana has a profile photo, Marta is a stranger to her and Ana blocked Pedro
+  When Marta and Pedro look for Ana's photo
+  Then Marta sees it and Pedro does not
+- **AC-AUT-014-07 — The content decides (BR-AUT-011)**
+  Given an HTML page or an SVG renamed to ".jpg", and a PNG the picker calls JPEG
+  When each is chosen as the photo
+  Then the first two are refused as not being an image, and the PNG is accepted
+- **AC-AUT-014-08 — HEIC and AVIF (BR-AUT-011)**
+  Given a HEIC photo and an AVIF image
+  When each is chosen on Android 9 or later, and the HEIC on Android 8
+  Then the HEIC is accepted on Android 9, refused on Android 8 with the message that the format is not supported on that phone, and the AVIF is refused as a format not accepted
+- **AC-AUT-014-09 — WebP with a false length (BR-AUT-011)**
+  Given a WebP whose RIFF length is not its size, or with bytes after the picture
+  When it is chosen on the device or sent to the server
+  Then it is refused
+- **AC-AUT-014-10 — Giant image (BR-AUT-011)**
+  Given a file of less than 100 bytes that declares 30,000 × 30,000 pixels, and a photo of 16,320 × 12,240
+  When each is chosen
+  Then the first is refused without being decoded and the app keeps running; the second is accepted and decoded reduced
+- **AC-AUT-014-11 — What the server stores (BR-AUT-011)**
+  Given a WebP that is animated, or carries EXIF or XMP, or is not 512 × 512, sent without the app
+  When the server receives it
+  Then it is refused with its reason and nothing is stored
+- **AC-AUT-014-12 — Private store and versioned copies (BR-AUT-011)**
+  Given the photo store was made public
+  When a photo is uploaded
+  Then the upload is refused
+  And given Ana replaces her photo twice, each copy kept on a device is keyed by a different version
+- **AC-AUT-014-13 — Weight (BR-AUT-011)**
+  Given a picture that does not compress
+  When it is encoded
+  Then the quality is lowered in steps until it weighs at most 1 MB, and if it cannot, the message says the photo could not be made light enough and nothing is sent
+- **AC-AUT-014-14 — No location leaves the phone (BR-AUT-011)**
+  Given a photo whose EXIF data has GPS coordinates and the phone model
+  When it is set as the profile photo
+  Then the file uploaded has no EXIF or XMP data
+- **AC-AUT-014-15 — Upright (BR-AUT-011)**
+  Given photos stored rotated 90°, 180° and 270° and one mirrored, each with its EXIF orientation
+  When each is set as the profile photo
+  Then the stored photo shows upright and unmirrored
+- **AC-AUT-014-16 — Transparency (BR-AUT-011)**
+  Given a PNG with transparent areas
+  When it is set as the profile photo
+  Then the stored photo keeps them transparent
+- **AC-AUT-014-17 — Animations (BR-AUT-011)**
+  Given an animated WebP or an animated PNG
+  When it is set as the profile photo
+  Then the stored photo is its first frame, still
+- **AC-AUT-014-18 — Colors (BR-AUT-011)**
+  Given a photo in Display P3
+  When it is set as the profile photo
+  Then the stored photo is in sRGB with its colors converted
 
 **Edge cases**
 - Deleting the profile deletes the photo (BR-SET-007); "delete all data" keeps it.
@@ -687,7 +748,7 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Formats, the 10 MB limit, the 512 × 512 size and visibility to list members are team proposals.
 
-**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061
+**Traceability:** FR-AUT-014 · BR-AUT-011, BR-XCT-009 · DEC-061, DEC-100, DEC-108
 
 ### FR-AUT-015 — Sign in with Google
 
@@ -755,6 +816,10 @@ A user sees and edits only their own profile.
   Given a user "ana.perez" exists
   When another Ana Pérez signs in with Google for the first time and completes the data
   Then her username is "ana.perez2"
+- **AC-AUT-015-09 — Told that the password no longer works (BR-AUT-013)**
+  Given Ana registered with "ana@gmail.com" and a password and never verified the email
+  When she signs in with the Google account "ana@gmail.com"
+  Then she is told "Your account now signs in with Google; the previous password no longer works." ("Tu cuenta ahora entra con Google; la contraseña anterior ya no sirve."), and signing in with the old password fails with the usual message
 
 **Edge cases**
 - A Google account without a family name: the last name is asked together with country and local currency (BR-AUT-002 requires it).
@@ -764,4 +829,4 @@ A user sees and edits only their own profile.
 **Assumptions**
 - Proposing the names from Google and letting the user correct them before the account is created is a team proposal.
 
-**Traceability:** FR-AUT-015 · BR-AUT-012 to BR-AUT-016, BR-AUT-007, BR-AUT-002 · DEC-079
+**Traceability:** FR-AUT-015 · BR-AUT-012 to BR-AUT-016, BR-AUT-007, BR-AUT-002 · DEC-079, DEC-101

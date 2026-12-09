@@ -30,7 +30,7 @@
 | NFR-SEC-004 | Transport and storage protection | security | must | assumed |
 | NFR-SEC-005 | App lock | security | must | confirmed |
 | NFR-PRIV-001 | No sensitive payment data | privacy | must | confirmed |
-| NFR-PRIV-002 | No user discovery through usernames | privacy | must | confirmed |
+| NFR-PRIV-002 | Limited user discovery | privacy | must | confirmed |
 | NFR-PRIV-003 | Hidden amounts everywhere | privacy | must | confirmed |
 | NFR-I18N-001 | Complete bilingual content | i18n | must | confirmed |
 | NFR-COMP-001 | Supported Android versions | compatibility | must | assumed |
@@ -236,13 +236,13 @@
 - **Status:** confirmed
 - **Drivers:** CON-005
 
-## NFR-PRIV-002 — No user discovery through usernames
+## NFR-PRIV-002 — Limited user discovery
 
-- **Statement:** Usernames shall not allow discovering users or their data.
-- **Fit criterion:** No endpoint lists or suggests users; exact lookups are rate-limited (30 per hour per user) and return only a link confirmation.
+- **Statement:** Users shall be discoverable only through the user search, which exposes only public profile fields and never financial data.
+- **Fit criterion:** Only the search endpoint lists users; it returns photo, names, username and personal streak, 20 per page, at most 30 searches per minute per user, and never a user blocked either way (BR-SOC-001, BR-SOC-002). Until DEC-108, no endpoint listed users and exact lookups were limited to 30 per hour.
 - **Priority:** must
 - **Status:** confirmed
-- **Drivers:** DEC-027
+- **Drivers:** DEC-027, DEC-108
 
 ## NFR-PRIV-003 — Hidden amounts everywhere
 

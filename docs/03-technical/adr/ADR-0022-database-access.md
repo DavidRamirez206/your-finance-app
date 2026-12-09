@@ -39,3 +39,9 @@ Option 1, chosen by the product owner. Implemented in `src/backend/src/main/reso
 
 - **Positive:** two independent barriers (backend checks and row level security); nothing exposed through the Data API.
 - **Negative / trade-offs:** every backend transaction must set `app.user_id`; a forgotten setting returns no rows instead of wrong rows.
+
+## Amendment accepted on 2026-12-08 (DEC-116)
+
+- Each backend instance keeps one extra connection for `LISTEN chat` (ADR-0028), through a direct
+  connection or Supabase's session pooler; the transaction pooler cannot be used for it. Joint accounts
+  and every shared thing are read through `app.is_member` (ADR-0027, ADR-0030).

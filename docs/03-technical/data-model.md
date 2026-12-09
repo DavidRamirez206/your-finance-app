@@ -67,11 +67,12 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 |---|---|---|
 | `account` | id, user_id, name VARCHAR(30), name_key, description VARCHAR(500), type, currency, color CHAR(7), initial_balance_minor BIGINT, balance_minor BIGINT, excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor, credit_limit_minor, interest_rate NUMERIC(9,6), rate_type, term_months SMALLINT, last_sequence BIGINT, version | unique (user_id, name_key); CHECK bounds per type (BR-ACC-004): non-debt `balance_minor >= 0`, credit card `balance_minor >= -credit_limit_minor`; credit card requires credit_limit, rate, rate_type; loan/mortgage require rate, rate_type, term 1–480 |
 | `alert_state` | account_id, kind, armed | PK (account_id, kind) |
-| `transaction` | id, user_id, type, amount_minor BIGINT, currency, account_id, source_account_id, destination_account_id, destination_amount_minor, effective_rate NUMERIC(24,12), category_id, note VARCHAR(500), note_key, counterparty_id, payment_method, warranty_months SMALLINT, warranty_product VARCHAR(30), gross_amount_minor, installments SMALLINT, origin, origin_ref, recorded_at TIMESTAMPTZ, recorded_zone, received_at TIMESTAMPTZ, local_rate NUMERIC(24,12), deleted, deleted_at, version | CHECK amount_minor 1–99,999,999,999; income/expense need account and category; transfer needs both accounts, different, no category; gross ≥ amount; warranty only on expense, 1–120; installments 1–48 |
+| `transaction` | id, user_id, author_id, type, amount_minor BIGINT, currency, account_id, source_account_id, destination_account_id, destination_amount_minor, effective_rate NUMERIC(24,12), category_id, note VARCHAR(500), note_key, counterparty_id, payment_method, warranty_months SMALLINT, warranty_product VARCHAR(30), gross_amount_minor, installments SMALLINT, origin, origin_ref, recorded_at TIMESTAMPTZ, recorded_zone, received_at TIMESTAMPTZ, local_rate NUMERIC(24,12), deleted, deleted_at, version | CHECK amount_minor 1–99,999,999,999; income/expense need account and category; transfer needs both accounts, different, no category; gross ≥ amount; warranty only on expense, 1–120; installments 1–48 |
 | `transaction_tag` | transaction_id, tag_id | PK (transaction_id, tag_id); at most 3 per transaction (checked in the command handler) |
 | `account_entry` | account_id, sequence BIGINT, transaction_id, delta_minor BIGINT, balance_after_minor BIGINT, recorded_at, deleted | PK (account_id, sequence); index (transaction_id) |
 | `installment_plan` | id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate NUMERIC(14,12), method, start_date, status | — |
 | `installment` | plan_id, number, due_date, principal_minor, interest_minor, occurrence_id | PK (plan_id, number) |
+| `account_member_setting` | account_id, user_id, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor, min_armed, max_armed, version | PK (account_id, user_id); the balance alerts of a joint account member who is not its owner (FR-ACC-020) |
 
 ### Reference data
 
@@ -88,9 +89,9 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `debt` | id, user_id, kind, source, counterparty_id, debt_account_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id, overdue_notified, version | outstanding ≥ 0 |
 | `debt_due_date_change` | debt_id, previous_due_date, changed_at | — |
 | `debt_record` | id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id | — |
-| `planned_payment` | id, user_id, type, name VARCHAR(30), description VARCHAR(500), category_id, account_id, amount_minor, currency, payment_method, counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every SMALLINT, rec_weekdays SMALLINT (bit mask), rec_monthly_mode, rec_month_day SMALLINT, rec_ordinal SMALLINT, rec_weekday SMALLINT, rec_end, rec_until DATE, rec_count SMALLINT, installment_plan_id, name_auto, version | rec_every 1–99; rec_count 1–99; rec_month_day 1–31 |
+| `planned_payment` | id, user_id, type, name VARCHAR(30), description VARCHAR(500), category_id, account_id, amount_minor, currency, payment_method, counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every SMALLINT, rec_weekdays SMALLINT (bit mask), rec_monthly_mode, rec_month_day SMALLINT, rec_ordinal SMALLINT, rec_weekday SMALLINT, rec_end, rec_until DATE, rec_count SMALLINT, installment_plan_id, name_auto, split, per_person JSONB, version | rec_every 1–99; rec_count 1–99; rec_month_day 1–31; split (equal, per_person) only on a shared fixed expense, which the members of its joint account read (FR-PLN-009); per_person maps member id to amount (BR-PLN-015); category_id is null only on a shared fixed expense passed to a new owner who has not chosen one yet, and when the joint account changes owner its shared fixed expenses move to the new owner with their occurrences (DEC-148) |
 | `planned_payment_tag` | planned_payment_id, tag_id | PK; ≤ 3 |
-| `occurrence` | id, planned_payment_id, due_date, state, transaction_id, principal_minor, interest_minor, effective_rate, reminder_sent, version | unique (planned_payment_id, due_date); id derived from planned payment and date, rows up to a 12-month horizon (ADR-0024); effective_rate only while confirmed (BR-PLN-010). Every occurrence of an installment plan is created with the plan (up to 480 for a mortgage); to be reviewed if the data grows (DEC-081) |
+| `occurrence` | id, planned_payment_id, due_date, state, transaction_id, principal_minor, interest_minor, effective_rate, reminder_sent, version | unique (planned_payment_id, due_date); id derived from planned payment and date, rows up to a 12-month horizon (ADR-0024); effective_rate only while confirmed (BR-PLN-010); the transaction of a shared fixed expense's occurrence may belong to any member of the joint account (DEC-126), so it references the transaction by id only. Every occurrence of an installment plan is created with the plan (up to 480 for a mortgage); to be reviewed if the data grows (DEC-081) |
 | `budget` | id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, version | amount 1–99,999,999,999; one-time requires start ≤ end |
 | `budget_category` / `budget_account` / `budget_tag` | budget_id, ref_id | PK (budget_id, ref_id) |
 | `budget_period_state` | budget_id, period_start, tendency_fired, exceeded_fired | PK (budget_id, period_start) |
@@ -101,26 +102,130 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `home_card` | user_id, kind, position, period, version | PK (user_id, kind) (BR-HOM-004) |
+| `home_card` | user_id, kind, position | PK (user_id, kind) (BR-HOM-004) |
+| `card_setting` | user_id, kind, period | PK (user_id, kind); the period of a card on the home and in statistics, kept off the home (DEC-153) |
 | `home_account` | user_id, account_id, position | PK (user_id, account_id); ≤ 3 per user |
 | `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
 | `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
-| `list_member` | list_id, user_id, state (invited, member), invited_at, joined_at | PK (list_id, user_id) |
 | `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
 | `grp` | id, owner_id, name, color, version | — |
-| `grp_member` | group_id, user_id, role, state (invited, member), invited_at, joined_at | PK (group_id, user_id); 2–10 per group, ≤ 5 groups per user (BR-GRP-004) |
-| `grp_shared_account` | group_id, user_id, account_id | read only for other members (BR-GRP-002) |
-| `grp_budget`, `grp_budget_period_state` | as `budget`, per group | FR-GRP-005 |
+| `grp_shared_account` | id, group_id, user_id, account_id, version | synced to the group's members; read only for other members (BR-GRP-002); never a joint account (BR-ACC-018); removed when its member leaves the group (BR-GRP-005) |
+| `grp_budget`, `grp_budget_period_state` | as `budget`, per group, with the creator's month_start_day and time_zone fixed at creation (DEC-138) | FR-GRP-005 |
 | `split`, `split_share` | payer, group, expense, mode; member, amount, state | shares add up to the expense at commit (BR-GRP-003) |
 | `grp_activity` | group_id, actor_id, kind, target_id | FR-GRP-007 |
+
+### Generic sharing (SHR, ADR-0030)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `membership` | id, kind (list, group, account, goal, shared_plan), thing_id, user_id, role (owner, member), joined_at, version | unique (kind, thing_id, user_id); one owner per thing; owner, members and pending invitations ≤ 10 (BR-SHR-002); ≤ 5 groups per user (BR-GRP-004) |
+| `invitation` | id, kind, thing_id, inviter_id, invitee_id, state (pending, accepted, declined, cancelled), created_at, answered_at, version | one pending per thing and invitee; only the owner invites, only friends without a block either way (BR-SHR-001, BR-SHR-003); only a pending invitation changes, once |
+
+- A shared thing is a row of the table its kind names (`app.share_table`: list → `shopping_list`, group →
+  `grp`; the other kinds arrive with their domains). Its `owner_id` stays authoritative, and a trigger
+  keeps the owner membership in step with it.
+- A member joins only in the transaction that accepts their invitation (row level security). Joining
+  gives every row of the thing a new version, so the new member's devices download all of it.
+- Leaving (`app.leave`) hands an owner's thing to the member who joined earliest, ties by user id
+  (BR-SHR-004); with nobody left, the thing is deleted. A member who leaves, or is removed, gets
+  tombstones for the membership and for the thing.
+- Deleting all data or the profile first calls `app.hand_over`: every pending invitation sent or received
+  is cancelled and every shared thing is left as above (BR-SHR-006).
+- Invitees see the invitation, never the thing: the change feed adds the thing's name to the invitation
+  (`thing_name`) and the other person's public fields (`other`). Membership rows carry `member`.
+- `list_member` and `grp_member` were moved into these tables by `data.sql`, once (DEC-120).
+
+### Joint accounts and membership chats (ADR-0027, DEC-137)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `conversation` | id, kind (direct, group, membership), thing_kind, thing_id, name, direct_key, version | unique (thing_kind, thing_id); a membership chat belongs to one shared thing and goes with it; a one-to-one chat is the pair `direct_key`, once; a group chat has a name of 1–30 characters |
+| `conversation_member` | id, conversation_id, user_id, role (manager, member), joined_at, version | the people of one-to-one and group chats; unique (conversation_id, user_id); leaving hands a group chat to the longest-standing member, and with nobody left the chat is deleted (BR-CHT-005); a removal reaches every device through a tombstone of scope `chat` |
+| `chat_message` | id (made on the device), conversation_id, author_id, author_name, kind (text, event), body, event (spent, withdrew, joined, left), amount_minor, currency, received_at, position, edited, deleted, version | events carry no text; amount and currency together; the author's name is cleared with the profile (BR-CHT-006); `position` is the server's order (BR-CHT-007); a deleted message keeps its text hidden for 30 days, longer while an open report names it (DEC-155, DEC-157); `deleted_at` |
+| `streak_day` | user_id, day, recorded_at | PK (user_id, day); the local date in the profile's zone when a real opening reached the server, kept if the zone changes (DEC-158); the chat streak is computed from `chat_message` and `friendship` |
+| `chat_presence` | user_id, conversation_id, instance_id, seen_at | who has a chat open on which instance (ADR-0028); ignored after 60 seconds without a refresh (DEC-157) |
+
+- An account is shared like any thing (`app.share_table`: account → `account`); its first invitation
+  makes the owner its owner membership (`app.share_account`). Debt accounts and accounts shared with a
+  group are refused (BR-ACC-018).
+- `transaction.user_id` is the member who recorded it; `author_id` is the author shown, null for a deleted
+  user (BR-ACC-024). Ledger entries belong to the account's owner. Foreign keys to accounts are by id
+  alone, so a member's rows may point to a joint account, and the trigger `check_account_usable` refuses
+  any account the user neither owns nor shares (`app.account_usable`).
+- Members read the account, its entries and its transactions; they change only the ledger columns
+  (trigger `member_update`). The view `shared_category` shows the categories of the authors of visible
+  transactions, read only.
+- Leaving or removal (`app.leave_thing`, `tg_membership_removed`) drops the account from the person's
+  budgets, goals and home card (`app.forget_account`); a removed member's planned payments on it end
+  (`app.end_planned_payments`); an account passed on takes a free name and its currency
+  (`app.hand_account_over`); with one person left it is ordinary again (`app.unshare_if_alone`).
+- Deleting a member's data keeps their joint transactions without category, payment method, tags or
+  their own side of a transfer (`app.orphan_joint_transactions`).
+
+### Linked debts (BR-DBT-012 to BR-DBT-014, DEC-141 to DEC-143)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `plan_member` | id, plan_id, user_id, source_account_id, category_id, version | unique (plan_id, user_id); the member's own settings of a shared fixed expense: the source account of their share (DEC-144) and the category remembered for paying it (DEC-145) |
+| `share_payment` | id, occurrence_id, user_id, amount_minor, transaction_id, version | unique (occurrence_id, user_id); a confirmed share with its amount at that time (BR-PLN-017); read by every member of the joint account (FR-PLN-011). Shares themselves are calculated from the plan and the account's members, never stored |
+| `debt_link` | id, lender_id, borrower_id, lender_debt_id, borrower_debt_id, currency, amount_minor, due_date, state (pending, accepted), version | one per lent debt; the borrower's debt only once accepted; seen by both |
+| `debt_link_event` | id, link_id, kind (repayment, adjustment, due_date), author_id, amount_minor, due_date, state, borrower_record_id, version | a repayment waits for the lender (confirmed, rejected); an adjustment or a due date waits for the other (accepted, declined) |
+
+- Each person's debt stays their own row; the steps that change the other side go through functions that
+  check the user is one of the two (`app.link_outstanding`, `app.link_due_date`, `app.link_debt_outstanding`).
+- A rejected repayment that cannot be deleted stays as an expense with `transaction.rejected_repayment`,
+  without a category until the borrower gives it one (DEC-141).
+
+### Shared goals (BR-GOL-005, BR-GOL-006, DEC-112)
+
+- A shared goal is a goal of the owner of a joint savings account linked to that account alone. The
+  account's members read the goal and its link (`app.is_shared_goal_member`); only its owner writes it.
+- Joining the account sends the goal with it; leaving it, unlinking the goal or deleting it writes a
+  tombstone of the goal for the members who no longer see it (`tg_goal_unlinked`).
+- Reaching the target marks the goal once and answers everyone who sees it, who are all told
+  (`app.reach_goal`).
+- The owner of an account reads every transaction that touches it, also those of members who left
+  (`app.owns_account`); the change feed sends each of them with its author's name (`author_name`), so
+  contributions still read under that name.
+
+### What a group shows (BR-GRP-002, DEC-138)
+
+- Members read the accounts others share with the group, those accounts' transactions, and the expenses
+  attached to it (`transaction.group_id`); the change feed sends an attached expense without its note.
+- The change feed marks every account and transaction of another person with `access`: `joint` when it
+  belongs to an account the reader uses, `group` when only a group shows it. The app keeps the first with
+  its ledger and the second apart, so shared accounts never count in the reader's totals (FR-GRP-004).
+- When something stops being visible to someone (an account no longer shared, an expense detached, a
+  member leaving or the group deleted), `app.hide_from` writes tombstones for that person of the
+  accounts and transactions they no longer see (`app.sees_account`, `app.sees_transaction`).
+- Leaving a group (`app.leave_group`) stops sharing the person's accounts and cancels their shares still
+  waiting for an answer; the expenses they attached stay attached, and debts already created stay
+  (DEC-139). Only the group's owner writes `grp_budget`; every member reads it.
+- Accepting a share (`app.accept_split_share`) creates both debts, with counterparties linked to the
+  other person (`app.linked_counterparty`) and the expense's currency added when missing.
+- New transactions of shared accounts, repayments of split debts, joins and departures are written to
+  `grp_activity` by triggers; splits and budget alerts by the commands.
+
+### Social (SOC)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `friend_request` | id, sender_id, receiver_id, state (pending, accepted, declined, cancelled), created_at, answered_at, version | one pending per pair of users (unique index on the ordered pair); seen by both; the sender's feed shows a decline as `closed` (BR-SOC-003) |
+| `friendship` | id, user_low, user_high, created_at, version | user_low < user_high; unique pair; a deletion leaves a tombstone for each friend |
+| `user_block` | id, blocker_id, blocked_id, version | unique pair; seen only by the blocker (BR-SOC-005) |
+| `user_report` | id, reporter_id, reported_user_id, reported_username, message_id, reported_text, reason, text VARCHAR(500), reviewed_at, review_note | not synced; written by the backend, reviewed in Supabase (BR-SOC-006); survives profile deletions |
+| `user_search` | user_id, searched_at | not synced; 30 searches a minute (BR-SOC-001) |
+
+`app_user` also keeps `chat_terms_version` and `chat_terms_accepted_at` (BR-SOC-007). Friend rows in the
+change feed carry `other`: the public fields of the other user (BR-SOC-002).
 
 ### Sync support
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
 | `command_log` | command_id, user_id, device_id, type, received_at, outcome, reason | PK command_id (idempotency) |
-| `tombstone` | table_name, row_id, user_id, version | for rows physically removed (deleted categories, tags, budgets…) so devices remove them |
+| `tombstone` | table_name, row_id, user_id, thing_kind, thing_id, version | for rows physically removed (deleted categories, tags, budgets…) so devices remove them; read by `user_id` or, when it names a shared thing, by every member of it |
 
 ### Device-only tables (Room)
 
@@ -143,6 +248,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | BR-XCT-005 — ordered uploads | The device sends one command at a time; `command_log` makes retries idempotent |
 | BR-XCT-007 — plausible offline time | Handler compares `recorded_at` with `received_at` and with the latest entry of each account |
 | BR-DBT-002 — debts neutral | `origin = debt` transactions are excluded from income/expense aggregates by the statistics queries and by budget progress |
+| BR-DBT-010 — no category or payment method on debt movements | `transaction_shape` and `transaction_payment_method` checks: category and payment method are required when `origin <> 'debt'` and null when `origin = 'debt'` |
 | BR-ACC-009, BR-CAT-004, BR-TAG-002, BR-CPT-004 — no deletion in use | Foreign keys without cascade; the handler reports which references block the deletion |
 | BR-GOL-002 — one goal per savings account | Unique constraint on `goal_account.account_id` |
 | BR-HOM-004 — a card once | Primary key (user_id, kind) on `home_card` |
@@ -155,3 +261,17 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - `command_log` rows older than 90 days are purged.
 - `notification` rows older than 1 year are purged.
 - The profile photo file is overwritten when it changes and deleted when removed or when the profile is deleted (ADR-0020).
+
+## Search on the device
+
+The app searches its own database (BR-XCT-012, DEC-092): the query is split into fragments with the
+shared `Search.fragments`, and each fragment becomes `like '%fragment%'` over the lowercase, accent-free
+key columns (`account.nameKey`, `category.nameKey`, `counterparty.firstNameKey` and `lastNameKey`,
+`tag.nameKey`, `transaction.noteKey`); a fragment matches when any field matches, and the fragments are
+joined with `and`. The key of a default category follows its name in the app's language.
+
+## Linked usernames
+
+When a user changes the username, a trigger on `app.app_user` touches every counterparty that links
+that user, so the change feed of their owners brings the new `linked_username` (FR-CPT-005).
+

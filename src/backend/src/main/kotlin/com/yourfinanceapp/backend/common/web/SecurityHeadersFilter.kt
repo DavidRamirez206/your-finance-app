@@ -33,7 +33,7 @@ class SecurityHeadersFilter : OncePerRequestFilter() {
         response.setHeader("Referrer-Policy", "no-referrer")
         response.setHeader("Cache-Control", "no-store")
         response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-        if (!normal(request.requestURI)) return ErrorHandling.write(response, HttpServletResponse.SC_BAD_REQUEST, "bad_request")
+        if (!normal(request.requestURI) || hasNullCharacter(request)) return ErrorHandling.write(response, HttpServletResponse.SC_BAD_REQUEST, "bad_request")
         if (request.contentLengthLong > MAX_BODY_BYTES) return ErrorHandling.write(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "too_large")
         chain.doFilter(LimitedRequest(request), response)
     }
@@ -68,7 +68,12 @@ class SecurityHeadersFilter : OncePerRequestFilter() {
     companion object {
         const val MAX_BODY_BYTES = 1L shl 20
 
-        private val ENCODED_SEPARATOR = Regex("%2[eEfF]|%5[cC]")
+        // %00 too: a null character in a path or query never reaches a handler (BR-XCT-020).
+        private val ENCODED_SEPARATOR = Regex("%2[eEfF]|%5[cC]|%00")
+
+        /** A null character in a query parameter (decoded): PostgreSQL cannot take it (BR-XCT-020). */
+        fun hasNullCharacter(request: HttpServletRequest): Boolean =
+            request.queryString != null && request.parameterMap.values.any { values -> values.any { '\u0000' in it } }
 
         fun normal(uri: String): Boolean =
             uri.startsWith("/") && !uri.contains("//") && !uri.contains('\\') && !uri.contains(';') &&
