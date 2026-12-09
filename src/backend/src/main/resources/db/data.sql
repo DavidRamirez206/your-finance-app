@@ -1299,12 +1299,15 @@ begin
   drop domain if exists app.membership_state;
 end $$;
 
--- Every list and group has its owner as a membership with role owner.
+-- Every list and group has its owner as a membership with role owner. Only the missing rows: the limit
+-- checks of membership run before a conflict is detected, so a run again must not try existing rows.
 insert into app.membership (kind, thing_id, user_id, role, joined_at)
 select 'list', l.id, l.owner_id, 'owner', l.created_at from app.shopping_list l
+where not exists (select 1 from app.membership m where m.kind = 'list' and m.thing_id = l.id and m.user_id = l.owner_id)
 on conflict (kind, thing_id, user_id) do nothing;
 insert into app.membership (kind, thing_id, user_id, role, joined_at)
 select 'group', g.id, g.owner_id, 'owner', g.created_at from app.grp g
+where not exists (select 1 from app.membership m where m.kind = 'group' and m.thing_id = g.id and m.user_id = g.owner_id)
 on conflict (kind, thing_id, user_id) do nothing;
 
 -- -----------------------------------------------------------------------------
