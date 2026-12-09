@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.goals
 
+import com.yourfinanceapp.backend.support.FakePushSender
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.CommandAnswer
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** Personal goals (FR-GOL-001 to FR-GOL-006). */
 class GoalsIT : IntegrationTest() {
+    @org.springframework.beans.factory.annotation.Autowired lateinit var push: FakePushSender
     @org.springframework.beans.factory.annotation.Autowired lateinit var notifications: com.yourfinanceapp.backend.goals.application.GoalNotifications
 
     private var clock: Instant = Instant.now().minusSeconds(3_600)
@@ -294,5 +296,29 @@ class GoalsIT : IntegrationTest() {
         assertEquals(luis.id.toString(), row.path("author_id").asText())
         assertEquals("Ana Pérez", row.path("author_name").asText())
         assertEquals(50_000_000, row.path("amount_minor").asLong())
+    }
+
+    private fun device(user: TestUser, token: String) = assertEquals(
+        204,
+        mockMvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/devices").header(FakeTokenVerifier.HEADER, user.firebaseUid)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(mapOf("id" to UUID.randomUUID(), "pushToken" to token, "timeZone" to "America/Bogota"))),
+        ).andReturn().response.status,
+    )
+
+    @Test
+    fun `AC-NOT-004-01 a goal reached reaches both phones once and the inbox once`() {
+        push.reset()
+        val user = registerUser()
+        device(user, "phone-1")
+        device(user, "phone-2")
+        val fund = account(user, "Car fund", 299_000_000)
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Car", "targetMinor" to 300_000_000, "accountIds" to listOf(fund))))
+        income(user, fund, 1_000_000)
+        assertEquals(listOf("You reached your goal Car."), reached(user))
+        val sent = push.sent.filter { it.tokens.any { token -> token.startsWith("phone-") } }
+        assertEquals(1, sent.size)
+        assertEquals(setOf("phone-1", "phone-2"), sent.single().tokens.toSet())
     }
 }

@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 class JointAccountsIT : IntegrationTest() {
     private var clock: Instant = Instant.now().minusSeconds(3_600)
 
+    @org.springframework.beans.factory.annotation.Autowired lateinit var push: com.yourfinanceapp.backend.support.FakePushSender
+
     private fun tick(): Instant = clock.plusSeconds(10).also { clock = it }
 
     private fun call(user: TestUser, builder: MockHttpServletRequestBuilder, body: Any? = null): MockHttpServletResponse {
@@ -669,5 +671,69 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("BR-XCT-008", rule(online(ana, house, "ReclassifyTransaction", mapOf("id" to UUID.randomUUID(), "note" to "x"))))
         assertEquals(400, online(ana, house, "RecordTransaction", mapOf("id" to "not-an-id")).status)
         assertEquals(400, command(ana, "DeleteAccount", mapOf("id" to "not-an-id")).status)
+    }
+
+    private fun device(user: TestUser): String = ("joint-" + UUID.randomUUID()).also { token ->
+        assertEquals(204, call(user, post("/v1/devices"), mapOf("id" to UUID.randomUUID(), "pushToken" to token, "timeZone" to "America/Bogota")).status)
+    }
+
+    @Test
+    fun `AC-NOT-006-01 a transfer into the joint account is told to the others, not to its author`() {
+        push.reset()
+        val (ana, luis, house) = house()
+        val anaPhone = device(ana)
+        val luisPhone = device(luis)
+        val wallet = account(ana, "Wallet", 30_000_000)
+        ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 10_000_000)))
+        assertEquals(listOf("Ana Pérez recorded a transaction in House."), notices(luis))
+        assertEquals(1, push.receivedBy(luisPhone).size)
+        assertEquals(emptyList(), notices(ana))
+        assertEquals(emptyList(), push.receivedBy(anaPhone))
+    }
+
+    @Test
+    fun `AC-NOT-006-02 joint account activity turned off sends no push and no inbox entry`() {
+        push.reset()
+        val (ana, luis, house) = house()
+        val luisPhone = device(luis)
+        ok(command(luis, "UpdateNotificationPreferences", mapOf("preferences" to mapOf("joint_account_activity" to false)), recordedAt = tick()))
+        val wallet = account(ana, "Wallet", 30_000_000)
+        ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 10_000_000)))
+        assertEquals(emptyList(), notices(luis))
+        assertEquals(emptyList(), push.receivedBy(luisPhone))
+    }
+
+    @Test
+    fun `AC-NOT-006-03 with every type off the change still reaches the device, and nothing is shown`() {
+        push.reset()
+        val (ana, luis, house) = house(50_000_000)
+        val luisPhone = device(luis)
+        val everyType = listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties")
+        ok(command(luis, "UpdateNotificationPreferences", mapOf("preferences" to everyType.associateWith { false }), recordedAt = tick()))
+        val before = count("select count(*) from app.notification where user_id = '${luis.id}'")
+        push.reset()
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 4_000_000)))
+        assertTrue(push.noticesTo(luisPhone) >= 1)
+        assertEquals(emptyList(), push.receivedBy(luisPhone))
+        assertEquals(before, count("select count(*) from app.notification where user_id = '${luis.id}'"))
+    }
+
+    @Test
+    fun `BR-NOT-008 joint account activity is on by default`() {
+        val (ana, luis, house) = house(50_000_000)
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 4_000_000)))
+        assertEquals(1, notices(luis).size)
+    }
+
+    @Test
+    fun `AC-SOC-005-01 removing a friend keeps both in the joint account, and either can leave`() {
+        val (ana, luis, house) = house(10_000_000)
+        assertEquals(204, call(ana, delete("/v1/friends/${luis.id}")).status)
+        assertEquals(1L, count("select count(*) from app.membership where thing_id = '$house' and user_id = '${luis.id}'"))
+        assertEquals(10_000_000, balance(luis, house))
+        val bank = account(luis, "Bank", 1_000_000)
+        ok(online(luis, house, "RecordTransaction", transfer(bank, house, 1_000)))
+        assertEquals(204, call(luis, delete("/v1/memberships/account/$house")).status)
+        assertEquals(0L, count("select count(*) from app.membership where thing_id = '$house'"))
     }
 }

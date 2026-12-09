@@ -117,7 +117,7 @@ Request of `POST /v1/commands`:
 | Answer | Body |
 |---|---|
 | `200` | `{"outcome": "accepted", "result": {…}}` with what the server assigned (versions, sequences). A retry of a command already accepted answers `{"outcome": "accepted", "replayed": true}`; the device then reads the data from the change feed |
-| `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key |
+| `422` | `{"outcome": "rejected", "ruleId": "BR-ACC-001", "messageKey": "error.br_acc_001.duplicate", "details": {…}}`. `messageKey` is `error.<rule id>` plus an optional reason; `details` carry data to show (for example what references an account). A retry gets the same rule and key, so after a rejection the app sends the change again under a new command id; after a technical failure it keeps the same id. A rejected recording still in the queue is corrected in place: the correction replaces its payload and drops the queued edits that followed it (BR-XCT-005) |
 | `400` | `{"error": "malformed_command"}`: unknown type or a payload that does not fit it |
 | `401` / `403` | `{"error": "unauthenticated"}` / `{"error": "profile_required"}` (signed in, registration not completed) / `{"error": "email_not_verified"}` (a password account whose email is not verified yet, BR-AUT-006) |
 

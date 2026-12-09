@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.budgets
 
+import com.yourfinanceapp.backend.support.FakePushSender
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.budgets.application.BudgetWatcher
 import com.yourfinanceapp.backend.budgets.application.BudgetsJob
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** Personal budgets and their alerts (FR-BUD-001 to FR-BUD-007). */
 class BudgetsIT : IntegrationTest() {
+    @Autowired lateinit var push: FakePushSender
     @Autowired lateinit var watcher: BudgetWatcher
 
     @Autowired lateinit var job: BudgetsJob
@@ -264,5 +266,27 @@ class BudgetsIT : IntegrationTest() {
         spend(ana, 8_000_000)
         assertEquals(1, notices(ana).size)
         assertEquals(emptyList(), notices(luis))
+    }
+
+    private fun device(user: TestUser, token: String) = assertEquals(
+        204,
+        mockMvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/devices").header(FakeTokenVerifier.HEADER, user.firebaseUid)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(mapOf("id" to UUID.randomUUID(), "pushToken" to token, "timeZone" to "America/Bogota"))),
+        ).andReturn().response.status,
+    )
+
+    @Test
+    fun `AC-NOT-004-02 the email opt-out does not stop the push of an exceeded budget`() {
+        push.reset()
+        val user = registerUser()
+        device(user, "budget-phone")
+        ok(command(user, "UpdatePreferences", mapOf("emailOptOut" to true)))
+        val wallet = account(user, "Wallet")
+        ok(run(user, "CreateBudget", budget(UUID.randomUUID())))
+        expense(user, wallet, 80_000_001)
+        assertEquals(1, notices(user).size)
+        assertEquals(1, push.receivedBy("budget-phone").size)
     }
 }
