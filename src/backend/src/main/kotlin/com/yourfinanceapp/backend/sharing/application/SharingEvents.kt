@@ -37,6 +37,11 @@ data class MemberLeft(val thing: Thing, val name: String, val person: String, va
 /** The owner removed [member] from [thing], named [name] (BR-SHP-004). */
 data class AccessRemoved(val thing: Thing, val name: String, val member: UUID)
 
+/** The owner deleted [thing], named [name]; [members] lost it. The thing no longer exists. */
+data class SharedThingDeleted(val thing: Thing, val name: String, val ownerId: UUID, val members: Set<UUID>) : ChangesForOthers {
+    override val affectedUsers get() = members
+}
+
 /** A deletion handed over shared things and cancelled invitations (BR-SHR-006). */
 data class SharedThingsHandedOver(override val affectedUsers: Set<UUID>) : ChangesForOthers
 
@@ -66,6 +71,17 @@ class SharingNotifications(private val userTransaction: UserTransaction, private
             val thing = thingName(db, event.thing) ?: return@runSeparately
             notifier.notify(db, event.inviterId, NotificationType.SHARING, Target(event.thing.kind, event.thing.id)) {
                 NotificationTexts.invitationAccepted(it, name, thing)
+            }
+        }
+    }
+
+    /** BR-SHP-003, FR-ACC-021: every member learns that the owner deleted the thing. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: SharedThingDeleted) {
+        for (user in event.members) {
+            userTransaction.runSeparately(user) { db ->
+                val owner = nameOf(db, event.ownerId)
+                notifier.notify(db, user, NotificationType.SHARING, null) { NotificationTexts.thingDeleted(it, owner, event.thing.kind, event.name) }
             }
         }
     }

@@ -56,6 +56,17 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account.")
         else NotificationText("Transaction in $account", "$member recorded a transaction in $account.")
 
+    /**
+     * BR-ACC-019: [member] spent ([spent]) or withdrew money from the joint account [account]; [amount] is
+     * null when the reader hides amounts.
+     */
+    fun jointAccountOutflow(reader: Reader, member: String, amount: String?, account: String, spent: Boolean): NotificationText = when {
+        reader.spanish && spent -> NotificationText("Gasto en $account", if (amount != null) "$member gastó $amount de $account." else "$member registró un gasto en $account.")
+        reader.spanish -> NotificationText("Retiro de $account", if (amount != null) "$member retiró $amount de $account." else "$member retiró dinero de $account.")
+        spent -> NotificationText("Expense in $account", if (amount != null) "$member spent $amount from $account." else "$member recorded an expense in $account.")
+        else -> NotificationText("Withdrawal from $account", if (amount != null) "$member withdrew $amount from $account." else "$member withdrew money from $account.")
+    }
+
     /** FR-SHR-001: [person] invited the user to [thing], a shared thing of [kind]. */
     fun invitationReceived(reader: Reader, person: String, kind: String, thing: String): NotificationText =
         if (reader.spanish) {
@@ -73,12 +84,18 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Lista actualizada", "$person cambió productos de $list.")
         else NotificationText("List updated", "$person changed items of $list.")
 
-    /** BR-SHP-003: the owner deleted the shopping list [list]; [person] is null when the owner is no longer known. */
-    fun thingDeleted(reader: Reader, person: String?, list: String): NotificationText = when {
-        reader.spanish && person != null -> NotificationText("Lista eliminada", "$person eliminó la lista $list.")
-        reader.spanish -> NotificationText("Lista eliminada", "La lista $list fue eliminada.")
-        person != null -> NotificationText("List deleted", "$person deleted the list $list.")
-        else -> NotificationText("List deleted", "The list $list was deleted.")
+    /**
+     * BR-SHP-003, FR-ACC-021: the owner deleted [thing], a shared thing of [kind]; [person] is null when the
+     * owner is no longer known.
+     */
+    fun thingDeleted(reader: Reader, person: String?, kind: String, thing: String): NotificationText {
+        val named = if (reader.spanish) "${KIND_ES[kind] ?: ""} $thing".trim() else "${KIND_EN[kind] ?: ""} $thing".trim()
+        return when {
+            reader.spanish && person != null -> NotificationText("Eliminado", "$person eliminó $named.")
+            reader.spanish -> NotificationText("Eliminado", "Se eliminó $named.")
+            person != null -> NotificationText("Deleted", "$person deleted $named.")
+            else -> NotificationText("Deleted", "$named was deleted.".replaceFirstChar { it.uppercase() })
+        }
     }
 
     /** FR-SHR-003, BR-SHP-004: [person] left [thing]. */

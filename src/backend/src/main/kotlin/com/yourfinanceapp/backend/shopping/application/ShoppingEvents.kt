@@ -18,11 +18,6 @@ data class ListItemsChanged(val listId: UUID, val editorId: UUID, val others: Se
     override val affectedUsers get() = others
 }
 
-/** The owner deleted the list; [members] lost it. The name is kept, the list no longer exists. */
-data class ListDeleted(val listId: UUID, val name: String, val ownerId: UUID, val members: Set<UUID>) : ChangesForOthers {
-    override val affectedUsers get() = members
-}
-
 /**
  * Observer of shopping lists (ADR-0029, BR-SHP-004): after commit, every other person of the list is told,
  * in their own transaction, language and preferences (sharing type). Changes of items are grouped: one
@@ -43,17 +38,6 @@ class ShoppingNotifications(private val userTransaction: UserTransaction, privat
                 notifier.notify(db, user, NotificationType.SHARING, Target("list", event.listId), "list_items:${event.listId}:${event.editorId}:$window") {
                     NotificationTexts.listItemsChanged(it, editor, list)
                 }
-            }
-        }
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun on(event: ListDeleted) {
-        for (user in event.members) {
-            userTransaction.runSeparately(user) { db ->
-                val owner = db.sql("select first_name || ' ' || last_name from app.related_user(?)").param(event.ownerId)
-                    .query(String::class.java).list().firstOrNull()
-                notifier.notify(db, user, NotificationType.SHARING, null) { NotificationTexts.thingDeleted(it, owner, event.name) }
             }
         }
     }

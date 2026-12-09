@@ -31,8 +31,19 @@ data class CommandResponse(
     }
 }
 
-/** What a handler needs: the user's transaction, who and when. */
-class CommandContext(val db: JdbcClient, val userId: UUID, val request: CommandRequest, val receivedAt: Instant)
+/**
+ * What a handler needs: the user's transaction, who and when. [jointAccountId] is set when the command
+ * came online through the endpoint of that joint account (ADR-0027), the only way to write one.
+ */
+class CommandContext(
+    val db: JdbcClient,
+    val userId: UUID,
+    val request: CommandRequest,
+    val receivedAt: Instant,
+    val jointAccountId: UUID? = null,
+) {
+    val online: Boolean get() = jointAccountId != null
+}
 
 /** Handles one command type inside the user's database transaction. */
 interface CommandHandler {

@@ -97,6 +97,23 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val tags = db.sql(tagQueries.getValue(change.table)).param(change.row.path("id").asText()).query(String::class.java).list()
             (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
         }
+        // ADR-0027, BR-ACC-021: another member's transaction in a joint account comes with its category, read
+        // only, and without the author's counterparty, warranty, group or tags; the account of another owner
+        // comes without the owner's alerts and statistics choice (each member's alerts are their own).
+        changes.filter { it.table == "transaction" && it.row.path("user_id").asText() != userId.toString() }.forEach { change ->
+            val row = change.row as ObjectNode
+            listOf("counterparty_id", "warranty_months", "warranty_product", "group_id").forEach(row::putNull)
+            row.putArray("tag_ids")
+            val category = row.path("category_id").takeIf { it.isTextual }?.asText()?.let { id ->
+                db.sql("select to_jsonb(c)::text from app.shared_category c where c.id = ?::uuid").param(id).query(String::class.java).list().firstOrNull()
+            }
+            row.set<JsonNode>("category", category?.let(mapper::readTree) ?: mapper.nullNode())
+        }
+        changes.filter { it.table == "account" && it.row.path("user_id").asText() != userId.toString() }.forEach { change ->
+            val row = change.row as ObjectNode
+            listOf("min_alert_threshold_minor", "max_alert_threshold_minor").forEach(row::putNull)
+            listOf("min_alert_enabled", "max_alert_enabled", "excluded_from_statistics").forEach { row.put(it, false) }
+        }
         // FR-CPT-005, BR-CPT-003: a counterparty shows the username it links, never the other user's id.
         changes.filter { it.table == "counterparty" }.forEach { change ->
             val row = change.row as ObjectNode

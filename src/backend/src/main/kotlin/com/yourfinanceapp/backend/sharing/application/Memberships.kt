@@ -4,6 +4,8 @@ import com.yourfinanceapp.backend.common.web.Outcome
 import com.yourfinanceapp.backend.common.web.done
 import com.yourfinanceapp.backend.common.web.refused
 import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.account.JointAccounts
+import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.sharing.InvitationContext
 import com.yourfinanceapp.rules.sharing.Memberships as Rules
 import com.yourfinanceapp.rules.sharing.ShareKind
@@ -27,7 +29,28 @@ data class InvitationParties(val thing: Thing, val inviterId: UUID, val inviteeI
 class Memberships(private val events: ApplicationEventPublisher) {
 
     /** Kinds whose domain is built: their things exist in the database (`app.share_table`). */
-    fun available(kind: String?): Boolean = ShareKind.of(kind) in setOf(ShareKind.LIST, ShareKind.GROUP)
+    fun available(kind: String?): Boolean = ShareKind.of(kind) in setOf(ShareKind.LIST, ShareKind.GROUP, ShareKind.ACCOUNT)
+
+    /**
+     * FR-ACC-016, BR-ACC-018: the owner's first invitation to an account makes it shared: the owner becomes
+     * its owner member. Debt accounts and accounts shared with a group are refused.
+     */
+    private fun shareAccount(db: JdbcClient, account: UUID): Outcome<Unit> {
+        data class Row(val type: AccountType, val owned: Boolean, val grouped: Boolean)
+        val row = db.sql(
+            "select type, user_id = app.current_user_id(), exists (select 1 from app.grp_shared_account g where g.account_id = a.id) from app.account a where id = ?",
+        ).param(account).query { rs, _ -> Row(AccountType.fromCode(rs.getString(1)), rs.getBoolean(2), rs.getBoolean(3)) }.list().firstOrNull()
+            ?: return refused("BR-SHR-001", "not_found", notFound = true)
+        if (!row.owned) return done(Unit)
+        (JointAccounts.checkShareable(row.type, row.grouped) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
+        db.sql("select app.share_account(?)").param(account).query { _, _ -> 0 }.list()
+        return done(Unit)
+    }
+
+    /** FR-CHT-003: the system posts [event] of [author] in the membership chat of [thing]. */
+    private fun post(db: JdbcClient, thing: Thing, author: UUID, event: String) {
+        db.sql("select app.post_event(?, ?, ?, ?)").params(thing.kind, thing.id, author, event).query { _, _ -> 0 }.list()
+    }
 
     fun parties(db: JdbcClient, invitationId: UUID): InvitationParties? =
         db.sql("select kind, thing_id, inviter_id, invitee_id from app.invitation where id = ?").param(invitationId).query { rs, _ ->
@@ -42,6 +65,7 @@ class Memberships(private val events: ApplicationEventPublisher) {
     fun invite(db: JdbcClient, userId: UUID, thing: Thing, invitees: List<UUID>): Outcome<List<UUID>> {
         if (!available(thing.kind)) return refused("BR-SHR-001", "kind")
         if (invitees.isEmpty()) return refused("BR-SHR-001", "nobody")
+        if (thing.kind == ShareKind.ACCOUNT.code) (shareAccount(db, thing.id) as? Outcome.Refused)?.let { return it }
         val members = members(db, thing)
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
         val owner = isOwner(db, thing)
@@ -87,6 +111,7 @@ class Memberships(private val events: ApplicationEventPublisher) {
         db.sql("update app.invitation set state = ?, answered_at = now() where id = ?").params(if (accept) "accepted" else "declined", invitationId).update()
         if (accept) {
             db.sql("insert into app.membership (kind, thing_id, user_id) values (?, ?, ?)").params(thing.kind, thing.id, userId).update()
+            post(db, thing, userId, "joined")
         }
         // The members (the inviter among them) learn the answer; the invitation itself shows it to the inviter.
         val members = members(db, thing) + inviter - userId
@@ -109,6 +134,17 @@ class Memberships(private val events: ApplicationEventPublisher) {
         if (!available(thing.kind)) return refused("BR-SHR-001", "kind")
         val members = members(db, thing)
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
+        if (thing.kind == ShareKind.ACCOUNT.code) {
+            // BR-ACC-026 (DEC-137): their planned payments on the account with occurrences still pending.
+            val active = db.sql(
+                "select count(*) from app.planned_payment p where p.user_id = ? and p.account_id = ? " +
+                    "and exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'pending')",
+            ).params(userId, thing.id).query(Int::class.java).single()
+            (JointAccounts.checkLeave(active) as? RuleResult.Rejected)?.let {
+                return refused(it.violation.ruleId, it.violation.detail, details = mapOf("plannedPayments" to active))
+            }
+        }
+        if (members.size > 1) post(db, thing, userId, "left")
         val name = thingName(db, thing)
         val person = db.sql("select first_name || ' ' || last_name from app.app_user where id = ?").param(userId).query(String::class.java).single()
         db.sql("select app.leave(?, ?)").params(thing.kind, thing.id).query { _, _ -> 0 }.list()
@@ -125,6 +161,7 @@ class Memberships(private val events: ApplicationEventPublisher) {
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
         if (!isOwner(db, thing)) return refused("BR-SHR-001", "not_owner")
         if (member == userId) return refused("BR-SHR-001", "self")
+        if (member in members) post(db, thing, member, "left")
         val removed = db.sql("delete from app.membership where kind = ? and thing_id = ? and user_id = ? and role = 'member'")
             .params(thing.kind, thing.id, member).update()
         if (removed == 0) return refused("BR-SHR-001", "not_member")

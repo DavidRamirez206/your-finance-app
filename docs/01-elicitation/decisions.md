@@ -1260,3 +1260,11 @@
 - **Answers:** —
 - **Decision:** Two statements of the shopping list specification were written before the common sharing rules and contradict them; the common rules win. A declined invitation to a list notifies nobody: the owner sees it only as closed (BR-SHR-008, DEC-130), so AC-SHP-008-02 no longer says the owner is notified. The owner of a list can leave it like any shared thing: the member who accepted earliest becomes the owner, and with nobody left the list is deleted (BR-SHR-004, DEC-107, DEC-129); this replaces flow A1 of FR-SHP-009.
 - **Changes:** FR-SHP-008, FR-SHP-009, AC-SHP-008-02.
+
+### DEC-137 — Leaving a joint account, removed members and the account received
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A person who has planned payments charged to a joint account with occurrences still pending cannot leave it; they are told how many and end or move them first (BR-ACC-026). Budgets, goals and the home card simply drop the account. When the owner removes a member, the member's planned payments charged to the account end by themselves: pending occurrences are deleted, a payment without confirmed occurrences is deleted, and a recurring payment with confirmed occurrences ends on the date of the last confirmed one. When an account passes to another member (owner leaving or deleting the profile) and that member already has an account with the same name, the account received is named with the next free suffix ("House (2)"), and its currency is added to the member's currencies when missing. The owner's balance alerts stay on the account; each other member keeps their own alerts apart and the owner's are not shown to them. Joint account transactions of another member are seen with their category, read only, and without the author's counterparty, tags, warranty or group. The system posts in the membership chat when someone joins or leaves, and each outflow of a joint account (spent, withdrew) with its amount (FR-CHT-003).
+- **Changes:** BR-ACC-026 (new), FR-ACC-021, AC-ACC-021-05 to AC-ACC-021-07 (new).

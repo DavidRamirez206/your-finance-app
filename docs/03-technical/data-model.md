@@ -67,11 +67,12 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 |---|---|---|
 | `account` | id, user_id, name VARCHAR(30), name_key, description VARCHAR(500), type, currency, color CHAR(7), initial_balance_minor BIGINT, balance_minor BIGINT, excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor, credit_limit_minor, interest_rate NUMERIC(9,6), rate_type, term_months SMALLINT, last_sequence BIGINT, version | unique (user_id, name_key); CHECK bounds per type (BR-ACC-004): non-debt `balance_minor >= 0`, credit card `balance_minor >= -credit_limit_minor`; credit card requires credit_limit, rate, rate_type; loan/mortgage require rate, rate_type, term 1–480 |
 | `alert_state` | account_id, kind, armed | PK (account_id, kind) |
-| `transaction` | id, user_id, type, amount_minor BIGINT, currency, account_id, source_account_id, destination_account_id, destination_amount_minor, effective_rate NUMERIC(24,12), category_id, note VARCHAR(500), note_key, counterparty_id, payment_method, warranty_months SMALLINT, warranty_product VARCHAR(30), gross_amount_minor, installments SMALLINT, origin, origin_ref, recorded_at TIMESTAMPTZ, recorded_zone, received_at TIMESTAMPTZ, local_rate NUMERIC(24,12), deleted, deleted_at, version | CHECK amount_minor 1–99,999,999,999; income/expense need account and category; transfer needs both accounts, different, no category; gross ≥ amount; warranty only on expense, 1–120; installments 1–48 |
+| `transaction` | id, user_id, author_id, type, amount_minor BIGINT, currency, account_id, source_account_id, destination_account_id, destination_amount_minor, effective_rate NUMERIC(24,12), category_id, note VARCHAR(500), note_key, counterparty_id, payment_method, warranty_months SMALLINT, warranty_product VARCHAR(30), gross_amount_minor, installments SMALLINT, origin, origin_ref, recorded_at TIMESTAMPTZ, recorded_zone, received_at TIMESTAMPTZ, local_rate NUMERIC(24,12), deleted, deleted_at, version | CHECK amount_minor 1–99,999,999,999; income/expense need account and category; transfer needs both accounts, different, no category; gross ≥ amount; warranty only on expense, 1–120; installments 1–48 |
 | `transaction_tag` | transaction_id, tag_id | PK (transaction_id, tag_id); at most 3 per transaction (checked in the command handler) |
 | `account_entry` | account_id, sequence BIGINT, transaction_id, delta_minor BIGINT, balance_after_minor BIGINT, recorded_at, deleted | PK (account_id, sequence); index (transaction_id) |
 | `installment_plan` | id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate NUMERIC(14,12), method, start_date, status | — |
 | `installment` | plan_id, number, due_date, principal_minor, interest_minor, occurrence_id | PK (plan_id, number) |
+| `account_member_setting` | account_id, user_id, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor, min_armed, max_armed, version | PK (account_id, user_id); the balance alerts of a joint account member who is not its owner (FR-ACC-020) |
 
 ### Reference data
 
@@ -133,6 +134,30 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 - Invitees see the invitation, never the thing: the change feed adds the thing's name to the invitation
   (`thing_name`) and the other person's public fields (`other`). Membership rows carry `member`.
 - `list_member` and `grp_member` were moved into these tables by `data.sql`, once (DEC-120).
+
+### Joint accounts and membership chats (ADR-0027, DEC-137)
+
+| Table | Columns | Keys and constraints |
+|---|---|---|
+| `conversation` | id, kind (direct, group, membership), thing_kind, thing_id, version | unique (thing_kind, thing_id); a membership chat belongs to one shared thing and goes with it |
+| `chat_message` | id, conversation_id, author_id, author_name, kind (text, event), body, event (spent, withdrew, joined, left), amount_minor, currency, received_at, version | events carry no text; amount and currency together; the author's name is cleared with the profile (BR-CHT-006) |
+
+- An account is shared like any thing (`app.share_table`: account → `account`); its first invitation
+  makes the owner its owner membership (`app.share_account`). Debt accounts and accounts shared with a
+  group are refused (BR-ACC-018).
+- `transaction.user_id` is the member who recorded it; `author_id` is the author shown, null for a deleted
+  user (BR-ACC-024). Ledger entries belong to the account's owner. Foreign keys to accounts are by id
+  alone, so a member's rows may point to a joint account, and the trigger `check_account_usable` refuses
+  any account the user neither owns nor shares (`app.account_usable`).
+- Members read the account, its entries and its transactions; they change only the ledger columns
+  (trigger `member_update`). The view `shared_category` shows the categories of the authors of visible
+  transactions, read only.
+- Leaving or removal (`app.leave_thing`, `tg_membership_removed`) drops the account from the person's
+  budgets, goals and home card (`app.forget_account`); a removed member's planned payments on it end
+  (`app.end_planned_payments`); an account passed on takes a free name and its currency
+  (`app.hand_account_over`); with one person left it is ordinary again (`app.unshare_if_alone`).
+- Deleting a member's data keeps their joint transactions without category, payment method, tags or
+  their own side of a transfer (`app.orphan_joint_transactions`).
 
 ### Social (SOC)
 

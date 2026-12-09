@@ -1191,5 +1191,17 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given "Trip" owned by Ana, shared with Luis, without transactions or references
   When Ana deletes it after confirming
   Then it disappears for both and Luis is told
+- **AC-ACC-021-05 — Not left with planned payments (BR-ACC-026)**
+  Given Luis's planned payment "Gas" on "House" with a pending occurrence
+  When Luis tries to leave "House"
+  Then it is refused, telling him he has 1 planned payment on it
+- **AC-ACC-021-06 — A removed member's planned payments end (BR-ACC-026)**
+  Given Luis's one-off payment "Gas" pending on "House" and his monthly "Rent" on "House" with one confirmed occurrence
+  When Ana removes Luis
+  Then "Gas" is deleted, "Rent" ends on its last confirmed date without pending occurrences, and Luis no longer sees "House"
+- **AC-ACC-021-07 — The account received keeps a unique name (BR-ACC-026)**
+  Given Ana's joint account "House" in COP, and Luis, its only other member, with his own account "House" and only USD
+  When Ana leaves "House"
+  Then Luis owns "House (2)" and COP is among his currencies
 
-**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009 · DEC-104, DEC-123
+**Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137

@@ -1284,6 +1284,145 @@ insert into app.membership (kind, thing_id, user_id, role, joined_at)
 select 'group', g.id, g.owner_id, 'owner', g.created_at from app.grp g
 on conflict (kind, thing_id, user_id) do nothing;
 
+-- -----------------------------------------------------------------------------
+-- 14c. Joint accounts (ADR-0027, DEC-104, DEC-117) and membership chats (CHT, ADR-0028)
+-- -----------------------------------------------------------------------------
+-- A joint account is an ordinary account whose membership has members besides its owner. The account
+-- keeps user_id as its owner. A transaction keeps user_id as the person who recorded it (their category,
+-- tags and counterparty) and author_id as the author shown to the members: null is "Deleted user", and
+-- then user_id is the joint account's owner, who keeps the row (BR-ACC-024).
+alter table app.transaction add column if not exists author_id uuid references app.app_user (id) on delete set null;
+comment on column app.transaction.author_id is 'Author shown to the members of a joint account; null after the author deleted their data or profile (BR-ACC-021, BR-ACC-024).';
+
+-- Accounts are referenced by id alone where a member may use an account they do not own; a trigger
+-- checks that the user owns the account or is a member of it (app.account_usable).
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values
+      ('transaction', 'transaction_account_fk', 'account_id', 'transaction_account_ref', ''),
+      ('transaction', 'transaction_source_fk', 'source_account_id', 'transaction_source_ref', ''),
+      ('transaction', 'transaction_destination_fk', 'destination_account_id', 'transaction_destination_ref', ''),
+      ('planned_payment', 'planned_payment_account_fk', 'account_id', 'planned_payment_account_ref', ''),
+      ('budget_account', 'budget_account_account_fk', 'account_id', 'budget_account_account_ref', 'on delete cascade'),
+      ('goal_account', 'goal_account_account_fk', 'account_id', 'goal_account_account_ref', 'on delete cascade'),
+      ('home_account', 'home_account_account_fk', 'account_id', 'home_account_account_ref', 'on delete cascade'),
+      ('alert_state', 'alert_state_account_fk', 'account_id', 'alert_state_account_ref', 'on delete cascade'),
+      -- Debts recorded on an account before it was shared stay with their author when the account changes owner.
+      ('debt', 'debt_account_fk', 'account_id', 'debt_account_ref', ''),
+      ('debt_record', 'debt_record_account_fk', 'account_id', 'debt_record_account_ref', '')
+    ) as v(table_name, old_name, column_name, new_name, action)
+  loop
+    execute format('alter table app.%I drop constraint if exists %I', r.table_name, r.old_name);
+    if not exists (select 1 from pg_constraint where conname = r.new_name) then
+      execute format('alter table app.%I add constraint %I foreign key (%I) references app.account (id) %s',
+                     r.table_name, r.new_name, r.column_name, r.action);
+    end if;
+  end loop;
+  -- An entry belongs to the account's owner and follows the account when the owner changes; the
+  -- transaction it comes from may be another member's.
+  alter table app.account_entry drop constraint if exists account_entry_transaction_fk;
+  if not exists (select 1 from pg_constraint where conname = 'account_entry_transaction_ref') then
+    alter table app.account_entry add constraint account_entry_transaction_ref
+      foreign key (transaction_id) references app.transaction (id) on delete cascade;
+  end if;
+  if exists (select 1 from pg_constraint where conname = 'account_entry_account_fk' and confupdtype <> 'c') then
+    alter table app.account_entry drop constraint account_entry_account_fk;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'account_entry_account_fk') then
+    alter table app.account_entry add constraint account_entry_account_fk
+      foreign key (user_id, account_id) references app.account (user_id, id) on update cascade on delete cascade;
+  end if;
+  -- BR-ACC-024: a transaction of a deleted author keeps amount, date and note, without category, payment
+  -- method or the deleted user's own account.
+  if not exists (select 1 from pg_constraint where conname = 'transaction_shape' and conrelid = 'app.transaction'::regclass
+                 and pg_get_constraintdef(oid) like '%author_id%') then
+    alter table app.transaction drop constraint if exists transaction_shape;
+    alter table app.transaction add constraint transaction_shape check (
+      case type
+        when 'transfer' then account_id is null and category_id is null
+                        and (source_account_id is not null or author_id is null)
+                        and (destination_account_id is not null or author_id is null)
+                        and coalesce(source_account_id, destination_account_id) is not null
+                        and source_account_id is distinct from destination_account_id
+        else account_id is not null and (((origin = 'debt') = (category_id is null)) or (author_id is null and category_id is null))
+         and source_account_id is null and destination_account_id is null
+         and destination_amount_minor is null and effective_rate is null
+      end);
+    alter table app.transaction drop constraint if exists transaction_payment_method;
+    alter table app.transaction add constraint transaction_payment_method
+      check (((origin = 'debt') = (payment_method is null)) or (author_id is null and payment_method is null));
+  end if;
+end $$;
+-- Every transaction recorded before joint accounts has its author.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_author_backfilled') then
+    update app.transaction set author_id = user_id where author_id is null;
+    -- A marker so the backfill runs once: later nulls are deleted authors.
+    alter table app.transaction add constraint transaction_author_backfilled check (true);
+  end if;
+end $$;
+
+-- FR-ACC-020: the balance alerts of each member who is not the owner (the owner's stay on the account).
+create table if not exists app.account_member_setting (
+  account_id                uuid not null references app.account (id) on delete cascade,
+  user_id                   uuid not null references app.app_user (id) on delete cascade,
+  min_alert_enabled         boolean not null default false,
+  min_alert_threshold_minor app.amount0_minor,
+  min_alert_armed           boolean not null default true,
+  max_alert_enabled         boolean not null default false,
+  max_alert_threshold_minor app.amount_minor,
+  max_alert_armed           boolean not null default true,
+  created_at                timestamptz not null default now(),
+  updated_at                timestamptz not null default now(),
+  version                   bigint not null default 0,
+  primary key (account_id, user_id),
+  constraint account_member_setting_min check (not min_alert_enabled or min_alert_threshold_minor is not null),
+  constraint account_member_setting_max check (not max_alert_enabled or max_alert_threshold_minor is not null)
+);
+comment on table app.account_member_setting is 'Balance alerts of a joint account member who is not its owner (FR-ACC-020, BR-ACC-006, BR-ACC-007).';
+
+-- Chats (ADR-0028). For now only the membership chat of each shared thing exists, with the events the
+-- system posts (FR-CHT-003); messages written by people arrive with the chat domain.
+create table if not exists app.conversation (
+  id         uuid primary key,
+  kind       text not null check (kind in ('direct', 'group', 'membership')),
+  thing_kind app.share_kind,
+  thing_id   uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  version    bigint not null default 0,
+  constraint conversation_membership check ((kind = 'membership') = (thing_kind is not null and thing_id is not null)),
+  constraint conversation_thing_once unique (thing_kind, thing_id)
+);
+comment on table app.conversation is 'A chat. A membership chat belongs to one shared thing and is seen by its members (BR-CHT-004).';
+
+create table if not exists app.chat_message (
+  id              uuid primary key,
+  conversation_id uuid not null references app.conversation (id) on delete cascade,
+  author_id       uuid references app.app_user (id) on delete set null,
+  author_name     text check (char_length(author_name) <= 101),
+  kind            text not null check (kind in ('text', 'event')),
+  body            text check (char_length(body) between 1 and 1000),
+  event           app.code,
+  amount_minor    app.amount_minor,
+  currency        app.currency_code references app.currency (code),
+  received_at     timestamptz not null default now(),
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  version         bigint not null default 0,
+  constraint chat_message_shape check (
+    case kind
+      when 'text' then body is not null and event is null and amount_minor is null
+      else body is null and event in ('spent', 'withdrew', 'joined', 'left') and (amount_minor is null) = (event in ('joined', 'left'))
+    end),
+  constraint chat_message_currency check ((amount_minor is null) = (currency is null))
+);
+comment on table app.chat_message is 'Messages of a chat. Events (spent, withdrew, joined, left) are posted by the system for the author named; the device writes their text in the reader''s language (FR-CHT-003, BR-ACC-019). Time and order are the server''s (BR-CHT-007).';
+comment on column app.chat_message.author_name is 'First and last name of the author when the message was posted, so former members are still named; cleared with the profile (BR-CHT-006).';
+
 -- Foreign keys without a delete action ("cannot delete what is in use", BR-ACC-009, BR-CAT-004, BR-TAG-002…)
 -- are checked at commit, so deleting a whole profile can cascade through every path first.
 do $$
@@ -1394,7 +1533,7 @@ as $$ select app.is_member('group', p_group_id) $$;
 -- The table and owner column of each kind of shared thing; null for kinds whose domain is not built yet.
 create or replace function app.share_table(p_kind text)
 returns text language sql immutable set search_path = ''
-as $$ select case p_kind when 'list' then 'shopping_list' when 'group' then 'grp' end $$;
+as $$ select case p_kind when 'list' then 'shopping_list' when 'group' then 'grp' when 'account' then 'account' end $$;
 
 -- The name of a shared thing, for the people who take part in it or are invited to it (FR-SHR-002).
 create or replace function app.thing_name(p_kind text, p_thing_id uuid)
@@ -1428,7 +1567,15 @@ begin
     update app.grp_budget set updated_at = now() where group_id = p_thing_id;
     update app.grp_activity set updated_at = now() where group_id = p_thing_id;
     update app.split set updated_at = now() where group_id = p_thing_id;
+  elsif p_kind = 'account' then
+    -- ADR-0027: a new member downloads the whole history of the joint account (BR-ACC-025).
+    update app.account set updated_at = now() where id = p_thing_id;
+    update app.account_entry set updated_at = now() where account_id = p_thing_id;
+    update app.transaction set updated_at = now() where p_thing_id in (account_id, source_account_id, destination_account_id);
   end if;
+  update app.conversation set updated_at = now() where thing_kind = p_kind and thing_id = p_thing_id;
+  update app.chat_message set updated_at = now()
+  where conversation_id in (select id from app.conversation where thing_kind = p_kind and thing_id = p_thing_id);
 end $$;
 
 -- BR-SHR-004: p_user leaves a shared thing. An owner hands it to the member who joined earliest (ties by
@@ -1444,6 +1591,25 @@ begin
   select role into v_role from app.membership
   where kind = p_kind and thing_id = p_thing_id and user_id = p_user for update;
   if v_role is null then
+    return;
+  end if;
+  if p_kind = 'account' then
+    perform app.forget_account(p_user, p_thing_id);
+    if v_role = 'owner' then
+      select user_id into v_next from app.membership
+      where kind = p_kind and thing_id = p_thing_id and role = 'member'
+      order by joined_at, user_id limit 1;
+      if v_next is null then
+        -- Nobody else is in it: the owner's ordinary account again, its pending invitations cancelled.
+        update app.invitation set state = 'cancelled', answered_at = now()
+        where kind = p_kind and thing_id = p_thing_id and state = 'pending';
+        delete from app.membership where kind = p_kind and thing_id = p_thing_id and user_id = p_user;
+        return;
+      end if;
+      perform app.hand_account_over(p_thing_id, v_next);
+    end if;
+    delete from app.membership where kind = p_kind and thing_id = p_thing_id and user_id = p_user;
+    perform app.unshare_if_alone(p_thing_id);
     return;
   end if;
   if v_role = 'owner' then
@@ -1477,6 +1643,10 @@ begin
   where state = 'pending' and (inviter_id = p_user or invitee_id = p_user);
   for r in select kind, thing_id from app.membership where user_id = p_user order by kind, thing_id loop
     perform app.leave_thing(p_user, r.kind, r.thing_id);
+    -- BR-ACC-024: in a joint account that stays with someone else, the user's transactions stay too.
+    if r.kind = 'account' then
+      perform app.orphan_joint_transactions(p_user, r.thing_id);
+    end if;
   end loop;
 end $$;
 
@@ -1504,6 +1674,7 @@ as $$
 begin
   delete from app.membership where kind = tg_argv[0] and thing_id = old.id;
   delete from app.invitation where kind = tg_argv[0] and thing_id = old.id;
+  delete from app.conversation where thing_kind = tg_argv[0] and thing_id = old.id;
   return null;
 end $$;
 
@@ -1519,6 +1690,12 @@ begin
   execute format('select exists (select 1 from app.%I where id = $1)', app.share_table(new.kind)) into v_exists using new.thing_id;
   if not v_exists then
     raise exception 'the shared thing does not exist' using errcode = 'foreign_key_violation';
+  end if;
+  -- BR-ACC-018: debt accounts are never joint, and a joint account is never shared with a group.
+  if new.kind = 'account' and exists (
+       select 1 from app.account a where a.id = new.thing_id
+       and (a.type in ('credit_card', 'loan', 'mortgage') or exists (select 1 from app.grp_shared_account g where g.account_id = a.id))) then
+    raise exception 'this account cannot be joint (BR-ACC-018)' using errcode = 'check_violation';
   end if;
   if new.kind = 'group' and (select count(*) from app.membership m
                              where m.user_id = new.user_id and m.kind = 'group' and m.id <> new.id) >= 5 then
@@ -1546,9 +1723,19 @@ as $$
 begin
   insert into app.tombstone (table_name, row_id, user_id, thing_kind, thing_id, version)
   values ('membership', old.id, old.user_id, old.kind, old.thing_id, nextval('app.change_seq'));
-  if app.share_table(old.kind) is not null then
+  -- An account stays with the person who still owns it (it is only no longer joint).
+  if app.share_table(old.kind) is not null
+     and not (old.kind = 'account' and exists (select 1 from app.account a where a.id = old.thing_id and a.user_id = old.user_id)) then
     insert into app.tombstone (table_name, row_id, user_id, version)
     values (app.share_table(old.kind), old.thing_id, old.user_id, nextval('app.change_seq'));
+  end if;
+  -- A member who is no longer in a joint account loses it from their budgets, goals and home card; their
+  -- planned payments on it end (DEC-137). Removing the last member makes the account ordinary again
+  -- (BR-ACC-025).
+  if old.kind = 'account' and old.role = 'member' then
+    perform app.forget_account(old.user_id, old.thing_id);
+    perform app.end_planned_payments(old.user_id, old.thing_id);
+    perform app.unshare_if_alone(old.thing_id);
   end if;
   if old.kind = 'group' then
     delete from app.grp_shared_account where group_id = old.thing_id and user_id = old.user_id;
@@ -1806,6 +1993,184 @@ begin
 end $$;
 
 -- -----------------------------------------------------------------------------
+-- 16a. Joint accounts and membership chats (ADR-0027, ADR-0028)
+-- -----------------------------------------------------------------------------
+-- Whether p_user may use p_account: they own it, or it is a joint account they are a member of.
+create or replace function app.account_usable(p_user uuid, p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.account a where a.id = p_account and a.user_id = p_user)
+      or exists (select 1 from app.membership m where m.kind = 'account' and m.thing_id = p_account and m.user_id = p_user)
+$$;
+
+-- Whether an account is joint: someone besides its owner is a member (BR-ACC-025).
+create or replace function app.is_joint(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from app.membership m where m.kind = 'account' and m.thing_id = p_account and m.role = 'member') $$;
+
+-- FR-ACC-016: the owner starts sharing an account; the owner membership is what invitations need.
+-- BR-ACC-018 is checked by the membership trigger; the backend checks it first to answer with the rule.
+create or replace function app.share_account(p_account uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from app.account where id = p_account and user_id = app.current_user_id()) then
+    raise exception 'only the owner shares an account' using errcode = 'insufficient_privilege';
+  end if;
+  insert into app.membership (kind, thing_id, user_id, role)
+  values ('account', p_account, app.current_user_id(), 'owner')
+  on conflict (kind, thing_id, user_id) do nothing;
+end $$;
+
+-- FR-CHT-003: the membership chat of a shared thing, created with its first message.
+create or replace function app.membership_conversation(p_kind text, p_thing_id uuid)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_id uuid;
+begin
+  select id into v_id from app.conversation where thing_kind = p_kind and thing_id = p_thing_id;
+  if v_id is null then
+    insert into app.conversation (id, kind, thing_kind, thing_id) values (gen_random_uuid(), 'membership', p_kind, p_thing_id)
+    on conflict (thing_kind, thing_id) do nothing;
+    select id into v_id from app.conversation where thing_kind = p_kind and thing_id = p_thing_id;
+  end if;
+  return v_id;
+end $$;
+
+-- FR-CHT-003, BR-ACC-019: the system posts an event of p_author in the membership chat of a thing the
+-- current user is a member of; the author's name is kept so the event still reads well after they leave.
+create or replace function app.post_event(p_kind text, p_thing_id uuid, p_author uuid, p_event text,
+                                          p_amount_minor bigint default null, p_currency text default null)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_id uuid := gen_random_uuid();
+begin
+  if not app.is_member(p_kind, p_thing_id) then
+    raise exception 'only a member posts in a membership chat' using errcode = 'insufficient_privilege';
+  end if;
+  insert into app.chat_message (id, conversation_id, author_id, author_name, kind, event, amount_minor, currency)
+  select v_id, app.membership_conversation(p_kind, p_thing_id), u.id, u.first_name || ' ' || u.last_name, 'event', p_event, p_amount_minor, p_currency
+  from app.app_user u where u.id = p_author;
+  return v_id;
+end $$;
+
+-- BR-ACC-024: p_user's transactions in the joint account p_account stay, by "Deleted user": without
+-- category, payment method, counterparty, tags or the user's own account, kept by the account's owner.
+create or replace function app.orphan_joint_transactions(p_user uuid, p_account uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare v_owner uuid;
+begin
+  select user_id into v_owner from app.account where id = p_account;
+  if v_owner is null or v_owner = p_user then
+    return;
+  end if;
+  create temporary table if not exists pg_temp.orphaned (id uuid primary key) on commit drop;
+  delete from pg_temp.orphaned;
+  insert into pg_temp.orphaned
+  select id from app.transaction
+  where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
+  delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
+  -- A split of the user's expense goes with the user; the debts it created stay with their people.
+  delete from app.split where transaction_id in (select id from pg_temp.orphaned);
+  update app.transaction t set
+    user_id = v_owner, author_id = null, category_id = null, payment_method = null, counterparty_id = null,
+    warranty_months = null, warranty_product = null, group_id = null,
+    source_account_id = case when t.source_account_id = p_account or app.account_usable(v_owner, t.source_account_id) then t.source_account_id end,
+    destination_account_id = case when t.destination_account_id = p_account or app.account_usable(v_owner, t.destination_account_id) then t.destination_account_id end
+  where t.id in (select id from pg_temp.orphaned);
+end $$;
+
+-- What p_user loses with a joint account when they stop being in it: the account leaves their budgets,
+-- goals and home card, and their own alerts go (BR-ACC-026: active planned payments were refused before).
+create or replace function app.forget_account(p_user uuid, p_account uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.budget_account where user_id = p_user and account_id = p_account;
+  delete from app.goal_account where user_id = p_user and account_id = p_account;
+  delete from app.home_account where user_id = p_user and account_id = p_account;
+  delete from app.account_member_setting where user_id = p_user and account_id = p_account;
+end $$;
+
+-- BR-ACC-009, DEC-123: how many planned payments of other members are charged to an account the current
+-- user owns; their names stay private.
+create or replace function app.member_planned_payments(p_account uuid)
+returns bigint language sql stable security definer set search_path = ''
+as $$
+  select count(*) from app.planned_payment p
+  where p.account_id = p_account and p.user_id <> app.current_user_id()
+    and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id())
+$$;
+
+-- DEC-137: when the owner removes a member, the member's planned payments charged to the joint account
+-- end: pending occurrences go; one that never became a transaction or was skipped goes whole; one with
+-- confirmed occurrences ends on the date of the last of them.
+create or replace function app.end_planned_payments(p_user uuid, p_account uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  for r in select id, frequency from app.planned_payment where user_id = p_user and account_id = p_account loop
+    delete from app.occurrence where planned_payment_id = r.id and state = 'pending';
+    if not exists (select 1 from app.occurrence where planned_payment_id = r.id and state = 'confirmed') then
+      delete from app.occurrence where planned_payment_id = r.id;
+      delete from app.planned_payment where id = r.id;
+    elsif r.frequency <> 'one_time' then
+      update app.planned_payment set rec_end = 'until_date', rec_count = null,
+        rec_until = (select max(due_date) from app.occurrence where planned_payment_id = r.id)
+      where id = r.id;
+    end if;
+  end loop;
+end $$;
+
+-- BR-SHR-004 for a joint account: the owner hands it to p_next with the account's history. p_next's own
+-- alerts become the account's; the name stays unique among p_next's accounts and its currency becomes one
+-- of p_next's (DEC-137).
+create or replace function app.hand_account_over(p_account uuid, p_next uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_account record;
+  v_setting record;
+  v_name text;
+  v_n integer := 1;
+begin
+  select * into v_account from app.account where id = p_account for update;
+  select * into v_setting from app.account_member_setting where account_id = p_account and user_id = p_next;
+  insert into app.user_currency (user_id, code) values (p_next, v_account.currency) on conflict do nothing;
+  v_name := v_account.name;
+  while exists (select 1 from app.account where user_id = p_next and name_key = app.normalize_key(v_name)) loop
+    v_n := v_n + 1;
+    v_name := left(v_account.name, 30 - char_length(' (' || v_n || ')')) || ' (' || v_n || ')';
+  end loop;
+  delete from app.alert_state where account_id = p_account;
+  delete from app.account_member_setting where account_id = p_account and user_id = p_next;
+  update app.account set
+    user_id = p_next, name = v_name, excluded_from_statistics = false,
+    min_alert_enabled = coalesce(v_setting.min_alert_enabled, false),
+    min_alert_threshold_minor = v_setting.min_alert_threshold_minor,
+    max_alert_enabled = coalesce(v_setting.max_alert_enabled, false),
+    max_alert_threshold_minor = v_setting.max_alert_threshold_minor
+  where id = p_account;
+  -- The owner membership follows (one owner at every moment).
+  update app.membership set role = 'member' where kind = 'account' and thing_id = p_account and role = 'owner';
+  update app.membership set role = 'owner' where kind = 'account' and thing_id = p_account and user_id = p_next;
+end $$;
+
+-- A joint account with nobody but its owner and no pending invitation is an ordinary account again
+-- (BR-ACC-025): the owner membership goes, the chat stays for when it is shared again.
+create or replace function app.unshare_if_alone(p_account uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from app.membership where kind = 'account' and thing_id = p_account and role = 'member')
+     and not exists (select 1 from app.invitation where kind = 'account' and thing_id = p_account and state = 'pending') then
+    delete from app.membership where kind = 'account' and thing_id = p_account and role = 'owner';
+  end if;
+end $$;
+
+-- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------
 -- BR-CAT-002, BR-CAT-008: a subcategory's parent is a top-level category of the same type.
@@ -1899,6 +2264,62 @@ begin
     raise exception 'split shares add up to %, the expense is % (BR-GRP-003)', v_total, v_amount using errcode = 'check_violation';
   end if;
   return null;
+end $$;
+
+-- BEFORE INSERT of a transaction: its author is whoever records it (BR-ACC-021).
+create or replace function app.tg_transaction_author()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  new.author_id := coalesce(new.author_id, new.user_id);
+  return new;
+end $$;
+
+-- BEFORE INSERT OR UPDATE: every account column named in the arguments is one the row's user may use,
+-- their own or a joint account they are a member of (ADR-0027). A value that did not change is not
+-- checked again, so rows that keep an account their user left can still change in other columns.
+create or replace function app.tg_check_account_usable()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_column text;
+  v_new uuid;
+begin
+  foreach v_column in array tg_argv loop
+    v_new := (to_jsonb(new) ->> v_column)::uuid;
+    continue when v_new is null;
+    continue when tg_op = 'UPDATE' and new.user_id = old.user_id and v_new = (to_jsonb(old) ->> v_column)::uuid;
+    if not app.account_usable(new.user_id, v_new) then
+      raise exception 'the account is neither the user''s nor joint with them' using errcode = 'foreign_key_violation';
+    end if;
+  end loop;
+  return new;
+end $$;
+
+-- BEFORE UPDATE of an account by a member who is not its owner: only its balance and sequence change,
+-- as recording a transaction does (BR-ACC-021: the owner manages the account, FR-ACC-021).
+create or replace function app.tg_account_member_update()
+returns trigger language plpgsql set search_path = ''
+as $$
+declare v_ledger constant text[] := array['balance_minor', 'last_sequence', 'updated_at', 'version', 'name_key'];
+begin
+  if app.current_user_id() is not null and old.user_id <> app.current_user_id() and new.user_id = old.user_id
+     and (to_jsonb(new) - v_ledger) <> (to_jsonb(old) - v_ledger) then
+    raise exception 'only the owner changes the account' using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end $$;
+
+-- BEFORE UPDATE of a chat message: when the author's profile is deleted (the foreign key clears author_id),
+-- the name goes too and the message reads "Deleted user" (BR-CHT-006).
+create or replace function app.tg_chat_author_deleted()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if new.author_id is null and old.author_id is not null then
+    new.author_name := null;
+  end if;
+  return new;
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -2054,6 +2475,30 @@ begin
   end if;
 end $$;
 
+-- Joint accounts (ADR-0027).
+create or replace trigger transaction_author before insert on app.transaction
+  for each row execute function app.tg_transaction_author();
+create or replace trigger member_update before update on app.account
+  for each row execute function app.tg_account_member_update();
+create or replace trigger thing_deleted after delete on app.account
+  for each row execute function app.tg_thing_deleted('account');
+create or replace trigger chat_author_deleted before update of author_id on app.chat_message
+  for each row execute function app.tg_chat_author_deleted();
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values
+      ('transaction', '''account_id'', ''source_account_id'', ''destination_account_id'''),
+      ('planned_payment', '''account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
+      ('home_account', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
+    ) as v(table_name, columns)
+  loop
+    execute format('create or replace trigger check_account_usable before insert or update on app.%I
+                    for each row execute function app.tg_check_account_usable(%s)', r.table_name, r.columns);
+  end loop;
+end $$;
+
 -- -----------------------------------------------------------------------------
 -- 19. Row level security
 -- -----------------------------------------------------------------------------
@@ -2196,6 +2641,30 @@ begin
     'user_id = app.current_user_id() or app.is_split_payer(split_id)');
 end $$;
 
+-- Joint accounts (ADR-0027): members read the account, its entries and every transaction that touches
+-- it; they write entries and the balance when they record, never the account's own data (trigger
+-- member_update). Each member's alerts are their own. Membership chats are read by the members
+-- (BR-CHT-004); the system posts their events through app.post_event.
+do $$
+declare
+  touches constant text := 'app.is_member(''account'', account_id) or app.is_member(''account'', source_account_id) or app.is_member(''account'', destination_account_id)';
+begin
+  perform app.set_policy('account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', id)');
+  perform app.set_policy('account', 'backend_member_ledger', 'update', 'yfa_backend',
+    'app.is_member(''account'', id)', 'app.is_member(''account'', id)');
+  perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  perform app.set_policy('account_entry', 'backend_member_insert', 'insert', 'yfa_backend', null, 'app.is_member(''account'', account_id)');
+  perform app.set_policy('account_entry', 'backend_member_update', 'update', 'yfa_backend',
+    'app.is_member(''account'', account_id)', 'app.is_member(''account'', account_id)');
+  perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend', touches);
+  perform app.set_policy('account_member_setting', 'backend_own', 'all', 'yfa_backend',
+    'user_id = app.current_user_id()', 'user_id = app.current_user_id() and app.is_member(''account'', account_id)');
+  perform app.set_policy('conversation', 'backend_read', 'select', 'yfa_backend',
+    'kind = ''membership'' and app.is_member(thing_kind, thing_id)');
+  perform app.set_policy('chat_message', 'backend_read', 'select', 'yfa_backend',
+    'exists (select 1 from app.conversation c where c.id = conversation_id and c.kind = ''membership'' and app.is_member(c.thing_kind, c.thing_id))');
+end $$;
+
 -- -----------------------------------------------------------------------------
 -- 20. Sharing views (read-only projections; run with the owner's rights and filter by app.user_id)
 -- -----------------------------------------------------------------------------
@@ -2237,6 +2706,18 @@ join lateral (
   select t.group_id where t.group_id is not null
 ) g on true
 where not t.deleted and app.is_group_member(g.group_id);
+
+-- ADR-0027, BR-ACC-021: the categories of other members' transactions in the joint accounts the user is
+-- a member of, read only (name, default key read in each member's language, icon). Never their tags.
+create or replace view app.shared_category as
+select c.id, c.user_id, c.type, c.name, c.default_key, c.icon, c.parent_id
+from app.category c
+where exists (
+  select 1 from app.transaction t
+  join app.membership m on m.kind = 'account' and m.user_id = app.current_user_id()
+   and m.thing_id in (t.account_id, t.source_account_id, t.destination_account_id)
+  where t.category_id = c.id);
+comment on view app.shared_category is 'Categories used in the joint accounts the current user is a member of, read only (ADR-0027).';
 
 -- -----------------------------------------------------------------------------
 -- 21. Default data of a new user (registration and "delete all data", BR-SET-007)
@@ -2309,11 +2790,15 @@ revoke execute on function app.is_blocked_between(uuid, uuid), app.is_friend(uui
 -- called directly (ADR-0030).
 revoke execute on function app.hand_over(uuid), app.leave_thing(uuid, text, uuid), app.touch_thing(text, uuid)
   from yfa_backend, yfa_system;
+revoke execute on function app.orphan_joint_transactions(uuid, uuid), app.forget_account(uuid, uuid),
+  app.hand_account_over(uuid, uuid), app.unshare_if_alone(uuid), app.membership_conversation(text, uuid),
+  app.end_planned_payments(uuid, uuid)
+  from yfa_backend, yfa_system;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;
 -- Views read other users' rows with the owner's rights, so they are strictly read only.
-revoke insert, update, delete, truncate on app.user_directory, app.shared_account, app.shared_transaction
-  from yfa_backend, yfa_system;
+revoke insert, update, delete, truncate on app.user_directory, app.shared_account, app.shared_transaction,
+  app.shared_category from yfa_backend, yfa_system;
 
 -- No access for PUBLIC or for the database roles Supabase's Data API runs as (the schema is not
 -- exposed either). These are PostgreSQL roles, not API keys: the backend uses no Data API key.

@@ -5,6 +5,7 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.transactions.application.TransactionPayload
 import com.yourfinanceapp.rules.currency.Conversion
@@ -40,7 +41,11 @@ data class ConfirmOccurrencePayload(
  * transaction rule (BR-PLN-007) and are recorded together or not at all.
  */
 @Component
-class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+class ConfirmOccurrenceHandler(
+    private val ledger: TransactionLedger,
+    private val store: PlannedPaymentStore,
+    private val joint: JointAccountWrites,
+) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
     private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String)
@@ -63,7 +68,9 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
         val state = db.sql("select state from app.occurrence where id = ? for update").param(payload.occurrenceId).query(String::class.java).single()
         if (state != "pending") throw CommandRejected("FR-PLN-005", "not_pending")
         val recordedAt = context.request.recordedAt
-        val accounts = ledger.lockAccounts(db, listOf(payment.accountId))
+        // BR-ACC-022: a planned payment charged to a joint account is confirmed online by the member who made it.
+        val accounts = ledger.lockAccounts(db, listOf(payment.accountId), context.online)
+        joint.requireAccount(context, accounts.keys)
         val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, payment.amountMinor, payload.amountMinor).orReject()
         val prepared = ledger.prepare(
             db,
@@ -74,6 +81,7 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
             ),
             accounts,
         )
+        joint.checkRecord(prepared.type, payment.accountId, accounts)
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
         ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
@@ -81,6 +89,7 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")
             .params(transactionId, amount.effectiveRate, payload.occurrenceId).update()
         store.extend(db, context.userId, payment, store.today(context))
+        if (context.online) joint.recorded(db, context.userId, transactionId)
         return mapOf(
             "transactionId" to transactionId,
             "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
@@ -109,7 +118,8 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
         val zone = context.request.recordedZone
         val balances = linkedMapOf<UUID, Long>()
 
-        var accounts = ledger.lockAccounts(db, listOf(payingAccountId, occurrence.debtAccountId))
+        var accounts = ledger.lockAccounts(db, listOf(payingAccountId, occurrence.debtAccountId), context.online)
+        joint.requireAccount(context, accounts.keys)
         val paying = accounts.getValue(payingAccountId)
         // BR-PLN-010: in another currency the device sends the converted amounts, as in a transfer between currencies.
         val sameCurrency = paying.currency == accounts.getValue(occurrence.debtAccountId).currency
@@ -131,7 +141,7 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
 
         if (occurrence.interestMinor > 0) {
             // Read again: the transfer changed the balance and the sequence of the paying account.
-            accounts = ledger.lockAccounts(db, listOf(payingAccountId))
+            accounts = ledger.lockAccounts(db, listOf(payingAccountId), context.online)
             val methods = Transactions.paymentMethods(TransactionType.EXPENSE, paying.type)
             val method = methods.firstOrNull { it == PaymentMethod.BANK_TRANSFER } ?: methods.first()
             val category = db.sql("select id from app.category where default_key = ?").param(InstallmentPlans.INTEREST_CATEGORY)
@@ -159,6 +169,10 @@ class ConfirmOccurrenceHandler(private val ledger: TransactionLedger, private va
               where pp.installment_plan_id = ? and o.state = 'pending')
             """,
         ).params(occurrence.planId, occurrence.planId).update()
+        if (context.online) {
+            joint.recorded(db, context.userId, transferId)
+            if (occurrence.interestMinor > 0) joint.recorded(db, context.userId, interestId)
+        }
         return mapOf(
             "transferId" to transferId,
             "interestId" to interestId.takeIf { occurrence.interestMinor > 0 },

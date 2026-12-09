@@ -53,7 +53,7 @@ class SharingEdgesIT : IntegrationTest() {
         assertEquals(404, invite(ana, "list", null, listOf(UUID.randomUUID())).status)
         assertEquals("error.br_shr_001.nobody", key(invite(ana, "list", party, emptyList())))
         assertEquals("error.br_shr_001.kind", key(invite(ana, null, party, listOf(UUID.randomUUID()))))
-        assertEquals("error.br_shr_001.kind", key(invite(ana, "account", party, listOf(UUID.randomUUID()))))
+        assertEquals("error.br_shr_001.kind", key(invite(ana, "goal", party, listOf(UUID.randomUUID()))))
         // Ten people at most: the owner and nine more, never in one request.
         assertEquals("error.br_shr_002.full", key(invite(ana, "list", party, List(10) { UUID.randomUUID() })))
         // A thing the user is not in, or one that does not exist, is not there.

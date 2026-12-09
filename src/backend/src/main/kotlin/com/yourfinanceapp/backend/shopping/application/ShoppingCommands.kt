@@ -8,6 +8,9 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
+import com.yourfinanceapp.backend.sharing.application.Thing
+import com.yourfinanceapp.rules.sharing.ShareKind
 import com.yourfinanceapp.rules.shopping.ItemFields
 import com.yourfinanceapp.rules.shopping.ListRole
 import com.yourfinanceapp.rules.shopping.ShoppingLists
@@ -141,7 +144,7 @@ class DeleteShoppingListHandler(private val support: ShoppingSupport) : CommandH
         val name = db.sql("select name from app.shopping_list where id = ?").param(id).query(String::class.java).single()
         val members = support.others(db, id, context.userId)
         db.sql("delete from app.shopping_list where id = ?").param(id).update()
-        support.publish(ListDeleted(id, name, context.userId, members))
+        support.publish(SharedThingDeleted(Thing(ShareKind.LIST.code, id), name, context.userId, members))
         return emptyMap()
     }
 }
