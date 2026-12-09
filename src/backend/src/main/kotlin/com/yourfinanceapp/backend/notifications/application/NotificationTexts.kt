@@ -187,6 +187,20 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Gasto fijo compartido actualizado", "$owner cambió el gasto fijo $plan.")
         else NotificationText("Shared fixed expense updated", "$owner changed the fixed expense $plan.")
 
+    /**
+     * DEC-148: [plan] passed to [owner], or to the reader when [owner] is null; [chooseCategory] when the
+     * reader is the new owner and must choose its category.
+     */
+    fun sharedPlanHandedOver(reader: Reader, plan: String, owner: String?, chooseCategory: Boolean): NotificationText {
+        val spanish = reader.spanish
+        val body = when {
+            owner != null -> if (spanish) "El gasto fijo $plan ahora es de $owner." else "The fixed expense $plan is now $owner's."
+            chooseCategory -> if (spanish) "El gasto fijo $plan ahora es tuyo. Elige su categoría." else "The fixed expense $plan is now yours. Choose its category."
+            else -> if (spanish) "El gasto fijo $plan ahora es tuyo." else "The fixed expense $plan is now yours."
+        }
+        return NotificationText(if (spanish) "Gasto fijo compartido con nuevo dueño" else "Shared fixed expense with a new owner", body)
+    }
+
     /** FR-PLN-010, DEC-144: the reader's share of [plan], due on [dueDate]. */
     fun shareReminder(reader: Reader, plan: String, amount: String?, dueDate: LocalDate): NotificationText {
         val day = reader.date(dueDate)

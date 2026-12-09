@@ -81,6 +81,7 @@ class AccountDeletionController(
     private val circle: SocialCircle,
     private val sharingCircle: SharingCircle,
     private val events: ApplicationEventPublisher,
+    private val sharedPlans: com.yourfinanceapp.backend.planned.application.SharedPlanHandOver,
 ) {
     @PostMapping("/v1/account-deletion")
     fun delete(@RequestBody body: DeletionRequest, request: HttpServletRequest): ResponseEntity<Any> {
@@ -95,15 +96,19 @@ class AccountDeletionController(
         val sharing = sharingCircle.of(userId)
         if (scope == DATA) {
             userTransaction.runAfterSharedWriters(userId) { db ->
+                val handed = sharedPlans.before(db, null)
                 db.sql("select app.delete_own_data()").query { _, _ -> 0 }.list()
+                sharedPlans.after(handed)
                 events.publishEvent(SharedThingsHandedOver(sharing))
             }
         } else {
             // Found before the rows go; a request or friendship created in between is caught by the safety sync.
             val related = circle.of(userId)
             val firebaseUid = userTransaction.runAfterSharedWriters(userId) { db ->
+                val handed = sharedPlans.before(db, null)
                 db.sql("select app.delete_own_profile()").query(String::class.java).single()
                     .also {
+                        sharedPlans.after(handed)
                         events.publishEvent(ProfileDeleted(related))
                         events.publishEvent(SharedThingsHandedOver(sharing))
                     }

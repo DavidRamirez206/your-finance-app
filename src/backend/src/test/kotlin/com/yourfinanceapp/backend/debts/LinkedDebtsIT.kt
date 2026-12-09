@@ -255,6 +255,20 @@ class LinkedDebtsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-DBT-013-05 neither party deletes a movement of a linked debt`() {
+        val p = lent()
+        val transaction = UUID.randomUUID()
+        ok(run(p.luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to borrowerDebt(p), "transactionId" to transaction, "action" to "repay", "accountId" to p.bank, "amountMinor" to 5_000_000)))
+        // His repayment is the latest movement of "Bank", and still it is not deleted.
+        assertEquals("error.br_dbt_012.linked", refused(run(p.luis, "DeleteDebtMovement", mapOf("transactionId" to transaction))))
+        val lenderDebt = TestDatabase.queryAsOwner("select lender_debt_id from app.debt_link where id = '${p.link}'")
+        val creation = TestDatabase.queryAsOwner("select origin_transaction_id from app.debt where id = '$lenderDebt'")
+        assertEquals("error.br_dbt_012.linked", refused(run(p.ana, "DeleteDebtMovement", mapOf("transactionId" to creation))))
+        assertEquals(15_000_000, outstanding(borrowerDebt(p)))
+        assertEquals(15_000_000, outstanding(lenderDebt))
+    }
+
+    @Test
     fun `AC-DBT-013-03 an accepted adjustment moves the pending balance of both and no account`() {
         val p = lent()
         repay(p, 5_000_000)

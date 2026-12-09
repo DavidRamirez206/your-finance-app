@@ -2,6 +2,7 @@ package com.yourfinanceapp.backend.sharing.application
 
 import com.yourfinanceapp.backend.common.web.Outcome
 import com.yourfinanceapp.backend.groups.application.PendingSharesCancelled
+import com.yourfinanceapp.backend.planned.application.SharedPlanHandOver
 import com.yourfinanceapp.backend.common.web.done
 import com.yourfinanceapp.backend.common.web.refused
 import com.yourfinanceapp.rules.RuleResult
@@ -27,7 +28,7 @@ data class InvitationParties(val thing: Thing, val inviterId: UUID, val inviteeI
  * and the thing involved; row level security and the database triggers check everything again.
  */
 @Component
-class Memberships(private val events: ApplicationEventPublisher) {
+class Memberships(private val events: ApplicationEventPublisher, private val sharedPlans: SharedPlanHandOver) {
 
     /** Kinds whose domain is built: their things exist in the database (`app.share_table`). */
     fun available(kind: String?): Boolean = ShareKind.of(kind) in setOf(ShareKind.LIST, ShareKind.GROUP, ShareKind.ACCOUNT)
@@ -137,8 +138,9 @@ class Memberships(private val events: ApplicationEventPublisher) {
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
         if (thing.kind == ShareKind.ACCOUNT.code) {
             // BR-ACC-026 (DEC-137): their planned payments on the account with occurrences still pending.
+            // Shared fixed expenses do not count: they pass to the account's new owner (DEC-148).
             val active = db.sql(
-                "select count(*) from app.planned_payment p where p.user_id = ? and p.account_id = ? " +
+                "select count(*) from app.planned_payment p where p.user_id = ? and p.account_id = ? and p.split is null " +
                     "and exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'pending')",
             ).params(userId, thing.id).query(Int::class.java).single()
             (JointAccounts.checkLeave(active) as? RuleResult.Rejected)?.let {
@@ -149,7 +151,9 @@ class Memberships(private val events: ApplicationEventPublisher) {
         val payers = pendingSharePayers(db, thing, userId)
         val name = thingName(db, thing)
         val person = db.sql("select first_name || ' ' || last_name from app.app_user where id = ?").param(userId).query(String::class.java).single()
+        val handed = if (thing.kind == ShareKind.ACCOUNT.code) sharedPlans.before(db, thing.id) else emptyList()
         db.sql("select app.leave(?, ?)").params(thing.kind, thing.id).query { _, _ -> 0 }.list()
+        sharedPlans.after(handed)
         events.publishEvent(MembershipChanged(thing, members - userId))
         // BR-SHP-004: whoever stays learns of the departure; nobody is left when the thing was deleted.
         events.publishEvent(MemberLeft(thing, name, person, members - userId))

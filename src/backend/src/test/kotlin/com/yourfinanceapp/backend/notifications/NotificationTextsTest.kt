@@ -50,6 +50,9 @@ class NotificationTextsTest {
                     NotificationTexts.goalReached(reader, "Car"),
                     NotificationTexts.sharedGoalChanged(reader, "Ana", "Trip"),
                     NotificationTexts.sharedPlanChanged(reader, "Ana", "Rent"),
+                    NotificationTexts.sharedPlanHandedOver(reader, "Rent", "Luis", false),
+                    NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, true),
+                    NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, false),
                     NotificationTexts.shareReminder(reader, "Rent", amount, due),
                 ) + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "proposed", "change_accepted", "change_declined").flatMap {
                     listOf(NotificationTexts.linkedDebt(reader, "Luis", it, amount), NotificationTexts.linkedDebt(reader, "Luis", it, null))

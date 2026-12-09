@@ -98,8 +98,9 @@ class SharedPlansIT : IntegrationTest() {
         paymentDate: String = "2026-04-01",
         type: String = "expense",
         currency: String = "COP",
+        categoryId: UUID? = null,
     ): Map<String, Any?> = mapOf(
-        "id" to id, "type" to type, "name" to name, "categoryId" to category(owner, if (type == "expense") "housing_rent" else "income_salary"),
+        "id" to id, "type" to type, "name" to name, "categoryId" to (categoryId ?: category(owner, if (type == "expense") "housing_rent" else "income_salary")),
         "accountId" to account, "amountMinor" to amount, "currency" to currency, "paymentMethod" to "bank_transfer", "paymentDate" to paymentDate,
         "reminder" to "none", "recurrence" to monthly, "split" to split, "perPerson" to perPerson,
     )
@@ -114,8 +115,17 @@ class SharedPlansIT : IntegrationTest() {
     private fun balance(user: TestUser, account: UUID): Long =
         asUser(user) { it.sql("select balance_minor from app.account where id = ?").param(account).query(Long::class.java).single() }
 
-    private fun accept(user: TestUser, plan: UUID, source: UUID): CommandAnswer =
-        command(user, "AcceptPlanShare", mapOf("planId" to plan, "sourceAccountId" to source), recordedAt = at("2026-03-21"))
+    /** Accepting a share is written through the joint account's endpoint (DEC-147). */
+    private fun accept(user: TestUser, plan: UUID, source: UUID, commandId: UUID = UUID.randomUUID()): CommandAnswer {
+        val account = asUser(user) { it.sql("select account_id from app.planned_payment where id = ?").param(plan).query(UUID::class.java).list() }.firstOrNull() ?: source
+        return joint(user, account, "AcceptPlanShare", mapOf("planId" to plan, "sourceAccountId" to source), "2026-03-21", commandId)
+    }
+
+    /** The owner and category of [plan] as [reader] sees it. */
+    private fun ownerAndCategory(reader: TestUser, plan: UUID): Pair<UUID, UUID?> = asUser(reader) {
+        it.sql("select user_id, category_id from app.planned_payment where id = ?").param(plan)
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }.single()
+    }
 
     private fun share(user: TestUser, house: UUID, occurrence: UUID, day: String, transaction: UUID = UUID.randomUUID(), commandId: UUID = UUID.randomUUID(), sourceAmount: Long? = null) =
         joint(user, house, "ConfirmPlanShare", mapOf("occurrenceId" to occurrence, "transactionId" to transaction, "sourceAmountMinor" to sourceAmount), day, commandId)
@@ -451,5 +461,115 @@ class SharedPlansIT : IntegrationTest() {
         assertEquals(emptyMap(), paid(h.ana, occurrence(h.ana, rent, "2026-05-01")))
         assertTrue(gone(h.luis, "share_payment").contains(transfer.toString()))
         assertEquals("error.br_xct_008.not_found", refused(share(h.ana, h.id, UUID.randomUUID(), "2026-03-27")))
+    }
+
+    @Test
+    fun `AC-PLN-009-11 in the account's currency, and every member is told when it is created and deleted`() {
+        val h = house()
+        account(h.ana, "Dollars", currency = "USD")
+        assertEquals("error.br_pln_015.currency", refused(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, currency = "USD"), "2026-03-20")))
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent), "2026-03-20"))
+        assertEquals(1, told(h.luis, "sharing").count { "fixed expense Rent" in it })
+        assertEquals(1, told(h.marta, "sharing").count { "fixed expense Rent" in it })
+        ok(joint(h.ana, h.id, "DeletePlannedPayment", mapOf("id" to rent), "2026-03-21"))
+        assertEquals(2, told(h.luis, "sharing").count { "fixed expense Rent" in it })
+    }
+
+    @Test
+    fun `AC-PLN-010-05 accepting a share and changing its source account are online writes, saved once`() {
+        val h = house()
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent), "2026-03-20"))
+        val bank = account(h.luis, "Bank")
+        val savings = account(h.luis, "Savings")
+        // Without a connection (the queued path) nothing is saved.
+        val queued = command(h.luis, "AcceptPlanShare", mapOf("planId" to rent, "sourceAccountId" to bank), recordedAt = at("2026-03-21"))
+        assertEquals("error.br_acc_020.online_only", refused(queued))
+        assertEquals(emptyList(), rows(h.luis, "plan_member"))
+        // Sent twice with the same key, it is saved once.
+        val key = UUID.randomUUID()
+        ok(accept(h.luis, rent, bank, key))
+        assertTrue(ok(accept(h.luis, rent, bank, key)).body.path("replayed").asBoolean())
+        // Changing the source account: refused without a connection, saved with one.
+        assertEquals("error.br_acc_020.online_only", refused(command(h.luis, "AcceptPlanShare", mapOf("planId" to rent, "sourceAccountId" to savings), recordedAt = at("2026-03-22"))))
+        assertEquals(bank.toString(), rows(h.luis, "plan_member").single().path("source_account_id").asText())
+        ok(accept(h.luis, rent, savings))
+        assertEquals(savings.toString(), rows(h.luis, "plan_member").single().path("source_account_id").asText())
+        // Only through the endpoint of the expense's own joint account.
+        assertTrue(refused(joint(h.luis, bank, "AcceptPlanShare", mapOf("planId" to rent, "sourceAccountId" to savings), "2026-03-23")).isNotEmpty())
+        assertEquals(savings.toString(), rows(h.luis, "plan_member").single().path("source_account_id").asText())
+    }
+
+    @Test
+    fun `AC-PLN-009-12 the owner leaves and the expense passes to the new owner with his default category`() {
+        val h = house()
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent), "2026-03-20"))
+        val april = occurrence(h.ana, rent, "2026-04-01")
+        // AC-ACC-021-08: a shared fixed expense does not stop the owner leaving.
+        assertEquals(204, call(h.ana, "DELETE", "/v1/memberships/account/${h.id}").status)
+        assertEquals(h.luis.id to category(h.luis), ownerAndCategory(h.luis, rent))
+        assertEquals("pending", state(h.luis, april))
+        assertTrue(rows(h.luis, "planned_payment").single().path("access").isMissingNode)
+        assertEquals(h.luis.id.toString(), rows(h.marta, "planned_payment").single().path("user_id").asText())
+        assertTrue(rent.toString() in gone(h.ana, "planned_payment"))
+        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours." })
+        assertTrue(told(h.marta, "sharing").any { "The fixed expense Rent is now" in it && "yours" !in it })
+        // The new owner changes it, and his shares go on.
+        ok(joint(h.luis, h.id, "UpdatePlannedPayment", plan(h.luis, h.id, rent, amount = 120_000_000), "2026-03-22"))
+        ok(accept(h.marta, rent, account(h.marta, "Bank", 100_000_000)))
+        ok(share(h.marta, h.id, april, "2026-03-25"))
+        assertEquals(mapOf(h.marta.id to 60_000_000L), paid(h.luis, april))
+    }
+
+    @Test
+    fun `AC-PLN-009-12 the category the new owner last paid it with comes first`() {
+        val h = house(balance = 300_000_000)
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent), "2026-03-20"))
+        val home = category(h.luis, "shopping")
+        ok(pay(h.luis, h.id, occurrence(h.luis, rent, "2026-04-01"), "2026-04-01", home))
+        assertEquals(204, call(h.ana, "DELETE", "/v1/memberships/account/${h.id}").status)
+        assertEquals(h.luis.id to home, ownerAndCategory(h.luis, rent))
+    }
+
+    @Test
+    fun `AC-PLN-009-13 a category of the former owner's own leaves the new owner to choose one`() {
+        val h = house(balance = 300_000_000)
+        val flat = UUID.randomUUID()
+        assertEquals("accepted", command(h.ana, "CreateCategory", mapOf("id" to flat, "parentId" to category(h.ana, "housing"), "name" to "Flat", "icon" to "cat_home_house")).outcome)
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent, categoryId = flat), "2026-03-20"))
+        // A personal planned payment of hers on the account still stops her (BR-ACC-026).
+        val gym = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, gym, name = "Gym", split = null), "2026-03-20"))
+        assertTrue(call(h.ana, "DELETE", "/v1/memberships/account/${h.id}").contentAsString.contains("br_acc_026"))
+        ok(joint(h.ana, h.id, "DeletePlannedPayment", mapOf("id" to gym), "2026-03-21"))
+        assertEquals(204, call(h.ana, "DELETE", "/v1/memberships/account/${h.id}").status)
+        assertEquals(h.luis.id to null, ownerAndCategory(h.luis, rent))
+        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours. Choose its category." })
+        // Recording April's payment asks him for one.
+        val april = occurrence(h.luis, rent, "2026-04-01")
+        assertEquals("error.br_pln_016.category", refused(pay(h.luis, h.id, april, "2026-04-01")))
+        ok(pay(h.luis, h.id, april, "2026-04-01", category(h.luis, "housing_rent")))
+        // He chooses its category.
+        ok(joint(h.luis, h.id, "UpdatePlannedPayment", plan(h.luis, h.id, rent), "2026-04-02"))
+        assertEquals(h.luis.id to category(h.luis), ownerAndCategory(h.luis, rent))
+    }
+
+    @Test
+    fun `AC-PLN-009-12 deleting her data passes the expense on too`() {
+        val h = house()
+        val rent = UUID.randomUUID()
+        ok(joint(h.ana, h.id, "CreatePlannedPayment", plan(h.ana, h.id, rent), "2026-03-20"))
+        val deleted = mockMvc.perform(
+            post("/v1/account-deletion").header(FakeTokenVerifier.HEADER, h.ana.firebaseUid)
+                .header(FakeTokenVerifier.SIGNED_IN_AT_HEADER, Instant.now().minusSeconds(60).toString())
+                .contentType(MediaType.APPLICATION_JSON).content("""{"scope":"data"}"""),
+        ).andReturn().response
+        assertEquals(204, deleted.status)
+        assertEquals(h.luis.id, ownerAndCategory(h.luis, rent).first)
+        assertTrue(told(h.marta, "sharing").any { "The fixed expense Rent is now" in it })
     }
 }

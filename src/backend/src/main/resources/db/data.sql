@@ -1516,6 +1516,21 @@ begin
   end if;
 end $$;
 
+-- DEC-148: a shared fixed expense passed to a new owner may have no category until they choose one.
+alter table app.planned_payment alter column category_id drop not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_category_needed' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_category_needed check (category_id is not null or split is not null);
+  end if;
+  -- Its occurrences follow it to the new owner.
+  if not exists (select 1 from pg_constraint where conname = 'occurrence_payment_fk' and conrelid = 'app.occurrence'::regclass and confupdtype = 'c') then
+    alter table app.occurrence drop constraint if exists occurrence_payment_fk;
+    alter table app.occurrence add constraint occurrence_payment_fk foreign key (user_id, planned_payment_id)
+      references app.planned_payment (user_id, id) on delete cascade on update cascade;
+  end if;
+end $$;
+
 create table if not exists app.plan_member (
   id                uuid primary key default gen_random_uuid(),
   plan_id           uuid not null references app.planned_payment (id) on delete cascade,
@@ -2708,6 +2723,57 @@ begin
   -- The owner membership follows (one owner at every moment).
   update app.membership set role = 'member' where kind = 'account' and thing_id = p_account and role = 'owner';
   update app.membership set role = 'owner' where kind = 'account' and thing_id = p_account and user_id = p_next;
+  perform app.hand_shared_plans_over(p_account, p_next);
+end $$;
+
+-- DEC-148: the current user's shared fixed expenses that pass to another member if the user leaves their
+-- joint account now: to whom, whether that member will have to choose a category, and who stays. Read
+-- before leaving or deleting, to tell everyone after commit.
+create or replace function app.shared_plans_to_hand_over()
+returns table (plan_id uuid, name text, account_id uuid, next_owner uuid, no_category boolean, members uuid[])
+language sql stable security definer set search_path = ''
+as $$
+  with next as (
+    select a.id as account_id,
+           (select m.user_id from app.membership m where m.kind = 'account' and m.thing_id = a.id and m.role = 'member'
+            order by m.joined_at, m.user_id limit 1) as next_owner
+    from app.account a where a.user_id = app.current_user_id()
+  )
+  select p.id, p.name::text, p.account_id, n.next_owner,
+         not exists (select 1 from app.plan_member pm where pm.plan_id = p.id and pm.user_id = n.next_owner and pm.category_id is not null)
+         and not exists (select 1 from app.category theirs
+                         join app.category mine on mine.user_id = n.next_owner and mine.default_key = theirs.default_key
+                         where theirs.id = p.category_id and theirs.default_key is not null),
+         array(select m.user_id from app.membership m
+               where m.kind = 'account' and m.thing_id = p.account_id and m.user_id <> app.current_user_id() order by m.user_id)
+  from app.planned_payment p join next n on n.account_id = p.account_id
+  where p.split is not null and p.user_id = app.current_user_id() and n.next_owner is not null
+  order by p.id
+$$;
+
+-- DEC-148: the shared fixed expenses of a joint account pass with it to its new owner p_next, with their
+-- occurrences. Their category becomes one of p_next's: the one p_next last paid it with; otherwise, for a
+-- category of the default catalog, p_next's category of the same entry; otherwise none until p_next
+-- chooses one. Counterparty and tags were the former owner's and go.
+create or replace function app.hand_shared_plans_over(p_account uuid, p_next uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  r record;
+  v_category uuid;
+begin
+  for r in select p.id, p.category_id from app.planned_payment p
+           where p.account_id = p_account and p.split is not null and p.user_id <> p_next
+           order by p.id for update loop
+    select coalesce(
+      (select pm.category_id from app.plan_member pm where pm.plan_id = r.id and pm.user_id = p_next),
+      (select mine.id from app.category theirs
+       join app.category mine on mine.user_id = p_next and mine.default_key = theirs.default_key
+       where theirs.id = r.category_id and theirs.default_key is not null))
+    into v_category;
+    delete from app.planned_payment_tag where planned_payment_id = r.id;
+    update app.planned_payment set user_id = p_next, category_id = v_category, counterparty_id = null where id = r.id;
+  end loop;
 end $$;
 
 -- A joint account with nobody but its owner and no pending invitation is an ordinary account again
@@ -3410,7 +3476,7 @@ revoke execute on function app.is_blocked_between(uuid, uuid), app.is_friend(uui
 revoke execute on function app.hand_over(uuid), app.leave_thing(uuid, text, uuid), app.touch_thing(text, uuid)
   from yfa_backend, yfa_system;
 revoke execute on function app.orphan_joint_transactions(uuid, uuid), app.forget_account(uuid, uuid),
-  app.hand_account_over(uuid, uuid), app.unshare_if_alone(uuid), app.membership_conversation(text, uuid),
+  app.hand_account_over(uuid, uuid), app.hand_shared_plans_over(uuid, uuid), app.unshare_if_alone(uuid), app.membership_conversation(text, uuid),
   app.end_planned_payments(uuid, uuid), app.hide_from(uuid, uuid[], uuid[]), app.leave_group(uuid, uuid),
   app.linked_counterparty(uuid, uuid), app.account_transactions(uuid)
   from yfa_backend, yfa_system;

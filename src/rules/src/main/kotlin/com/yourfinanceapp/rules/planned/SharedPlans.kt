@@ -78,11 +78,12 @@ object SharedPlans {
 
     /**
      * BR-PLN-016, DEC-145: the category of a payment. The owner's is the plan's; another member uses the one
-     * they choose, or else the one remembered for them.
+     * they choose, or else the one remembered for them. A plan passed to a new owner may have none until
+     * they choose one (DEC-148): then whoever pays chooses.
      */
-    fun paymentCategory(isOwner: Boolean, planCategory: String, chosen: String?, remembered: String?): RuleResult<String> = when {
+    fun paymentCategory(isOwner: Boolean, planCategory: String?, chosen: String?, remembered: String?): RuleResult<String> = when {
         chosen != null -> RuleResult.ok(chosen)
-        isOwner -> RuleResult.ok(planCategory)
+        isOwner && planCategory != null -> RuleResult.ok(planCategory)
         remembered != null -> RuleResult.ok(remembered)
         else -> RuleResult.rejected(PAY_RULE, "category")
     }

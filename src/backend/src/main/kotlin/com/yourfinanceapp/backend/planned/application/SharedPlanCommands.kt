@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.planned.application
 
+import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
@@ -98,15 +99,24 @@ class SharedPlanSupport(
 
 data class AcceptPlanSharePayload(val planId: UUID, val sourceAccountId: UUID)
 
-/** FR-PLN-010, DEC-144: a member accepts their share choosing the account it comes from, and can change it. */
+/**
+ * FR-PLN-010, DEC-144: a member accepts their share choosing the account it comes from, and can change it.
+ * Both are online writes (DEC-147).
+ */
 @Component
-class AcceptPlanShareHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+class AcceptPlanShareHandler(
+    private val ledger: TransactionLedger,
+    private val store: PlannedPaymentStore,
+    private val joint: JointAccountWrites,
+) : CommandHandler {
     override val type = "AcceptPlanShare"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, AcceptPlanSharePayload::class.java)
         val db = context.db
+        if (!context.online) throw CommandRejected(JointAccounts.ONLINE_RULE, "online_only")
         val plan = store.read(db, payload.planId).takeIf { it.split != null } ?: throw CommandRejected("BR-XCT-008", "not_found")
+        joint.requireAccount(context, listOf(plan.accountId))
         if (payload.sourceAccountId == plan.accountId) throw CommandRejected(SharedPlans.SHARE_RULE, "source")
         val owner = db.sql("select user_id from app.account where id = ?").param(payload.sourceAccountId).query(UUID::class.java).list().firstOrNull()
         if (owner != context.userId) throw CommandRejected("BR-XCT-008", "not_found")
@@ -215,7 +225,7 @@ class PaySharedOccurrenceHandler(
         SharedPlans.checkPayment(occurrence.state == "pending").orRefuse()
         val owner = plan.userId == context.userId
         val category = UUID.fromString(
-            SharedPlans.paymentCategory(owner, plan.categoryId.toString(), payload.categoryId?.toString(), settings(db, plan.id, context.userId).categoryId?.toString()).orRefuse(),
+            SharedPlans.paymentCategory(owner, plan.categoryId?.toString(), payload.categoryId?.toString(), settings(db, plan.id, context.userId).categoryId?.toString()).orRefuse(),
         )
         val accounts = ledger.lockAccounts(db, listOf(plan.accountId), context.online)
         joint.requireAccount(context, accounts.keys)
@@ -260,9 +270,44 @@ class PaySharedOccurrenceHandler(
     }
 }
 
+/** DEC-148: the shared fixed expense [planId] passed to [newOwner]; [noCategory] when they must choose one. */
+data class SharedPlanHandedOver(val planId: UUID, val name: String, val newOwner: UUID, val noCategory: Boolean, val members: Set<UUID>) : ChangesForOthers {
+    override val affectedUsers get() = members
+}
+
+/** DEC-148: what passes to another member when the current user leaves a joint account they own, or deletes. */
+@Component
+class SharedPlanHandOver(private val events: ApplicationEventPublisher) {
+    /** Read before leaving; [accountId] null for every joint account of the user (a deletion). */
+    fun before(db: JdbcClient, accountId: UUID?): List<SharedPlanHandedOver> =
+        db.sql("select plan_id, name, account_id, next_owner, no_category, members from app.shared_plans_to_hand_over()")
+            .query { rs, _ ->
+                val account = rs.getObject(3, UUID::class.java)
+                val members = (rs.getArray(6).array as Array<*>).map { it as UUID }.toSet()
+                account to SharedPlanHandedOver(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getObject(4, UUID::class.java), rs.getBoolean(5), members)
+            }
+            .list().filter { accountId == null || it.first == accountId }.map { it.second }
+
+    /** Every member who stays is told after commit. */
+    fun after(handed: List<SharedPlanHandedOver>) = handed.forEach(events::publishEvent)
+}
+
 /** Observer of shared fixed expenses (ADR-0029): each member is told in their own transaction, language and preferences. */
 @Component
 class SharedPlanNotifications(private val userTransaction: UserTransaction, private val notifier: Notifier) {
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: SharedPlanHandedOver) {
+        for (user in event.members) {
+            userTransaction.runSeparately(user) { db ->
+                val owner = if (user == event.newOwner) null
+                else db.sql("select first_name || ' ' || last_name from app.related_user(?)").param(event.newOwner).query(String::class.java).list().firstOrNull()
+                notifier.notify(db, user, NotificationType.SHARING, Target("planned_payment", event.planId)) {
+                    NotificationTexts.sharedPlanHandedOver(it, event.name, owner, event.noCategory && user == event.newOwner)
+                }
+            }
+        }
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SharedPlanChanged) {
         for (user in event.members) {

@@ -75,7 +75,8 @@ class StoredPlanned(
     val type: String,
     val name: String,
     val description: String?,
-    val categoryId: UUID,
+    /** Null only on a shared fixed expense passed to a new owner who has not chosen one yet (DEC-148). */
+    val categoryId: UUID?,
     val accountId: UUID,
     val amountMinor: Long,
     val currency: String,

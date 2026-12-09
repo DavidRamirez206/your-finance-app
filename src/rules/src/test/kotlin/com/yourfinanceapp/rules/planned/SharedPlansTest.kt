@@ -99,4 +99,11 @@ class SharedPlansTest {
         assertEquals("BR-PLN-015 confirmed", detail(SharedPlans.checkShare(accepted = true, shareMinor = 1, alreadyConfirmed = true, occurrenceSkipped = false)))
         assertEquals("BR-PLN-015 skipped", detail(SharedPlans.checkShare(accepted = true, shareMinor = 1, alreadyConfirmed = false, occurrenceSkipped = true)))
     }
+
+    @Test
+    fun `AC-PLN-009-13 without a category of the plan the owner chooses one too`() {
+        assertEquals(RuleResult.rejected(SharedPlans.PAY_RULE, "category"), SharedPlans.paymentCategory(true, null, null, null))
+        assertEquals(RuleResult.ok("c-home"), SharedPlans.paymentCategory(true, null, "c-home", null))
+        assertEquals(RuleResult.ok("c-flat"), SharedPlans.paymentCategory(true, null, null, "c-flat"))
+    }
 }
