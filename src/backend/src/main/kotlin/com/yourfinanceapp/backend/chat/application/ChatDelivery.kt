@@ -38,16 +38,19 @@ class ChatPushes(private val system: SystemDatabase, private val sender: PushSen
         val (push, recipients) = system.run { db ->
             val message = db.sql(
                 """
-                select m.author_name, m.body, c.kind, c.name, c.thing_kind, c.thing_id
+                select coalesce(m.author_name, ''), coalesce(m.body, ''), c.kind, c.name, c.thing_kind, c.thing_id
                 from app.chat_message m join app.conversation c on c.id = m.conversation_id where m.id = ?
                 """,
             ).param(event.messageId).query { rs, _ ->
-                val author = rs.getString(1) ?: ""
-                val body = rs.getString(2) ?: ""
+                val author = rs.getString(1)
+                val body = rs.getString(2)
                 when (rs.getString(3)) {
                     "direct" -> author to body
                     "group" -> rs.getString(4) to "$author: $body"
-                    else -> (db.sql("select app.thing_name(?, ?)").params(rs.getString(5), rs.getObject(6, UUID::class.java)).query(String::class.java).list().firstOrNull() ?: "") to "$author: $body"
+                    // The system role reads the shared thing's name directly (thing_name asks for a member).
+                    else -> db.sql("select app.share_table(?)").param(rs.getString(5)).query(String::class.java).single().let { table ->
+                        db.sql("select name::text from app.\"$table\" where id = ?").param(rs.getObject(6, UUID::class.java)).query(String::class.java).single()
+                    } to "$author: $body"
                 }
             }.single()
             val people = db.sql(

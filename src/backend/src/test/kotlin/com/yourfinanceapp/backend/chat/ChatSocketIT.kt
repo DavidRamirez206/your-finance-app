@@ -97,6 +97,7 @@ class ChatSocketIT : ChatSupport() {
         session.sendMessage(TextMessage("""{"type":"show","conversationId":"not-an-id"}"""))
         assertEquals("refused", next(received)!!.path("type").asText())
         session.sendMessage(TextMessage("not json"))
+        session.sendMessage(TextMessage("""{"type":"unknown"}"""))
         session.sendMessage(TextMessage("""{"type":"hide"}"""))
         sent(ana, chat, "Private")
         assertNull(received.messages.poll(1, TimeUnit.SECONDS))

@@ -145,4 +145,12 @@ class NotificationTextsTest {
         assertTrue(NotificationTexts.warrantyReminder(es, "Licuadora", day).body.startsWith("La garantía de Licuadora vence el "))
         assertTrue(NotificationTexts.warrantyReminder(es, null, day).body.startsWith("Una garantía vence el "))
     }
+
+    @Test
+    fun `BR-CHT-005 being added to a group chat names who added and the chat`() {
+        val en = Reader("en", false, NumberFormat.entries.first())
+        val es = Reader("es", false, NumberFormat.entries.first())
+        assertEquals("Ana added you to Trip.", NotificationTexts.addedToGroupChat(en, "Ana", "Trip").body)
+        assertEquals("Ana te añadió a Viaje.", NotificationTexts.addedToGroupChat(es, "Ana", "Viaje").body)
+    }
 }

@@ -95,14 +95,14 @@ class ChatSockets(private val system: SystemDatabase, private val mapper: Object
             db.sql(
                 """
                 select id, conversation_id, author_id, author_name, kind, case when deleted then null else body end as body, event, amount_minor,
-                  currency, received_at, position, edited, deleted
+                  trim(currency) as currency, received_at, position, edited, deleted
                 from app.chat_message where id = ?
                 """,
             ).param(messageId).query { rs, _ ->
                 mapOf(
                     "id" to rs.getString("id"), "conversation_id" to rs.getString("conversation_id"), "author_id" to rs.getString("author_id"),
                     "author_name" to rs.getString("author_name"), "kind" to rs.getString("kind"), "body" to rs.getString("body"),
-                    "event" to rs.getString("event"), "amount_minor" to rs.getObject("amount_minor"), "currency" to rs.getString("currency")?.trim(),
+                    "event" to rs.getString("event"), "amount_minor" to rs.getObject("amount_minor"), "currency" to rs.getString("currency"),
                     "received_at" to rs.getTimestamp("received_at").toInstant().toString(), "position" to rs.getLong("position"),
                     "edited" to rs.getBoolean("edited"), "deleted" to rs.getBoolean("deleted"),
                 )
@@ -120,7 +120,6 @@ class ChatSockets(private val system: SystemDatabase, private val mapper: Object
 
     @PreDestroy
     fun close() {
-        if (open.isEmpty()) return
         runCatching { system.run { db -> db.sql("delete from app.chat_presence where instance_id = ?").param(instanceId).update() } }
     }
 }
@@ -153,9 +152,9 @@ class ChatListener(
                     listen(connection)
                 }
             } catch (e: Exception) {
-                if (!running) return
                 log.warn("chat listener reconnecting error={}", e.javaClass.simpleName)
-                Thread.sleep(backoff)
+                // stop() interrupts this wait; the loop then sees it is no longer running.
+                runCatching { Thread.sleep(backoff) }
                 backoff = minOf(backoff * 2, 60_000L)
             }
         }
@@ -192,14 +191,15 @@ class ChatSocketHandler(private val sockets: ChatSockets, private val mapper: Ob
 
     override fun handleTextMessage(session: WebSocketSession, message: TextMessage) {
         val json = runCatching { mapper.readTree(message.payload) }.getOrNull() ?: return
-        when (json.path("type").asText()) {
-            "show" -> {
+        val type = json.path("type").asText()
+        when {
+            type == "show" -> {
                 val id = runCatching { UUID.fromString(json.path("conversationId").asText()) }.getOrNull()
                 val shown = id != null && sockets.show(session, id)
                 if (!shown) synchronized(session) { session.sendMessage(TextMessage("""{"type":"refused","ruleId":"BR-CHT-004"}""")) }
             }
-            "hide" -> sockets.hide(session)
-            "ping" -> sockets.ping(session)
+            type == "hide" -> sockets.hide(session)
+            type == "ping" -> sockets.ping(session)
         }
     }
 
@@ -216,8 +216,7 @@ class ChatSocketConfig(private val handler: ChatSocketHandler) : WebSocketConfig
     /** The authentication filter already resolved the user; the socket keeps the id. */
     private object SignedIn : HandshakeInterceptor {
         override fun beforeHandshake(request: ServerHttpRequest, response: ServerHttpResponse, wsHandler: WebSocketHandler, attributes: MutableMap<String, Any>): Boolean {
-            val userId = (request as? ServletServerHttpRequest)?.servletRequest?.let(CurrentUser::orNull) ?: return false
-            attributes[CurrentUser.ATTRIBUTE] = userId
+            attributes[CurrentUser.ATTRIBUTE] = CurrentUser.of((request as ServletServerHttpRequest).servletRequest)
             return true
         }
 

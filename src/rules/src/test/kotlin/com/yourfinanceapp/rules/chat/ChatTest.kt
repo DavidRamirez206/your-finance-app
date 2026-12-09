@@ -100,4 +100,10 @@ class ChatTest {
         assertEquals(false, PendingMessages.canChange(messages[3]))
         assertEquals(true, PendingMessages.canChange(messages[0]))
     }
+
+    @Test
+    fun `BR-CHT-008 a waiting message without a time goes at once`() {
+        val now = t("2026-03-10T10:00:30Z")
+        assertEquals(listOf("w"), PendingMessages.due(listOf(PendingMessage("w", 1, PendingState.WAITING)), now).map { it.id })
+    }
 }

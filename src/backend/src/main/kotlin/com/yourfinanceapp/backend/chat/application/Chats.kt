@@ -13,7 +13,6 @@ import java.time.Instant
 import java.util.UUID
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 
@@ -84,7 +83,7 @@ class Chats(
     /** BR-CHT-005: the manager renames the group chat. */
     fun rename(db: JdbcClient, userId: UUID, id: UUID, name: String): Outcome<Unit> {
         val group = groupOf(db, id) ?: return refused("BR-CHT-005", "not_found", notFound = true)
-        GroupChats.checkManage(managerOf(db, group)?.toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
+        GroupChats.checkManage(managerOf(db, group).toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
         val checkedName = when (val checked = GroupChats.checkName(name)) {
             is RuleResult.Rejected -> return rejected(checked)
             is RuleResult.Ok -> checked.value
@@ -97,7 +96,7 @@ class Chats(
     /** BR-CHT-005: the manager adds friends of theirs, up to 10 people; each is told. */
     fun add(db: JdbcClient, userId: UUID, id: UUID, adding: List<UUID>): Outcome<Unit> {
         val group = groupOf(db, id) ?: return refused("BR-CHT-005", "not_found", notFound = true)
-        GroupChats.checkManage(managerOf(db, group)?.toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
+        GroupChats.checkManage(managerOf(db, group).toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
         val current = people(db, id)
         val fresh = adding.distinct().filter { it !in current }
         val friends = fresh.all { db.sql("select app.is_friend(?)").param(it).query(Boolean::class.java).single() }
@@ -113,7 +112,7 @@ class Chats(
         val people = people(db, id)
         if (person !in people) return refused("BR-CHT-005", "not_found", notFound = true)
         if (person != userId) {
-            GroupChats.checkManage(managerOf(db, group)?.toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
+            GroupChats.checkManage(managerOf(db, group).toString(), userId.toString()).let { if (it is RuleResult.Rejected) return rejected(it) }
         }
         db.sql("select app.leave_group_chat(?, ?)").params(id, person).query { _, _ -> }.list()
         events.publishEvent(ChatChanged((people - userId).toSet()))
@@ -171,7 +170,7 @@ class Chats(
             Row(rs.getObject(1, UUID::class.java), rs.getTimestamp(2).toInstant(), rs.getBoolean(3), rs.getObject(4, UUID::class.java))
         }.list().firstOrNull() ?: return refused("BR-CHT-003", "not_found", notFound = true)
         val now = db.sql("select now()").query(java.sql.Timestamp::class.java).single().toInstant()
-        ChatMessages.checkChange(row.author?.toString(), userId.toString(), row.receivedAt, row.deleted, now).let { if (it is RuleResult.Rejected) return rejected(it) }
+        ChatMessages.checkChange(row.author.toString(), userId.toString(), row.receivedAt, row.deleted, now).let { if (it is RuleResult.Rejected) return rejected(it) }
         write()
         db.sql("select pg_notify('chat', ?)").param("${row.conversationId}:$id").query { _, _ -> }.list()
         events.publishEvent(ChatChanged((participants(db, row.conversationId) - userId).toSet()))
@@ -188,8 +187,9 @@ class Chats(
     ).params(conversationId, conversationId).query(UUID::class.java).list()
 
     private fun refusedWrite(db: JdbcClient, userId: UUID, chat: Conversation): Outcome<Nothing> {
+        // Only a one-to-one chat refuses someone who still sees it (BR-CHT-004).
         val participant = db.sql("select app.in_conversation(?)").param(chat.id).query(Boolean::class.java).single()
-        if (!participant || chat.kind != ChatKind.DIRECT) return refused("BR-CHT-004", "not_participant", notFound = !participant)
+        if (!participant) return refused("BR-CHT-004", "not_participant", notFound = true)
         val other = (people(db, chat.id) - userId).firstOrNull()
         val blocked = other != null && db.sql("select app.is_blocked_between(?, ?)").params(userId, other).query(Boolean::class.java).single()
         return refused("BR-CHT-004", if (blocked) "blocked" else "not_friends")
@@ -210,7 +210,6 @@ class Chats(
 
     /** BR-CHT-005: being added needs no acceptance; the person is told (DEC-156: the list as well). */
     private fun notifyAdded(db: JdbcClient, userId: UUID, id: UUID, added: List<UUID>) {
-        if (added.isEmpty()) return
         val name = db.sql("select name from app.conversation where id = ?").param(id).query(String::class.java).single()
         val adder = db.sql("select first_name || ' ' || last_name from app.app_user where id = ?").param(userId).query(String::class.java).single()
         events.publishEvent(AddedToGroupChat(id, name, adder, added))
@@ -221,9 +220,6 @@ class Chats(
         val LIMIT_SECONDS = ChatMessages.LIMIT_WINDOW.seconds.toInt()
 
         fun directKey(a: UUID, b: UUID): String = if (a.toString() < b.toString()) "$a:$b" else "$b:$a"
-
-        /** A database refusal of one of the chat functions, for the rare race the checks above did not see. */
-        fun isRefusal(e: DataAccessException): Boolean = e.mostSpecificCause.message?.startsWith("BR-CHT-") == true
     }
 }
 
