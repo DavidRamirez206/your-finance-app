@@ -110,6 +110,35 @@ object NotificationTexts {
             NotificationText("You are no longer a member", "You no longer have access to ${KIND_EN[kind] ?: ""} $thing.".replace("  ", " "))
         }
 
+    /** FR-GRP-006: [payer] asks the reader for their share of an expense in [group]; [amount] is null when amounts are hidden. */
+    fun splitProposed(reader: Reader, payer: String, amount: String?, group: String): NotificationText = when {
+        reader.spanish && amount != null -> NotificationText("Gasto dividido en $group", "$payer te pide $amount de un gasto compartido.")
+        reader.spanish -> NotificationText("Gasto dividido en $group", "$payer te pide tu parte de un gasto compartido.")
+        amount != null -> NotificationText("Split expense in $group", "$payer asks you for $amount of a shared expense.")
+        else -> NotificationText("Split expense in $group", "$payer asks you for your share of a shared expense.")
+    }
+
+    /** FR-GRP-006: [member] accepted or declined their share of the reader's split in [group]. */
+    fun splitAnswered(reader: Reader, member: String, accepted: Boolean, group: String): NotificationText = when {
+        reader.spanish && accepted -> NotificationText("Parte aceptada en $group", "$member aceptó su parte del gasto.")
+        reader.spanish -> NotificationText("Parte rechazada en $group", "$member rechazó su parte del gasto.")
+        accepted -> NotificationText("Share accepted in $group", "$member accepted their share of the expense.")
+        else -> NotificationText("Share declined in $group", "$member declined their share of the expense.")
+    }
+
+    /** DEC-138: [payer] cancelled the split that asked the reader for a share in [group]. */
+    fun splitCancelled(reader: Reader, payer: String, group: String): NotificationText =
+        if (reader.spanish) NotificationText("División cancelada en $group", "$payer canceló la división del gasto; ya no debes tu parte.")
+        else NotificationText("Split cancelled in $group", "$payer cancelled the split of the expense; you no longer owe your share.")
+
+    /** FR-GRP-005, BR-BUD-007, BR-BUD-008: the group budget [budget] of [group] is exceeded or at risk. */
+    fun groupBudgetAlert(reader: Reader, budget: String, group: String, exceeded: Boolean): NotificationText = when {
+        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "El presupuesto $budget del grupo $group se superó.")
+        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, el presupuesto $budget del grupo $group se superará.")
+        exceeded -> NotificationText("Budget exceeded", "The budget $budget of the group $group was exceeded.")
+        else -> NotificationText("Budget at risk", "At this pace, the budget $budget of the group $group will be exceeded.")
+    }
+
     private val KIND_EN = mapOf(
         "list" to "the shopping list", "group" to "the group", "account" to "the joint account",
         "goal" to "the shared goal", "shared_plan" to "the shared fixed expense",

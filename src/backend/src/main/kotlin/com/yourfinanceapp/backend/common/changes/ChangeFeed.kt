@@ -102,7 +102,18 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         // comes without the owner's alerts and statistics choice (each member's alerts are their own).
         changes.filter { it.table == "transaction" && it.row.path("user_id").asText() != userId.toString() }.forEach { change ->
             val row = change.row as ObjectNode
-            listOf("counterparty_id", "warranty_months", "warranty_product", "group_id").forEach(row::putNull)
+            listOf("counterparty_id", "warranty_months", "warranty_product").forEach(row::putNull)
+            // BR-GRP-002: an expense attached to a group of the reader keeps its group; one seen only because
+            // it is attached shows amount, category and author, never its note.
+            val group = row.path("group_id").takeIf { it.isTextual }?.asText()
+            val inGroup = group != null && db.sql("select app.is_group_member(?::uuid)").param(group).query(Boolean::class.java).single()
+            if (!inGroup) row.putNull("group_id")
+            val throughAccount = listOf("account_id", "source_account_id", "destination_account_id").any { column ->
+                row.path(column).takeIf { it.isTextual }?.asText()?.let { account ->
+                    db.sql("select app.sees_account(?, ?::uuid)").params(userId, account).query(Boolean::class.java).single()
+                } == true
+            }
+            if (!throughAccount) row.putNull("note")
             row.putArray("tag_ids")
             val category = row.path("category_id").takeIf { it.isTextual }?.asText()?.let { id ->
                 db.sql("select to_jsonb(c)::text from app.shared_category c where c.id = ?::uuid").param(id).query(String::class.java).list().firstOrNull()

@@ -109,8 +109,8 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
 | `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
 | `grp` | id, owner_id, name, color, version | — |
-| `grp_shared_account` | group_id, user_id, account_id | read only for other members (BR-GRP-002); removed when its member leaves the group (BR-SHR-006) |
-| `grp_budget`, `grp_budget_period_state` | as `budget`, per group | FR-GRP-005 |
+| `grp_shared_account` | id, group_id, user_id, account_id, version | synced to the group's members; read only for other members (BR-GRP-002); never a joint account (BR-ACC-018); removed when its member leaves the group (BR-GRP-005) |
+| `grp_budget`, `grp_budget_period_state` | as `budget`, per group, with the creator's month_start_day and time_zone fixed at creation (DEC-138) | FR-GRP-005 |
 | `split`, `split_share` | payer, group, expense, mode; member, amount, state | shares add up to the expense at commit (BR-GRP-003) |
 | `grp_activity` | group_id, actor_id, kind, target_id | FR-GRP-007 |
 
@@ -158,6 +158,20 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
   (`app.hand_account_over`); with one person left it is ordinary again (`app.unshare_if_alone`).
 - Deleting a member's data keeps their joint transactions without category, payment method, tags or
   their own side of a transfer (`app.orphan_joint_transactions`).
+
+### What a group shows (BR-GRP-002, DEC-138)
+
+- Members read the accounts others share with the group, those accounts' transactions, and the expenses
+  attached to it (`transaction.group_id`); the change feed sends an attached expense without its note.
+- When something stops being visible to someone (an account no longer shared, an expense detached, a
+  member leaving or the group deleted), `app.hide_from` writes tombstones for that person of the
+  accounts and transactions they no longer see (`app.sees_account`, `app.sees_transaction`).
+- Leaving a group (`app.leave_group`) stops sharing the person's accounts, detaches their expenses and
+  declines their pending shares; debts already created stay.
+- Accepting a share (`app.accept_split_share`) creates both debts, with counterparties linked to the
+  other person (`app.linked_counterparty`) and the expense's currency added when missing.
+- New transactions of shared accounts, repayments of split debts, joins and departures are written to
+  `grp_activity` by triggers; splits and budget alerts by the commands.
 
 ### Social (SOC)
 

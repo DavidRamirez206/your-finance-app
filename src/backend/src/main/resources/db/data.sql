@@ -1423,6 +1423,21 @@ create table if not exists app.chat_message (
 comment on table app.chat_message is 'Messages of a chat. Events (spent, withdrew, joined, left) are posted by the system for the author named; the device writes their text in the reader''s language (FR-CHT-003, BR-ACC-019). Time and order are the server''s (BR-CHT-007).';
 comment on column app.chat_message.author_name is 'First and last name of the author when the message was posted, so former members are still named; cleared with the profile (BR-CHT-006).';
 
+-- -----------------------------------------------------------------------------
+-- 14d. Groups (GRP, DEC-138)
+-- -----------------------------------------------------------------------------
+-- An account shared with a group is synced to the group's members, so it has an id and a version.
+alter table app.grp_shared_account add column if not exists id uuid not null default gen_random_uuid();
+alter table app.grp_shared_account add column if not exists updated_at timestamptz not null default now();
+alter table app.grp_shared_account add column if not exists version bigint not null default 0;
+create unique index if not exists grp_shared_account_id_idx on app.grp_shared_account (id);
+-- DEC-138: a group budget's periods use its creator's month start day and time zone, fixed at creation.
+alter table app.grp_budget add column if not exists month_start_day app.month_day not null default 1;
+alter table app.grp_budget add column if not exists time_zone app.time_zone_name not null default 'America/Bogota';
+create index if not exists grp_shared_account_account_idx on app.grp_shared_account (account_id);
+create index if not exists split_share_user_idx on app.split_share (user_id);
+create index if not exists debt_split_share_idx on app.debt (split_share_id) where split_share_id is not null;
+
 -- Foreign keys without a delete action ("cannot delete what is in use", BR-ACC-009, BR-CAT-004, BR-TAG-002…)
 -- are checked at commit, so deleting a whole profile can cascade through every path first.
 do $$
@@ -1738,7 +1753,7 @@ begin
     perform app.unshare_if_alone(old.thing_id);
   end if;
   if old.kind = 'group' then
-    delete from app.grp_shared_account where group_id = old.thing_id and user_id = old.user_id;
+    perform app.leave_group(old.user_id, old.thing_id);
   end if;
   return null;
 end $$;
@@ -2051,6 +2066,10 @@ begin
   insert into app.chat_message (id, conversation_id, author_id, author_name, kind, event, amount_minor, currency)
   select v_id, app.membership_conversation(p_kind, p_thing_id), u.id, u.first_name || ' ' || u.last_name, 'event', p_event, p_amount_minor, p_currency
   from app.app_user u where u.id = p_author;
+  -- FR-GRP-007: joins and departures are in the group's activity too.
+  if p_kind = 'group' then
+    insert into app.grp_activity (group_id, actor_id, kind) values (p_thing_id, p_author, p_event);
+  end if;
   return v_id;
 end $$;
 
@@ -2102,6 +2121,209 @@ as $$
   where p.account_id = p_account and p.user_id <> app.current_user_id()
     and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id())
 $$;
+
+-- BR-GRP-002: whether the current user sees p_account because a member shares it with a group of theirs.
+create or replace function app.is_group_shared_account(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select p_account is not null and exists (
+    select 1 from app.grp_shared_account s where s.account_id = p_account and app.is_group_member(s.group_id))
+$$;
+
+-- Whether p_user sees an account: their own, joint with them, or shared with a group of theirs.
+create or replace function app.sees_account(p_user uuid, p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select p_account is not null and (
+    exists (select 1 from app.account a where a.id = p_account and a.user_id = p_user)
+    or exists (select 1 from app.membership m where m.kind = 'account' and m.thing_id = p_account and m.user_id = p_user)
+    or exists (select 1 from app.grp_shared_account s
+               join app.membership m on m.kind = 'group' and m.thing_id = s.group_id and m.user_id = p_user
+               where s.account_id = p_account))
+$$;
+
+-- Whether p_user sees a transaction: their own, one of an account they see, or one attached to a group of theirs.
+create or replace function app.sees_transaction(p_user uuid, p_transaction uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from app.transaction t
+    where t.id = p_transaction and (
+      t.user_id = p_user or app.sees_account(p_user, t.account_id) or app.sees_account(p_user, t.source_account_id)
+      or app.sees_account(p_user, t.destination_account_id)
+      or (t.group_id is not null and exists (
+        select 1 from app.membership m where m.kind = 'group' and m.thing_id = t.group_id and m.user_id = p_user))))
+$$;
+
+-- BR-GRP-005: p_user's devices remove the accounts and transactions they no longer see.
+create or replace function app.hide_from(p_user uuid, p_accounts uuid[], p_transactions uuid[])
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into app.tombstone (table_name, row_id, user_id, version)
+  select 'account', a, p_user, nextval('app.change_seq') from unnest(p_accounts) a where not app.sees_account(p_user, a);
+  insert into app.tombstone (table_name, row_id, user_id, version)
+  select 'transaction', t, p_user, nextval('app.change_seq') from unnest(p_transactions) t where not app.sees_transaction(p_user, t);
+end $$;
+
+-- The transactions of an account, on either side.
+create or replace function app.account_transactions(p_account uuid)
+returns uuid[] language sql stable security definer set search_path = ''
+as $$
+  select coalesce(array_agg(t.id), '{}') from app.transaction t
+  where p_account in (t.account_id, t.source_account_id, t.destination_account_id)
+$$;
+
+-- AFTER INSERT on grp_shared_account: a joint account is never shared with a group (BR-ACC-018); the
+-- group's members download the account and its whole history (FR-GRP-004).
+create or replace function app.tg_group_share_added()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if app.is_joint(new.account_id) then
+    raise exception 'a joint account is not shared with a group (BR-ACC-018)' using errcode = 'check_violation';
+  end if;
+  update app.account set updated_at = now() where id = new.account_id;
+  update app.transaction set updated_at = now() where new.account_id in (account_id, source_account_id, destination_account_id);
+  return null;
+end $$;
+
+-- AFTER DELETE on grp_shared_account: the other members no longer see the account (BR-GRP-005).
+create or replace function app.tg_group_share_removed()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  for r in select m.user_id from app.membership m where m.kind = 'group' and m.thing_id = old.group_id and m.user_id <> old.user_id loop
+    perform app.hide_from(r.user_id, array[old.account_id], app.account_transactions(old.account_id));
+  end loop;
+  return null;
+end $$;
+
+-- AFTER UPDATE OF group_id on a transaction: the members of the group it left no longer see it (DEC-138).
+create or replace function app.tg_group_detached()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  if old.group_id is not null and old.group_id is distinct from new.group_id then
+    for r in select m.user_id from app.membership m where m.kind = 'group' and m.thing_id = old.group_id and m.user_id <> new.user_id loop
+      perform app.hide_from(r.user_id, '{}', array[new.id]);
+    end loop;
+  end if;
+  return null;
+end $$;
+
+-- AFTER INSERT on a transaction: it appears in the activity of every group its accounts are shared with (FR-GRP-007).
+create or replace function app.tg_group_transaction_activity()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into app.grp_activity (group_id, actor_id, kind, target_id)
+  select distinct s.group_id, new.user_id, 'transaction', new.id
+  from app.grp_shared_account s
+  where s.account_id in (new.account_id, new.source_account_id, new.destination_account_id);
+  return null;
+end $$;
+
+-- AFTER INSERT on a debt record: a repayment of a debt that came from a split appears in its group's activity.
+create or replace function app.tg_group_repayment_activity()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.action = 'repay' then
+    insert into app.grp_activity (group_id, actor_id, kind, target_id)
+    select s.group_id, new.user_id, 'repayment', s.id
+    from app.debt d join app.split_share sh on sh.id = d.split_share_id join app.split s on s.id = sh.split_id
+    where d.id = new.debt_id;
+  end if;
+  return null;
+end $$;
+
+-- BR-GRP-005, DEC-138: someone who is no longer in a group stops sharing with it and loses what it showed.
+create or replace function app.leave_group(p_user uuid, p_group uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.grp_shared_account where group_id = p_group and user_id = p_user;
+  update app.transaction set group_id = null where group_id = p_group and user_id = p_user;
+  update app.split_share set state = 'declined', decided_at = now()
+  where user_id = p_user and state = 'pending' and split_id in (select id from app.split where group_id = p_group);
+  perform app.hide_from(
+    p_user,
+    array(select account_id from app.grp_shared_account where group_id = p_group),
+    array(select t.id from app.transaction t where t.group_id = p_group
+          union
+          select unnest(app.account_transactions(s.account_id)) from app.grp_shared_account s where s.group_id = p_group));
+end $$;
+
+-- BEFORE DELETE of a group: while its members still exist, they lose its shared accounts and attached
+-- expenses (BR-GRP-005), before any cascade.
+create or replace function app.tg_group_closing()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.grp_shared_account where group_id = old.id;
+  update app.transaction set group_id = null where group_id = old.id;
+  return old;
+end $$;
+
+-- DEC-138: the counterparty p_user has for p_other, linked to them; created with their name when missing.
+create or replace function app.linked_counterparty(p_user uuid, p_other uuid)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_id uuid;
+begin
+  select id into v_id from app.counterparty where user_id = p_user and linked_user_id = p_other order by created_at, id limit 1;
+  if v_id is null then
+    v_id := gen_random_uuid();
+    insert into app.counterparty (id, user_id, first_name, last_name, linked_user_id)
+    select v_id, p_user, u.first_name, u.last_name, u.id from app.app_user u where u.id = p_other;
+  end if;
+  return v_id;
+end $$;
+
+-- DEC-138: whether the expense of a share of the current user can still become debts: 'deleted' when the
+-- payer deleted it, 'payer_account' when the payer can no longer use its account, otherwise 'ok'.
+create or replace function app.split_expense_state(p_share uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select case when t.deleted then 'deleted' when not app.account_usable(s.user_id, t.account_id) then 'payer_account' else 'ok' end
+  from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
+  where sh.id = p_share and sh.user_id = app.current_user_id()
+$$;
+
+-- FR-GRP-006, DEC-138: the current user accepts their pending share. Their borrowed debt goes to p_account
+-- with p_due; the payer's lent debt to the expense's account with the same date; both in the expense's
+-- currency, which each of them gets when missing, without moving money.
+create or replace function app.accept_split_share(p_share uuid, p_account uuid, p_due date, p_member_debt uuid, p_payer_debt uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_member uuid := app.current_user_id();
+  v_payer uuid;
+  v_amount bigint;
+  v_currency text;
+  v_payer_account uuid;
+begin
+  select s.user_id, sh.amount_minor, t.currency, t.account_id into v_payer, v_amount, v_currency, v_payer_account
+  from app.split_share sh
+  join app.split s on s.id = sh.split_id
+  join app.transaction t on t.id = s.transaction_id
+  where sh.id = p_share and sh.user_id = v_member and sh.state = 'pending'
+  for update of sh;
+  if v_payer is null then
+    raise exception 'no pending share of the current user' using errcode = 'no_data_found';
+  end if;
+  insert into app.user_currency (user_id, code) values (v_member, v_currency), (v_payer, v_currency) on conflict do nothing;
+  insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor,
+                        due_date, status, split_share_id)
+  values (p_member_debt, v_member, 'borrowed', 'person', app.linked_counterparty(v_member, v_payer), p_account, v_currency,
+          v_amount, v_amount, p_due, 'active', p_share),
+         (p_payer_debt, v_payer, 'lent', 'person', app.linked_counterparty(v_payer, v_member), v_payer_account, v_currency,
+          v_amount, v_amount, p_due, 'active', p_share);
+  update app.split_share set state = 'accepted', decided_at = now() where id = p_share;
+end $$;
 
 -- DEC-137: when the owner removes a member, the member's planned payments charged to the joint account
 -- end: pending occurrences go; one that never became a transaction or was skipped goes whole; one with
@@ -2387,8 +2609,7 @@ begin
       ('goal_account', 'goal', 'id', 'goal_id'),
       ('home_card', 'app_user', 'id', 'user_id'),
       ('home_account', 'app_user', 'id', 'user_id'),
-      ('notification_preference', 'app_user', 'id', 'user_id'),
-      ('grp_shared_account', 'grp', 'id', 'group_id')
+      ('notification_preference', 'app_user', 'id', 'user_id')
     ) as v(child, parent, parent_key, child_key)
   loop
     execute format('create or replace trigger touch_parent after insert or update or delete on app.%I
@@ -2396,6 +2617,8 @@ begin
                    r.child, r.parent, r.parent_key, r.child_key);
   end loop;
 end $$;
+-- An account shared with a group is synced as its own row (DEC-138); the group is no longer touched.
+drop trigger if exists touch_parent on app.grp_shared_account;
 
 -- Caps: (table, foreign key, maximum, extra condition).
 do $$
@@ -2484,6 +2707,20 @@ create or replace trigger thing_deleted after delete on app.account
   for each row execute function app.tg_thing_deleted('account');
 create or replace trigger chat_author_deleted before update of author_id on app.chat_message
   for each row execute function app.tg_chat_author_deleted();
+create or replace trigger group_closing before delete on app.grp
+  for each row execute function app.tg_group_closing();
+create or replace trigger group_share_added after insert on app.grp_shared_account
+  for each row execute function app.tg_group_share_added();
+create or replace trigger group_share_removed after delete on app.grp_shared_account
+  for each row execute function app.tg_group_share_removed();
+create or replace trigger record_tombstone after delete on app.grp_shared_account
+  for each row execute function app.tg_record_tombstone('user_id', 'group', 'group_id');
+create or replace trigger group_detached after update of group_id on app.transaction
+  for each row execute function app.tg_group_detached();
+create or replace trigger group_transaction_activity after insert on app.transaction
+  for each row execute function app.tg_group_transaction_activity();
+create or replace trigger group_repayment_activity after insert on app.debt_record
+  for each row execute function app.tg_group_repayment_activity();
 do $$
 declare r record;
 begin
@@ -2664,6 +2901,21 @@ begin
   perform app.set_policy('chat_message', 'backend_read', 'select', 'yfa_backend',
     'exists (select 1 from app.conversation c where c.id = conversation_id and c.kind = ''membership'' and app.is_member(c.thing_kind, c.thing_id))');
 end $$;
+-- Groups (BR-GRP-002): members read the accounts others share with the group and their transactions, and
+-- the expenses attached to it; nothing else of anyone's finances.
+do $$
+begin
+  perform app.set_policy('account', 'backend_group_read', 'select', 'yfa_backend', 'app.is_group_shared_account(id)');
+  perform app.set_policy('transaction', 'backend_group_read', 'select', 'yfa_backend',
+    'app.is_group_shared_account(account_id) or app.is_group_shared_account(source_account_id) '
+    || 'or app.is_group_shared_account(destination_account_id) or (group_id is not null and app.is_group_member(group_id))');
+  -- FR-GRP-005: any member's change evaluates the group's budget alerts and keeps their state.
+  perform app.set_policy('grp_budget_period_state', 'backend_write', 'all', 'yfa_backend',
+    'exists (select 1 from app.grp_budget b where b.id = budget_id)', 'exists (select 1 from app.grp_budget b where b.id = budget_id)');
+  -- DEC-138: cancelling a split takes its entries out of the activity.
+  perform app.set_policy('grp_activity', 'backend_split_delete', 'delete', 'yfa_backend',
+    'app.is_group_member(group_id) and target_id is not null and app.is_split_payer(target_id)');
+end $$;
 
 -- -----------------------------------------------------------------------------
 -- 20. Sharing views (read-only projections; run with the owner's rights and filter by app.user_id)
@@ -2716,8 +2968,13 @@ where exists (
   select 1 from app.transaction t
   join app.membership m on m.kind = 'account' and m.user_id = app.current_user_id()
    and m.thing_id in (t.account_id, t.source_account_id, t.destination_account_id)
-  where t.category_id = c.id);
-comment on view app.shared_category is 'Categories used in the joint accounts the current user is a member of, read only (ADR-0027).';
+  where t.category_id = c.id)
+-- BR-GRP-002: and those of the transactions the user's groups show.
+or exists (
+  select 1 from app.transaction t
+  where t.category_id = c.id and not t.deleted
+    and (app.is_group_shared_account(t.account_id) or (t.group_id is not null and app.is_group_member(t.group_id))));
+comment on view app.shared_category is 'Categories of the other people''s transactions the current user sees in joint accounts and groups, read only (ADR-0027, BR-GRP-002).';
 
 -- -----------------------------------------------------------------------------
 -- 21. Default data of a new user (registration and "delete all data", BR-SET-007)
@@ -2792,7 +3049,8 @@ revoke execute on function app.hand_over(uuid), app.leave_thing(uuid, text, uuid
   from yfa_backend, yfa_system;
 revoke execute on function app.orphan_joint_transactions(uuid, uuid), app.forget_account(uuid, uuid),
   app.hand_account_over(uuid, uuid), app.unshare_if_alone(uuid), app.membership_conversation(text, uuid),
-  app.end_planned_payments(uuid, uuid)
+  app.end_planned_payments(uuid, uuid), app.hide_from(uuid, uuid[], uuid[]), app.leave_group(uuid, uuid),
+  app.linked_counterparty(uuid, uuid), app.account_transactions(uuid)
   from yfa_backend, yfa_system;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;

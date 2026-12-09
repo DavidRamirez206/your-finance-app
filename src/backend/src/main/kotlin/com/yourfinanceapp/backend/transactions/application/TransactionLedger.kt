@@ -373,6 +373,12 @@ class TransactionLedger(
      */
     fun localRate(db: JdbcClient, userId: UUID, currency: String, date: LocalDate): BigDecimal? {
         val local = db.sql("select local_currency from app.app_user where id = ?").param(userId).query(String::class.java).single().trim()
+        return rate(db, currency, local, date)
+    }
+
+    /** D06: the rate from [currency] to [target] of [date], the latest stored on or before it; null when none is. */
+    fun rate(db: JdbcClient, currency: String, target: String, date: LocalDate): BigDecimal? {
+        val local = target
         if (local == currency) return BigDecimal.ONE
         val known = db.sql("select exists (select 1 from app.exchange_rate where rate_date >= ?)").param(date).query(Boolean::class.java).single()
         if (!known) return null

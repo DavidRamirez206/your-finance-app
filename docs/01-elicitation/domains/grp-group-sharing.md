@@ -86,9 +86,9 @@ conversations.
 
 ### BR-GRP-003 — Splits
 
-- **Rule:** The shares of a split add up exactly to the expense amount. A member can decline their share. Debts are created only for accepted shares, in the expense's currency.
+- **Rule:** The shares of a split add up exactly to the expense amount. A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138).
 - **On violation:** The split is not saved.
-- **Source:** DEC-016, DEC-057
+- **Source:** DEC-016, DEC-057, DEC-138
 - **Status:** confirmed
 - **Applies to:** FR-GRP-006
 
@@ -102,9 +102,9 @@ conversations.
 
 ### BR-GRP-005 — Leaving stops sharing
 
-- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain.
+- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain. Their expenses stop being attached to the group and their pending shares are declined (DEC-138).
 - **On violation:** —
-- **Source:** DEC-016, DEC-057
+- **Source:** DEC-016, DEC-057, DEC-138
 - **Status:** confirmed
 - **Applies to:** FR-GRP-003, FR-GRP-004
 

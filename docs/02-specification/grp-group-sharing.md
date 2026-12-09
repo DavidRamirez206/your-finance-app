@@ -174,7 +174,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 - None.
 
 **Postconditions**
-- Debts created by accepted splits remain (BR-GRP-005).
+- Debts created by accepted splits remain (BR-GRP-005). The person's expenses are no longer attached to the group and their pending shares are declined (DEC-138).
 
 **Data and validations**
 
@@ -200,11 +200,15 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
   Given Luis asks to leave
   When he declines
   Then he stays
+- **AC-GRP-003-05 — Leaving detaches and declines (BR-GRP-005)**
+  Given Marta with a pending share of a split in "Home" and an expense attached to "Home"
+  When Marta leaves
+  Then her share is declined, her expense is no longer attached and no member sees it
 
 **Edge cases**
 - The last member leaving deletes the group.
 
-**Traceability:** FR-GRP-003 · BR-GRP-001, BR-GRP-005, BR-XCT-010 · DEC-057
+**Traceability:** FR-GRP-003 · BR-GRP-001, BR-GRP-005, BR-XCT-010 · DEC-057, DEC-138
 
 ### FR-GRP-004 — Share accounts with a group
 
@@ -262,7 +266,8 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 
 **Main flow**
 1. A member creates a budget as in FR-BUD-001, owned by the group.
-2. Members attach their own expenses to the group; only attached expenses count (BR-GRP-002); alerts go to every member.
+2. Members attach their own expenses to the group, or detach them, at any time, older ones included; an expense is attached to one group at most; only attached expenses count (BR-GRP-002); alerts go to every member.
+3. The budget's periods use the month start day and time zone of the member who created it, fixed at creation (DEC-138).
 
 **Alternative and error flows**
 - None.
@@ -290,7 +295,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 **Edge cases**
 - An attached expense later deleted stops counting.
 
-**Traceability:** FR-GRP-005 · BR-GRP-002 · DEC-057
+**Traceability:** FR-GRP-005 · BR-GRP-002 · DEC-057, DEC-138
 
 ### FR-GRP-006 — Split a shared expense
 
@@ -304,10 +309,12 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 **Main flow**
 1. The payer chooses members and the mode (equal, amounts, percentages); the system checks the shares add up (BR-GRP-003).
 2. Each member accepts or declines their share.
-3. For each accepted share the system creates a lent debt for the payer and a borrowed debt for the member, in the expense's currency, with no account movement at creation.
+3. Accepting, the member chooses one of their accounts and the due date. For each accepted share the system creates a borrowed debt for the member with that account and date, and a lent debt for the payer with the expense's account and the same date, in the expense's currency, with no account movement at creation. Each debt's counterparty is the other person, linked to them; the currency is added to the member's currencies when missing (DEC-138).
+4. While no other member has accepted, the payer can cancel the split; those still asked are told (DEC-138).
 
 **Alternative and error flows**
 - **A1 — Shares do not add up** (BR-GRP-003): rejected.
+- **A2 — Cancel after an acceptance** (DEC-138): refused; accepted shares are handled as debts.
 
 **Postconditions**
 - Repayments follow the debts rules.
@@ -336,6 +343,18 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
   Given Marta declines her share
   When the split settles
   Then no debt involves Marta
+- **AC-GRP-006-05 — Account and due date chosen on accepting (DEC-138)**
+  Given Luis's share of 50,000.00 of Ana's dinner, paid from "Checking"
+  When Luis accepts it into "Bank" with due date 30 April
+  Then Luis has a borrowed debt in "Bank" due 30 April with Ana as counterparty, and Ana a lent debt in "Checking" due 30 April with Luis as counterparty, both linked to the other user
+- **AC-GRP-006-06 — Currency added (DEC-138)**
+  Given an expense of 100.00 EUR split with Luis, who does not have EUR
+  When Luis accepts his share
+  Then EUR is among his currencies and his debt is in EUR
+- **AC-GRP-006-07 — Cancel while nobody accepted (DEC-138)**
+  Given Ana's split with Luis and Marta, both pending
+  When Ana cancels it
+  Then the split no longer exists and both are told; once Luis has accepted a split, cancelling it is refused
 
 **Edge cases**
 - The payer's own share creates no debt.
@@ -343,7 +362,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 **Assumptions**
 - Debts from splits move no money at creation (the expense already did); team proposal within the accepted design.
 
-**Traceability:** FR-GRP-006 · BR-GRP-003 · DEC-057 · SRC L266
+**Traceability:** FR-GRP-006 · BR-GRP-003 · DEC-057, DEC-138 · SRC L266
 
 ### FR-GRP-007 — Group activity
 
@@ -355,7 +374,7 @@ attach own expenses, propose and answer splits, leave. Shared data is read-only 
 - Membership.
 
 **Main flow**
-1. The system lists, newest first: new transactions in shared accounts, budget alerts, split proposals and answers, repayments of split debts, joins and departures — only items shared with the group (BR-GRP-002).
+1. The system lists, newest first: new transactions in shared accounts, budget alerts, split proposals and answers, repayments of split debts, joins and departures — only items shared with the group (BR-GRP-002). A cancelled split leaves the activity (DEC-138).
 
 **Alternative and error flows**
 - None.
