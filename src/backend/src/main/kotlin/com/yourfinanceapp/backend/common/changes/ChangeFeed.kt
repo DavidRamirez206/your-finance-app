@@ -104,6 +104,17 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
                 (change.row as ObjectNode).putArray(field).apply { ids.forEach(::add) }
             }
         }
+        // BR-HOM-006: the profile carries the home layout and the period of each card (DEC-153).
+        changes.filter { it.table == "app_user" && it.row.path("id").asText() == userId.toString() }.forEach { change ->
+            val row = change.row as ObjectNode
+            val cards = db.sql("select kind from app.home_card where user_id = ? order by position").param(userId).query(String::class.java).list()
+            row.putArray("home_cards").apply { cards.forEach(::add) }
+            val accounts = db.sql("select account_id::text from app.home_account where user_id = ? order by position").param(userId).query(String::class.java).list()
+            row.putArray("home_accounts").apply { accounts.forEach(::add) }
+            val periods = row.putObject("card_periods")
+            db.sql("select kind, period from app.card_setting where user_id = ? order by kind").param(userId)
+                .query { rs, _ -> rs.getString(1) to rs.getString(2) }.list().forEach { (kind, period) -> periods.put(kind, period) }
+        }
         // ADR-0027, BR-ACC-021: another member's transaction in a joint account comes with its category, read
         // only, and without the author's counterparty, warranty, group or tags; the account of another owner
         // comes without the owner's alerts and statistics choice (each member's alerts are their own).

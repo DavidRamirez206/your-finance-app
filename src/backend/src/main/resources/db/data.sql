@@ -933,12 +933,33 @@ create table if not exists app.home_card (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   kind       app.code not null references app.card_kind (code),
   position   smallint not null check (position >= 1),
-  period     app.card_period,
   created_at timestamptz not null default now(),
   primary key (user_id, kind),
   constraint home_card_position_unique unique (user_id, position) deferrable initially deferred
 );
 comment on table app.home_card is 'Movable cards of the home, each at most once (BR-HOM-004). The gauges and accounts cards are fixed and not stored.';
+
+-- FR-HOM-012, FR-STA-023, DEC-153: one period per user and card, the same on the home and in statistics,
+-- kept when the card leaves the home. A card without a row shows its default period.
+create table if not exists app.card_setting (
+  user_id    uuid not null references app.app_user (id) on delete cascade,
+  kind       app.code not null references app.card_kind (code),
+  period     app.card_period not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, kind)
+);
+comment on table app.card_setting is 'Period chosen for each dashboard card, on the home and in statistics (FR-HOM-012, FR-STA-023, DEC-153).';
+
+-- The period used to live on the home card: moved to card_setting once.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'home_card' and column_name = 'period') then
+    insert into app.card_setting (user_id, kind, period)
+    select user_id, kind, period from app.home_card where period is not null
+    on conflict do nothing;
+    alter table app.home_card drop column period;
+  end if;
+end $$;
 
 create table if not exists app.home_account (
   user_id    uuid not null,
@@ -2159,7 +2180,7 @@ begin
     select c.table_name from information_schema.columns c
     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
     where c.table_schema = 'app' and c.column_name = 'user_id' and t.table_type = 'BASE TABLE'
-      and c.table_name not in ('app_user', 'device', 'user_search', 'user_currency', 'home_card',
+      and c.table_name not in ('app_user', 'device', 'user_search', 'user_currency', 'home_card', 'card_setting',
                                'notification_preference', 'tombstone')
     order by 1
   loop
@@ -3030,6 +3051,7 @@ begin
       ('budget_tag', 'budget', 'id', 'budget_id'),
       ('goal_account', 'goal', 'id', 'goal_id'),
       ('home_card', 'app_user', 'id', 'user_id'),
+      ('card_setting', 'app_user', 'id', 'user_id'),
       ('home_account', 'app_user', 'id', 'user_id'),
       ('notification_preference', 'app_user', 'id', 'user_id')
     ) as v(child, parent, parent_key, child_key)
@@ -3217,7 +3239,7 @@ begin
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
-                               'goal', 'goal_account', 'home_card', 'home_account', 'notification',
+                               'goal', 'goal_account', 'home_card', 'home_account', 'card_setting', 'notification',
                                'notification_preference', 'command_log', 'user_search', 'plan_member',
                                'share_payment']) as t loop
     perform app.set_policy(r.t, 'backend_own', 'all', 'yfa_backend', own, own);
@@ -3467,11 +3489,11 @@ begin
 
   perform app.seed_default_categories(p_user_id);
 
-  -- FR-HOM-003: spending breakdown, latest transactions, upcoming planned payments.
-  insert into app.home_card (user_id, kind, position, period)
-  values (p_user_id, 'spending_breakdown', 1, 'this_month'),
-         (p_user_id, 'latest_transactions', 2, null),
-         (p_user_id, 'upcoming_planned_payments', 3, null)
+  -- FR-HOM-003: spending breakdown, latest transactions, upcoming planned payments; periods by default.
+  insert into app.home_card (user_id, kind, position)
+  values (p_user_id, 'spending_breakdown', 1),
+         (p_user_id, 'latest_transactions', 2),
+         (p_user_id, 'upcoming_planned_payments', 3)
   on conflict (user_id, kind) do nothing;
 
   -- BR-NOT-001: every type on.
@@ -3644,7 +3666,7 @@ end $$;
 insert into app.card_kind (code, has_period, position) values
   ('spending_breakdown', true, 1),
   ('latest_transactions', false, 2),
-  ('upcoming_planned_payments', false, 3),
+  ('upcoming_planned_payments', true, 3),
   ('balance_trend', true, 4),
   ('balance_by_account', false, 5),
   ('balance_by_currency', false, 6),
@@ -3657,12 +3679,12 @@ insert into app.card_kind (code, has_period, position) values
   ('spending_by_category', true, 13),
   ('spending_by_nature', true, 14),
   ('credit_utilization', false, 15),
-  ('utilization_by_card', false, 16),
+  ('utilization_by_card', true, 16),
   ('debt_to_income', true, 17),
   ('recurring_debt_payments', true, 18),
   ('money_flow', true, 19),
   ('income_expense_ledger', true, 20),
-  ('assets', false, 21)
+  ('assets', true, 21)
 on conflict (code) do update set has_period = excluded.has_period, position = excluded.position;
 
 -- 258 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).

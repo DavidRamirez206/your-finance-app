@@ -102,7 +102,8 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `home_card` | user_id, kind, position, period, version | PK (user_id, kind) (BR-HOM-004) |
+| `home_card` | user_id, kind, position | PK (user_id, kind) (BR-HOM-004) |
+| `card_setting` | user_id, kind, period | PK (user_id, kind); the period of a card on the home and in statistics, kept off the home (DEC-153) |
 | `home_account` | user_id, account_id, position | PK (user_id, account_id); ≤ 3 per user |
 | `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
 | `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |

@@ -1388,3 +1388,11 @@
 - **Answers:** —
 - **Decision:** Warranty reminders are a scheduled type with 09:00 as default time, changeable like the other scheduled types (DEC-085). A warranty set with fewer than 30 days left is reminded at the next chosen time: that same day if the time has not passed yet, otherwise the next day; never at the moment of saving.
 - **Changes:** BR-WAR-003; FR-WAR-003 specification and AC-WAR-003-02 (revised); BR-NOT-001 default times.
+
+### DEC-153 — One period per card
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each dashboard card has one period per user, the same on the home and in the statistics area; it is stored in the profile, reaches every device (BR-HOM-006) and is kept when the card leaves the home. A card never set shows its default period. The upcoming planned payments card, the utilization by credit card card and the assets card have a period, as their specifications state.
+- **Changes:** FR-STA-023 and AC-STA-023-02 (kept in the profile); data model (`card_setting`).
