@@ -262,4 +262,32 @@ class DebtRulesTest {
         // Deleting an increase takes it back out.
         assertEquals(DebtState(50_000_000, DebtStatus.ACTIVE), Debts.revertRecord(DebtState(70_000_000, DebtStatus.ACTIVE), DebtAction.INCREASE, 20_000_000))
     }
+
+    private val march = com.yourfinanceapp.rules.time.Period(LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-31"))
+
+    private fun stat(id: String, type: com.yourfinanceapp.rules.ledger.TransactionType, origin: com.yourfinanceapp.rules.ledger.TransactionOrigin, amount: Long) =
+        com.yourfinanceapp.rules.statistics.StatTransaction(id, type, origin, deleted = false, accountExcluded = false, date = LocalDate.parse("2026-03-15"), amountMinor = amount)
+
+    @Test
+    fun `AC-DBT-001-02 not an expense`() {
+        val lent = stat("loan", com.yourfinanceapp.rules.ledger.TransactionType.EXPENSE, com.yourfinanceapp.rules.ledger.TransactionOrigin.DEBT, 10_000_000)
+        val lunch = stat("lunch", com.yourfinanceapp.rules.ledger.TransactionType.EXPENSE, com.yourfinanceapp.rules.ledger.TransactionOrigin.MANUAL, 3_000_000)
+        assertEquals(3_000_000L, com.yourfinanceapp.rules.statistics.Flows.cashFlow(listOf(lent, lunch), march).expensesMinor)
+    }
+
+    @Test
+    fun `AC-DBT-002-02 not income`() {
+        val borrowed = stat("borrowed", com.yourfinanceapp.rules.ledger.TransactionType.INCOME, com.yourfinanceapp.rules.ledger.TransactionOrigin.DEBT, 50_000_000)
+        assertEquals(0L, com.yourfinanceapp.rules.statistics.Flows.cashFlow(listOf(borrowed), march).incomeMinor)
+    }
+
+    @Test
+    fun `AC-DBT-003-03 not income`() {
+        // Borrowing from a bank loan is a transfer (BR-DBT-011): never income or expense.
+        val disbursement = stat("loan", com.yourfinanceapp.rules.ledger.TransactionType.TRANSFER, com.yourfinanceapp.rules.ledger.TransactionOrigin.MANUAL, 1_000_000_000)
+        val flow = com.yourfinanceapp.rules.statistics.Flows.cashFlow(listOf(disbursement), march)
+        assertEquals(0L, flow.incomeMinor)
+        assertEquals(0L, flow.expensesMinor)
+    }
 }
+

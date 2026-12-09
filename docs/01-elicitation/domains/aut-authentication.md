@@ -111,7 +111,7 @@ currency is in CUR.
 ### FR-AUT-014 — Profile photo
 
 - **Statement:** The user can set a photo from the camera or the gallery as profile picture, replace it, or remove it to go back to the profile icon.
-- **Source:** DEC-061
+- **Source:** DEC-061, DEC-100
 - **Status:** assumed
 - **Assumption:** Formats, sizes and who sees the photo are team proposals (BR-AUT-011).
 - **Rules:** BR-AUT-011, BR-XCT-009
@@ -153,20 +153,18 @@ currency is in CUR.
 
 ### BR-AUT-004 — Password policy
 
-- **Rule:** Passwords have 8–64 characters and contain at least one letter and one digit.
+- **Rule:** Passwords have at least 8 characters and contain at least one digit. The app's registration also limits them to 64 characters; the identity provider's recovery page applies its own maximum.
 - **On violation:** The password is rejected with the policy shown.
-- **Source:** SRC L444
-- **Status:** assumed
-- **Assumption:** The source asks for input validation but defines no password policy.
+- **Source:** SRC L444; DEC-102
+- **Status:** confirmed
 - **Applies to:** FR-AUT-001, FR-AUT-005
 
 ### BR-AUT-005 — Verification email resend limits
 
-- **Rule:** A verification email can be resent at most once every 60 seconds and 5 times per hour.
+- **Rule:** A verification email can be resent at most once every 60 seconds and 5 times per hour, counted on each device (DEC-097).
 - **On violation:** The request is refused, showing when it can be retried.
-- **Source:** SRC L446
-- **Status:** assumed
-- **Assumption:** Limits prevent abuse; the source does not set them.
+- **Source:** SRC L446; DEC-097
+- **Status:** confirmed
 - **Applies to:** FR-AUT-003
 
 ### BR-AUT-006 — Login conditions and error message
@@ -188,33 +186,39 @@ currency is in CUR.
 
 ### BR-AUT-008 — Usernames only link users
 
-- **Rule:** A username can be used only to link users (counterparties, shared shopping lists, groups). Linking requires the exact username. The system never lists or suggests other users and reveals nothing about them beyond confirming the link.
+- **Rule:** Users find each other only through the user search (BR-SOC-001), which shows public profile fields only (BR-SOC-002). Linking users (counterparties, shared things) is done by choosing among one's friends, never by typing a username. Nothing else lists or suggests users.
 - **On violation:** —
-- **Source:** DEC-027
+- **Source:** DEC-027, DEC-108
 - **Status:** confirmed
+- **Notes:** Until DEC-108, linking required the exact username and no user was ever listed.
 - **Applies to:** FR-CPT-005, FR-SHP-007, FR-GRP-002
 
 ### BR-AUT-009 — Email change verification
 
-- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user.
+- **Rule:** A new email must be verified like the registration email. Until then the current email stays in use for login and notifications. The new email must not belong to another user. Verifying it ends every session of the user, and the user is warned of this before confirming the change (DEC-103).
 - **On violation:** The change is not applied.
-- **Source:** SRC L274
+- **Source:** SRC L274; DEC-103
 - **Status:** confirmed
 - **Applies to:** FR-AUT-009
 
 ### BR-AUT-010 — Stored preferences and defaults
 
-- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in.
+- **Rule:** Theme, appearance mode (light, dark or automatic), hide amounts and language are stored in the user profile and restored at every login on any device. Without a session the app uses the defaults: neutral theme, automatic appearance, hide amounts off and English, unless a language was chosen on the device before logging in. That language becomes the language of the profile created at registration.
 - **On violation:** —
-- **Source:** SRC L448; DEC-009, DEC-064
+- **Source:** SRC L448; DEC-009, DEC-064, DEC-127
 - **Status:** confirmed
 - **Applies to:** FR-AUT-011, FR-SET-001, FR-SET-002, FR-SET-003
 
 ### BR-AUT-011 — One profile photo per user
 
-- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is cropped to a square and reduced to 512 × 512 pixels before it is stored; the source image may be JPEG, PNG, WebP or HEIC up to 10 MB. The photo is shown to the user on every device and, next to the username, to members of shopping lists the user shares. Removing the photo, or deleting the profile, deletes it.
-- **On violation:** An unsupported or larger image is rejected with an explanation.
-- **Source:** DEC-061
+- **Rule:** A user has at most one profile photo. A new photo replaces the previous one, which is no longer kept. The photo is shown to the user on every device and to other users in the public profile (BR-SOC-002), search results, chats and shared things, except to users either way blocked (DEC-108). Removing the photo, or deleting the profile, deletes it.
+  - **Source image:** JPEG, PNG, WebP or HEIC, up to 10 MB and up to 200,000,000 pixels. What the file is comes from its content (its first bytes; for HEIC the brands of its `ftyp` box; for WebP also a RIFF length equal to the file's size), never from the type or extension the picker gives (DEC-134). AVIF, GIF and anything that is not an image (a script, an SVG, an HTML page) are refused. HEIC is accepted on Android 9 or later (DEC-099); on older phones it is refused with a message of its own.
+  - **Processing on the device:** the pixel size is read from the header before decoding, and an image over the pixel limit is refused without decoding it; the image is decoded reduced and converted to sRGB; the orientation in its EXIF data is applied; the square the user chose (DEC-100) is cropped and reduced to 512 × 512; an animated image gives its first frame; transparency is kept. It is encoded as WebP, lowering the quality in steps (90, 75, 60, 45, 30) until it weighs at most 1 MB.
+  - **Privacy:** the stored photo carries no EXIF or XMP data: no location, phone model or date leaves the device.
+  - **Server:** accepts only a still WebP of 512 × 512 pixels and at most 1 MB, read from its header and chunks without decoding it: the RIFF length covers the whole file and its chunks fill it exactly (nothing appended), no animation, no EXIF or XMP. Any other declared type is refused before it is read.
+  - **Access:** photos are kept in a private store and served only through links signed for 5 minutes to a signed-in user who may see that profile; the server refuses uploads if the store is public. Every upload increments the photo's version, which every device receives; anything that keeps a copy of the photo uses the version in its key, so an old photo is never shown for a new one.
+- **On violation:** The photo is refused with a message that says why: not an image, format not accepted, format not supported on this phone, too heavy, too many pixels, or could not be made light enough.
+- **Source:** DEC-061, DEC-099, DEC-108, DEC-132, DEC-134
 - **Status:** assumed
 - **Assumption:** One photo per user and replacement are decided (DEC-061); formats, size, resolution and who sees it are team proposals.
 - **Applies to:** FR-AUT-014
@@ -229,9 +233,9 @@ currency is in CUR.
 
 ### BR-AUT-013 — One account per email
 
-- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google.
+- **Rule:** When a Google sign-in uses an email that already belongs to a user (comparison ignores letter case), the Google account is linked to that user: the user keeps one account and its data, and can sign in with the password or with Google. When that email was never verified, the identity provider removes the password: the user signs in only with Google from then on and is told so at that moment (DEC-101).
 - **On violation:** —
-- **Source:** DEC-079
+- **Source:** DEC-079, DEC-101
 - **Status:** confirmed
 - **Applies to:** FR-AUT-015
 
@@ -247,7 +251,7 @@ currency is in CUR.
 
 - **Rule:** Password recovery (FR-AUT-005) applies only to accounts that have a password. An account that only uses Google has none to recover.
 - **On violation:** No recovery email is sent; the answer shown is the same as for any other email (BR-AUT-006).
-- **Source:** DEC-079
+- **Source:** DEC-079, DEC-098
 - **Status:** confirmed
 - **Applies to:** FR-AUT-005, FR-AUT-015
 

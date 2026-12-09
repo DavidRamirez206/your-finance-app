@@ -19,17 +19,22 @@ class UnknownCommandType(val type: String) : RuntimeException("unknown command t
 @Service
 class CommandProcessor(
     handlers: List<CommandHandler>,
+    private val observers: List<CommandObserver>,
     private val userTransaction: UserTransaction,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val handlers = handlers.associateBy { it.type }
 
-    fun process(userId: UUID, request: CommandRequest): CommandResponse {
+    /**
+     * [jointAccountId] is set by the endpoint of a joint account (ADR-0027): its lock is taken with the
+     * user's, and the handlers may write the account.
+     */
+    fun process(userId: UUID, request: CommandRequest, jointAccountId: UUID? = null): CommandResponse {
         val handler = handlers[request.type] ?: throw UnknownCommandType(request.type)
         val receivedAt = clock.instant()
         val rejection = try {
-            return userTransaction.run(userId) { db ->
+            return userTransaction.run(userId, handler.sharedThings(request) + listOfNotNull(jointAccountId)) { db ->
                 val previous = db.sql("select outcome, reason from app.command_log where command_id = ?")
                     .param(request.commandId)
                     .query { rs, _ -> rs.getString("outcome") to rs.getString("reason") }
@@ -40,7 +45,9 @@ class CommandProcessor(
                 if (request.recordedAt.isAfter(receivedAt.plus(CLOCK_TOLERANCE))) {
                     throw CommandRejected("BR-XCT-007", "recorded_in_future")
                 }
-                val result = handler.handle(CommandContext(db, userId, request, receivedAt))
+                val context = CommandContext(db, userId, request, receivedAt, jointAccountId)
+                val result = handler.handle(context)
+                observers.filter { request.type in it.types }.forEach { it.after(context) }
                 logCommand(db, userId, request, CommandResponse.ACCEPTED, null)
                 CommandResponse(CommandResponse.ACCEPTED, result = result)
             }

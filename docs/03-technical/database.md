@@ -3,7 +3,7 @@
 [`data.sql`](../../src/backend/src/main/resources/db/data.sql) creates and updates the whole PostgreSQL database on Supabase: schema `app`, domains,
 catalog tables, user tables, indexes, triggers, row level security, sharing views, the two backend
 roles, the profile-photo bucket and the fixed catalog data (currencies, account types, transaction
-types, payment methods, notification types, home cards, 258 icon keys and the 85 default categories).
+types, payment methods, notification types, home cards, 260 icon keys and the 85 default categories).
 
 The script is idempotent: run it again after every change. It creates what is missing, replaces
 functions, triggers, views and policies, refreshes the catalogs and never deletes user data. Changing
@@ -20,6 +20,18 @@ the type of an existing column or dropping a column still needs an explicit migr
    alter role yfa_system  with password '<another strong password>';
    ```
 
+3. Check in the Supabase dashboard, Project Settings → Data API: `app` must not be in "Exposed schemas"
+   (the default list is `public` and `graphql_public`). The script also takes every privilege on `app`
+   away from `PUBLIC`, `anon`, `authenticated` and `service_role` on each run, so a schema exposed by
+   mistake returns nothing; the test `DataApiAccessIT` proves it.
+
+## Who may call the functions
+
+Every function of `app` that runs with the owner's rights (`security definer`) has a fixed, empty
+`search_path`. No function is executable by `PUBLIC` or the Data API roles. The social functions
+(`is_blocked_between`, `is_friend`, `public_user`, `related_user`, `search_users`, `username_of`) are
+executable by `yfa_backend` only; the scheduled jobs (`yfa_system`) never call them.
+
 ## How the backend uses it
 
 | Role | Used for | Rows visible |
@@ -35,9 +47,12 @@ select set_config('app.user_id', :userId, true);   -- true = only for this trans
 
 Before that, it resolves the Firebase user with `app.user_id_for_firebase_uid(:firebaseUid)`.
 Registration sets `app.user_id` to the new id, inserts `app.app_user` and calls
-`app.seed_user_defaults(:userId)`. "Delete all data" deletes the user's rows and calls
-`app.seed_default_categories(:userId)` again; "delete profile" deletes the `app.app_user` row, which
-cascades to everything the user owns.
+`app.seed_user_defaults(:userId)`. "Delete all data" is `app.delete_own_data()`: it deletes the current
+user's rows (deleted ones too, transactions included, which then leave tombstones) except the profile,
+devices, currencies, home cards and notification preferences, deletes the groups and shopping lists the
+user owns, and calls `app.seed_default_categories` again. "Delete profile" is `app.delete_own_profile()`:
+it deletes the `app.app_user` row, which cascades to everything the user owns, and returns the Firebase
+uid so the backend deletes that identity too.
 
 Foreign keys that protect data in use (an account with transactions, a tag on a transaction…) are
 checked at commit, so violations surface when the transaction commits.

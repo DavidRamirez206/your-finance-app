@@ -81,4 +81,53 @@ object Categories {
         }
         return RuleResult.ok(CategoryChange(clean, nature, icon))
     }
+
+    /** BR-CAT-005: size and window of the most frequent list. */
+    const val MOST_FREQUENT_SIZE = 5
+    const val MOST_FREQUENT_DAYS = 90L
+
+    /**
+     * BR-CAT-004: refused while a transaction (deleted ones too), planned payment or budget references it,
+     * or while it has subcategories; the detail suggests hiding it instead.
+     */
+    fun checkDelete(references: CategoryReferences): RuleResult<Unit> = when {
+        references.subcategories > 0 -> RuleResult.rejected("BR-CAT-004", "has_subcategories")
+        !references.none -> RuleResult.rejected("BR-CAT-004", "in_use")
+        else -> RuleResult.ok(Unit)
+    }
+
+    /**
+     * BR-CAT-006: showing a subcategory of a hidden category is not possible; hiding a category hides its
+     * subcategories (the caller applies it to them).
+     */
+    fun checkVisibility(visible: Boolean, parentVisible: Boolean?): RuleResult<Boolean> =
+        if (visible && parentVisible == false) RuleResult.rejected("BR-CAT-006", "parent_hidden") else RuleResult.ok(visible)
+
+    /**
+     * BR-CAT-005: up to 5 visible categories or subcategories of [type] most used in [uses] since
+     * [today] minus 89 days; ties by most recent use. [uses] holds the category and local date of each
+     * transaction that is not deleted.
+     */
+    fun mostFrequent(uses: Collection<CategoryUse>, offered: Set<String>, today: java.time.LocalDate): List<String> {
+        val since = today.minusDays(MOST_FREQUENT_DAYS - 1)
+        return uses.filter { it.categoryId in offered && !it.date.isBefore(since) && !it.date.isAfter(today) }
+            .groupBy { it.categoryId }
+            .map { (id, list) -> Triple(id, list.size, list.maxOf { it.date }) }
+            .sortedWith(compareByDescending<Triple<String, Int, java.time.LocalDate>> { it.second }.thenByDescending { it.third })
+            .take(MOST_FREQUENT_SIZE)
+            .map { it.first }
+    }
+
+    /** BR-CAT-006, BR-CAT-008: offered for a new record of [type] when visible, with a visible parent. */
+    fun offered(type: String, visible: Boolean, parentVisible: Boolean?, categoryType: String): Boolean =
+        categoryType == type && visible && parentVisible != false
 }
+
+/** What references a category (BR-CAT-004). */
+data class CategoryReferences(val transactions: Long = 0, val plannedPayments: Long = 0, val budgets: Long = 0, val subcategories: Long = 0) {
+    val none: Boolean get() = transactions == 0L && plannedPayments == 0L && budgets == 0L
+}
+
+/** One use of a category by a transaction (BR-CAT-005). */
+data class CategoryUse(val categoryId: String, val date: java.time.LocalDate)
+

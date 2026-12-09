@@ -221,4 +221,14 @@ class TransactionRulesTest {
         assertEquals("BR-TRX-024", rule(Transactions.checkReclassification(TransactionType.TRANSFER, TransactionType.EXPENSE, null, emptyList())))
         assertEquals("BR-TRX-006", rule(Transactions.checkReclassification(TransactionType.TRANSFER, null, null, listOf("a", "b", "c", "d"))))
     }
+
+    @Test
+    fun `AC-TRX-026-04 no category on a debt movement`() {
+        val debt = TransactionOrigin.DEBT
+        assertEquals("BR-DBT-010", rule(Transactions.checkReclassification(TransactionType.INCOME, TransactionType.INCOME, null, emptyList(), debt)))
+        // AC-DBT-004-07: note and tags still change.
+        val (note, tags) = Transactions.checkReclassification(TransactionType.INCOME, null, " Paid back ", listOf("t1"), debt).getOrThrow()
+        assertEquals("Paid back", note)
+        assertEquals(listOf("t1"), tags)
+    }
 }

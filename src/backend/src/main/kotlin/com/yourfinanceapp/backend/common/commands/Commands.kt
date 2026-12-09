@@ -31,8 +31,29 @@ data class CommandResponse(
     }
 }
 
-/** What a handler needs: the user's transaction, who and when. */
-class CommandContext(val db: JdbcClient, val userId: UUID, val request: CommandRequest, val receivedAt: Instant)
+/**
+ * What a handler needs: the user's transaction, who and when. [jointAccountId] is set when the command
+ * came online through the endpoint of that joint account (ADR-0027), the only way to write one.
+ */
+class CommandContext(
+    val db: JdbcClient,
+    val userId: UUID,
+    val request: CommandRequest,
+    val receivedAt: Instant,
+    val jointAccountId: UUID? = null,
+) {
+    val online: Boolean get() = jointAccountId != null
+}
+
+/**
+ * Looks at the user's data after a command of one of its [types] was applied, inside the same database
+ * transaction: alerts that depend on several commands (budgets, goals) are evaluated in one place.
+ */
+interface CommandObserver {
+    val types: Set<String>
+
+    fun after(context: CommandContext)
+}
 
 /** Handles one command type inside the user's database transaction. */
 interface CommandHandler {
@@ -40,6 +61,13 @@ interface CommandHandler {
 
     /** Applies the change and returns what the server assigned; throws [CommandRejected] on a broken rule. */
     fun handle(context: CommandContext): Map<String, Any?>
+
+    /**
+     * Shared things (ADR-0030) whose rows the command writes, read from the payload before the transaction
+     * starts: the transaction also takes their locks, after the user's, so the change feed of every member
+     * stays in order (ADR-0002). A payload without them is refused later, when the handler reads it.
+     */
+    fun sharedThings(request: CommandRequest): Collection<UUID> = emptyList()
 }
 
 /**

@@ -141,7 +141,7 @@ Private to the owner.
 - Warranties notification type on.
 
 **Main flow**
-1. When today = expiry date − 30 days (or later, for warranties set with less than 30 days left), and no reminder was sent, the system notifies (BR-WAR-003).
+1. At the user's chosen time of the warranties type (09:00 by default), when today ≥ expiry date − 30 days, today ≤ expiry date and no reminder was sent, the system notifies (BR-WAR-003, DEC-152).
 
 **Alternative and error flows**
 - None.
@@ -161,15 +161,15 @@ Private to the owner.
   Given a warranty expiring 2026-06-30
   When 2026-05-31 starts
   Then the user is notified once
-- **AC-WAR-003-02 — Short warranty (BR-WAR-003)**
-  Given today 2026-03-10 and a warranty set to expire 2026-03-25
+- **AC-WAR-003-02 — Short warranty (BR-WAR-003, DEC-152)**
+  Given today 2026-03-10 at 15:00, the warranties time at 09:00, and a warranty set to expire 2026-03-25
   When it is saved
-  Then the reminder is sent at once
+  Then nothing is sent that day, and the reminder is sent once at 09:00 on 2026-03-11
 
 **Edge cases**
 - Changing the months re-arms the reminder.
 
-**Traceability:** FR-WAR-003 · BR-WAR-003 · DEC-016, DEC-056
+**Traceability:** FR-WAR-003 · BR-WAR-003 · DEC-016, DEC-056, DEC-152
 
 ### FR-WAR-004 — Proof of purchase
 

@@ -131,6 +131,48 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-PLN-005
 - **Notes:** The plan is generated when the account is created with a debt or when money is borrowed into it (FR-DBT-003).
 
+### FR-ACC-016 — Share an account as a joint account
+
+- **Statement:** The owner of an account that is not a debt account can share it as a joint account by inviting friends, after being warned that members will see its whole history.
+- **Source:** DEC-104, DEC-107
+- **Status:** confirmed
+- **Rules:** BR-ACC-018, BR-ACC-025, BR-SHR-001 to BR-SHR-003
+
+### FR-ACC-017 — Record transactions in a joint account
+
+- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is posted in the membership chat and notified to the other members.
+- **Source:** DEC-104, DEC-105, DEC-117, DEC-121
+- **Status:** confirmed
+- **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021
+
+### FR-ACC-018 — Edit or delete a joint account transaction
+
+- **Statement:** The author of a transaction of a joint account can edit or delete it, under the latest-transaction rule.
+- **Source:** DEC-104, DEC-117
+- **Status:** confirmed
+- **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-TRX-009
+
+### FR-ACC-019 — A joint account in each member's views
+
+- **Statement:** The system shall show a joint account in every member's account list and count its balance in every member's total balance.
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Rules:** BR-ACC-023
+
+### FR-ACC-020 — Balance alerts of a joint account
+
+- **Statement:** Each member of a joint account can set their own minimum and maximum balance alerts for it.
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Rules:** BR-ACC-006, BR-ACC-007
+
+### FR-ACC-021 — Manage a joint account
+
+- **Statement:** The owner of a joint account can edit it, remove members and delete it while nothing references it (BR-ACC-009), after confirming; deleting tells every member. Any member, the owner included, can leave it.
+- **Source:** DEC-104, DEC-123
+- **Status:** confirmed
+- **Rules:** BR-SHR-001, BR-SHR-004, BR-ACC-009
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -280,6 +322,78 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** assumed
 - **Assumption:** The source gives the four labels; plotting every day between them is a team proposal.
 - **Applies to:** FR-ACC-008
+
+### BR-ACC-018 — Which accounts can be joint
+
+- **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004).
+- **On violation:** Sharing is not offered.
+- **Source:** DEC-104, DEC-122
+- **Status:** confirmed
+- **Applies to:** FR-ACC-016
+
+### BR-ACC-019 — Money in and out of a joint account
+
+- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
+- **On violation:** An income in a joint account is not recorded.
+- **Source:** DEC-105, DEC-117, DEC-121
+- **Status:** confirmed
+- **Applies to:** FR-ACC-017
+
+### BR-ACC-020 — Joint account writes are online and serialized
+
+- **Rule:** Recording, editing or deleting a transaction of a joint account, transfers from or to it and confirming planned payments charged to it included, needs a connection: it goes straight to the server and is shown as saved only when the server confirms it. Offline, the account shows its last copy and recording is refused with a notice. The server takes the joint account's lock in the fixed order of shared things and applies the latest-transaction rule; when another member recorded first, the request is rejected with a clear message and the device refreshes the account.
+- **On violation:** Nothing is recorded.
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Applies to:** FR-ACC-017, FR-ACC-018
+
+### BR-ACC-021 — Authors of joint account transactions
+
+- **Rule:** Each transaction of a joint account keeps its author. Only the author edits or deletes it. Its category, payment method and tags are the author's; other members see the category and payment method read-only (name, icon and color) and never the author's tags.
+- **On violation:** The change is not offered.
+- **Source:** DEC-104, DEC-115
+- **Status:** confirmed
+- **Applies to:** FR-ACC-017, FR-ACC-018
+
+### BR-ACC-022 — Planned payments on a joint account
+
+- **Rule:** A planned payment charged to a joint account belongs to the member who created it; only that member gets its reminders and confirms it.
+- **On violation:** —
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Applies to:** FR-PLN-001, FR-ACC-017
+
+### BR-ACC-023 — What each member counts
+
+- **Rule:** The joint account's balance counts in every member's total balance and balance statistics. Each member's spending, cash-flow and category statistics and their budgets count only the transactions that member recorded.
+- **On violation:** —
+- **Source:** DEC-104
+- **Status:** confirmed
+- **Applies to:** FR-ACC-019, FR-STA-001, FR-BUD-001
+
+### BR-ACC-024 — Transactions of a deleted member
+
+- **Rule:** When a member deletes their data or profile, their transactions in the joint account stay, with author "Deleted user" and without category or payment method; amount, date and note are kept, and the balance does not change.
+- **On violation:** —
+- **Source:** DEC-104, DEC-106
+- **Status:** confirmed
+- **Applies to:** FR-SHR-006
+
+### BR-ACC-025 — Joint account membership
+
+- **Rule:** A joint account follows the common sharing rules (BR-SHR-001 to BR-SHR-004): at most 10 people counting the owner; when one person is left it becomes that person's ordinary account. Its transactions and balance are visible to every member; the account's history from before it was shared included.
+- **On violation:** —
+- **Source:** DEC-104, DEC-107
+- **Status:** confirmed
+- **Applies to:** FR-ACC-016, FR-ACC-021
+
+### BR-ACC-026 — Leaving a joint account with planned payments
+
+- **Rule:** A person cannot leave a joint account while they have planned payments charged to it with at least one occurrence still pending; the refusal states how many. When the owner removes a member, that member's planned payments charged to the account end: pending occurrences are deleted, a payment without confirmed occurrences is deleted, and a recurring payment with confirmed occurrences ends on the date of the last confirmed one. An account passed to another member takes the next free name suffix " (2)", " (3)" when that member already has an account with its name, and its currency is added to that member's currencies when missing. Shared fixed expenses do not count: they pass to the account's new owner (DEC-148).
+- **On violation:** Leaving is refused with the number of planned payments.
+- **Source:** DEC-137, DEC-148
+- **Status:** confirmed
+- **Applies to:** FR-ACC-021, FR-SHR-003
 
 ## NFR candidates
 

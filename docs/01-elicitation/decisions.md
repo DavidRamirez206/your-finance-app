@@ -289,6 +289,7 @@
 - **Answers:** — (SRC L64)
 - **Decision:** A search with several words returns records containing any of them; records matching more words come first. Transaction search covers note, category, account, counterparty and tags.
 - **Changes:** BR-XCT-012, BR-TRX-018.
+- **Notes:** The matching of several words was replaced by DEC-089 and then by DEC-092 (every fragment, in any order and field); the searched fields stay.
 
 ### DEC-025 — Goals have a currency and linked savings accounts
 
@@ -811,3 +812,635 @@
 - **Decision:** Every notification type is either scheduled or event. Scheduled types are sent at the time the user chose, in the user's time zone (BR-NOT-005): planned-payment reminders, the app usage reminder, warranty reminders and overdue debts. Event types are sent when their fact happens, once per crossing: minimum and maximum balance, budget tendency and budget exceeded, goal reached, sharing and unsynced transactions. Turning on an event alert while its condition already holds leaves it fired without notifying. Only scheduled types have a time.
 - **Changes:** BR-NOT-006 (new); BR-NOT-001 (timing of each type); BR-BUD-008 and DEC-075 (an alert turned on while its condition holds no longer notifies); AC-NOT-003-05 (new).
 - **Notes:** Balance alerts already behaved this way (BR-ACC-006).
+
+### DEC-087 — Messages the user can understand
+
+- **Date:** 2026-12-07
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every message the app gives the user (reminders and other notifications, success messages and errors of any kind, including a field filled in wrongly such as an invalid email) says in plain words, in the user's language, what happened and, for an error, what the user can do. No message shows identifiers, rule or error codes, technical names, exception text or any value the user cannot interpret. A change saved on the device is reported as done at once, without waiting for the server, so a slow or unreachable server is not felt; only operations that need the server (BR-XCT-009) wait for it, and then say so in plain words when it cannot be reached. Messages appear and leave with fluid transitions (UI-XCT-008), which are built with the screens.
+- **Changes:** FR-XCT-011, BR-XCT-017 (new); UI-XCT-008 (new); UI-XCT-004 (related).
+- **Notes:** A client demand relayed by the product owner, linked to the demand for fluid animations (DEC-029, SRC L446).
+
+### DEC-088 — Debt movements without category or payment method
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Transactions with origin debt (creating a debt, repaying it, increasing it) carry no category and no payment method, since they are neither income nor expense (BR-DBT-002). On an older debt movement only note and tags can change and a category cannot be assigned. The exception is tied to the origin: any other income or expense still requires a category and a payment method.
+- **Changes:** BR-DBT-010 (new, assumed); AC-DBT-001-08, AC-DBT-004-07, AC-TRX-013-04, AC-TRX-026-04 (new).
+- **Notes:** The specification of debts asked for neither, while the database required both on every income and expense.
+
+### DEC-089 — Search matches the typed text as a whole
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A search lists the records whose searched text contains the query as typed, its words together and in that order, ignoring letter case and accents; consecutive spaces count as one and leading and trailing spaces are ignored. "luis go" finds "Luis Gómez" but not "Gómez Luis" nor "Luis Ana". Results keep the list's own order. Each searched field is matched on its own (a counterparty by its full name).
+- **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-ACC-007-01, AC-TRX-014-01, AC-TRX-014-02, AC-CAT-007-04, AC-CPT-002-02 (rewritten).
+- **Notes:** Replaces the "any word, more matches first" behavior of DEC-024. Replaced by DEC-092.
+
+### DEC-090 — Borrowing from a bank or a credit card has no debt of its own
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Borrowing through a credit card is a cash advance with installments (FR-TRX-029). Borrowing through a bank loan is a transfer from the loan account to the receiving account, which generates the loan's fixed-installment plan for that amount over the loan's term (FR-ACC-015). Neither creates a debt record: they are followed through the account balance and its plan. The debt lists show debts with persons only.
+- **Changes:** FR-DBT-003 (statement); BR-DBT-011 (new).
+- **Notes:** The specification asked for no due date or currency for these debts, while a debt record needs a due date.
+
+### DEC-091 — Time of the overdue debt notification
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The overdue debt notification is sent at 09:00 by default, in the user's time zone, on the day after the due date; the user can choose another hour as for every scheduled type (BR-NOT-005).
+- **Changes:** BR-NOT-005 (default of the debts type); FR-DBT-008 (trigger); AC-NOT-003-03 (rewritten).
+- **Notes:** —
+
+### DEC-092 — Search by fragments, all of them required
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** — (SRC L450)
+- **Decision:** The query is split into fragments at spaces; repeated spaces and empty fragments are ignored. Each fragment is looked for as a substring anywhere in the searched texts, ignoring letter case and accents ("ak" finds "Akira", "Takeaway" and "Breakfast"; "cafe" finds "Café"). A result must contain every fragment (and, not or), in any order, and each fragment may be found in a different one of the fields that search covers. One character is enough to search. Results refresh as the user types and keep the list's own order.
+- **Changes:** BR-XCT-012 (rewritten); FR-XCT-003, FR-TRX-014 (main flow); AC-XCT-003-01, AC-XCT-003-02, AC-ACC-007-01, AC-TRX-014-01, AC-CAT-007-04, AC-CPT-002-02 (rewritten); AC-XCT-003-03, AC-XCT-003-04, AC-XCT-003-05 (new).
+- **Notes:** Replaces DEC-089 (the typed text as a whole) and the matching of DEC-024 (any word); the fields searched by DEC-024 stay. Client informed in Spanish, since the request asked for any of the words.
+
+### DEC-093 — Only references that are not deleted keep a counterparty in use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A counterparty is in use while a transaction, debt or planned payment that is not deleted references it. Deleting a counterparty referenced only by deleted transactions is allowed; those transactions keep no counterparty.
+- **Changes:** BR-CPT-004 (clarified, confirmed); AC-CPT-004-04 (new).
+- **Notes:** Debts and planned payments are removed, not marked as deleted, so only transactions have deleted references.
+
+### DEC-094 — Signing in again stands for the password in deletions
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Deleting all data or the profile asks the user to sign in again just before: with email and password for an account with a password, or by choosing the Google account again for a user who signed in with Google, who has no password. The server accepts the deletion only from a sign-in made at most 5 minutes before (ADR-0025). A wrong password or a cancelled Google sign-in deletes nothing.
+- **Changes:** BR-SET-008 (clarified, confirmed); FR-SET-009, FR-SET-010 (main flow).
+- **Notes:** —
+
+### DEC-095 — What "delete all data" removes and keeps, in detail
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Besides the list of BR-SET-007, "delete all data" removes the notifications in the inbox, the accounts chosen for the home and the record of uploaded changes; it keeps the added currencies, the home cards and the notification preferences.
+- **Changes:** BR-SET-007 (confirmed).
+- **Notes:** —
+
+### DEC-096 — Only references that are not deleted keep a tag in use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A tag is in use while a transaction that is not deleted, a planned payment or a budget references it. Deleting a tag referenced only by deleted transactions is allowed; those transactions lose the tag.
+- **Changes:** BR-TAG-002 (clarified, confirmed); FR-TAG-004 (edge case); AC-TAG-004-04 (new).
+- **Notes:** Same treatment as counterparties (DEC-093). Planned payments and budgets are removed, not marked as deleted. Categories keep counting deleted transactions (BR-CAT-004).
+
+### DEC-097 — Verification links and resend limits with Firebase
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The verification link is valid for as long as the identity service sets (ADR-0010), not a fixed 24 hours. The resend limits of BR-AUT-005 (once every 60 seconds, 5 per hour) are applied by the app on each device, on top of the identity service's own quotas.
+- **Changes:** FR-AUT-002 (validity), BR-AUT-005 (where it applies).
+- **Notes:** —
+
+### DEC-098 — Password recovery only for accounts with a password
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recovery requests go through the server, which sends the recovery email only to accounts that have a password; the answer is the same for every email (ADR-0026).
+- **Changes:** BR-AUT-015 (confirmed); FR-AUT-005 (main flow).
+- **Notes:** —
+
+### DEC-099 — HEIC photos from Android 9
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A HEIC source image is accepted as profile photo on Android 9 or later; on earlier versions it is rejected with the explanation of BR-AUT-011. JPEG, PNG and WebP are accepted on every supported version. The server accepts only the processed WebP of 512 × 512 pixels, at most 1 MB.
+- **Changes:** BR-AUT-011 (clarified).
+- **Notes:** —
+
+### DEC-100 — The user places the profile photo by dragging it in a circle
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the picked photo is larger than the circular frame, the user drags it to choose the part that shows inside the circle; that part is the square that is cropped, reduced to 512 × 512 pixels and stored (BR-AUT-011). The photo cannot be moved so that the frame shows empty space.
+- **Changes:** FR-AUT-014 (main flow); UI-AUT-003 (new).
+- **Notes:** The stored image stays square; the circle is how it is shown.
+
+### DEC-101 — Linking Google to an unverified registration drops the password, with a notice
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a Google sign-in takes over an account that was registered with a password and never verified, the identity provider removes the password; this is accepted. At that moment the user is told: "Your account now signs in with Google; the previous password no longer works." (Spanish: "Tu cuenta ahora entra con Google; la contraseña anterior ya no sirve.")
+- **Changes:** BR-AUT-013; AC-AUT-015-09 (new).
+- **Notes:** The app recognizes the case when the Google sign-in reaches an existing account that has no profile yet and no password any more.
+
+### DEC-102 — The password policy is the identity provider's
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Passwords have at least 8 characters and at least one digit, the policy configured in the identity provider, which also applies on its password recovery page. No letter is required. The maximum of 64 characters applies only to the app's own forms (registration). No custom recovery page.
+- **Changes:** BR-AUT-004 (confirmed).
+
+### DEC-103 — Changing the email ends every session, with a warning first
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the new email is verified the identity provider ends every session of the user, on every device; this is accepted. Before the change is confirmed the user is warned: "When you confirm the new email, you will be signed out on all your devices." (Spanish: "Cuando confirmes el correo nuevo, se cerrará tu sesión en todos tus dispositivos.")
+- **Changes:** FR-AUT-009 (main flow), BR-AUT-009; AC-AUT-009-03 (new).
+
+
+### DEC-104 — Joint accounts
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** An account that is not a debt account can be shared as a joint account: several users record transactions in it.
+  - **Membership:** the owner invites friends (DEC-107, DEC-108), who accept or decline; an existing account can be shared, after a warning that members will see its whole history. At most 10 people counting the owner; no limit on how many joint accounts a user takes part in. The owner invites, removes members, edits the account and can delete it (everyone is told). Members record transactions and can leave. When the owner leaves or deletes their user, the longest-standing member inherits it; when one person is left, it becomes that person's ordinary account. A joint account is never shared with a group.
+  - **Transactions:** recording, editing or deleting a transaction of a joint account needs a connection, transfers from or to it and confirming planned payments charged to it included. The operation goes straight to the server, not to the outbox, and shows as saved only when the server confirms it. Offline the account can be read from the last copy; trying to record shows a clear notice. The server serializes writes with a lock per account id, in the same fixed order as lists and groups, and applies the latest-transaction rule; when another member recorded first it answers with a clear error and the app refreshes.
+  - **Authors:** each transaction keeps its author; only the author edits or deletes it, always under the latest-transaction rule. Category and payment method are the author's; other members see them read-only (name, icon, color). Planned payments on a joint account belong to whoever creates them, and only that person gets their reminders.
+  - **Views:** the account appears in every member's account list and its balance counts in each member's total. Each member's statistics and budgets count only the transactions that member recorded. Each member sets their own minimum and maximum balance alerts. A new event alert "<member> recorded a transaction in <account>" is on by default and can be turned off per user.
+  - **Deleted member:** the joint account goes on for the others. The member's transactions stay, because they hold up the balance, with author "Deleted user" and without category or payment method; amount, date and note are kept.
+- **Changes:** FR-ACC-016 to FR-ACC-021, BR-ACC-018 to BR-ACC-025, FR-NOT-006; ADR-0027.
+
+### DEC-105 — Shared money lives in joint accounts; every outflow is approved
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Shared incomes and expenses are never recorded in personal accounts: they are recorded in a joint account, and money enters it only by a transfer from a member's own account. Every outflow of a joint account (expense or transfer out) needs the approval of at least half of the other members, rounded up (1 of 1, 1 of 2, 2 of 3, 2 of 4); the requester does not vote, and the request is rejected at once when the approval can no longer be reached. The request opens an approval event on the account, which notifies the members and appears in the account's membership chat. An event lasts 72 hours; when approved, the server records the outflow at once under the balance and latest-transaction rules, and when that fails everyone is told; the requester can cancel it while it is open. A shared fixed expense is approved once as a plan (again when its amount changes); its payments then need no new event. Every shared thing shows, as statistics, the individual contributions of each member.
+- **Changes:** BR-ACC-019, FR-SHR-004, FR-SHR-005, BR-SHR-005, BR-SHR-007; ADR-0030.
+
+### DEC-106 — Deleting data or the profile hands shared things over
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** "Delete all data" and "delete profile" treat shared things the same way, in one database transaction; nothing of other people is ever destroyed.
+  - A shopping list, group, joint account, shared goal or shared fixed expense the user owned stays one item for the other members, and the longest-standing member becomes its owner (groups keep budgets and activity); with no members left it is deleted.
+  - Where the user was only a member, they leave; what they contributed (items, activity, transactions) stays, with author "Deleted user" in joint accounts.
+  - Their personal accounts shared with groups (read-only) disappear for the others.
+  - Debts of others with them from split expenses stay as the others' records, without a link to the user.
+  - Pending invitations, sent or received, are cancelled.
+  - Social data (friends, friend requests, blocks, chats, streaks) is deleted only with the profile.
+- **Changes:** FR-SHR-006, BR-SHR-006; BR-SET-007, FR-SET-009, FR-SET-010.
+
+### DEC-107 — One membership and invitation mechanism
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Shopping lists, groups, joint accounts, shared goals and shared fixed expenses use one mechanism: an owner and members; an invitation is pending, accepted, declined or cancelled; at most 10 people counting the owner. Only registered users who are friends of the inviter can be invited. A linked debt is offered to the friend with the same invitation states.
+- **Changes:** FR-SHR-001 to FR-SHR-003, BR-SHR-001 to BR-SHR-004; FR-SHP-007, FR-GRP-002, BR-SHP-002 (size); ADR-0030.
+
+### DEC-108 — Social: search, public profile and friends
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new "Social" section.
+  - **Search:** users by name or username, with the search rule of DEC-092; 20 results per page; at most 30 searches per minute per user; it never shows blocked users nor users who blocked the searcher.
+  - **Public profile:** photo, names, username and the personal streak (current and best); never financial data.
+  - **Friends:** send, cancel, accept and decline friend requests; remove a friend. A declined request can be sent again after 7 days; the sender is not told about the decline.
+  - Only friends chat and share: every invitation to something shared, and linking a counterparty to a user, needs the other person to be a registered user and a friend. This replaces the exact-username linking of DEC-027.
+  - **Ending a friendship:** what is already shared goes on; only the one-to-one chat and new invitations stop. Each person can leave shared things at any time. The chat becomes read-only and its streak ends.
+- **Changes:** FR-SOC-001 to FR-SOC-005, BR-SOC-001 to BR-SOC-004; BR-AUT-008, FR-CPT-005, BR-CPT-003, FR-SHP-007, FR-GRP-002; NFR-PRIV-002.
+
+### DEC-109 — Blocking, reporting and terms of use
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Required by the Google Play policy on user-generated content.
+  - **Block:** blocking ends the friendship and leaves no one-to-one chat, requests or search between both. In the group chats both take part in, nothing changes: both still see each other's messages there.
+  - **Report:** users and messages can be reported, with clearly labeled reasons: spam; harassment or bullying; sexual or violent content; impersonation; other (optional text up to 500 characters). Reports are stored in a table the product owner reviews in the database during the beta; a reported message keeps the version that was reported.
+  - **Terms of use:** accepting them before using the chat is required and cannot be skipped. Their text is part of the legal documents asked to the client (Q-SET-003).
+- **Changes:** FR-SOC-006 to FR-SOC-008, BR-SOC-005 to BR-SOC-007; Q-SET-003.
+
+### DEC-110 — Chat
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:**
+  - **Kinds:** one-to-one between friends; free group chats, created by a user with friends of theirs (who need not be friends of each other), at most 10 people counting the creator, who names it, adds and removes people (joining needs no acceptance; people are told) and can leave, the longest-standing member inheriting it; and one membership chat per shared thing, with its members, where the membership's events appear (approval requests with their votes and outcome, members joining and leaving, the owner's changes of amount, split, target or date). Ordinary transactions are only notified, not posted to the chat.
+  - **Content:** text and emoji, 1 to 1,000 characters; no attachments in the beta. At most 30 messages per minute per user, across all chats.
+  - **Editing:** the author can edit or delete a message during 15 minutes; an edited message is marked "edited" and a deleted one shows "Message deleted" to the others; a report keeps the reported version.
+  - **Offline:** a message waits in a queue and is sent on reconnection; for the chat streak it counts on the day it reaches the server.
+  - **Delivery:** live while a chat is open; outside it, by push notification.
+  - **Deleted profile:** the user's messages stay for the others with author "Deleted user"; their friendships, requests, blocks and streaks are deleted.
+- **Changes:** FR-CHT-001 to FR-CHT-006, BR-CHT-001 to BR-CHT-007; ADR-0028.
+
+### DEC-111 — Streaks
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The server validates both streaks with its own time, never the phone's, and computes them when they are asked for, from the recorded days, without a job that walks them.
+  - **Personal:** a day counts when the app, signed in, reaches the server at least once that day, in the time zone of the user's profile; offline openings do not count. A missing day restarts it. The current and the best streak are shown, also to other users on the public profile (the two numbers only, never which days).
+  - **Chat:** per pair of friends, a day counts when both sent at least one message in their one-to-one chat that day; if one does not write, the streak is lost. The pair's days use the Bogotá time zone. Only the two see it. Group chats count for no streak.
+- **Changes:** FR-STK-001, FR-STK-002, BR-STK-001 to BR-STK-003.
+
+### DEC-112 — Shared goals
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared goal is set on a joint account: its progress is the balance of that account, and each member's contribution is the sum of their transfers into it minus the outflows they made from it. Contributing is a transfer to a joint account, so it needs a connection (DEC-104). Every member sees the total and each member's contribution. Only the owner changes name, target or date, and the members are told. When a member leaves or deletes their data, their contributions keep counting, shown with their name or "Deleted user".
+- **Changes:** FR-GOL-007, FR-GOL-008, BR-GOL-005, BR-GOL-006.
+
+### DEC-113 — Linked debts
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The lender creates a debt with a friend; when the friend accepts, it appears to them as a borrowed debt and both see the repayments. Each person records the movement in their own accounts. A repayment is recorded by whoever pays, from their own account; the lender confirms it by choosing the account where it arrives. It counts as a repayment for both from the moment it is recorded; if the lender rejects it, it is reverted for both. After acceptance, amount, currency and due date change only when the other person accepts the change; each person's note is their own. Declining the debt deletes it. Repayments need a connection.
+- **Changes:** FR-DBT-010 to FR-DBT-013, BR-DBT-012 to BR-DBT-014.
+
+### DEC-114 — Shared fixed expenses
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared fixed expense is a planned payment charged to a joint account and split among its members, in equal parts or by an amount per person. Each member gets their share as a planned transfer of their own, from one of their accounts to the joint account, and confirms it (it needs a connection, as every transfer to a joint account); everyone sees who paid. The plan is approved once with an approval event (DEC-105), and again when its amount changes. Only the owner changes amount, split or date; changes apply from the next payment and the members are told. When a member leaves or deletes their data, an equal split is recalculated among the rest and an amount-per-person share passes to the owner, who can adjust it; payments already confirmed do not change.
+- **Changes:** FR-PLN-009 to FR-PLN-011, BR-PLN-015 to BR-PLN-017.
+
+### DEC-115 — Notifications and sync without polling
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:**
+  - **Backend:** services publish domain events after their transaction commits; separate observers create notifications, send pushes and tell open chats.
+  - **Change notices:** when something shared changes, the server sends the other members a push data message without text ("there are changes"), collapsed per user; the device then downloads the change feed. High priority only for chat messages.
+  - **Device sync:** the app does not poll. It syncs on opening, on receiving the notice, after sending its outbox and, as a safety net, every 12 hours in the background; screens observe the local database.
+  - The hourly and daily jobs remain only for notifications at a set time.
+- **Changes:** FR-XCT-012; ADR-0029, ADR-0002, ADR-0012.
+
+### DEC-116 — Technical records of sharing, chat and events accepted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** ADR-0027 to ADR-0030 and the amendments to ADR-0002, ADR-0009, ADR-0012, ADR-0020 and ADR-0022 are accepted, with the adjustments of DEC-117 to DEC-120.
+- **Changes:** ADR-0027 to ADR-0030 (status accepted); ADR-0002, ADR-0009, ADR-0012, ADR-0020, ADR-0022.
+
+### DEC-117 — No approvals: outflows of joint accounts are recorded directly
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-003 (no longer applies)
+- **Decision:** Replaces the approval parts of DEC-105 (half of the other members, 72 hours, automatic execution, cancelling a request) and of DEC-114 (approval of a shared fixed expense plan). Any member records an outflow of a joint account (expense or transfer out) directly, under the normal rules: a connection is needed, the latest-transaction rule applies, and only the author edits or deletes it. Each outflow posts an informative event in the account's membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members; nobody votes or approves anything. A shared fixed expense needs no approval: only its owner changes amount, split or date, and each payment posts its event in the membership chat. Everything else of DEC-105 stays: shared money lives in joint accounts, it enters only by transfer from a member's own account, and contributions are shown per member.
+- **Changes:** FR-SHR-004 and BR-SHR-005 withdrawn; BR-ACC-019, FR-ACC-017, FR-ACC-018, FR-CHT-003, FR-PLN-009, BR-PLN-016; ADR-0027, ADR-0030.
+
+### DEC-118 — Real-time adjustments
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The NOTIFY payload carries only ids (PostgreSQL limits it to 8,000 bytes); the content is read from the database. The same WebSocket serves one-to-one, free group and membership chats. Reporting messages and users also works in group chats (free and membership), as the Google Play policy on user-generated content requires, even though blocking does not affect them.
+- **Changes:** ADR-0028; BR-SOC-006, FR-SOC-007, FR-CHT-006.
+
+### DEC-119 — Joint account activity is its own notification type
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Confirms BR-NOT-008
+- **Decision:** "Activity in joint accounts" is a notification type of its own, on by default, separate from "chat" and "friends"; outflows and shared fixed expense payments are notified through it.
+- **Changes:** BR-NOT-008, FR-NOT-006.
+
+### DEC-120 — Migration of list and group members
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The migration of `list_member` and `grp_member` into the common membership table is idempotent in `data.sql` and runs on the database already created. The data stored in Supabase so far is test data and can be discarded.
+- **Changes:** ADR-0030; `data.sql`.
+
+### DEC-121 — No incomes directly in a joint account
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-001
+- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account.
+- **Changes:** BR-ACC-019.
+
+### DEC-122 — Every account that is not a debt account can be joint
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-002
+- **Decision:** General, cash, checking, savings, bonus, insurance and investment accounts can be joint; credit cards, loans and mortgages cannot.
+- **Changes:** BR-ACC-018.
+
+### DEC-123 — A joint account with transactions cannot be deleted
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-ACC-004
+- **Decision:** A joint account follows BR-ACC-009: it can be deleted only when nothing references it. Otherwise the owner can leave it, and it passes to the longest-standing member.
+- **Changes:** FR-ACC-021.
+
+### DEC-124 — A declined linked debt that is no longer the latest stays with the lender
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-DBT-001
+- **Decision:** When the friend declines a linked debt and the lender's movement is no longer the latest transaction of its account, the debt stays as the lender's ordinary debt, with the friend as an unlinked counterparty, and the lender is told.
+- **Changes:** BR-DBT-013.
+
+### DEC-125 — Remainder of an equal split
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-002
+- **Decision:** The cents left by an equal split go one each to the members in order of seniority, the owner first (100.00 among 3 → 33.34, 33.33, 33.33).
+- **Changes:** BR-PLN-015.
+
+### DEC-126 — Any member records the payment of a shared fixed expense
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-PLN-003
+- **Decision:** Any member of the joint account can record the payment of an occurrence of a shared fixed expense from the joint account. It is an ordinary outflow (DEC-117) and posts its event in the membership chat.
+- **Changes:** BR-PLN-016.
+
+### DEC-127 — Draft legal documents; assumptions confirmed
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** Q-SET-003 (partially); confirms BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010
+- **Decision:** The team prepares drafts of the terms of use and of the privacy policy (Colombian Law 1581 of 2012 on personal data), in Spanish and English, marked as drafts for the client to review with a lawyer. The terms forbid offensive content and abuse and explain how to report and block. The final texts and the contact address are still the client's (Q-SET-003 stays open). The assumptions BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018 and BR-AUT-010 are confirmed as written.
+- **Changes:** FR-SOC-008, BR-SOC-007, Q-SET-003; BR-STK-001, BR-NOT-008, BR-SHR-007, BR-ACC-018, BR-AUT-010.
+
+### DEC-128 — Social, chat and shared things need a connection
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Searching users, opening another user's profile, every friend action (requests, answers, cancelling, unfriending, blocking, unblocking, reporting, accepting the terms of use), every chat action (sending, editing or deleting a message, creating or changing a group chat) and every action on shared things need a connection. Offline, the user can still read the chat messages and the shared things already on the device; any of those actions is refused at once with a message saying a connection is needed, and nothing is kept to be sent later. Opening another user's profile and searching are refused offline even when the device holds that user's public fields. This replaces writing chat messages offline (FR-CHT-005, from DEC-110).
+- **Changes:** BR-XCT-009 (confirmed and extended), FR-CHT-005 (withdrawn), BR-CHT-007, AC-CHT-005-01 (withdrawn), AC-SOC-001-07, AC-SOC-002-03, AC-XCT-005-04, AC-CHT-006-04.
+
+### DEC-129 — The last person leaving a shared thing
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the owner leaves a shared thing and nobody else is left in it, the thing is deleted together with its pending invitations. Before the owner confirms leaving, the system warns that they are the only member, that the thing (by its name) will be deleted and that its pending invitations will be cancelled. An invitee who answers an invitation that no longer exists is told that the invitation is no longer available, not a general error.
+- **Changes:** BR-SHR-004, BR-SHR-009 (new), FR-SHR-002, FR-SHR-003, AC-SHR-002-05 (new), AC-SHR-003-04 (new), AC-SHR-006-08.
+
+### DEC-130 — A declined invitation, as the inviter sees it
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Invitations follow friend requests (BR-SOC-003): the inviter and the other members never see that an invitation was declined, only that it is closed. After a decline, nobody can invite that person to the same shared thing until 7 days after the decline.
+- **Changes:** BR-SHR-008 (new), FR-SHR-002, AC-SHR-002-02, AC-SHR-002-03 (new), AC-SHR-002-04 (new).
+
+### DEC-131 — Typeface of the app
+
+- **Date:** 2026-12-08
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every text of the app uses the Plus Jakarta Sans typeface, falling back to the system's sans-serif typeface. It applies in phase 6 (screens); the typeface is bundled in the app like the icons.
+- **Changes:** UI-XCT-009 (new).
+
+### DEC-132 — Inputs never carry code, a photo is only a picture, no XML is read
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** (1) Texts the user writes are refused when they carry code (BR-XCT-018); they are refused, not cleaned, so what is stored is what the user wrote. (2) The profile photo must be, by its content, an image of the declared type; the stored WebP carries nothing after the picture (BR-AUT-011). (3) The backend reads JSON only: a request with an XML body (including external entities) or any type other than the one an endpoint declares is refused with 415 before any work; the app parses no XML received from outside. (4) For the screens phase, user texts are always shown as plain text, never interpreted as HTML or loaded in a web view (UI-XCT-010).
+- **Changes:** BR-XCT-018 (new), BR-AUT-011, UI-XCT-010 (new).
+
+### DEC-133 — Emoji, invisible characters, length and normalization of texts
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Texts are normalized to NFC and trimmed before they are checked, compared and stored; lengths are counted in code points, the same on the device, the server and the database; cuts end at a whole grapheme (BR-XCT-019). Forbidden characters are an explicit list checked code point by code point, so emoji sequences (joiner, presentation selector, keycap, skin tones, regional indicators, tag flags) are accepted; names refuse line breaks and invisible characters outside emoji sequences (BR-XCT-020). Code detection (BR-XCT-018) also folds full-width letters, on a copy that is never stored, and lets through texts such as "<3" and "</3". A null character is a bad request, never a server error. Descriptions accept line breaks, like notes (assumption of the team). The shared test cases are kept in the rules module's test fixtures, used by the rules, the backend and the app.
+- **Changes:** BR-XCT-004, BR-XCT-018, BR-XCT-019 (new), BR-XCT-020 (new), AC-XCT-010-03 to AC-XCT-010-12 (new).
+
+### DEC-134 — Profile photo: content, privacy, orientation, size and access
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The type of the picked file comes only from its content; a picture named with another picture's type is still a picture (this replaces the "declared type" wording of DEC-132), and a file that is not an image is refused. AVIF is refused with the format message. The source may have up to 200,000,000 pixels (a phone's largest photo), checked from its header before decoding; it is decoded reduced. The stored photo stays 512 × 512 WebP of at most 1 MB (ADR-0020), in sRGB, upright by its EXIF orientation, without EXIF or XMP, still (first frame of an animation), with transparency kept. The server refuses animated WebP and WebP with metadata. The photo store is private and the server refuses uploads when it is not; cached copies are keyed by the photo's version. HEIC on a phone older than Android 9 has a message of its own.
+- **Changes:** BR-AUT-011, AC-AUT-014-07 to AC-AUT-014-18 (new), UI-XCT-010.
+
+### DEC-135 — Device keys that can no longer be read
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** When the device can no longer read the key of its local database (the platform keystore invalidated or deleted it) or the local database does not open with the key it has (it was encrypted with another one), the app does not close: it deletes the local database, creates a new one and downloads everything again from the server. Changes still waiting to be uploaded are lost, and the user is told so with a clear message. When the key that protects the app lock can no longer be read, the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (which turns the lock off); a message says the lock must be set again. Nobody opens the app without signing in.
+- **Changes:** BR-XCT-021, BR-SET-011, AC-XCT-005-05, AC-XCT-005-06, AC-SET-006-04 (new).
+
+
+### DEC-136 — Shopping lists follow the common sharing rules on declines and on the owner leaving
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** Two statements of the shopping list specification were written before the common sharing rules and contradict them; the common rules win. A declined invitation to a list notifies nobody: the owner sees it only as closed (BR-SHR-008, DEC-130), so AC-SHP-008-02 no longer says the owner is notified. The owner of a list can leave it like any shared thing: the member who accepted earliest becomes the owner, and with nobody left the list is deleted (BR-SHR-004, DEC-107, DEC-129); this replaces flow A1 of FR-SHP-009.
+- **Changes:** FR-SHP-008, FR-SHP-009, AC-SHP-008-02.
+
+### DEC-137 — Leaving a joint account, removed members and the account received
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** A person who has planned payments charged to a joint account with occurrences still pending cannot leave it; they are told how many and end or move them first (BR-ACC-026). Budgets, goals and the home card simply drop the account. When the owner removes a member, the member's planned payments charged to the account end by themselves: pending occurrences are deleted, a payment without confirmed occurrences is deleted, and a recurring payment with confirmed occurrences ends on the date of the last confirmed one. When an account passes to another member (owner leaving or deleting the profile) and that member already has an account with the same name, the account received is named with the next free suffix ("House (2)"), and its currency is added to the member's currencies when missing. The owner's balance alerts stay on the account; each other member keeps their own alerts apart and the owner's are not shown to them. Joint account transactions of another member are seen with their category, read only, and without the author's counterparty, tags, warranty or group. The system posts in the membership chat when someone joins or leaves, and each outflow of a joint account (spent, withdrew) with its amount (FR-CHT-003).
+- **Changes:** BR-ACC-026 (new), FR-ACC-021, AC-ACC-021-05 to AC-ACC-021-07 (new).
+
+### DEC-138 — Splits, attached expenses and group budgets
+
+- **Date:** 2026-12-08
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** When a member accepts their share of a split, they choose one of their accounts and the due date; the system creates their borrowed debt with that account and date, and the payer's lent debt with the expense's account and the same date, both in the expense's currency, without moving money. Each debt's counterparty is the other person: the counterparty already linked to them, or a new one linked to them with their name. A currency the accepting member does not have is added to their currencies. The payer can cancel a split while no other member has accepted a share; afterwards it stays as it is and accepted shares are handled as debts. In an equal split, and when percentages are rounded, the cents left over go one each to the payer and then to the others in the order chosen. A member attaches or detaches any of their own expenses to one group at any time, older ones included, since it changes no balance. A group budget's period uses the month start day and the time zone of the member who created it, fixed at creation, for every member. Assumptions of the team: when a member leaves or is removed, their expenses stop being attached to the group and their pending shares are declined, while debts already created stay (BR-GRP-005); a group's activity lists joins, departures, transactions of accounts shared with it, splits proposed and answered, repayments of split debts and budget alerts.
+- **Changes:** FR-GRP-005, FR-GRP-006, FR-GRP-007, BR-GRP-003, BR-GRP-005, AC-GRP-003-05 (new), AC-GRP-006-05 to AC-GRP-006-07 (new).
+
+### DEC-139 — Leaving a group and who manages its budgets (adjusts DEC-138)
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** —
+- **Decision:** This replaces two assumptions of DEC-138. When a member leaves a group or is removed from it, the expenses they attached stay in the group's history and keep counting in its budgets, each in the period of its own date, the period in course included (confirmed by the client on 2026-12-09); they attach nothing more to it. Their shares still waiting for an answer are cancelled, and the person who paid is told; debts already accepted stay as they are. When the person deletes their data or their profile, the deletion rule already defined applies (BR-SHR-006). Only the owner of a group creates, changes or deletes its budgets; every member sees them and receives their alerts, the same rule as shared goals and shared fixed expenses.
+- **Changes:** BR-GRP-001, BR-GRP-005, FR-GRP-003, FR-GRP-005, AC-GRP-003-05 (withdrawn), AC-GRP-003-06, AC-GRP-003-07, AC-GRP-005-03 (new).
+
+### DEC-140 — Online writes: idempotency key, automatic retries and no queue
+
+- **Date:** 2026-12-09
+- **Decided by:** client; the retry window was proposed by the team and accepted by the client on 2026-12-09
+- **Answers:** —
+- **Decision:** Every change that needs the server (shared lists, groups, joint accounts) is sent with an idempotency key generated on the device, the command id. The server keeps the outcome under that key, accepted or rejected, and when the same key arrives again it answers the same without applying the change twice. When the connection drops halfway, the device sends the same change again with the same key by itself, for at most 20 seconds since the first attempt (waits of 1, 2, 4 and 8 seconds between attempts; the limit set by the client is 30 seconds), while the user reads that it is being sent. When no answer comes in that time the change is never queued: the user reads that it was not saved and can try again, which sends the same change with the same key, or give it up. A shared list is changed this way too; a list only the user is in keeps working offline through the queue.
+- **Changes:** BR-XCT-009, FR-XCT-005, AC-XCT-005-07 to AC-XCT-005-09 (new).
+
+### DEC-141 — A rejected repayment of a linked debt
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-002
+- **Decision:** As with a declined linked debt (DEC-124): when the lender rejects a repayment and the borrower's movement is still the latest transaction of its account, the movement is deleted and the account gets the money back. Otherwise the movement stays as an ordinary expense of the borrower, no longer part of the debt, marked "Rejected repayment", without a category until the borrower assigns one, and the borrower is told so they can correct it. Either way the repayment stops counting for both.
+- **Changes:** BR-DBT-014, FR-DBT-012, AC-DBT-012-03, AC-DBT-012-05 (new).
+
+### DEC-142 — Changing an accepted linked debt
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-003
+- **Decision:** An accepted change of amount does not touch the movements already recorded: it is an adjustment of the debt, positive or negative, shown to both in its history, and the pending balance is recalculated. The pending balance cannot become negative: an adjustment that would leave it below zero is refused. The currency cannot change once the debt is accepted; to correct it, the debt is deleted under the deletion rules in force and another one is created. A change of due date still applies to both when the other accepts it.
+- **Changes:** BR-DBT-013, FR-DBT-013, AC-DBT-013-03, AC-DBT-013-04 (new).
+
+### DEC-143 — A linked debt in a currency the friend does not have
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-004
+- **Decision:** It is allowed. The debt keeps its currency. The account where the money arrives and the accounts repayments come from may be in any currency: the amount in the account is converted with the rate of the day, which the user can edit, as in any movement between currencies (BR-DBT-003). When the friend does not have the debt's currency among theirs, it is added so the debt can be shown.
+- **Changes:** BR-DBT-012, FR-DBT-011, FR-DBT-012, AC-DBT-011-04 (new).
+
+### DEC-144 — Each member's share of a shared fixed expense
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-PLN-004
+- **Decision:** Each member's share is a transfer from one of their own accounts into the joint account. The member receives it as a planned payment of their own, of type transfer, with the date of the expense; they choose the source account when accepting their share and can change it later. Its reminder comes at the time the member chose for planned-payment reminders (DEC-085). Confirming it records the transfer and needs a connection (online write with an idempotency key, DEC-140). Planned payments of type transfer exist only for this; they are not offered as a general feature.
+- **Changes:** BR-PLN-001, BR-PLN-015, FR-PLN-010, AC-PLN-010-03, AC-PLN-010-04 (new).
+
+### DEC-145 — The payment of a shared fixed expense: category and reminder
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-PLN-005
+- **Decision:** The owner sets one of their categories as the plan's default category. When another member records the payment, they choose one of their own categories when confirming, and the app remembers it for that member for the next times. The reminder of the payment reaches every member on the payment date, at each one's own time. The first member who records the payment closes that occurrence for everyone, and the others' reminders of it are cancelled. The payment posts its event in the membership chat.
+- **Changes:** BR-PLN-016, FR-PLN-009, AC-PLN-009-09, AC-PLN-009-10 (new).
+
+### DEC-146 — Shared fixed expense: currency, reminders, notices and members
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared fixed expense is in its joint account's currency. Its payment reminder always falls on the payment date, whatever reminder the owner chose. The reminder of a share reaches every member who has not confirmed it, also before they accept it. Every member is told when the owner creates, changes or deletes it. Its members are the members of its joint account (DEC-114): there is no membership of its own, and ADR-0030 is amended accordingly.
+- **Changes:** BR-PLN-015, BR-PLN-016, BR-PLN-017; FR-PLN-009; AC-PLN-009-11 (new); ADR-0030 (amended).
+
+### DEC-147 — Accepting a share of a shared fixed expense is an online write
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Accepting one's share, which chooses its source account, needs a connection, as accepting an invitation does; so does changing the source account later. Both are online writes with an idempotency key (DEC-140, BR-XCT-009): nothing is queued for later.
+- **Changes:** BR-PLN-015; FR-PLN-010; AC-PLN-010-05 (new).
+
+### DEC-148 — A shared fixed expense passes to the joint account's new owner
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the owner of a joint account leaves it or deletes their data or profile, its shared fixed expenses do not end: they pass to the account's new owner, the longest-standing member (BR-SHR-004), and every member is told. The former owner's personal planned payments on the account follow BR-ACC-026 as before; shared fixed expenses do not count for it. The expense's category becomes one of the new owner's: the category they last used to pay it; otherwise, when the former owner's category was one of the default catalog, the new owner's category of the same default entry; otherwise (a category of the former owner's own, or one the new owner deleted) the expense has no category until the new owner chooses one, they are asked to, and whoever records a payment meanwhile chooses their own.
+- **Changes:** BR-PLN-016, BR-PLN-017, BR-ACC-026; FR-PLN-009; AC-PLN-009-12, AC-PLN-009-13, AC-ACC-021-08 (new).
+
+### DEC-149 — Movements of a linked debt are not deleted
+
+- **Date:** 2026-12-09
+- **Decided by:** client
+- **Answers:** Q-DBT-005
+- **Decision:** Neither party deletes the movements of a linked debt (its creation, repayments or increases). A wrong amount is corrected with an adjustment accepted by both (DEC-142); a wrong repayment is rejected by the lender (DEC-141).
+- **Changes:** BR-DBT-013; FR-DBT-013; AC-DBT-013-05 (new).
+
+### DEC-150 — A shared goal has no membership of its own
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A shared goal is linked to one joint account and its members are that account's members (DEC-112); there is no `goal` membership kind. ADR-0030 is amended accordingly.
+- **Changes:** ADR-0030 (amended).
+
+### DEC-151 — Deletion stays as it is
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Only transactions (and their account entries) are deleted softly. Everything else that the rules allow to delete is deleted for real, with a tombstone for synchronization (ADR-0002); integrity rests on the rules that refuse deleting what is in use and on foreign keys. No `deleted_at` column is added, and `created_at` stays on the tables that hold user data; catalogs, link tables, recalculated states and technical logs do not get it.
+- **Changes:** none.
+
+### DEC-152 — Time of warranty reminders
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Warranty reminders are a scheduled type with 09:00 as default time, changeable like the other scheduled types (DEC-085). A warranty set with fewer than 30 days left is reminded at the next chosen time: that same day if the time has not passed yet, otherwise the next day; never at the moment of saving.
+- **Changes:** BR-WAR-003; FR-WAR-003 specification and AC-WAR-003-02 (revised); BR-NOT-001 default times.
+
+### DEC-153 — One period per card
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each dashboard card has one period per user, the same on the home and in the statistics area; it is stored in the profile, reaches every device (BR-HOM-006) and is kept when the card leaves the home. A card never set shows its default period. The upcoming planned payments card, the utilization by credit card card and the assets card have a period, as their specifications state.
+- **Changes:** FR-STA-023 and AC-STA-023-02 (kept in the profile); data model (`card_setting`).
+
+### DEC-154 — Month of the debt-to-income ratio
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The payables gauge (BR-STA-014) and the debt-to-income card (FR-STA-017) use the last complete month by the user's month start day; while the user has no complete month yet, the current month. When that month has no income, no percentage is shown but the state "No income yet" ("Sin ingresos aún"). The debt-to-income card uses exactly this rule, so it has no period of its own on the home or in statistics. The expenses gauge, which the device did not compute yet, follows BR-STA-014 as written.
+- **Changes:** FR-STA-017 (period and A1); FR-STA-022 (AC-STA-022-07 to AC-STA-022-09, new); card catalog (`debt_to_income` without period).
+
+### DEC-155 — Chat messages: pending offline, limit, deletion
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** New chat messages written without a connection wait on the device as pending and are sent when the connection returns, in the order written and each on its own; a refused one stays marked "Not sent" with its reason (copy or discard, no retry) and does not hold back the others. A pending message can be changed or removed on the device until it is sent. Each message has an id made on the device, so a retry never duplicates it; its time and place come from the server's clock. Editing, deleting and creating or changing chats need a connection; the 15-minute window counts from the server's receipt. The text is 1 to 1,000 Unicode code points with the text rules of BR-XCT-020. The limit is 30 messages in any 60 seconds by the server's clock; beyond it the server answers with the seconds left and the device sends the message by itself then. A deleted message keeps its text hidden on the server, never shown in the app, and can still be reported, the report keeping that text; everyone, the author included, sees "Message deleted". The NOTIFY payload carries only ids. Only chat messages use high-priority push. Writing one to one needs friendship and no block; in group and membership chats a block changes nothing; reporting works in every chat. The chat cannot be opened without the current version of the terms (YFA_CHAT_TERMS_VERSION).
+- **Changes:** DEC-128 (sending chat messages no longer needs a connection; the rest of the chat actions still do); FR-CHT-007 and BR-CHT-008 (new); BR-CHT-001, BR-CHT-002, BR-CHT-003, BR-CHT-007; AC-CHT-006-04 (revised); AC-CHT-007-01 to AC-CHT-007-04 (new); ADR-0028 (amended).
+
+### DEC-156 — Chat notifications
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A chat message reaches the participants without that chat open as a high-priority push of the "chat" type, never as an entry of the in-app notification list; the chat itself shows what is unread. Other chat notices, such as being added to a group chat, go to the list as well. Pushes of one chat replace each other: the last message with the number of new ones.
+- **Changes:** BR-NOT-001 (chat type, push only for messages); FR-CHT-006.
+
+### DEC-157 — Chat presence that expires, and how long a deleted text stays
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The socket refreshes the chat on screen every 30 seconds; a presence not refreshed for 60 seconds (two intervals) no longer counts, so a connection cut without closing gets pushes again. Each server instance has an id that survives its restarts and, when it starts, deletes the presence it left. The hidden text of a deleted message is kept 30 days after the deletion for reports; then the daily job erases it, except while an open report names the message, in which case it is erased at the first run after the report is resolved. The privacy policy draft says so. The people of one-to-one and group chats live in their own table, outside the memberships of ADR-0030: one enters a group chat without invitation or acceptance.
+- **Changes:** BR-CHT-003; FR-CHT-004 (AC-CHT-004-04, AC-CHT-004-05, new); FR-CHT-006 (AC-CHT-006-05, AC-CHT-006-06, new); ADR-0028 and ADR-0030 (amended); privacy policy draft.
+
+### DEC-158 — What counts for a streak
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The personal streak counts only a real opening of the app, in the foreground, signed in and, when the PIN or fingerprint lock is on, after unlocking; the app tells the server with an explicit call. The background safety sync, change notices, scheduled work and any other background call never count. If the opening had no connection and the connection comes while the app is still in the foreground, it counts on the day the server receives it. Each day is recorded with its local date in the profile's time zone at that moment; changing the zone later keeps the days already counted. The chat streak counts the day each message reaches the server (Bogotá), messages written offline included; a message deleted later still counts, edits never count. Ending the friendship or a block ends the chat streak; a new friendship starts from zero. Others see the current and best personal streak in the profile; the chat streak only the two. Streaks are computed when read, always with the server's time.
+- **Changes:** BR-STK-001, BR-STK-002; FR-STK-001, FR-STK-002 (AC-STK-001-06 to AC-STK-001-08 and AC-STK-002-06 to AC-STK-002-08, new; AC-STK-002-05 revised).
+
+### DEC-159 — What signing out removes from the device
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Signing out leaves nothing of the account on the device for the next one. While the session still exists, the server forgets the installation for that user (`DELETE /v1/devices/{installationId}`) and the push token is dropped, so no more of that user's pushes arrive; a push still on its way is not shown while nobody is signed in. Every local table is emptied and the database compacted (`VACUUM`, then the write-ahead log truncated), so removed rows do not remain in free pages. The PIN or fingerprint lock is turned off and its key removed; the registration kept for an email and its resend times are removed; the notifications shown are cleared; the history filters and the chat socket held in memory are reset. Each step runs on its own: one that fails never keeps the session open.
+- **Changes:** FR-AUT-006 (AC-AUT-006-03, new); ADR-0012 (devices are forgotten on sign-out).

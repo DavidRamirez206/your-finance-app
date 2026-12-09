@@ -56,6 +56,20 @@ is in HOM.
 - **Assumption:** The source lists goal notifications without naming events; reaching the target is the obvious one.
 - **Depends on:** FR-NOT-003
 
+### FR-GOL-007 — Shared goal
+
+- **Statement:** The owner of a joint savings account can set a shared goal on it, visible to every member of the account.
+- **Source:** DEC-112, DEC-105
+- **Status:** confirmed
+- **Rules:** BR-GOL-005, BR-GOL-006, BR-GOL-002
+
+### FR-GOL-008 — Contributions to a shared goal
+
+- **Statement:** The system shall show every member of a shared goal its total and the contribution of each member.
+- **Source:** DEC-112
+- **Status:** confirmed
+- **Rules:** BR-GOL-005, BR-SHR-007
+
 ## Business rules
 
 ### BR-GOL-001 — Required data and limits
@@ -91,6 +105,22 @@ is in HOM.
 - **Status:** assumed
 - **Assumption:** A goal in the past makes no sense; the source sets no bound.
 - **Applies to:** FR-GOL-001
+
+### BR-GOL-005 — Progress of a shared goal
+
+- **Rule:** A shared goal is linked to exactly one joint account (of savings type, BR-GOL-002); its amount saved is that account's balance converted to the goal's currency (BR-GOL-003). Contributing is a transfer into the joint account (BR-ACC-019, BR-ACC-020). A member's contribution is BR-SHR-007; the contributions of a member who left or deleted their data keep counting, under their name or "Deleted user".
+- **On violation:** —
+- **Source:** DEC-112
+- **Status:** confirmed
+- **Applies to:** FR-GOL-007, FR-GOL-008
+
+### BR-GOL-006 — Who changes a shared goal
+
+- **Rule:** Only the owner of the joint account changes or deletes a shared goal; every member is told of the change. Reaching the target notifies every member (FR-GOL-006).
+- **On violation:** The change is not offered.
+- **Source:** DEC-112
+- **Status:** confirmed
+- **Applies to:** FR-GOL-007
 
 ## NFR candidates
 

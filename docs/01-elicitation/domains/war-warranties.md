@@ -66,9 +66,9 @@ transaction and a list (SRC L118, L265); the rest is a team proposal accepted in
 
 ### BR-WAR-003 — Reminder timing
 
-- **Rule:** One reminder 30 days before the expiry date, or at once if fewer than 30 days remain when the warranty is set. It uses the "warranties" notification type (BR-NOT-001).
+- **Rule:** One reminder 30 days before the expiry date, or at the next chosen time if fewer than 30 days remain when the warranty is set. It uses the "warranties" notification type (BR-NOT-001), sent at the user's chosen time, 09:00 by default (DEC-152).
 - **On violation:** —
-- **Source:** DEC-016, DEC-056
+- **Source:** DEC-016, DEC-056, DEC-152
 - **Status:** confirmed
 - **Applies to:** FR-WAR-003
 

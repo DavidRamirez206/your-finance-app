@@ -14,15 +14,21 @@ private fun version(context: CommandContext, id: UUID): Long =
 
 /** FR-PLN-001: a one-time or recurring planned payment and its first occurrences (ADR-0024). */
 @Component
-class CreatePlannedPaymentHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+class CreatePlannedPaymentHandler(
+    private val ledger: TransactionLedger,
+    private val store: PlannedPaymentStore,
+    private val shared: SharedPlanSupport,
+) : CommandHandler {
     override val type = "CreatePlannedPayment"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
-        val payload = ledger.payload(context, PlannedPaymentPayload::class.java)
+        val raw = ledger.payload(context, PlannedPaymentPayload::class.java)
+        val payload = if (raw.split == null) raw else shared.checkPlan(context, raw, null)
         val today = store.today(context)
         val checked = store.check(context.db, payload, today, paymentDateChanged = true)
         store.write(context.db, context.userId, payload, checked, insert = true)
         val created = store.extend(context.db, context.userId, store.lock(context.db, payload.id), today)
+        if (payload.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
         return mapOf("version" to version(context, payload.id), "occurrences" to created, "warnMissingDays" to checked.warnMissingDays)
     }
 }
@@ -34,14 +40,20 @@ class CreatePlannedPaymentHandler(private val ledger: TransactionLedger, private
  * name the user writes stops being automatic (BR-PLN-014).
  */
 @Component
-class UpdatePlannedPaymentHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+class UpdatePlannedPaymentHandler(
+    private val ledger: TransactionLedger,
+    private val store: PlannedPaymentStore,
+    private val shared: SharedPlanSupport,
+) : CommandHandler {
     override val type = "UpdatePlannedPayment"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
-        val payload = ledger.payload(context, PlannedPaymentPayload::class.java)
+        val raw = ledger.payload(context, PlannedPaymentPayload::class.java)
         val db = context.db
         val today = store.today(context)
-        val stored = store.lock(db, payload.id)
+        val stored = store.lockOwn(db, raw.id, context.userId)
+        // BR-PLN-017: a shared fixed expense stays one, on its account; a planned payment does not become one.
+        val payload = if (stored.split == null && raw.split == null) raw else shared.checkPlan(context, raw, stored)
         val scheduleChanged = payload.paymentDate != stored.paymentDate ||
             payload.recurrence?.spec()?.let { PlannedPayments.complete(it, payload.paymentDate) } != stored.recurrence
         if (stored.installmentPlanId != null) {
@@ -54,6 +66,7 @@ class UpdatePlannedPaymentHandler(private val ledger: TransactionLedger, private
         val checked = store.check(db, payload, today, paymentDateChanged = payload.paymentDate != stored.paymentDate)
         store.write(db, context.userId, payload, checked, insert = false)
         val created = if (scheduleChanged) store.extend(db, context.userId, store.lock(db, payload.id), today, regenerate = true) else 0
+        if (stored.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
         return mapOf("version" to version(context, payload.id), "occurrences" to created, "warnMissingDays" to checked.warnMissingDays)
     }
 }
@@ -63,13 +76,22 @@ class UpdatePlannedPaymentHandler(private val ledger: TransactionLedger, private
  * stay, with origin "planned payment" (BR-PLN-008). An installment plan's lives with its plan (BR-PLN-011).
  */
 @Component
-class DeletePlannedPaymentHandler(private val ledger: TransactionLedger, private val store: PlannedPaymentStore) : CommandHandler {
+class DeletePlannedPaymentHandler(
+    private val ledger: TransactionLedger,
+    private val store: PlannedPaymentStore,
+    private val shared: SharedPlanSupport,
+) : CommandHandler {
     override val type = "DeletePlannedPayment"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val id = ledger.payload(context, TransactionIdPayload::class.java).id
-        val stored = store.lock(context.db, id)
+        val stored = store.lockOwn(context.db, id, context.userId)
         if (stored.installmentPlanId != null) throw CommandRejected("BR-PLN-011")
+        // BR-PLN-017: a shared fixed expense is deleted online, and its members are told.
+        if (stored.split != null) {
+            ledger.lockAccounts(context.db, listOf(stored.accountId), context.online)
+            shared.changed(context, id, stored.name, stored.accountId)
+        }
         context.db.sql("delete from app.planned_payment where id = ?").param(id).update()
         return mapOf("deleted" to id)
     }
@@ -90,7 +112,7 @@ class SkipOccurrenceHandler(private val ledger: TransactionLedger, private val s
         val db = context.db
         val paymentId = db.sql("select planned_payment_id from app.occurrence where id = ?").param(occurrenceId).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
-        val payment = store.lock(db, paymentId)
+        val payment = store.lockOwn(db, paymentId, context.userId)
         val state = db.sql("select state from app.occurrence where id = ? for update").param(occurrenceId).query(String::class.java).single()
         if (state != "pending") throw CommandRejected("FR-PLN-008", "not_pending")
         db.sql("update app.occurrence set state = 'skipped' where id = ?").param(occurrenceId).update()

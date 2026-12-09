@@ -337,6 +337,10 @@ Private to the owner.
   Given a device without fingerprint support
   When the user enables the lock
   Then fingerprint is not offered
+- **AC-SET-006-04 — Lock that can no longer be read (BR-SET-011)**
+  Given the lock on and its stored PIN no longer readable on this device
+  When the app starts
+  Then it does not close, stays locked and asks the user to sign in again; after signing in the lock is off and the user is told to set it again
 
 **Edge cases**
 - None.
@@ -344,7 +348,7 @@ Private to the owner.
 **Assumptions**
 - Lock details are team proposals.
 
-**Traceability:** FR-SET-006 · BR-SET-005 · SRC L425
+**Traceability:** FR-SET-006 · BR-SET-005, BR-SET-011 · SRC L425 · DEC-135
 
 ### FR-SET-007 — Legal documents
 

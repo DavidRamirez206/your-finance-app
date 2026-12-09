@@ -5,6 +5,7 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
@@ -32,14 +33,16 @@ private fun requireManual(transaction: StoredTransaction) {
 
 /** FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029: records an income, an expense, a transfer or a cash advance. */
 @Component
-class RecordTransactionHandler(private val ledger: TransactionLedger) : CommandHandler {
+class RecordTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites) : CommandHandler {
     override val type = "RecordTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, TransactionPayload::class.java)
         val db = context.db
-        val accounts = ledger.lockAccounts(db, payload.accountIds())
+        val accounts = ledger.lockAccounts(db, payload.accountIds(), context.online)
+        joint.requireAccount(context, accounts.keys)
         val prepared = ledger.prepare(db, payload, accounts)
+        joint.checkRecord(prepared.type, payload.accountId, accounts)
         val draft = prepared.draft
         val recordedAt = context.request.recordedAt
         val zone = context.request.recordedZone
@@ -49,13 +52,14 @@ class RecordTransactionHandler(private val ledger: TransactionLedger) : CommandH
         val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replacePlan(db, context.userId, prepared, recordedAt, zone)
+        if (context.online) joint.recorded(db, context.userId, payload.id)
         return result(db, payload.id, balances)
     }
 }
 
 /** FR-TRX-025: changes any field of a transaction that is the latest of every account it affects, except its time. */
 @Component
-class EditTransactionHandler(private val ledger: TransactionLedger) : CommandHandler {
+class EditTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites) : CommandHandler {
     override val type = "EditTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -64,9 +68,11 @@ class EditTransactionHandler(private val ledger: TransactionLedger) : CommandHan
         val stored = ledger.lockTransaction(db, payload.id)
         requireManual(stored)
         val old = ledger.currentDeltas(db, payload.id)
-        val accounts = ledger.lockAccounts(db, old.keys + payload.accountIds())
+        val accounts = ledger.lockAccounts(db, old.keys + payload.accountIds(), context.online)
+        joint.requireAccount(context, old.keys)
         ledger.requireLatest(db, payload.id, old.keys)
         val prepared = ledger.prepare(db, payload, accounts)
+        joint.checkRecord(prepared.type, payload.accountId, accounts)
         (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER
@@ -97,16 +103,23 @@ class EditTransactionHandler(private val ledger: TransactionLedger) : CommandHan
 
 /** FR-TRX-026: note, category and tags of any transaction; balances never change. */
 @Component
-class ReclassifyTransactionHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+class ReclassifyTransactionHandler(
+    private val ledger: TransactionLedger,
+    private val plans: InstallmentPlans,
+    private val joint: JointAccountWrites,
+) : CommandHandler {
     override val type = "ReclassifyTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, ReclassifyPayload::class.java)
         val db = context.db
         val stored = ledger.lockTransaction(db, payload.id)
+        ledger.requireOnlineFor(db, payload.id, context.online)
+        context.jointAccountId?.let { joint.requireAccount(context, ledger.currentDeltas(db, payload.id).keys) }
         ledger.requireTags(db, payload.tagIds)
         val (note, tags) = Transactions.checkReclassification(
             stored.type, ledger.categoryType(db, payload.categoryId), payload.note, payload.tagIds.map(UUID::toString),
+            TransactionOrigin.fromCode(stored.origin),
         ).orReject()
         db.sql("update app.transaction set note = ?, category_id = ? where id = ?").params(note, payload.categoryId, payload.id).update()
         ledger.replaceTags(db, context.userId, payload.id, tags)
@@ -118,7 +131,11 @@ class ReclassifyTransactionHandler(private val ledger: TransactionLedger, privat
 
 /** FR-TRX-027: soft-deletes a transaction that is the latest of every account it affects. */
 @Component
-class DeleteTransactionHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+class DeleteTransactionHandler(
+    private val ledger: TransactionLedger,
+    private val plans: InstallmentPlans,
+    private val joint: JointAccountWrites,
+) : CommandHandler {
     override val type = "DeleteTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -128,7 +145,8 @@ class DeleteTransactionHandler(private val ledger: TransactionLedger, private va
         if (stored.origin == TransactionOrigin.INSTALLMENT.code) return deleteInstallment(context, id)
         requireManual(stored)
         val old = ledger.currentDeltas(db, id)
-        val accounts = ledger.lockAccounts(db, old.keys)
+        val accounts = ledger.lockAccounts(db, old.keys, context.online)
+        joint.requireAccount(context, old.keys)
         ledger.requireLatest(db, id, old.keys)
         // Deleting an income or the incoming side of a transfer is checked too (BR-TRX-008).
         val balances = ledger.replaceEffects(db, context.userId, id, stored.recordedAt, accounts, old, emptyMap())
@@ -139,6 +157,9 @@ class DeleteTransactionHandler(private val ledger: TransactionLedger, private va
         // FR-PLN-005: the occurrence it confirmed is pending again.
         if (stored.origin == TransactionOrigin.PLANNED_PAYMENT.code) {
             db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(id).update()
+            // DEC-126, DEC-144: a member's payment of a shared fixed expense, or their confirmed share, is undone too.
+            db.sql("select app.reopen_shared_occurrence(?)").param(id).query { _, _ -> 0 }.list()
+            db.sql("delete from app.share_payment where transaction_id = ?").param(id).update()
         }
         return result(db, id, balances)
     }

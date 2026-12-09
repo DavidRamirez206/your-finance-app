@@ -70,6 +70,17 @@ object Goals {
         else -> RuleResult.ok(Unit)
     }
 
+    /**
+     * BR-GOL-005: a shared goal is linked to exactly one joint account: with [jointAccounts] joint accounts
+     * among the [linkedAccounts] linked ones, either none is joint or the only account is.
+     */
+    fun checkShared(linkedAccounts: Int, jointAccounts: Int): RuleResult<Unit> =
+        if (jointAccounts == 0 || linkedAccounts == 1) RuleResult.ok(Unit) else RuleResult.rejected("BR-GOL-005", "one_joint_account")
+
+    /** BR-GOL-006: only the owner of the joint account changes or deletes a shared goal. */
+    fun checkOwner(isOwner: Boolean): RuleResult<Unit> =
+        if (isOwner) RuleResult.ok(Unit) else RuleResult.rejected("BR-GOL-006", "not_owner")
+
     /** BR-GOL-002: the accounts offered when linking accounts to [goalId]. */
     fun linkableAccounts(accounts: List<GoalAccount>, goalId: String): List<GoalAccount> =
         accounts.filter { checkLink(it, goalId) is RuleResult.Ok }

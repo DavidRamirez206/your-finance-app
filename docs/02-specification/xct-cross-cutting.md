@@ -183,7 +183,7 @@ The queue and its contents belong to the device and user that made the changes.
 
 ### FR-XCT-003 — Search while typing
 
-**Description:** Every search refreshes results on each keystroke and matches any word.
+**Description:** Every search refreshes results on each keystroke and matches the typed text as a whole.
 
 **Actor:** user · **Trigger:** typing in a search
 
@@ -191,8 +191,8 @@ The queue and its contents belong to the device and user that made the changes.
 - None.
 
 **Main flow**
-1. On each change of the query the system splits it into words and lists items containing any of them, ignoring case and accents (BR-XCT-012).
-2. Items matching more words come first.
+1. On each change of the query the system splits it into fragments at spaces and lists the items that contain every fragment in any of their searched texts, ignoring case and accents (BR-XCT-012).
+2. Items keep the list's own order.
 
 **Alternative and error flows**
 - **A1 — No match**: an empty state says so.
@@ -208,19 +208,32 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-003-01 — Any word, more matches first (BR-XCT-012)**
-  Given tags "Family trip", "Trip" and "Work"
-  When the user types "family trip"
-  Then "Family trip" is first, "Trip" second, and "Work" is not listed
+- **AC-XCT-003-01 — Fragment anywhere in the text (BR-XCT-012)**
+  Given tags "Akira", "Takeaway", "Breakfast" and "Trip"
+  When the user types "ak"
+  Then "Akira", "Takeaway" and "Breakfast" are listed and "Trip" is not
 - **AC-XCT-003-02 — Accents and case ignored (BR-XCT-012)**
-  Given a category "Educación"
-  When the user types "EDUCACION"
-  Then "Educación" is listed
+  Given a tag "cafe" and a category "Educación"
+  When the user types "CAFÉ", and then "EDUCACION"
+  Then "cafe" is listed the first time and "Educación" the second
+- **AC-XCT-003-03 — Every fragment, in any order (BR-XCT-012)**
+  Given tags "Takeaway Ljubljana", "Takeaway" and "Ljubljana"
+  When the user types "ak lj", and then "lj ak"
+  Then only "Takeaway Ljubljana" is listed both times
+- **AC-XCT-003-04 — Repeated spaces ignored (BR-XCT-012)**
+  Given the tags of AC-XCT-003-03
+  When the user types "ak  lj" with two spaces, or " ak lj "
+  Then only "Takeaway Ljubljana" is listed
+- **AC-XCT-003-05 — A fragment without matches (BR-XCT-012)**
+  Given the tags of AC-XCT-003-03
+  When the user types "ak zz"
+  Then nothing is listed and the empty state says so
 
 **Edge cases**
 - Query of only spaces behaves as empty.
+- One character already searches.
 
-**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024 · SRC L450
+**Traceability:** FR-XCT-003 · BR-XCT-012 · DEC-024, DEC-092 · SRC L450
 
 ### FR-XCT-004 — Share as image
 
@@ -303,11 +316,35 @@ The queue and its contents belong to the device and user that made the changes.
   Given an offset of −120 seconds measured at the last contact (device ahead)
   When an expense is recorded offline at device time 10:02:00
   Then it is stored with time 10:00:00
+- **AC-XCT-005-04 — Social and shared actions refused offline (BR-XCT-009)**
+  Given Ana's device has no connection, holds her pending friend request from Luis and her shared list "Party"
+  When she tries to accept the request, to block Luis or to add an item to "Party"
+  Then each is refused at once with a message saying a connection is needed, nothing waits to be sent, and the request and the list stay readable
+- **AC-XCT-005-05 — Key of the local data lost (BR-XCT-021)**
+  Given a device whose key of the local data was invalidated or deleted, with 2 changes waiting to be uploaded
+  When the app starts
+  Then it does not close, the local data is created again and downloaded from the server, the 2 changes are lost and the user is told so
+- **AC-XCT-005-06 — Local data protected with another key (BR-XCT-021)**
+  Given local data that does not open with the key the device has
+  When the app starts
+  Then the same happens as in AC-XCT-005-05
+- **AC-XCT-005-07 — Answer lost after saving (BR-XCT-009)**
+  Given Ana adds "Milk" to a shared list and the server saves it, but its answer is lost on the way back
+  When the device sends the same change again by itself with the same key
+  Then the server answers the same, "Milk" is on the list once, and Ana is told it was saved
+- **AC-XCT-005-08 — Connection drops before reaching the server (BR-XCT-009)**
+  Given Ana records a transfer into the joint account "House" and the connection drops before it arrives
+  When the connection returns within 20 seconds
+  Then the device has sent it again by itself and it is recorded once; meanwhile Ana read that it was being sent
+- **AC-XCT-005-09 — Retries run out (BR-XCT-009)**
+  Given no answer comes for 20 seconds
+  When the retries end
+  Then nothing is queued, Ana reads that it was not saved and can try again; trying again sends the same change with the same key
 
 **Edge cases**
 - Signing out with pending changes asks for confirmation, warning that they will be lost.
 
-**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009 · DEC-014, DEC-059
+**Traceability:** FR-XCT-005 · BR-XCT-007, BR-XCT-009, BR-XCT-021 · DEC-014, DEC-059, DEC-128, DEC-135, DEC-140
 
 ### FR-XCT-006 — Upload pending changes
 
@@ -521,6 +558,8 @@ The queue and its contents belong to the device and user that made the changes.
 | person names | text | — | 50 | — | BR-XCT-004 |
 | notes and descriptions | text | — | 500 | — | BR-XCT-004 |
 | search queries | text | — | 100 | — | BR-XCT-004 |
+| chat messages | text | yes | 1,000 | — | BR-CHT-001 |
+| any text | text | — | NFC; code points; allowed characters | — | BR-XCT-018, BR-XCT-019, BR-XCT-020 |
 
 **Acceptance criteria**
 
@@ -532,11 +571,130 @@ The queue and its contents belong to the device and user that made the changes.
   Given a tag name "  Trip  "
   When it is saved
   Then it is stored as "Trip" (4 characters)
+- **AC-XCT-010-03 — Emoji and symbols are accepted (BR-XCT-018, BR-XCT-020)**
+  Given the names "<3", "</3", "a < b", "x->y", "<<", "Rent & bills", "data: 5 GB", "👨‍👩‍👧", "👩‍💻", "🏳️‍🌈", "❤️", "1️⃣", "👍🏽", "🇨🇴", "🏴󠁧󠁢󠁳󠁣󠁴󠁿" and "café"
+  When each is saved as a name or a note, on the device or on the server
+  Then it is accepted and stored as written
+- **AC-XCT-010-04 — One accent, two spellings (BR-XCT-019)**
+  Given "café" typed as "é" (U+00E9) and as "e" + U+0301
+  When each is saved
+  Then both are stored identically, in NFC, with 4 characters, and the second is a duplicate name of the first
+- **AC-XCT-010-05 — Line breaks (BR-XCT-020)**
+  Given a text of two lines
+  When it is saved as a note, a description or a chat message
+  Then it is accepted with its line break
+  And when it is saved as a name, it is refused with the message that a name fits on one line
+- **AC-XCT-010-06 — Code is refused (BR-XCT-018)**
+  Given "<b>hola</b>", "<script>", "java\tscript:", "ｊａｖａｓｃｒｉｐｔ:", "&#60;b&#62;", a text with U+202E or with U+0000
+  When it is saved in any text, on the device or on the server
+  Then it is refused, nothing is saved and the message says the text cannot contain code or web tags
+- **AC-XCT-010-07 — Invisible characters in names (BR-XCT-020)**
+  Given the name "Comida" followed by U+200B
+  When it is saved
+  Then it is refused with the message that the name has hidden characters
+- **AC-XCT-010-08 — Blank name (BR-XCT-020)**
+  Given a name of only spaces, or of spaces and U+200B
+  When it is saved
+  Then it is refused as empty
+- **AC-XCT-010-09 — Length in code points (BR-XCT-019)**
+  Given a chat message of exactly 1,000 code points with emoji
+  When it is checked
+  Then it is accepted, and one more code point is refused
+- **AC-XCT-010-10 — Cut by whole graphemes (BR-XCT-019)**
+  Given a text that ends in 👨‍👩‍👧, cut right at that emoji
+  When the cut text is shown
+  Then the emoji is either whole or left out, and no � appears
+- **AC-XCT-010-11 — Full-width script address (BR-XCT-018)**
+  Given the text "ｊａｖａｓｃｒｉｐｔ:alert(1)"
+  When it is saved
+  Then it is refused; a text with full-width letters that is not code is stored with its full-width letters
+- **AC-XCT-010-12 — Null character on the server (BR-XCT-020)**
+  Given a request whose body or query has U+0000
+  When the server receives it
+  Then it answers 400 with a message, never 500, and stores nothing
 
 **Edge cases**
-- Text pasted beyond the limit is cut at the limit.
+- Text pasted beyond the limit is cut at the limit, at a whole grapheme (BR-XCT-019).
 
 **Assumptions**
 - The limit values (BR-XCT-004) are team proposals.
 
-**Traceability:** FR-XCT-010 · BR-XCT-004 · DEC-023, DEC-034 · SRC L444
+**Traceability:** FR-XCT-010 · BR-XCT-004, BR-XCT-018, BR-XCT-019, BR-XCT-020 · DEC-023, DEC-034, DEC-132, DEC-133 · SRC L444
+
+### FR-XCT-011 — Understandable messages
+
+**Description:** Every outcome and every failure reaches the user as a plain message in their language, never as a code.
+
+**Actor:** system · **Trigger:** a change saved or refused, a notification, a failure
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. A change saved on the device is reported as done at once, without waiting for the server (BR-XCT-017).
+2. A refused change or an invalid input is reported with a message that names the field or the thing as the user knows it and says why (BR-XCT-017).
+
+**Alternative and error flows**
+- **A1 — Server unreachable for an operation that needs it** (BR-XCT-009): the message says the server cannot be reached and that the user can try again.
+- **A2 — Unexpected error**: the message says the change could not be saved and that nothing was lost.
+
+**Postconditions**
+- The user never sees an identifier, a rule or error code, a technical name or exception text.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| message text | text | yes | both languages; no identifiers or codes | — | BR-XCT-017 |
+
+**Acceptance criteria**
+
+- **AC-XCT-011-01 — Invalid email (BR-XCT-017)**
+  Given a registration with the email "ana@"
+  When the user tries to continue
+  Then the message says the email is not valid, next to the email, without any code
+- **AC-XCT-011-02 — Saved without waiting for the server (BR-XCT-017)**
+  Given the server cannot be reached
+  When the user records an expense of 50,000 and confirms
+  Then it is reported as saved at once and the account balance already shows it
+- **AC-XCT-011-03 — No codes in any message (BR-XCT-017)**
+  Given every message and notification text in English and Spanish
+  When they are checked
+  Then none contains an identifier, a rule or error code, a technical name or a placeholder left unfilled
+- **AC-XCT-011-04 — Server unreachable (BR-XCT-009, BR-XCT-017)**
+  Given no connectivity
+  When the user links a counterparty to the username "ana.p"
+  Then the message says the server cannot be reached and the user can try again
+
+**Edge cases**
+- A message about a thing the user named shows that name (for example the account name), never its identifier.
+
+**Traceability:** FR-XCT-011 · BR-XCT-017, BR-XCT-009 · DEC-087 · SRC L446
+
+### FR-XCT-012 — Changes of others reach the device
+
+**Actor:** system · **Trigger:** a change to something shared
+
+**Main flow**
+1. The server tells the other members' devices that there are changes, without text.
+2. Each device downloads the change feed; the screens show the new data.
+
+**Alternative and error flows**
+- **A1 — Notice lost**: the device still syncs on opening, after uploading its changes, and every 12 hours.
+
+**Acceptance criteria**
+
+- **AC-XCT-012-01 — Notice and download (BR-NOT-008)**
+  Given Ana and Luis share the list "Party" and Luis's app is in the background with a connection
+  When Ana adds an item
+  Then Luis's device receives a notice without text and downloads the change without Luis doing anything
+- **AC-XCT-012-02 — No periodic polling (DEC-115)**
+  Given Luis's app is open for an hour and nothing changes
+  When its calls to the server are counted
+  Then it made no periodic change-feed request
+- **AC-XCT-012-03 — Safety net (DEC-115)**
+  Given a notice that never arrived
+  When 12 hours pass in the background, or Luis opens the app
+  Then the device syncs
+
+**Traceability:** FR-XCT-012 · BR-NOT-008 · DEC-115

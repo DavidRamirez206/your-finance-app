@@ -33,11 +33,20 @@ enum class NotificationType(
     BUDGETS("budgets", NotificationTiming.EVENT),
     PLANNED_PAYMENTS("planned_payments", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
 
-    // The default times of overdue debts and warranty reminders are set when those domains are built.
-    DEBTS("debts", NotificationTiming.SCHEDULED),
+    // DEC-091. The default time of warranty reminders is set when that domain is built.
+    DEBTS("debts", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
     GOALS("goals", NotificationTiming.EVENT),
     SHARING("sharing", NotificationTiming.EVENT),
-    WARRANTIES("warranties", NotificationTiming.SCHEDULED);
+
+    // BR-NOT-008 (DEC-119): transactions of other members in a joint account and payments of shared fixed expenses.
+    JOINT_ACCOUNT_ACTIVITY("joint_account_activity", NotificationTiming.EVENT),
+
+    // BR-NOT-008 (DEC-119): friend requests received and accepted.
+    FRIENDS("friends", NotificationTiming.EVENT),
+    WARRANTIES("warranties", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)), // DEC-152
+
+    // DEC-156: chat messages arrive as push only; other chat notices also go to the list.
+    CHAT("chat", NotificationTiming.EVENT);
 
     val scheduled: Boolean get() = timing == NotificationTiming.SCHEDULED
 

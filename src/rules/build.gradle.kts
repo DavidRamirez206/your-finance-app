@@ -2,13 +2,15 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Shared business rules (ADR-0007, ADR-0016): pure Kotlin, used by the backend and the Android app.
 plugins {
+    jacoco
     kotlin("jvm")
     `java-library`
+    `java-test-fixtures`
     `maven-publish`
 }
 
 group = "com.yourfinanceapp"
-version = "0.1.0"
+version = "0.2.0"
 
 java {
     // Java 17 bytecode so the Android app can use the library.
@@ -52,5 +54,18 @@ publishing {
                 password = System.getenv("GITHUB_TOKEN")
             }
         }
+    }
+}
+
+// ADR-0031: code coverage of the tests; this module's report is in build/reports/jacoco/test/html/index.html.
+jacoco {
+    toolVersion = "0.8.14"
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.test)
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
     }
 }

@@ -45,16 +45,56 @@ class AlertWatcher(private val notifier: Notifier) {
             if (nextArmed != armed) {
                 db.sql("update app.alert_state set armed = ? where account_id = ? and kind = ?").params(nextArmed, accountId, kind.code).update()
             }
-            if (notify && outcome.notify) {
-                val symbol = notifier.symbol(db, account.currency)
-                notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId)) { reader ->
-                    val amount = reader.money(watched, symbol)
-                    when (kind) {
-                        AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)
-                        AlertKind.MAXIMUM -> NotificationTexts.maximumBalance(reader, account.name, amount)
-                    }
-                }
+            if (notify && outcome.notify) tell(db, userId, accountId, account, kind, watched)
+        }
+    }
+
+    private fun tell(db: JdbcClient, userId: UUID, accountId: UUID, account: Watched, kind: AlertKind, watched: Long) {
+        val symbol = notifier.symbol(db, account.currency)
+        notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId)) { reader ->
+            val amount = reader.money(watched, symbol)
+            when (kind) {
+                AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)
+                AlertKind.MAXIMUM -> NotificationTexts.maximumBalance(reader, account.name, amount)
             }
+        }
+    }
+
+    /**
+     * FR-ACC-020: the alerts of a joint account member who is not its owner, from their own settings, in
+     * their own transaction ([userId] is the current user).
+     */
+    fun memberBalanceChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluateMember(db, userId, accountId, notify = true)
+
+    /** FR-ACC-020: after a member sets their alerts: re-evaluated without notifying. */
+    fun memberSettingsChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluateMember(db, userId, accountId, notify = false)
+
+    private fun evaluateMember(db: JdbcClient, userId: UUID, accountId: UUID, notify: Boolean) {
+        val account = read(db, accountId) ?: return
+        // An alert that is on has its threshold (constraints of account_member_setting).
+        val settings = db.sql(
+            """
+            select min_alert_enabled, coalesce(min_alert_threshold_minor, 0) as min_threshold, min_alert_armed,
+              max_alert_enabled, coalesce(max_alert_threshold_minor, 0) as max_threshold, max_alert_armed
+            from app.account_member_setting where account_id = ? and user_id = ?
+            """,
+        ).params(accountId, userId).query { rs, _ ->
+            mapOf(
+                AlertKind.MINIMUM to Triple(rs.getBoolean("min_alert_enabled"), rs.getLong("min_threshold"), rs.getBoolean("min_alert_armed")),
+                AlertKind.MAXIMUM to Triple(rs.getBoolean("max_alert_enabled"), rs.getLong("max_threshold"), rs.getBoolean("max_alert_armed")),
+            )
+        }.list().firstOrNull() ?: return
+        for ((kind, setting) in settings) {
+            val (enabled, threshold, armed) = setting
+            if (!enabled) continue
+            val watched = BalanceAlerts.watchedMinor(kind, account.limits, account.balanceMinor)
+            val outcome = BalanceAlerts.evaluate(kind, enabled = true, thresholdMinor = threshold, watchedMinor = watched, armed = armed)
+            val nextArmed = if (notify) outcome.armed else !condition(kind, watched, threshold)
+            if (nextArmed != armed) {
+                val column = if (kind == AlertKind.MINIMUM) "min_alert_armed" else "max_alert_armed"
+                db.sql("update app.account_member_setting set $column = ? where account_id = ? and user_id = ?").params(nextArmed, accountId, userId).update()
+            }
+            if (notify && outcome.notify) tell(db, userId, accountId, account, kind, watched)
         }
     }
 

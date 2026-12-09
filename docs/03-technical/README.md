@@ -7,6 +7,8 @@ specification in `../02-specification/`.
 |---|---|
 | `constraints.md` | Constraints CON-001 to CON-012 |
 | `nfr.md` | 32 non-functional requirements with fit criteria (two relaxed for the beta) |
+| [`ac-coverage.md`](ac-coverage.md) | Acceptance criteria covered by tests, per domain. Generated at the end of each stage of work; never edited by hand. |
+| [`ac-pending.md`](ac-pending.md) | Criteria left without a test on purpose, each with its reason; the coverage report lists them. |
 | `adr/` | Architecture decision records |
 | `architecture.md` | System context, containers, API, command catalog, key flows |
 | `data-model.md` | Logical model, PostgreSQL tables, invariant enforcement, retention |
@@ -22,7 +24,7 @@ pure-Kotlin rules module; PostgreSQL; offline-first sync through an outbox and a
 Authentication and Cloud Messaging; Frankfurter exchange rates; Cloud Run + Supabase Free (database and
 profile photos) for the beta; icons bundled in the app; two repositories, backend and Android app.
 
-Phase 4 is closed: every decision record is accepted.
+Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (sharing, chat, events) and ADR-0031 (code coverage) were accepted on 2026-12-08.
 
 ## Decision records
 
@@ -52,5 +54,32 @@ Phase 4 is closed: every decision record is accepted.
 | ADR-0022 | Database access and row level security | accepted |
 | ADR-0023 | Authentication of scheduled job calls | accepted |
 | ADR-0024 | Occurrences of planned payments | accepted |
+| ADR-0025 | Recent sign-in for deletions | accepted |
+| ADR-0026 | Password recovery through the backend | accepted |
+| ADR-0027 | Joint accounts | accepted |
+| ADR-0028 | Real time for the chat | accepted |
+| ADR-0029 | Domain events, notifications and change notices | accepted |
+| ADR-0030 | Generic sharing: memberships and invitations | accepted |
+| ADR-0031 | Code coverage with JaCoCo | accepted |
 
-Totals: 24 accepted.
+Totals: 26 accepted.
+
+## Code coverage pending until the real services exist
+
+`./gradlew coverage` measures every class (ADR-0031). The adapters below talk to Firebase itself; the
+tests run against local fakes of the same interfaces (`FakeTokenVerifier`, `FakeIdentityDirectory`,
+`FakeIdentityAccounts`, `FakePushSender`), so the code of these adapters is never run by a test. They
+stay counted as not covered, and get integration tests once a Firebase project for tests exists.
+
+| Class | File | What it does |
+|---|---|---|
+| `FirebaseTokenVerifier` | `common/security/TokenVerifier.kt` | Verifies the ID token of each request |
+| `FirebaseApps` | `common/firebase/FirebaseApps.kt` | Starts the Firebase Admin SDK from `GOOGLE_APPLICATION_CREDENTIALS` |
+| `FirebaseIdentityDirectory` | `profile/infrastructure/PasswordRecovery.kt` | Finds the sign-in methods of an email and sends the recovery email |
+| `FirebaseIdentityAccounts` | `settings/infrastructure/AccountDeletionController.kt` | Deletes the user from Firebase Authentication |
+| `FcmPushSender` | `notifications/infrastructure/FcmPushSender.kt` | Sends data messages through Firebase Cloud Messaging |
+
+## Pending for the beta preparation
+
+- `home_card.period` is unused since DEC-153 and stays while the app is tried on the local test server,
+  whose changes to `data.sql` are additive only; drop it in the beta preparation.

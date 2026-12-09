@@ -53,24 +53,24 @@ transactions.
 
 ### FR-SHP-007 — Invite a member
 
-- **Statement:** The owner can invite another user to a list by entering that user's exact username.
-- **Source:** SRC L264; DEC-027, DEC-040
+- **Statement:** The owner can invite friends to a list, with the common invitation mechanism (FR-SHR-001).
+- **Source:** SRC L264; DEC-027, DEC-040, DEC-107
 - **Status:** confirmed
 - **Rules:** BR-AUT-008, BR-SHP-002, BR-SHP-004
 
 ### FR-SHP-008 — Accept or decline an invitation
 
-- **Statement:** The invited user can accept or decline the invitation; only after accepting do they see the list.
-- **Source:** DEC-040
+- **Statement:** The invited user can accept or decline the invitation; only after accepting do they see the list. A decline notifies nobody (DEC-136).
+- **Source:** DEC-040, DEC-136
 - **Status:** confirmed
-- **Rules:** BR-SHP-004
+- **Rules:** BR-SHP-004, BR-SHR-008
 
 ### FR-SHP-009 — Leave a list or revoke access
 
-- **Statement:** A member can leave a list, and the owner can revoke a member's access, after confirming.
-- **Source:** DEC-040
+- **Statement:** A member or the owner can leave a list, and the owner can revoke a member's access, after confirming. When the owner leaves, the common succession applies (BR-SHR-004, DEC-136).
+- **Source:** DEC-040, DEC-136
 - **Status:** confirmed
-- **Rules:** BR-SHP-002, BR-SHP-004, BR-XCT-010
+- **Rules:** BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010
 
 ## Business rules
 

@@ -70,6 +70,21 @@ abstract class IntegrationTest {
         return CommandAnswer(result.status, mapper.readTree(result.contentAsString))
     }
 
+    /** Makes two users friends the way the app does: a request and its acceptance (FR-SOC-003, FR-SOC-004). */
+    protected fun befriend(a: TestUser, b: TestUser) {
+        val sent = mockMvc.perform(
+            post("/v1/friend-requests").header(FakeTokenVerifier.HEADER, a.firebaseUid)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(mapOf("userId" to b.id))),
+        ).andReturn().response
+        check(sent.status == 201) { sent.contentAsString }
+        val id = mapper.readTree(sent.contentAsString).path("id").asText()
+        val answered = mockMvc.perform(
+            post("/v1/friend-requests/$id/answer").header(FakeTokenVerifier.HEADER, b.firebaseUid)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(mapOf("accept" to true))),
+        ).andReturn().response
+        check(answered.status == 204) { answered.contentAsString }
+    }
+
     /** Reads as the given user, through row level security. */
     protected fun <T> asUser(user: TestUser, block: (JdbcClient) -> T): T = userTransaction.run(user.id, block = block)
 

@@ -26,6 +26,8 @@ class SystemDatabase(
             it.maximumPoolSize = 2
             it.minimumIdle = 0
             it.poolName = "system"
+            // Row values of error details stay out of exception messages and logs.
+            it.addDataSourceProperty("logServerErrorDetail", "false")
         }
     }
     private val jdbc by lazy { JdbcClient.create(dataSource.value) }

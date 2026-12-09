@@ -60,6 +60,9 @@ Accepted on 2026-12-07: Option 1.
 - The scheduler is cron-job.org during the beta, sending `X-Jobs-Token`; no Cloud Scheduler and no
   scheduler inside the service. On a developer machine the jobs are called by hand with `curl`
   (`src/backend/README.md`).
+- 2026-12-09, product owner: the daily job runs at 12:15 in Bogotá (17:15 UTC), after the daily
+  publication of the exchange rates (ADR-0005); the hourly one at minute 0. On the local test server the
+  same times are set in crontab (`scripts/local-jobs.sh`, README "Local test server").
 
 ## References
 

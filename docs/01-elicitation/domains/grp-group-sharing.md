@@ -25,8 +25,8 @@ conversations.
 
 ### FR-GRP-002 — Invite members
 
-- **Statement:** The owner can invite users by exact username; each invitee accepts or declines.
-- **Source:** SRC L266; DEC-016, DEC-057, DEC-027
+- **Statement:** The owner can invite friends; each invitee accepts or declines (FR-SHR-001, FR-SHR-002).
+- **Source:** SRC L266; DEC-016, DEC-057, DEC-027, DEC-107
 - **Status:** confirmed
 - **Rules:** BR-AUT-008, BR-GRP-001, BR-GRP-004
 
@@ -39,7 +39,7 @@ conversations.
 
 ### FR-GRP-004 — Share accounts with a group
 
-- **Statement:** A member can share selected accounts of their own with a group; the other members can see those accounts' balances and transactions but never change them.
+- **Statement:** A member can share selected accounts of their own with a group, never a joint account (BR-ACC-018); the other members can see those accounts' balances and transactions but never change them.
 - **Source:** SRC L266; DEC-016, DEC-057
 - **Status:** confirmed
 - **Rules:** BR-GRP-002, BR-GRP-005
@@ -70,7 +70,7 @@ conversations.
 
 ### BR-GRP-001 — Roles
 
-- **Rule:** A group has one owner and members. The owner invites, removes and deletes; every member shares their own data and can leave. If the owner leaves, ownership passes to the longest-standing member.
+- **Rule:** A group has one owner and members. The owner invites, removes and deletes, and creates, changes and deletes the group's budgets (DEC-139); every member shares their own data, sees the budgets and can leave. If the owner leaves, ownership passes to the longest-standing member.
 - **On violation:** The action is not offered.
 - **Source:** DEC-016, DEC-057
 - **Status:** confirmed
@@ -86,9 +86,9 @@ conversations.
 
 ### BR-GRP-003 — Splits
 
-- **Rule:** The shares of a split add up exactly to the expense amount. A member can decline their share. Debts are created only for accepted shares, in the expense's currency.
+- **Rule:** The shares of a split add up exactly to the expense amount. A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138).
 - **On violation:** The split is not saved.
-- **Source:** DEC-016, DEC-057
+- **Source:** DEC-016, DEC-057, DEC-138
 - **Status:** confirmed
 - **Applies to:** FR-GRP-006
 
@@ -102,9 +102,9 @@ conversations.
 
 ### BR-GRP-005 — Leaving stops sharing
 
-- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain.
+- **Rule:** When a member leaves or is removed, their shared accounts stop being visible to the group, and they lose access to the group's data. Debts already created by splits remain. The expenses they attached stay in the group's history and budgets; their shares still waiting for an answer are cancelled and the payer is told (DEC-139).
 - **On violation:** —
-- **Source:** DEC-016, DEC-057
+- **Source:** DEC-016, DEC-057, DEC-139
 - **Status:** confirmed
 - **Applies to:** FR-GRP-003, FR-GRP-004
 

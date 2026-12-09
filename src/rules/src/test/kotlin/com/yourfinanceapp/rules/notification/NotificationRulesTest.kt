@@ -25,7 +25,7 @@ class NotificationRulesTest {
     @Test
     fun `AC-NOT-003-01 types listed`() {
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "warranties"),
+            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties", "chat"),
             NotificationType.entries.map { it.code },
         )
         assertTrue(NotificationType.entries.all { it.enabledByDefault })
@@ -168,7 +168,7 @@ class NotificationRulesTest {
     @Test
     fun `AC-NOT-003-03 default reminder times`() {
         val times = NotificationType.entries.filter { it.defaultTime != null }.associate { it.code to it.defaultTime.toString() }
-        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00"), times)
+        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00", "debts" to "09:00", "warranties" to "09:00"), times)
     }
 
     @Test

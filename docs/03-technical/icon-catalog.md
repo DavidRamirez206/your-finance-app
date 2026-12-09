@@ -13,13 +13,13 @@
 | Account types (`acc_type_`) | 10 | 20 |
 | Transaction types (`trx_`) | 4 | 8 |
 | Navigation and menu (`nav_`) | 24 | 48 |
-| Notification types (`ntf_`) | 9 | 18 |
+| Notification types (`ntf_`) | 11 | 22 |
 | Actions (`act_`) | 39 | 78 |
 | Status (`sts_`) | 7 | 14 |
 | Profile icons (`avatar_`) | 24 | 48 |
-| **Total** | **258** | **516** |
+| **Total** | **260** | **520** |
 
-Goals pick their icon from the category catalog. Feminine resources: 258, one per key, tagged `feminine` in the
+Goals pick their icon from the category catalog. Feminine resources: 260, one per key, tagged `feminine` in the
 catalog (`variant = feminine`) and in the resource name.
 
 ## Category catalog
@@ -54,7 +54,7 @@ Key: `<prefix>_<name>`; feminine resource: `<prefix>_<name>_feminine`.
 | Account types (`acc_type_`) | `general`, `cash`, `checking`, `credit_card`, `savings`, `bonus`, `insurance`, `investment`, `loan`, `mortgage` |
 | Transaction types (`trx_`) | `income`, `expense`, `transfer`, `cash_advance` |
 | Navigation and menu (`nav_`) | `home`, `accounts`, `debts`, `records`, `statistics`, `balance`, `outlook`, `cash_flow`, `spending`, `credit`, `reports`, `assets`, `planned_payments`, `budgets`, `goals`, `shopping_lists`, `warranties`, `group_sharing`, `settings`, `appearance`, `theme`, `hide_amounts`, `notifications`, `profile` |
-| Notification types (`ntf_`) | `usage_reminder`, `accounts`, `unsynced`, `budgets`, `planned_payments`, `debts`, `goals`, `sharing`, `warranties` |
+| Notification types (`ntf_`) | `usage_reminder`, `accounts`, `unsynced`, `budgets`, `planned_payments`, `debts`, `goals`, `sharing`, `joint_account_activity`, `friends`, `warranties` |
 | Actions (`act_`) | `add`, `edit`, `delete`, `save`, `cancel`, `confirm`, `close`, `back`, `search`, `filter`, `sort`, `share`, `calendar`, `clock`, `calculator`, `camera`, `gallery`, `more`, `expand`, `collapse`, `help`, `info`, `lock`, `unlock`, `fingerprint`, `show`, `hide`, `sync`, `logout`, `language`, `currency`, `color`, `icon_choice`, `tag`, `note`, `repeat`, `copy`, `check`, `invite` |
 | Status (`sts_`) | `success`, `warning`, `error`, `info`, `pending_upload`, `offline`, `synced` |
 | Profile icons (`avatar_`) | `fox`, `cat`, `dog`, `owl`, `panda`, `rabbit`, `bear`, `koala`, `lion`, `tiger`, `penguin`, `turtle`, `hummingbird`, `butterfly`, `dolphin`, `whale`, `elephant`, `giraffe`, `monkey`, `frog`, `bee`, `hedgehog`, `deer`, `parrot` |

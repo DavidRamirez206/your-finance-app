@@ -146,20 +146,18 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-007 — What deletion removes
 
-- **Rule:** "Delete all data" removes accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences. "Delete profile" removes all of that plus the profile and the profile photo, and ends every session.
+- **Rule:** "Delete all data" removes the inbox notifications, the accounts chosen for the home, the record of uploaded changes, accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences, the added currencies, the home cards and the notification preferences (DEC-095). "Delete profile" removes all of that plus the profile and the profile photo, and ends every session. Shared things are handed over, not destroyed (BR-SHR-006); friends, friend requests, blocks, chats and streaks are removed only with the profile.
 - **On violation:** —
-- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061
-- **Status:** assumed
-- **Assumption:** The split between data and profile is decided; the detailed list (including restoring default categories) is a team proposal.
+- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061, DEC-095, DEC-106
+- **Status:** confirmed
 - **Applies to:** FR-SET-009, FR-SET-010
 
 ### BR-SET-008 — Deletion safeguards
 
-- **Rule:** Both deletions require connectivity, an explicit confirmation stating that the action cannot be undone, and the user's password. Pending offline transactions are discarded.
+- **Rule:** Both deletions require connectivity, an explicit confirmation stating that the action cannot be undone, and the user's password: the user signs in again with email and password, or chooses the Google account again when they signed in with Google, at most 5 minutes before the deletion (DEC-094). Pending offline transactions are discarded.
 - **On violation:** The deletion does not start.
-- **Source:** SRC L440-441
-- **Status:** assumed
-- **Assumption:** Team proposal; deleting everything must be deliberate.
+- **Source:** SRC L440-441; DEC-094
+- **Status:** confirmed
 - **Applies to:** FR-SET-009, FR-SET-010
 
 ### BR-SET-009 — Automatic appearance follows the device
@@ -178,6 +176,14 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 - **Status:** assumed
 - **Assumption:** Strong and pastel colors are decided (DEC-065); fixed order, fixed-meaning colors and the palettes in UI-SET-004 are team proposals.
 - **Applies to:** FR-SET-002
+
+### BR-SET-011 — App lock that can no longer be read
+
+- **Rule:** When the PIN of the app lock stored on the device can no longer be read (its key was invalidated or deleted by the device), the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (BR-SET-005), which turns the lock off. The app never opens without the PIN, the fingerprint or a new sign-in.
+- **On violation:** Access is denied; the user is told that the lock must be set again after signing in.
+- **Source:** DEC-135
+- **Status:** confirmed
+- **Applies to:** FR-SET-006
 
 ## NFR candidates
 

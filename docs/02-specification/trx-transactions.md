@@ -776,6 +776,10 @@ a group (later release) are read-only for other members.
   Given a deleted expense
   When the history is opened
   Then it is not listed
+- **AC-TRX-013-04 — Movements without category (BR-DBT-010)**
+  Given a debt loan without category and an expense in "Groceries"
+  When the user opens the history and searches "groceries"
+  Then the loan is listed in the history without a category and the search lists only the expense
 
 **Edge cases**
 - Pending (not yet uploaded) transactions are listed and marked as pending (FR-XCT-006).
@@ -795,8 +799,8 @@ a group (later release) are read-only for other members.
 - None.
 
 **Main flow**
-1. The user types; on each change the system matches any word (BR-XCT-012) against the fields of BR-TRX-018, combined with the active filters.
-2. Results with more matching words come first; ties keep BR-TRX-025 order.
+1. The user types; on each change the system lists the transactions in which every fragment of the query (BR-XCT-012) is found in some field of BR-TRX-018, combined with the active filters.
+2. Results keep BR-TRX-025 order.
 
 **Alternative and error flows**
 - **A1 — No results**: the system says so.
@@ -812,14 +816,14 @@ a group (later release) are read-only for other members.
 
 **Acceptance criteria**
 
-- **AC-TRX-014-01 — Any word (BR-XCT-012)**
-  Given expenses with notes "taxi airport", "coffee" and "hotel"
-  When the user searches "taxi hotel"
-  Then the first and third are listed, and "coffee" is not
-- **AC-TRX-014-02 — More matches first (BR-XCT-012)**
-  Given notes "taxi airport" and "taxi"
-  When the user searches "taxi airport"
-  Then "taxi airport" is listed first
+- **AC-TRX-014-01 — Fragments across fields (BR-XCT-012)**
+  Given an expense with note "taxi" and tag "Airport", an expense with note "taxi" and no tags, and one with note "coffee"
+  When the user searches "air taxi"
+  Then only the first expense is listed
+- **AC-TRX-014-02 — History order kept (BR-XCT-012, BR-TRX-025)**
+  Given an expense with note "taxi airport" recorded before one with note "taxi"
+  When the user searches "taxi"
+  Then both are listed, "taxi" first
 - **AC-TRX-014-03 — Fields searched (BR-TRX-018)**
   Given an expense with no note, category "Groceries", account "Wallet", payee "Ana Pérez" and tag "Family"
   When the user searches "family", then "groceries", then "ana"
@@ -833,7 +837,7 @@ a group (later release) are read-only for other members.
 - Accents and case ignored ("cafe" finds "Café").
 - Amount values are not searched.
 
-**Traceability:** FR-TRX-014 · BR-TRX-018, BR-XCT-012 · DEC-024 · SRC L64, L450
+**Traceability:** FR-TRX-014 · BR-TRX-018, BR-XCT-012 · DEC-024, DEC-092 · SRC L64, L450
 
 ### FR-TRX-015 — Show the running balance
 
@@ -1391,6 +1395,10 @@ a group (later release) are read-only for other members.
   Given a note change in progress
   When the user cancels and confirms the cancellation
   Then the note is unchanged
+- **AC-TRX-026-04 — No category on a debt movement (BR-DBT-010)**
+  Given a debt repayment that is not the latest of its account
+  When the user tries to give it the category "Groceries"
+  Then it is rejected and the repayment keeps no category
 
 **Edge cases**
 - Reclassifying across natures moves the expense between "must", "need" and "want" statistics.

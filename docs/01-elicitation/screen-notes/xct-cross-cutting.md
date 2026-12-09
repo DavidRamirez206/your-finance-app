@@ -51,3 +51,25 @@
 - **Detail:** An "i" icon opens the explanation; form items show a short description.
 - **Source:** SRC L58, L206
 - **Related:** FR-XCT-008, FR-STA-003
+
+### UI-XCT-008 — Messages
+
+- **Where:** Whole app: success messages, errors (also next to the field that is wrong), notices that the server cannot be reached.
+- **Detail:** Messages enter and leave with fluid transitions, in the spirit of UI-XCT-004; never an abrupt dialog for a success. An error on a field is shown next to that field. Waiting for the server never freezes the app.
+- **Source:** DEC-087; SRC L446
+- **Related:** FR-XCT-011, BR-XCT-017, UI-XCT-004
+
+
+### UI-XCT-009 — Typeface
+
+- **Where:** Whole app, both themes and both languages.
+- **Detail:** Texts use Plus Jakarta Sans; when it cannot be used, the system's sans-serif typeface. The typeface files are bundled in the app (no download at run time).
+- **Source:** DEC-131
+- **Related:** UI-XCT-008, BR-SET-010
+
+### UI-XCT-010 — Safe inputs and texts
+
+- **Where:** Every input and every place that shows a text written by a user (own or of other users: names, notes, chat, public profile, shared things).
+- **Detail:** Inputs refuse code at once (BR-XCT-018) with the message next to the field. Texts are shown as plain text: never interpreted as HTML, Markdown links or rich text, never loaded in a web view, never used to build a link or intent. The photo picker offers only images (JPEG, PNG, WebP, HEIC) and the app reads the file's content before using it. No screen parses XML coming from a user or the network. Images shared as pictures (share as image) are drawn by the app, never from user markup. A character counter counts code points, as BR-XCT-019 does (👨‍👩‍👧 counts 5); previews and ellipses cut at whole graphemes. Profile photos are cached under a key that includes the photo's version (BR-AUT-011), so a replaced photo never shows the old one. Name inputs are one line (no line break key action inserts a break).
+- **Source:** DEC-132, DEC-133
+- **Related:** BR-XCT-018, BR-AUT-011, UI-XCT-008
