@@ -102,4 +102,15 @@ class CurrenciesIT : IntegrationTest() {
         assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "USD"), recordedAt = today).outcome)
         assertEquals("USD", currencies(user).path("localCurrency").asText())
     }
+
+    @Test
+    fun `DEC-163 the app bundles the same currencies the database offers`() {
+        val user = registerUser()
+        val stored = asUser(user) { db ->
+            db.sql("select code, symbol, name_en, name_es from app.currency").query { rs, _ ->
+                com.yourfinanceapp.rules.currency.OfferedCurrency(rs.getString(1).trim(), rs.getString(2), rs.getString(3), rs.getString(4))
+            }.list()
+        }
+        assertEquals(com.yourfinanceapp.rules.currency.OfferedCurrencies.all.toSet(), stored.toSet())
+    }
 }
