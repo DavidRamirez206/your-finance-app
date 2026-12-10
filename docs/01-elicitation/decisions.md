@@ -1644,3 +1644,19 @@
 - **Answers:** —
 - **Decision:** The friends area (list, profile, streak, photo, message, remove) and the profile photo taken with the camera, chosen from the gallery or from a file are built now instead of in later steps.
 - **Changes:** FR-SOC, FR-AUT-011 (screens).
+
+### DEC-185 — Latest transactions is a fixed card
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The latest transactions card is fixed: it always follows the accounts card on the home and cannot be moved nor removed. The other cards stay movable.
+- **Changes:** FR-HOM-002, FR-HOM-010; DEC-168.
+
+### DEC-186 — Sounds whatever the ringer mode
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The app's sounds play also while the phone is in silent or vibrate mode; only the app's sounds switch or the phone's media volume silence them (ADR-0037).
+- **Changes:** ADR-0034 (silent-mode rule superseded by ADR-0037).

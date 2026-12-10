@@ -1,6 +1,6 @@
 # ADR-0034 — Sounds and haptics
 
-- **Status:** accepted
+- **Status:** accepted; its silent-mode rule superseded by ADR-0037
 - **Date:** 2026-12-09
 - **Deciders:** product owner
 
