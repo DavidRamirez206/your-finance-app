@@ -187,3 +187,18 @@ object Debts {
     fun recentActive(debts: Collection<DebtListItem>): List<DebtListItem> =
         filter(debts, DebtStatus.ACTIVE, kind = null).take(ACTIVE_LIST_SIZE)
 }
+
+/** DEC-188: how an active debt stands against its due date. */
+enum class DueState { OVERDUE, DUE_SOON, ON_TIME }
+
+object DebtDue {
+    /** Days before the due date that count as "due soon", both ends included. */
+    const val SOON_DAYS = 3L
+
+    /** Overdue after the due date; due soon from [SOON_DAYS] days before it to the due date itself; on time before. */
+    fun state(dueDate: LocalDate, today: LocalDate): DueState = when {
+        today.isAfter(dueDate) -> DueState.OVERDUE
+        !today.isBefore(dueDate.minusDays(SOON_DAYS)) -> DueState.DUE_SOON
+        else -> DueState.ON_TIME
+    }
+}

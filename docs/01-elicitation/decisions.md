@@ -1669,3 +1669,10 @@
 - **Decision:** A change stopped only by technical failures (never one rejected by a rule) goes back to the queue, with the same command id and its attempts reset, each time a sync starts fresh: the app comes to the foreground, the user saves another change, the connection returns or the safety sync runs. Retries within one sync keep the limit of 5 and the notification. A rejected change still waits for the user (BR-XCT-005).
 - **Affects:** BR-XCT-006 (amended), FR-XCT-012
 - **Assumption to confirm:** the user expects uploads to resume by themselves whenever there is a connection.
+
+### DEC-188 — Due state of a debt
+
+- **Date:** 2026-12-10
+- **Status:** confirmed (user)
+- **Decision:** Every active debt says how it stands against its due date: "Overdue" from the day after the due date; "Due soon" from 3 days before the due date to the due date itself, both included; "On time" before that. A closed debt says none.
+- **Affects:** FR-DBT-006 (debt list), UI-DBT notes
