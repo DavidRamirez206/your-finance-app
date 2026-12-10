@@ -711,11 +711,19 @@ Private to the owner.
   Given "Visa" limit 2,000,000.00 with end-of-day debts 200,000.00, 600,000.00 and 400,000.00 over a 3-day period
   When the card is shown
   Then Visa's average is 20% and maximum 30%
+- **AC-STA-016-02 — The limit in force each day (BR-STA-009, DEC-164)**
+  Given "Visa" with a limit of 1,000,000.00 recorded before the period, raised to 2,000,000.00 during its second day, and an end-of-day debt of 500,000.00 on each of 3 days
+  When the card is shown
+  Then the daily utilizations are 50%, 25% and 25%: the average is 33.33% and the maximum 50%
+- **AC-STA-016-03 — Before the first record (BR-STA-009, DEC-164)**
+  Given "Visa" with a current limit of 2,000,000.00 and no limit change recorded before the period
+  When a day of the period before the first record is computed
+  Then that day uses 2,000,000.00
 
 **Edge cases**
-- A limit change mid-period uses each day's limit.
+- A limit change mid-period uses each day's limit; a change made offline counts from the time the user made it, not from its upload.
 
-**Traceability:** FR-STA-016 · BR-STA-009 · SRC L213
+**Traceability:** FR-STA-016 · BR-STA-009 · DEC-164 · SRC L213
 
 ### FR-STA-017 — Debt-to-income ratio
 
@@ -875,7 +883,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system classifies balances and debts (BR-STA-015) at the latest rate (BR-CUR-006).
+1. The system classifies balances and debts (BR-STA-015) at the latest rate; past points of the trend use each account and debt as it stood that day, at that day's rate (BR-CUR-006, DEC-165).
 2. It shows net worth, its trend over the period, assets by account type, and liquidity = (cash + checking + savings) ÷ assets.
 
 **Alternative and error flows**
@@ -900,11 +908,20 @@ Private to the owner.
   Given data set S1
   When liquidity is shown
   Then it is 97.39%
+- **AC-STA-021-03 — Debts as they stood on each day (BR-STA-015, DEC-165)**
+  Given Ana lent Luis 300,000.00 on March 1, Luis repaid 100,000.00 on March 10, and Ana lent Eva 50,000.00 as a linked debt on March 12, whose adjustment of +20,000.00 was accepted on March 20
+  When the net worth trend shows the ends of March 5, March 15 and March 25
+  Then the receivables counted are 300,000.00; 250,000.00 (200,000.00 + 50,000.00); and 270,000.00
+- **AC-STA-021-04 — A debt in another currency, at that day's rate (BR-STA-015, BR-CUR-006, DEC-165)**
+  Given a lent debt of 100.00 USD outstanding the whole month, with rates of 4,000 on March 5 and 4,200 on March 25
+  When the trend shows those two days
+  Then the debt counts 400,000.00 and 420,000.00; on a day without a rate it is left out
 
 **Edge cases**
 - Borrowed debts with a person are liabilities; borrowing tracked inside a loan account is counted once, through the account.
+- A debt created after a point counts 0 at that point.
 
-**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052 · SRC L195
+**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052, DEC-165 · SRC L195
 
 ### FR-STA-022 — Gauge values
 

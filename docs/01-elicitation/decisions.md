@@ -1476,3 +1476,27 @@
 - **Answers:** —
 - **Decision:** At registration and at the first Google sign-in, the country is chosen from every ISO 3166 country, named in the app's language and searchable; the device's country is preselected and can be changed. The local currency is chosen from the currencies the app offers (the server's catalog, bundled in the app because the account does not exist yet), searchable; choosing a country suggests its currency when the app offers it, otherwise none is suggested; the user can always change it. Registration is split into three short steps with a progress bar: names; email and password twice; country and local currency. The animated intro of UI-AUT-001 is postponed to the logos step (phase 6, step 15).
 - **Changes:** UI-AUT-001 (intro postponed, registration in steps).
+
+### DEC-164 — History of credit card limits
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every time a credit card account gets a limit (when it is created) or its limit changes, the change is recorded with its effective time: the time the user made it, taken like the time of a transaction (BR-XCT-007). The record is kept on the server and reaches every device of the owner, and the members of a joint card, through the change feed. Each record is identified from the account and the effective time, so the device that made the change and the server name it the same. The utilization of a day uses the limit in force at the end of that day: the latest record at or before that moment. For days before the first record the current limit of the account is used. Since the database is emptied before the release, every real user has a complete history.
+- **Changes:** BR-STA-009 (limit in force per day); AC-STA-016-02, AC-STA-016-03 (new).
+
+### DEC-165 — Debts with people in the net worth trend
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each point of the net worth trend counts every debt with a person, linked debts included, with its outstanding amount at the end of that day: today's outstanding amount without the movements made after that day (repayments and increases, and for a linked debt the accepted adjustments, at the time they were accepted). A debt created after that day counts 0. A debt in another currency is converted with the same rule as the rest of the net worth for that day: the rate of that day (BR-CUR-006); without that rate it is left out, as an account would be.
+- **Changes:** BR-STA-015 (historical points); AC-STA-021-03, AC-STA-021-04 (new).
+
+### DEC-166 — Settings applied without confirmation
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** BR-XCT-010 has a closed list of exceptions that apply at once, without asking to confirm: turning a notification type on or off (its reminder time is not included), the number format, the language, and the options of the side menu (dark mode, feminine theme, hide amounts). Any other setting, including every new one not added to this list by a decision, asks to confirm before it is saved.
+- **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-03, AC-XCT-002-04 (new).

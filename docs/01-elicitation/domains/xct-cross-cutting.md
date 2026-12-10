@@ -180,9 +180,9 @@ handling.
 
 ### BR-XCT-010 — Confirmation rules
 
-- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially.
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, and the side menu options dark mode, feminine theme and hide amounts. Every other setting asks to confirm.
 - **On violation:** —
-- **Source:** SRC L32, L60, L114
+- **Source:** SRC L32, L60, L114; DEC-166
 - **Status:** confirmed
 - **Applies to:** FR-XCT-002
 

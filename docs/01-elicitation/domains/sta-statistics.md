@@ -244,9 +244,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-009 — Utilization by credit card
 
-- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period.
+- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period. The limit of a day is the one in force at the end of that day: the latest recorded limit change at or before that moment; for days before the first record, the current limit (DEC-164).
 - **On violation:** —
-- **Source:** SRC L213
+- **Source:** SRC L213; DEC-164
 - **Status:** assumed
 - **Assumption:** The source asks for average and maximum without defining them.
 - **Applies to:** FR-STA-016
@@ -302,9 +302,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-015 — Asset and liability classification
 
-- **Rule:** Assets: positive balances of general, cash, checking, savings, bonus, insurance and investment accounts, plus outstanding lent debts. Liabilities: debts of credit card, loan and mortgage accounts, plus outstanding borrowed debts not tracked in those accounts. Net worth = assets − liabilities.
+- **Rule:** Assets: positive balances of general, cash, checking, savings, bonus, insurance and investment accounts, plus outstanding lent debts. Liabilities: debts of credit card, loan and mortgage accounts, plus outstanding borrowed debts not tracked in those accounts. Net worth = assets − liabilities. A past point of the trend takes each account and each debt with a person as it stood at the end of that day: a debt counts its outstanding amount without the movements made after that day (repayments, increases and, for a linked debt, accepted adjustments), 0 if it did not exist yet, at that day's rate (DEC-165, BR-CUR-006).
 - **On violation:** —
-- **Source:** DEC-016, DEC-052
+- **Source:** DEC-016, DEC-052, DEC-165
 - **Status:** confirmed
 - **Applies to:** FR-STA-021
 
