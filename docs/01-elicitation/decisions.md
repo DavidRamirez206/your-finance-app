@@ -1532,3 +1532,115 @@
 - **Answers:** —
 - **Decision:** With the app lock on, the user chooses how long the app may stay in the background before the PIN or fingerprint is asked again: immediately, 1 minute (the default) or 5 minutes. The choice belongs to the device, like the PIN, and is changed after confirming (DEC-166). The app always asks at start.
 - **Changes:** BR-SET-005 (time chosen); AC-SET-006-02 (rewritten), AC-SET-006-05 (new).
+
+### DEC-171 — Accounting model of the statistics
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Available money is the balance of cash, checking and savings accounts: the money the user can use now. Net worth is assets minus liabilities (BR-STA-015). Lending money lowers the available money and keeps the net worth (the money lent becomes a receivable); borrowing raises the available money and keeps the net worth (the money borrowed is a liability); a repayment received raises the available money and a debt paid lowers it, both keeping the net worth. Loans and their repayments are never income or expenses; interest paid is an expense. Transfers between the user's accounts are never income or expenses. The balance trend card shows the net worth at the end of each sub-period, so loans and transfers do not move it.
+- **Changes:** FR-STA-004 (shows net worth), BR-STA-001, BR-STA-015; AC-STA-004-02 (new).
+
+### DEC-172 — Three kinds of money borrowed; bank loans are debts
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** "I borrowed" offers three kinds: from a person, from a bank, and a credit card cash advance. A bank is saved and chosen like a person (a counterparty of kind bank). A bank loan is a debt with the bank, with its interest rate, rate type, term and fixed installments (D44, D46): each installment is a planned payment whose principal pays the debt and whose interest is an expense; the money borrowed arrives at an account of the user that is not a debt account. The account types loan and mortgage are no longer offered for new accounts; their behavior moves to bank loans. Bank loans appear among the debts the user owes, with what is owed and their payments.
+- **Changes:** FR-DBT-003, FR-ACC-002 (types offered), FR-ACC-015, BR-DBT-007, BR-DBT-010; UI-DBT (choice of three).
+
+### DEC-173 — Credit card cash advances and purchases
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A cash advance is taken from a credit card the user configured, with the card's cash advance interest rate and the number of installments chosen; the money can be received in any of the user's currencies, the local one by default. A credit card asks for its cash advance rate: a percentage from 1 to 100, with decimals in the user's number format and the "%" sign fixed in the field. An expense paid with a credit card lets the user choose the number of installments and the currency of the purchase.
+- **Changes:** FR-ACC-011, FR-TRX-001, BR-TRX-022, BR-ACC-011.
+
+### DEC-174 — Automatic description of a debt
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new debt writes its own note: "X me prestó <amount> <currency>" ("X lent me ...") when a person or a bank lends to the user, "Le presté a X <amount> <currency>" ("I lent X ...") when the user lends, and "Hice un avance desde la tarjeta X por la suma de <amount> <currency>" ("I took a cash advance from card X for ...") for a cash advance, in the app's language. A note written by the user goes below it after a line break. When both do not fit the note's 500 characters, the user is offered the automatic description to edit, or keeps their own note.
+- **Changes:** FR-DBT-001, FR-DBT-002, FR-DBT-003.
+
+### DEC-175 — The movement of a debt is a movement of its account
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each debt and each debt record creates its transaction on its account (BR-DBT-001), which is the latest transaction of that account until another one follows, and is edited or deleted under the same rule as any transaction (BR-TRX-009 to BR-TRX-011).
+- **Changes:** BR-DBT-001; AC-DBT-001-05 (new).
+
+### DEC-176 — Default categories cannot be edited nor deleted
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Default categories and their default subcategories can no longer be edited nor deleted; they can still be hidden (BR-CAT-006). Only the user's own categories and subcategories are edited and deleted. New subcategories can be added to any category, default or own.
+- **Changes:** BR-CAT-009, FR-CAT-003, FR-CAT-004.
+
+### DEC-177 — Locked and disabled accounts
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The type and the initial balance of an account are locked also while a goal is linked to it (besides BR-ACC-008). An account can be disabled, for example after closing it at the bank: it is no longer offered for new transactions, transfers, debts, planned payments, budgets or goals, keeps its history, can still be opened and searched, and can be enabled again. Deleting keeps its current rules.
+- **Changes:** BR-ACC-008, FR-ACC-022 (new), BR-ACC-026 (new).
+
+### DEC-178 — Payment method follows the account
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The payment method follows the account: a cash account pays in cash, a checking account by bank transfer, a credit card account by credit card (BR-TRX-026); for any other account the user chooses cash or bank transfer.
+- **Changes:** BR-TRX-005.
+
+### DEC-179 — Automatic conversion between currencies
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a transaction moves money between accounts in different currencies, the amount in the second currency is computed by the app with the rate stored on the device for that day, shown before confirming, and is not typed by the user. The server updates the rates in the database every day; the device keeps them, uses the stored ones when it cannot reach the server, and takes the new ones as soon as the server has them. The user can see the rate of each currency.
+- **Changes:** BR-TRX-002, FR-CUR-004, FR-CUR-007 (new).
+
+### DEC-180 — Gauges of receivables and payables
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The receivables gauge is named "On-time collections" ("Cobros al día") and the payables gauge "Debt load" ("Carga de deudas"); their formulas and bands do not change. When there is nothing to measure (nothing lent, or no debt payments) they are shown in gray with "Nothing pending" ("Nada pendiente") instead of a band.
+- **Changes:** BR-STA-014; DEC-169.
+
+### DEC-181 — Variants of the feminine dark theme
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** In dark mode the feminine theme has three variants that the user chooses (they replace the three icon color pairs of DEC-161 and color more than the icons), and the user chooses whether most texts are white or black.
+- **Changes:** DEC-161, DEC-160, FR-SET-002.
+
+### DEC-182 — Saving a contact created during a payment
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A payer or payee created while recording a transaction or a planned payment is used for it, and the user is asked whether to save it for next payments; it is saved only if they agree.
+- **Changes:** FR-CPT-001, UI-TRX-005.
+
+### DEC-183 — Filters inside statistics cards
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The cards balance by account, balance by currency and planned by category can be filtered inside the card by the accounts, currencies or categories they show.
+- **Changes:** FR-STA-005, FR-STA-006, FR-STA-007.
+
+### DEC-184 — Friends and profile photo now
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The friends area (list, profile, streak, photo, message, remove) and the profile photo taken with the camera, chosen from the gallery or from a file are built now instead of in later steps.
+- **Changes:** FR-SOC, FR-AUT-011 (screens).
