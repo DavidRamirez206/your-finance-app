@@ -89,6 +89,15 @@ class SettingsIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-161 dark icon colors start on orchid and lavender, are kept and validated`() {
+        val user = registerUser()
+        assertEquals("orchid_lavender", profileRow(user).path("dark_icon_colors").asText())
+        assertEquals("accepted", preferences(user, "darkIconColors" to "rose_honey").outcome)
+        assertEquals("rose_honey", profileRow(user).path("dark_icon_colors").asText())
+        assertEquals("DEC-161", preferences(user, "darkIconColors" to "coral").ruleId)
+    }
+
+    @Test
     fun `FR-SET-004 FR-SET-005 FR-SET-008 stored and validated`() {
         val user = registerUser()
         assertEquals("accepted", preferences(user, "numberFormat" to "comma_dot", "monthStartDay" to 25, "emailOptOut" to true).outcome)

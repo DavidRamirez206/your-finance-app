@@ -24,6 +24,19 @@ enum class Theme(val code: String) {
     }
 }
 
+/**
+ * DEC-161: the colors of the feminine icons in dark mode, silhouette + decoration, chosen in settings.
+ * A new user starts on [ORCHID_LAVENDER].
+ */
+enum class DarkIconColors(val code: String) {
+    ROSE_HONEY("rose_honey"), LILAC_HEAVEN("lilac_heaven"), ORCHID_LAVENDER("orchid_lavender");
+
+    companion object {
+        val DEFAULT = ORCHID_LAVENDER
+        fun fromCode(code: String?): DarkIconColors = entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
 /** Appearance preferences (FR-SET-001, FR-SET-002, BR-SET-009, BR-AUT-010). */
 object Appearance {
     /** A new user starts on automatic (BR-SET-009) with the neutral theme (FR-SET-002). */

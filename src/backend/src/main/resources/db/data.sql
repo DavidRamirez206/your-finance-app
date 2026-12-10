@@ -94,6 +94,7 @@ begin
   perform app.ensure_domain('language',         'text', $c$value in ('en', 'es')$c$);
   perform app.ensure_domain('theme',            'text', $c$value in ('neutral', 'feminine')$c$);
   perform app.ensure_domain('appearance_mode',  'text', $c$value in ('light', 'dark', 'automatic')$c$);
+  perform app.ensure_domain('dark_icon_colors', 'text', $c$value in ('rose_honey', 'lilac_heaven', 'orchid_lavender')$c$);
   perform app.ensure_domain('number_format',    'text', $c$value in ('comma_dot', 'dot_comma')$c$);
   perform app.ensure_domain('rate_type',        'text', $c$value in ('ea', 'mv', 'namv')$c$);
   perform app.ensure_domain('category_type',    'text', $c$value in ('income', 'expense')$c$);
@@ -372,6 +373,8 @@ alter table app.app_user add column if not exists chat_terms_accepted_at timesta
 -- DEC-160: the feminine theme's "White text" option; ADR-0034: the app's sounds (on by default).
 alter table app.app_user add column if not exists white_text boolean not null default false;
 alter table app.app_user add column if not exists sounds_enabled boolean not null default true;
+-- DEC-161: the colors of the feminine icons in dark mode, chosen in settings.
+alter table app.app_user add column if not exists dark_icon_colors app.dark_icon_colors not null default 'orchid_lavender';
 comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (
