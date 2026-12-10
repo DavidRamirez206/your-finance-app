@@ -45,6 +45,7 @@ data class AccountPayload(
     val interestRate: BigDecimal? = null,
     val rateType: String? = null,
     val termMonths: Int? = null,
+    val cashAdvanceRate: BigDecimal? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -100,6 +101,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
                 minAlertThresholdMinor = payload.minAlertThresholdMinor,
                 maxAlertEnabled = payload.maxAlertEnabled,
                 maxAlertThresholdMinor = payload.maxAlertThresholdMinor,
+                cashAdvanceRate = payload.cashAdvanceRate,
             ),
         ).orReject()
     }
@@ -166,14 +168,14 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
-            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths,
+            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
@@ -224,14 +226,14 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
               balance_minor = ?, excluded_from_statistics = ?, min_alert_enabled = ?, min_alert_threshold_minor = ?,
               max_alert_enabled = ?, max_alert_threshold_minor = ?, credit_limit_minor = ?, interest_rate = ?, rate_type = ?,
-              term_months = ?
+              term_months = ?, cash_advance_rate = ?
             where id = ?
             """,
         ).params(
             account.name, account.description, account.type.code, payload.currency, account.color, account.initialBalanceMinor,
             balance, payload.excludedFromStatistics, account.minAlertEnabled, account.minAlertThresholdMinor,
             account.maxAlertEnabled, account.maxAlertThresholdMinor, account.creditLimitMinor, account.interestRate,
-            account.rateType?.code, account.termMonths, payload.id,
+            account.rateType?.code, account.termMonths, account.cashAdvanceRate, payload.id,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)

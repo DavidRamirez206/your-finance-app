@@ -24,6 +24,8 @@ data class AccountDefinition(
     val minAlertThresholdMinor: Long? = null,
     val maxAlertEnabled: Boolean = false,
     val maxAlertThresholdMinor: Long? = null,
+    /** DEC-173: the rate of a credit card's cash advances, 1 to 100 %, of the card's rate type. */
+    val cashAdvanceRate: BigDecimal? = null,
 )
 
 /** Validation of account data. */
@@ -42,6 +44,13 @@ object Accounts {
      * loans and mortgages can turn it on like any other account.
      */
     fun minimumAlertEnabledByDefault(@Suppress("UNUSED_PARAMETER") type: AccountType): Boolean = false
+
+    /**
+     * DEC-173: the rate of a card's installments: its cash advance rate for a cash advance, when the card has
+     * one, else its purchase rate.
+     */
+    fun cardRate(interestRate: BigDecimal, cashAdvanceRate: BigDecimal?, cashAdvance: Boolean): BigDecimal =
+        if (cashAdvance) cashAdvanceRate ?: interestRate else interestRate
 
     /** BR-ACC-010, BR-ACC-011: 0% to 100% with up to two decimals. */
     private fun rateInRange(rate: BigDecimal): Boolean =
@@ -75,6 +84,9 @@ object Accounts {
             rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-010", "interest rate required")
             if (!rateInRange(rate)) return RuleResult.rejected("BR-ACC-010", "interest rate must be between 0 and 100 with two decimals")
             rateType = definition.rateType ?: return RuleResult.rejected("BR-ACC-010", "rate type required")
+            definition.cashAdvanceRate?.let { advance ->
+                if (advance < BigDecimal.ONE || !rateInRange(advance)) return RuleResult.rejected("BR-ACC-010", "cash advance rate must be between 1 and 100 with two decimals")
+            }
         } else if (type == AccountType.LOAN || type == AccountType.MORTGAGE) {
             rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-011", "interest rate required")
             if (!rateInRange(rate)) return RuleResult.rejected("BR-ACC-011", "interest rate must be between 0 and 100 with two decimals")
@@ -108,6 +120,7 @@ object Accounts {
                 color = (color as RuleResult.Ok).value,
                 creditLimitMinor = creditLimit,
                 interestRate = rate,
+                cashAdvanceRate = definition.cashAdvanceRate.takeIf { type == AccountType.CREDIT_CARD },
                 rateType = rateType,
                 termMonths = term,
                 minAlertThresholdMinor = minThreshold,

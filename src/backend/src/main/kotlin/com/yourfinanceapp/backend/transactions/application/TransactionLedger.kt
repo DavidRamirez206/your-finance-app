@@ -70,6 +70,8 @@ data class LedgerAccount(
     val lastSequence: Long,
     val interestRate: BigDecimal?,
     val rateType: RateType?,
+    /** DEC-173: a credit card's cash advance rate. */
+    val cashAdvanceRate: BigDecimal? = null,
     /** The account's owner, whose ledger entries these are (ADR-0027). */
     val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
@@ -128,7 +130,7 @@ class TransactionLedger(
         return sorted.associateWith { id ->
             val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, user_id, app.is_joint(id) as joint
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, user_id, app.is_joint(id) as joint
                 from app.account where id = ? for update
                 """,
             ).param(id).query { rs, _ ->
@@ -141,6 +143,7 @@ class TransactionLedger(
                     lastSequence = rs.getLong("last_sequence"),
                     interestRate = rs.getBigDecimal("interest_rate"),
                     rateType = rs.getString("rate_type")?.let { code -> RateType.entries.first { it.code == code } },
+                    cashAdvanceRate = rs.getBigDecimal("cash_advance_rate"),
                     ownerId = rs.getObject("user_id", UUID::class.java),
                     joint = rs.getBoolean("joint"),
                 )
@@ -417,7 +420,8 @@ class TransactionLedger(
         }
         if (prepared.draft.installments <= 1) return
         val card = prepared.mainAccount
-        val monthlyRate = Rates.monthly(card.interestRate!!, card.rateType!!)
+        val advance = prepared.draft.type == TransactionType.TRANSFER
+        val monthlyRate = Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!)
         val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
         plans.create(
             db, userId, planId(transactionId), card.id, transactionId, plans.name(db, card.id, prepared.draft.note, prepared.payload.categoryId),
