@@ -16,6 +16,7 @@ specification in `../02-specification/`.
 | [`security-and-errors.md`](security-and-errors.md) | Security controls and error handling of the backend and the app |
 | `../../src/backend/src/main/resources/db/data.sql` | Implementation of the data model for Supabase (ADR-0022) |
 | `icon-catalog.md` | Icon keys with their feminine versions, category icon themes and default category icons |
+| `icon-sources.md` | Where each icon key's drawable comes from: Tabler icon or drawn, and how the feminine versions are made |
 
 ## Stack summary
 

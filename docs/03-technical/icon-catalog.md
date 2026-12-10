@@ -1,8 +1,9 @@
 # Icon catalog
 
 > Keys of every icon bundled in the app (ADR-0021). Data store only the key. Each key has a neutral
-> resource named as the key and a feminine resource with the suffix `_feminine` (BR-XCT-015). Until the
-> screens phase a feminine resource may reuse the neutral drawing; the build lists those placeholders.
+> resource named as the key and a feminine resource with the suffix `_feminine` (BR-XCT-015), plus its
+> decoration `_feminine_accent`. Every key has both versions drawn; where each comes from is in
+> [icon-sources.md](icon-sources.md).
 > Keys are never renamed or reused; new icons only add keys.
 
 ## Totals
