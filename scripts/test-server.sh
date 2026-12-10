@@ -92,8 +92,18 @@ stop_one() {
   rm -f "$file"
 }
 
+# The server's java process may outlive Gradle in a process group of its own: it is found by the worktree in
+# its command line and stopped too, so the port is free for the next start.
+stop_java() {
+  local pids
+  pids=$(pgrep -f "java.*$worktree" || true)
+  if [[ -n "$pids" ]]; then kill $pids 2>/dev/null || true; fi
+  for _ in $(seq 1 20); do pgrep -f "java.*$worktree" >/dev/null || return 0; sleep 1; done
+}
+
 stop() {
   stop_one "$pid_file" "server"
+  stop_java
   stop_one "$tunnel_pid_file" "tunnel"
   stop_one "$awake_file" "suspend lock"
 }
