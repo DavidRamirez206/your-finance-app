@@ -837,6 +837,22 @@ create table if not exists app.debt_due_date_change (
   constraint debt_due_date_change_later check (new_due_date > previous_due_date)
 );
 
+-- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
+-- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
+-- The rows go with their account. A credit card is never a joint account (BR-ACC-018): only its owner sees them.
+create table if not exists app.credit_limit_change (
+  id           uuid primary key,
+  user_id      uuid references app.app_user (id) on delete set null,
+  account_id   uuid not null references app.account (id) on delete cascade,
+  limit_minor  app.amount_minor not null,
+  effective_at timestamptz not null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  version      bigint not null default 0
+);
+comment on table app.credit_limit_change is 'Each limit of a credit card with the time it took effect (DEC-164, BR-STA-009).';
+create index if not exists credit_limit_change_account_idx on app.credit_limit_change (account_id, effective_at);
+
 -- -----------------------------------------------------------------------------
 -- 11. Budgets and goals
 -- -----------------------------------------------------------------------------
@@ -3612,6 +3628,11 @@ begin
   perform app.set_policy('account', 'backend_member_ledger', 'update', 'yfa_backend',
     'app.is_member(''account'', id)', 'app.is_member(''account'', id)');
   perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  -- DEC-164: the limits of a card are seen and recorded by the card's owner.
+  perform app.set_policy('credit_limit_change', 'backend_read', 'select', 'yfa_backend',
+    'exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
+  perform app.set_policy('credit_limit_change', 'backend_owner_insert', 'insert', 'yfa_backend', null,
+    'user_id = app.current_user_id() and exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
   perform app.set_policy('account_entry', 'backend_member_insert', 'insert', 'yfa_backend', null, 'app.is_member(''account'', account_id)');
   perform app.set_policy('account_entry', 'backend_member_update', 'update', 'yfa_backend',
     'app.is_member(''account'', account_id)', 'app.is_member(''account'', account_id)');
