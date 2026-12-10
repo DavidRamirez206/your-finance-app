@@ -30,6 +30,7 @@
 | Q-DBT-001 | Declining a linked debt whose movement is no longer the latest | important | client | answered | BR-DBT-013 |
 | Q-PLN-002 | Remainder of an equal split of a shared fixed expense | minor | client | answered | BR-PLN-015 |
 | Q-PLN-003 | Who records the payment of a shared fixed expense | important | client | answered | BR-PLN-016 |
+| Q-TEC-001 | Telling users when the backend is down or under maintenance | important | team | deferred | NFR-AVAIL-001 |
 
 All questions were answered on 2026-12-07 by accepting their recommended defaults (DEC-047 to DEC-059), except Q-SET-002, deferred to user tests once the app is built.
 Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting for the client's review). The questions raised by the sharing decisions were answered on 2026-12-08 (DEC-121 to DEC-126).
@@ -474,3 +475,21 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
 - **Recommended default:** Option 2 for a debt not yet answered, option 1 afterwards.
 - **Answer:** DEC-149.
 - **Affects:** BR-DBT-001, FR-DBT-009, FR-DBT-010
+
+### Q-TEC-001 — Telling users when the backend is down or under maintenance
+
+- **Priority:** important
+- **Audience:** team
+- **Status:** deferred
+- **Source:** NFR-AVAIL-001, NFR-OFFL-001, ADR-0009, ADR-0029
+- **Context:** The app already works offline: core operations are recorded on the device, the queue uploads in order when the backend answers again, and a backend that cannot reach the database answers `503` with `Retry-After`. Online-only operations (chat, joint accounts, user search, account deletion, password recovery, server-sent notifications) stop while the backend is down. A backend that is down cannot tell the app anything, and the team plans to move from Cloud Run to its own server.
+- **Impact:** what users see during a planned maintenance or an outage; nothing is lost either way.
+- **Options:**
+  1. Planned maintenance: before it starts, an internal job sends every device an FCM data message with its start and end (ADR-0023, ADR-0029); the app shows a notice for that window.
+  2. Unplanned outage: the app tells "no connection" apart from "the server does not answer" and shows one quiet notice that changes are kept and will be uploaded, instead of an error on each online-only action.
+  3. A notice that does not depend on the backend (a remote configuration service or a status page): a new technology, so a new ADR.
+  4. Monitoring for the team: an uptime check on `/health` that emails the team.
+- **Recommended default:** 1, 2 and 4.
+- **Answer:** deferred by the product owner on 2026-12-09, to be decided together with the move to an own server.
+- **Affects:** NFR-AVAIL-001
+
