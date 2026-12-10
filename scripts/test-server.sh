@@ -8,8 +8,12 @@
 #   ./test-server.sh status            commit, server, port and tunnel
 #   ./test-server.sh logs              follow the server and tunnel logs
 #
+#   ./test-server.sh usb               link the phone again after reconnecting its cable (YFA_TUNNEL=usb)
+#
 # The tunnel's address is read from ~/.config/yfa/test-server.conf (another file with YFA_TEST_CONF):
 #   NGROK_URL=https://<your-domain>.ngrok-free.dev
+# With YFA_TUNNEL=usb there is no tunnel: the phone, connected with adb, reaches the server through
+# "adb reverse" at http://localhost:8080, which only debug builds of the app may call over plain HTTP.
 set -euo pipefail
 
 repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -17,12 +21,20 @@ worktree="${YFA_TEST_WORKTREE:-$(dirname "$repo")/yfa-test-server}"
 state="${YFA_TEST_STATE:-$HOME/.local/state/yfa-test-server}"
 conf="${YFA_TEST_CONF:-$HOME/.config/yfa/test-server.conf}"
 port="${PORT:-8080}"
+mode="${YFA_TUNNEL:-ngrok}"
 pid_file="$state/server.pid"
 tunnel_pid_file="$state/ngrok.pid"
 awake_file="$state/awake.pid"
 log="$state/server.log"
 tunnel_log="$state/ngrok.log"
 mkdir -p "$state"
+
+# The phone's localhost:<port> goes to this computer's port while the phone stays connected to adb.
+usb_link() {
+  command -v adb >/dev/null || { echo "adb is not installed" >&2; return 1; }
+  if adb reverse "tcp:$port" "tcp:$port" >/dev/null 2>&1; then echo "phone linked: its localhost:$port is this computer"
+  else echo "no phone answers to adb; connect it and run: $0 usb" >&2; fi
+}
 
 alive() { [[ -f "$1" ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
 
@@ -50,20 +62,26 @@ checkout() {
 start() {
   if alive "$pid_file" || alive "$tunnel_pid_file"; then echo "already running; use update or stop" >&2; exit 1; fi
   [[ -f "$repo/.env" ]] || { echo "$repo/.env is missing (see .env.example)" >&2; exit 1; }
-  command -v ngrok >/dev/null || { echo "ngrok is not installed (see the README, Local test server)" >&2; exit 1; }
-  local url
-  url="$(tunnel_url)"
+  local url=""
+  if [[ "$mode" != usb ]]; then
+    command -v ngrok >/dev/null || { echo "ngrok is not installed (see the README, Local test server)" >&2; exit 1; }
+    url="$(tunnel_url)"
+  fi
   checkout "$1"
   echo "=== $(date '+%Y-%m-%d %H:%M:%S %z') start at $(git -C "$worktree" rev-parse --short HEAD)" >>"$log"
   # Each in its own process group, so stop ends Gradle with the Java process it starts, and ngrok.
   (cd "$worktree" && setsid nohup ./gradlew --no-daemon :backend:bootRun >>"$log" 2>&1 & echo $! >"$pid_file")
-  echo "=== $(date '+%Y-%m-%d %H:%M:%S %z') tunnel $url -> localhost:$port" >>"$tunnel_log"
-  setsid nohup ngrok http "$port" --url="$url" --log=stdout >>"$tunnel_log" 2>&1 &
-  echo $! >"$tunnel_pid_file"
+  if [[ "$mode" == usb ]]; then
+    usb_link || true
+  else
+    echo "=== $(date '+%Y-%m-%d %H:%M:%S %z') tunnel $url -> localhost:$port" >>"$tunnel_log"
+    setsid nohup ngrok http "$port" --url="$url" --log=stdout >>"$tunnel_log" 2>&1 &
+    echo $! >"$tunnel_pid_file"
+  fi
   # Keep the computer from suspending while the server runs.
   setsid nohup systemd-inhibit --what=sleep:idle --who=yfa-test-server --why="YourFinanceApp test server" sleep infinity >/dev/null 2>&1 &
   echo $! >"$awake_file"
-  echo "started at $(git -C "$worktree" rev-parse --short HEAD); tunnel $url"
+  echo "started at $(git -C "$worktree" rev-parse --short HEAD); ${url:+tunnel $url}${url:-phone over adb at http://localhost:$port}"
   echo "the server takes about a minute to answer; check with: $0 status"
 }
 
@@ -90,6 +108,7 @@ status() {
   else
     echo "tunnel:  not running"
   fi
+  if command -v adb >/dev/null && adb reverse --list 2>/dev/null | grep -q "tcp:$port"; then echo "usb:     phone linked to port $port"; fi
   if alive "$awake_file"; then echo "suspend: blocked"; else echo "suspend: allowed"; fi
 }
 
@@ -98,6 +117,7 @@ case "${1:-}" in
   update) [[ -n "${2:-}" ]] || { echo "usage: $0 update <commit>" >&2; exit 2; }; stop; start "$2" ;;
   stop) stop ;;
   status) status ;;
+  usb) usb_link ;;
   logs) touch "$log" "$tunnel_log"; tail -n 50 -f "$log" "$tunnel_log" ;;
-  *) echo "usage: $0 start <commit> | update <commit> | stop | status | logs" >&2; exit 2 ;;
+  *) echo "usage: $0 start <commit> | update <commit> | stop | status | usb | logs" >&2; exit 2 ;;
 esac
