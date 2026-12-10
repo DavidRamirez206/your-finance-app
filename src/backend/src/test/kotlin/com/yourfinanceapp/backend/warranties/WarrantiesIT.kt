@@ -51,7 +51,7 @@ class WarrantiesIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-05-31T14:00:00Z"))
         reminders.run(Instant.parse("2026-05-31T15:00:00Z"))
         reminders.run(Instant.parse("2026-06-01T14:00:00Z"))
-        assertEquals(listOf("The warranty of Blender Pro expires on June 30."), inbox(user))
+        assertEquals(listOf("The warranty of Blender Pro expires on June 30"), inbox(user))
     }
 
     @Test
@@ -63,7 +63,7 @@ class WarrantiesIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-03-10T21:00:00Z"))
         assertEquals(emptyList(), inbox(user))
         reminders.run(Instant.parse("2026-03-11T14:00:00Z"))
-        assertEquals(listOf("The warranty of Blender expires on March 25."), inbox(user))
+        assertEquals(listOf("The warranty of Blender expires on March 25"), inbox(user))
     }
 
     @Test
@@ -94,6 +94,6 @@ class WarrantiesIT : IntegrationTest() {
         val wallet = wallet(user, Instant.parse("2026-03-30T16:00:00Z"))
         ok(command(user, "RecordTransaction", payload(user, UUID.randomUUID(), wallet, 3, note = null), recordedAt = Instant.parse("2026-03-30T17:00:00Z")))
         reminders.run(Instant.parse("2026-05-31T14:00:00Z"))
-        assertEquals(listOf("A warranty expires on June 30."), inbox(user))
+        assertEquals(listOf("A warranty expires on June 30"), inbox(user))
     }
 }

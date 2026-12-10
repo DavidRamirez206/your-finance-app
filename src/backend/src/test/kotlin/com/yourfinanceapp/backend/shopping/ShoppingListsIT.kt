@@ -130,7 +130,7 @@ class ShoppingListsIT : IntegrationTest() {
         ok(add(ana, party, "Ice", 800_000))
         assertEquals(800_000, items(luis).getValue("Ice").path("price_minor").asLong())
         // The notice names the editor and the list, never the item or its price.
-        assertEquals(listOf("Ana Pérez changed items of Party."), itemNotices(luis))
+        assertEquals(listOf("Ana Pérez changed items of Party"), itemNotices(luis))
     }
 
     @Test
