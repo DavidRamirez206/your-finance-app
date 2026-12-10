@@ -66,6 +66,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0033 | Motion with Compose, Lottie for celebrations | accepted |
 | ADR-0034 | Sounds and haptics | accepted |
 | ADR-0035 | Icon sets | accepted |
+| ADR-0036 | Screen navigation | accepted |
 
 Totals: 26 accepted.
 
