@@ -1660,3 +1660,12 @@
 - **Answers:** —
 - **Decision:** The app's sounds play also while the phone is in silent or vibrate mode; only the app's sounds switch or the phone's media volume silence them (ADR-0037).
 - **Changes:** ADR-0034 (silent-mode rule superseded by ADR-0037).
+
+### DEC-187 — A stopped upload goes again on a fresh start
+
+- **Date:** 2026-12-10
+- **Status:** assumed
+- **Context:** BR-XCT-006 stops a change after 5 technical failures and notifies the user; when the server was unreachable for a while (no connection to it, a restart), the change stayed stopped after the server came back, until the user sent it again by hand.
+- **Decision:** A change stopped only by technical failures (never one rejected by a rule) goes back to the queue, with the same command id and its attempts reset, each time a sync starts fresh: the app comes to the foreground, the user saves another change, the connection returns or the safety sync runs. Retries within one sync keep the limit of 5 and the notification. A rejected change still waits for the user (BR-XCT-005).
+- **Affects:** BR-XCT-006 (amended), FR-XCT-012
+- **Assumption to confirm:** the user expects uploads to resume by themselves whenever there is a connection.
