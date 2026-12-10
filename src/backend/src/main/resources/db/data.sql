@@ -837,6 +837,49 @@ create table if not exists app.debt_due_date_change (
   constraint debt_due_date_change_later check (new_due_date > previous_due_date)
 );
 
+-- DEC-172: a bank is saved like a person (kind bank, its name in first_name and no last name); a bank loan is a
+-- debt with that bank, its rate, rate type and term, and a fixed-installment plan linked to the debt. Loan and
+-- mortgage accounts stay for the data that has them, but are no longer offered.
+alter table app.counterparty add column if not exists kind text not null default 'person';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'counterparty_kind') then
+    alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank'));
+  end if;
+  -- A bank has no last name: the column takes an empty one only for banks. Its search key is generated from
+  -- it, so the key is made again around the change (its index is created again further down).
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'counterparty'
+             and column_name = 'last_name' and domain_name = 'name_50') then
+    alter table app.counterparty drop column name_key;
+    alter table app.counterparty alter column last_name type varchar(50);
+    alter table app.counterparty add column name_key text generated always as (app.normalize_key(btrim(first_name || ' ' || last_name))) stored;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'counterparty_last_name') then
+    alter table app.counterparty add constraint counterparty_last_name check (
+      last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind = 'bank'));
+  end if;
+end $$;
+alter table app.debt add column if not exists interest_rate app.interest_rate;
+alter table app.debt add column if not exists rate_type app.rate_type;
+alter table app.debt add column if not exists term_months smallint check (term_months between 1 and 480);
+alter table app.debt drop constraint if exists debt_source_shape;
+alter table app.debt add constraint debt_source_shape check (
+  case source
+    when 'person' then counterparty_id is not null and debt_account_id is null
+    -- A bank loan is owed to a bank (DEC-172), or, in older data, tracked in a loan account.
+    when 'bank_loan' then kind = 'borrowed' and (counterparty_id is not null or debt_account_id is not null)
+    else kind = 'borrowed' and debt_account_id is not null
+  end);
+alter table app.installment_plan add column if not exists debt_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'installment_plan_debt_fk') then
+    alter table app.installment_plan add constraint installment_plan_debt_fk foreign key (user_id, debt_id) references app.debt (user_id, id) on delete cascade;
+  end if;
+end $$;
+-- DEC-173: the interest rate of a credit card's cash advances.
+alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+
 -- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
 -- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
 -- The rows go with their account. A credit card is never a joint account (BR-ACC-018): only its owner sees them.
