@@ -122,4 +122,14 @@ class SettingsTest {
         assertFalse(RecentSignIn.isRecent(null, now))
         assertFalse(RecentSignIn.isRecent(now.plusSeconds(60), now))
     }
+
+    @Test
+    fun `AC-SET-006-05 the chosen time decides when the lock asks again`() {
+        val now = java.time.Instant.parse("2026-12-10T12:00:00Z")
+        assertTrue(AppLock.isRequired(true, now.minusSeconds(1), now, LockAfter.IMMEDIATELY))
+        assertTrue(AppLock.isRequired(true, now.minusSeconds(301), now, LockAfter.FIVE_MINUTES))
+        assertFalse(AppLock.isRequired(true, now.minusSeconds(299), now, LockAfter.FIVE_MINUTES))
+        assertEquals(LockAfter.ONE_MINUTE, LockAfter.fromCode(null))
+        assertEquals(LockAfter.FIVE_MINUTES, LockAfter.fromCode("five_minutes"))
+    }
 }
