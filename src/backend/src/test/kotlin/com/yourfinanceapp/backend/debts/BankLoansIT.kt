@@ -69,4 +69,12 @@ class BankLoansIT : IntegrationTest() {
         // A bank has a name of its own and no last name.
         assertEquals("", one(ana, "select last_name from app.counterparty where kind = 'bank'", String::class.java))
     }
+
+    @Test
+    fun `DEC-182 a person or bank used only once is kept, not saved for next time`() {
+        val ana = registerUser()
+        val id = UUID.randomUUID()
+        accepted(ana, "CreateCounterparty", mapOf("id" to id, "firstName" to "Banco Tres", "kind" to "bank", "saved" to false))
+        assertEquals(false, one(ana, "select saved from app.counterparty where id = ?", Boolean::class.java, id))
+    }
 }

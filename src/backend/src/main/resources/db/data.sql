@@ -859,6 +859,8 @@ begin
       last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind = 'bank'));
   end if;
 end $$;
+-- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
+alter table app.counterparty add column if not exists saved boolean not null default true;
 alter table app.debt add column if not exists interest_rate app.interest_rate;
 alter table app.debt add column if not exists rate_type app.rate_type;
 alter table app.debt add column if not exists term_months smallint check (term_months between 1 and 480);
