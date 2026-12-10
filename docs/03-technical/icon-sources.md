@@ -4,8 +4,10 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 [icon-catalog.md](icon-catalog.md).
 
 - **Tabler Icons 3.56.0** (MIT), line style with round caps, 24 dp, converted to vector drawables and tinted
-  at run time. It covers 240 of the 262 keys. Material Symbols Rounded covered 236, so Tabler was chosen.
-- **Drawn** by the project team in the same style: the 22 keys marked "drawn" below.
+  at run time. 236 of the 262 keys use it. When the set was chosen, Tabler covered 240 keys and Material Symbols
+  Rounded 236, so Tabler was chosen; the profile icons were drawn later for a consistent set.
+- **Drawn** by the project team in the same style: the 26 keys marked "drawn" below (the 24 profile icons, car
+  insurance and vow).
 - Within the category picker no icon repeats. Across groups an icon repeats on purpose when it is the same
   concept (the piggy bank for the savings category and the savings account type).
 - **Feminine versions**: every key has one, drawn by the project team. It is the neutral silhouette scaled to
@@ -292,8 +294,8 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 | Key | Tabler icon |
 |---|---|
 | `avatar_fox` | **drawn** |
-| `avatar_cat` | `cat` |
-| `avatar_dog` | `dog` |
+| `avatar_cat` | **drawn** |
+| `avatar_dog` | **drawn** |
 | `avatar_owl` | **drawn** |
 | `avatar_panda` | **drawn** |
 | `avatar_rabbit` | **drawn** |
@@ -304,7 +306,7 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 | `avatar_penguin` | **drawn** |
 | `avatar_turtle` | **drawn** |
 | `avatar_hummingbird` | **drawn** |
-| `avatar_butterfly` | `butterfly` |
+| `avatar_butterfly` | **drawn** |
 | `avatar_dolphin` | **drawn** |
 | `avatar_whale` | **drawn** |
 | `avatar_elephant` | **drawn** |
@@ -313,5 +315,5 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 | `avatar_frog` | **drawn** |
 | `avatar_bee` | **drawn** |
 | `avatar_hedgehog` | **drawn** |
-| `avatar_deer` | `deer` |
+| `avatar_deer` | **drawn** |
 | `avatar_parrot` | **drawn** |
