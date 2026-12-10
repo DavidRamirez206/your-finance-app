@@ -86,8 +86,9 @@ class DebtRulesTest {
     @Test
     fun `AC-DBT-002-05 counterparty required`() {
         assertEquals("BR-DBT-007", rejected(check(kind = DebtKind.BORROWED, hasCounterparty = false)).ruleId)
-        // A bank loan or a credit card names its account instead of a person.
-        assertIs<RuleResult.Ok<*>>(check(kind = DebtKind.BORROWED, source = DebtSource.BANK_LOAN, hasCounterparty = false))
+        // A credit card names its account instead of a person; a bank loan is owed to its bank (DEC-172).
+        assertIs<RuleResult.Ok<*>>(check(kind = DebtKind.BORROWED, source = DebtSource.CREDIT_CARD, hasCounterparty = false))
+        assertEquals("BR-DBT-007", rejected(check(kind = DebtKind.BORROWED, source = DebtSource.BANK_LOAN, hasCounterparty = false)).ruleId)
     }
 
     @Test

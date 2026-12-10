@@ -82,13 +82,27 @@ object Debts {
         if (kind == DebtKind.LENT && source != DebtSource.PERSON) {
             return RuleResult.rejected("BR-DBT-009", "money is lent to a person")
         }
-        if (source == DebtSource.PERSON && !hasCounterparty) return RuleResult.rejected("BR-DBT-007", "counterparty required")
+        // DEC-172: a bank loan is owed to a saved bank, as a debt with a person is owed to that person.
+        if ((source == DebtSource.PERSON || source == DebtSource.BANK_LOAN) && !hasCounterparty) return RuleResult.rejected("BR-DBT-007", "counterparty required")
         if (!hasAccount) return RuleResult.rejected("BR-DBT-009", "account required")
         val amountCheck = Money.checkAmount(amountMinor)
         if (amountCheck is RuleResult.Rejected) return amountCheck
         if (dueDate == null) return RuleResult.rejected("BR-DBT-009", "due date required")
         if (dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
         return RuleResult.ok(Unit)
+    }
+
+    /**
+     * DEC-172: the terms of a bank loan: a rate from 0 to 100 %, its type, and a term of 1 to 480 months.
+     * Its installments are fixed (D44, D46) and its due date is that of the last one.
+     */
+    fun bankLoanPlan(amountMinor: Long, rate: java.math.BigDecimal?, rateType: com.yourfinanceapp.rules.interest.RateType?, termMonths: Int?, start: LocalDate): RuleResult<List<com.yourfinanceapp.rules.interest.Installment>> {
+        if (rate == null || rate.signum() < 0 || rate > java.math.BigDecimal(100)) return RuleResult.rejected("BR-DBT-015", "rate")
+        if (rateType == null) return RuleResult.rejected("BR-DBT-015", "rate_type")
+        if (termMonths == null || termMonths !in 1..480) return RuleResult.rejected("BR-DBT-015", "term")
+        if (amountMinor <= 0) return RuleResult.rejected("BR-TRX-001", "amount must be greater than 0")
+        val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(rate, rateType)
+        return RuleResult.ok(com.yourfinanceapp.rules.interest.Amortization.fixedInstallment(amountMinor, termMonths, monthly, start))
     }
 
     /** A new debt is active with its whole amount outstanding. */
