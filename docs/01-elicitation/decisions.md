@@ -1468,3 +1468,11 @@
 - **Answers:** —
 - **Decision:** Both streaks (personal and one-to-one chat) are shown with the same friendly flame with eyes. While the streak is above 0 the flame is lit, in warm orange and yellow, and moves gently. When the day counts and the number goes up, the flame jumps once, with the streak sound (ADR-0034). When the streak is 0 (lost or never started) the flame is out: sad face, only black, white and gray. A streak still alive because yesterday counted is lit, even if today has not counted yet. The flame keeps the same colors in the neutral and the feminine theme. With reduce motion on, the flame is still and does not jump.
 - **Changes:** UI-STK-001 (new).
+
+### DEC-163 — Entry screens: country, local currency, registration steps
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** At registration and at the first Google sign-in, the country is chosen from every ISO 3166 country, named in the app's language and searchable; the device's country is preselected and can be changed. The local currency is chosen from the currencies the app offers (the server's catalog, bundled in the app because the account does not exist yet), searchable; choosing a country suggests its currency when the app offers it, otherwise none is suggested; the user can always change it. Registration is split into three short steps with a progress bar: names; email and password twice; country and local currency. The animated intro of UI-AUT-001 is postponed to the logos step (phase 6, step 15).
+- **Changes:** UI-AUT-001 (intro postponed, registration in steps).
