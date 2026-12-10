@@ -48,8 +48,9 @@ tunnel_url() {
 }
 
 checkout() {
-  local commit="$1"
-  git -C "$repo" rev-parse --verify --quiet "$commit^{commit}" >/dev/null || { echo "unknown commit: $commit" >&2; exit 1; }
+  # Resolved in the repository, so HEAD or a branch name means this repository's, not the worktree's.
+  local commit
+  commit="$(git -C "$repo" rev-parse --verify --quiet "$1^{commit}")" || { echo "unknown commit: $1" >&2; exit 1; }
   if [[ -d "$worktree" ]]; then
     git -C "$worktree" checkout --quiet --detach "$commit"
   else
