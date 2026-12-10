@@ -46,10 +46,11 @@ class ConfirmOccurrenceHandler(
     private val ledger: TransactionLedger,
     private val store: PlannedPaymentStore,
     private val joint: JointAccountWrites,
+    private val debts: com.yourfinanceapp.backend.debts.application.DebtMovements,
 ) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
-    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String)
+    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String, val debtId: UUID?)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, ConfirmOccurrencePayload::class.java)
@@ -99,6 +100,53 @@ class ConfirmOccurrenceHandler(
         )
     }
 
+    /**
+     * DEC-172, BR-DBT-015: the principal is a repayment of the bank loan from the paying account, recorded as a
+     * debt record; the interest an expense in "Loans, interest". Both or none.
+     */
+    private fun confirmLoanInstallment(context: CommandContext, payload: ConfirmOccurrencePayload, occurrence: Pending, payingAccountId: UUID, recordId: UUID, interestId: UUID): Map<String, Any?> {
+        val db = context.db
+        val debtId = occurrence.debtId!!
+        val debt = debts.lockDebt(db, debtId)
+        val next = com.yourfinanceapp.rules.debt.Debts.applyRecord(debt.state, com.yourfinanceapp.rules.debt.DebtAction.REPAY, occurrence.principalMinor).orReject()
+        val paying = debts.lockAccount(db, payingAccountId)
+        // A bank loan is in its account's currency: the paying account must be in it too.
+        if (paying.currency != debt.currency) throw CommandRejected("BR-DBT-003", "currency")
+        val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debtId).query(UUID::class.java).list().firstOrNull()
+        val balances = linkedMapOf<UUID, Long>()
+        balances += debts.record(context, recordId, debtId, paying, -occurrence.principalMinor, counterparty, null, emptyList())
+        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
+            .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId).update()
+        debts.save(db, debtId, next)
+        if (occurrence.interestMinor > 0) {
+            val accounts = ledger.lockAccounts(db, listOf(payingAccountId), context.online)
+            val methods = Transactions.paymentMethods(TransactionType.EXPENSE, accounts.getValue(payingAccountId).type)
+            val method = methods.firstOrNull { it == PaymentMethod.BANK_TRANSFER } ?: methods.first()
+            val category = db.sql("select id from app.category where default_key = ?").param(InstallmentPlans.INTEREST_CATEGORY)
+                .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+            val interest = ledger.prepare(
+                db,
+                TransactionPayload(id = interestId, type = TransactionType.EXPENSE.code, amountMinor = occurrence.interestMinor, accountId = payingAccountId, categoryId = category, paymentMethod = method.code),
+                accounts,
+            )
+            ledger.insert(db, context.userId, interest, context.request.recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+            balances += ledger.replaceEffects(db, context.userId, interestId, context.request.recordedAt, accounts, emptyMap(), interest.deltas)
+        }
+        db.sql("update app.occurrence set state = 'confirmed', transaction_id = ? where id = ?").params(recordId, payload.occurrenceId).update()
+        db.sql(
+            """
+            update app.installment_plan set status = 'completed' where id = ? and not exists (
+              select 1 from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id
+              where pp.installment_plan_id = ? and o.state = 'pending')
+            """,
+        ).params(occurrence.planId, occurrence.planId).update()
+        return mapOf(
+            "transferId" to recordId,
+            "interestId" to interestId.takeIf { occurrence.interestMinor > 0 },
+            "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
+        )
+    }
+
     private fun confirmInstallment(context: CommandContext, payload: ConfirmOccurrencePayload): Map<String, Any?> {
         val db = context.db
         val payingAccountId = payload.payingAccountId ?: throw CommandRejected("BR-ACC-016", "paying_account")
@@ -106,20 +154,23 @@ class ConfirmOccurrenceHandler(
         val interestId = payload.interestId ?: throw CommandRejected("BR-XCT-008", "interest_id")
         val occurrence = db.sql(
             """
-            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status
+            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status, p.debt_id
             from app.occurrence o
             join app.planned_payment pp on pp.id = o.planned_payment_id
             join app.installment_plan p on p.id = pp.installment_plan_id
             where o.id = ? for update of o
             """,
         ).param(payload.occurrenceId).query { rs, _ ->
-            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6))
+            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6), rs.getObject(7, UUID::class.java))
         }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (occurrence.state != "pending" || occurrence.planStatus != "active") throw CommandRejected("FR-PLN-005", "not_pending")
 
         val recordedAt = context.request.recordedAt
         val zone = context.request.recordedZone
         val balances = linkedMapOf<UUID, Long>()
+
+        // DEC-172: an installment of a bank loan repays the loan (a debt record) and pays its interest.
+        if (occurrence.debtId != null) return confirmLoanInstallment(context, payload, occurrence, payingAccountId, transferId, interestId)
 
         var accounts = ledger.lockAccounts(db, listOf(payingAccountId, occurrence.debtAccountId), context.online)
         joint.requireAccount(context, accounts.keys)

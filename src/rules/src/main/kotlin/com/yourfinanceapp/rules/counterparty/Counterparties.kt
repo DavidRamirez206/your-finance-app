@@ -22,6 +22,13 @@ data class CounterpartyItem(val id: String, val firstName: String, val lastName:
 /** Counterparties: payers, payees and debt parties (FR-CPT-001 to FR-CPT-005). */
 object Counterparties {
     /** BR-CPT-001: first and last name, each 1–50 characters with spaces counted, after trimming. */
+    /** DEC-172: a bank has one name, 1 to 50 characters, and no last name. */
+    fun checkBankName(name: String?): RuleResult<CounterpartyNames> =
+        when (val r = TextLimits.checkRequired(name.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
+            is RuleResult.Ok -> RuleResult.ok(CounterpartyNames(r.value, ""))
+            is RuleResult.Rejected -> if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "bank_name ${r.violation.detail}")
+        }
+
     fun checkNames(firstName: String?, lastName: String?): RuleResult<CounterpartyNames> {
         val first = when (val r = TextLimits.checkRequired(firstName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> r.value
