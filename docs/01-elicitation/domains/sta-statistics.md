@@ -288,7 +288,7 @@ home is in HOM; sharing images in XCT.
 ### BR-STA-014 — Gauge formulas
 
 - **Rule:** Liquid balance = balances of cash, checking and savings accounts. Averages use the last 3 complete months, or the one or two available (DEC-071). Bands are low / medium / good:
-  - Balance: liquid balance ÷ average monthly expenses. Low < 1, medium 1 to < 3, good ≥ 3.
+  - Cushion ("Respaldo", called balance until DEC-169): liquid balance ÷ average monthly expenses, in months. Low < 1, medium 1 to < 3, good ≥ 3.
   - Cash flow: (income − expenses) ÷ income of the current month. Low < 0%, medium 0% to < 20%, good ≥ 20%.
   - Outlook: (liquid balance + planned and expected income of the next 30 days) ÷ (planned payments + expected expenses of the next 30 days). Low < 1, medium 1 to < 1.2, good ≥ 1.2.
   - Expenses: expenses so far this month ÷ (average monthly expenses × elapsed fraction of the month). Low > 110%, medium 90% to 110%, good < 90%.

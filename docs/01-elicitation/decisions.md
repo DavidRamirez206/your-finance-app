@@ -1508,3 +1508,27 @@
 - **Answers:** —
 - **Decision:** The description of an account is optional. It can be left empty or emptied when editing; when written it keeps its limit of 500 characters. An empty description is stored as an empty text. Accounts were the only thing whose description was required.
 - **Changes:** BR-ACC-002 (optional); AC-ACC-001-05, AC-ACC-009-05 (rewritten).
+
+### DEC-168 — Home layout after the first phone test
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The home has one section; budgets and goals are reached only from the side menu. Its fixed cards are, in this order: a net worth card (net worth in large, with the available money below it: the balance of cash, checking and savings accounts), the gauges card showing all seven gauges at once, and the accounts card. The movable cards follow and are reordered by pressing and holding one and dragging it. "Add more cards" opens a searchable list in which every card shows a sample of how it looks with data. The personal streak is shown above the floating button of the new transaction.
+- **Changes:** FR-HOM-002 (three fixed cards); UI-HOM-001 (one section), UI-HOM-002, UI-HOM-006 (withdrawn from the home), UI-STK-001 (home placement); AC-HOM-002-01 (rewritten), AC-HOM-002-03 (new).
+
+### DEC-169 — The balance gauge is called "Cushion"
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The gauge computed as liquid balance ÷ average monthly expenses (BR-STA-014) is named "Cushion" ("Respaldo") and shows its value in months. Its formula and bands do not change; it has no data until there is a complete month with expenses.
+- **Changes:** BR-STA-014 (name of the first gauge).
+
+### DEC-170 — When the app lock asks again
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** With the app lock on, the user chooses how long the app may stay in the background before the PIN or fingerprint is asked again: immediately, 1 minute (the default) or 5 minutes. The choice belongs to the device, like the PIN, and is changed after confirming (DEC-166). The app always asks at start.
+- **Changes:** BR-SET-005 (time chosen); AC-SET-006-02 (rewritten), AC-SET-006-05 (new).

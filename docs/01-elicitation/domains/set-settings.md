@@ -129,7 +129,7 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-005 — App lock
 
-- **Rule:** The PIN has 4 to 6 digits and is set twice to confirm. When the lock is on, the app asks for the PIN or fingerprint at start and after 1 minute in the background. Fingerprint is offered only if the device supports it and always falls back to the PIN. Forgetting the PIN requires logging in again with email and password.
+- **Rule:** The PIN has 4 to 6 digits and is set twice to confirm. When the lock is on, the app asks for the PIN or fingerprint at start and after the time the user chose in the background: immediately, 1 minute (default) or 5 minutes (DEC-170). Fingerprint is offered only if the device supports it and always falls back to the PIN. Forgetting the PIN requires logging in again with email and password.
 - **On violation:** Access is denied.
 - **Source:** SRC L425
 - **Status:** assumed
