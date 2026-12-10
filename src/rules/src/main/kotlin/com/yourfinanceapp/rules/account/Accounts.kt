@@ -56,7 +56,8 @@ object Accounts {
     fun check(definition: AccountDefinition): RuleResult<AccountDefinition> {
         val name = TextLimits.checkRequired(definition.name, TextLimits.NAME, "BR-ACC-001")
         if (name is RuleResult.Rejected) return name
-        val description = TextLimits.checkRequired(definition.description, DESCRIPTION_MAX, "BR-ACC-002", TextKind.NOTE)
+        // DEC-167: optional; an empty description is kept as an empty text.
+        val description = TextLimits.checkOptional(definition.description, DESCRIPTION_MAX, "BR-ACC-002", TextKind.NOTE)
         if (description is RuleResult.Rejected) return description
         val color = checkColor(definition.color)
         if (color is RuleResult.Rejected) return color
@@ -103,7 +104,7 @@ object Accounts {
         return RuleResult.ok(
             definition.copy(
                 name = (name as RuleResult.Ok).value,
-                description = (description as RuleResult.Ok).value,
+                description = (description as RuleResult.Ok).value.orEmpty(),
                 color = (color as RuleResult.Ok).value,
                 creditLimitMinor = creditLimit,
                 interestRate = rate,

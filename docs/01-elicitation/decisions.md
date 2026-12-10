@@ -1500,3 +1500,11 @@
 - **Answers:** —
 - **Decision:** BR-XCT-010 has a closed list of exceptions that apply at once, without asking to confirm: turning a notification type on or off (its reminder time is not included), the number format, the language, and the options of the side menu (dark mode, feminine theme, hide amounts). Any other setting, including every new one not added to this list by a decision, asks to confirm before it is saved.
 - **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-03, AC-XCT-002-04 (new).
+
+### DEC-167 — Account description optional
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The description of an account is optional. It can be left empty or emptied when editing; when written it keeps its limit of 500 characters. An empty description is stored as an empty text. Accounts were the only thing whose description was required.
+- **Changes:** BR-ACC-002 (optional); AC-ACC-001-05, AC-ACC-009-05 (rewritten).
