@@ -26,3 +26,7 @@ Accepted on 2026-12-09:
   hearts, sweets or stars, in one or two tones taken from the theme or the user's color, never fixed colors.
   A sample of 10 to 15 is approved on the components page before the rest are drawn.
 - The licenses of every set go in the credits file.
+- Colors per theme and mode (DEC-161): neutral icons are green #00943e in light mode and #eceef1 in dark mode;
+  feminine icons are Raspberry + Orchid (#c94f7c + #f292d3) in light mode and, in dark mode, the pair the
+  user chooses in settings (Rose + Honey, Lilac + Heaven or Orchid + Lavender, the default). A color the user
+  chose for a category or account takes precedence over the theme's.
