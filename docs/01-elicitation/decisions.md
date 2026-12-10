@@ -1460,3 +1460,11 @@
 - **Answers:** —
 - **Decision:** In dark mode, the feminine icons (silhouette + decoration) take one of three pairs from the feminine palette, which the user chooses in settings: Rose + Honey (#f6a0c1 + #fbc77c), Lilac + Heaven (#d79df0 + #85cff3) and Orchid + Lavender (#f292d3 + #bda8fc). A new user starts on Orchid + Lavender. The choice is a preference kept in the profile, so every device of the user gets it through the change feed (BR-AUT-010). In light mode the feminine icons stay Raspberry + Orchid (#c94f7c + #f292d3); the neutral icons are green (#00943e) in light mode and light gray (#eceef1) in dark mode. Appearance mode "automatic", the default (BR-SET-009), follows the device's light or dark setting.
 - **Changes:** FR-SET-002 (new preference); ADR-0035 (icon colors per theme and mode).
+
+### DEC-162 — Streak mascot
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Both streaks (personal and one-to-one chat) are shown with the same friendly flame with eyes. While the streak is above 0 the flame is lit, in warm orange and yellow, and moves gently. When the day counts and the number goes up, the flame jumps once, with the streak sound (ADR-0034). When the streak is 0 (lost or never started) the flame is out: sad face, only black, white and gray. A streak still alive because yesterday counted is lit, even if today has not counted yet. The flame keeps the same colors in the neutral and the feminine theme. With reduce motion on, the flame is still and does not jump.
+- **Changes:** UI-STK-001 (new).
