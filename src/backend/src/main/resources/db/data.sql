@@ -4190,6 +4190,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('act_copy', 'action', null),
   ('act_check', 'action', null),
   ('act_invite', 'action', null),
+  ('act_menu', 'action', null),
   ('sts_success', 'status', null),
   ('sts_warning', 'status', null),
   ('sts_error', 'status', null),

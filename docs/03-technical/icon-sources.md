@@ -4,7 +4,7 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 [icon-catalog.md](icon-catalog.md).
 
 - **Tabler Icons 3.56.0** (MIT), line style with round caps, 24 dp, converted to vector drawables and tinted
-  at run time. It covers 239 of the 261 keys. Material Symbols Rounded covered 236, so Tabler was chosen.
+  at run time. It covers 240 of the 262 keys. Material Symbols Rounded covered 236, so Tabler was chosen.
 - **Drawn** by the project team in the same style: the 22 keys marked "drawn" below.
 - Within the category picker no icon repeats. Across groups an icon repeats on purpose when it is the same
   concept (the piggy bank for the savings category and the savings account type).
@@ -273,6 +273,7 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 | `act_copy` | `copy` |
 | `act_check` | `check` |
 | `act_invite` | `user-plus` |
+| `act_menu` | `menu-2` |
 
 ## States
 
