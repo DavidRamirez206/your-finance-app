@@ -162,7 +162,7 @@ class ChatListener(
                     listen(connection)
                 }
             } catch (e: Exception) {
-                log.warn("chat listener reconnecting error={}", e.javaClass.simpleName)
+                log.warn("chat listener reconnecting error={} cause={}", e.javaClass.simpleName, e.message?.take(200))
                 // stop() interrupts this wait; the loop then sees it is no longer running.
                 runCatching { Thread.sleep(backoff) }
                 backoff = minOf(backoff * 2, 60_000L)

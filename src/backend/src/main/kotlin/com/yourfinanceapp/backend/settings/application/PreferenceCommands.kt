@@ -8,6 +8,7 @@ import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.rules.money.NumberFormat
 import com.yourfinanceapp.rules.settings.AppearanceMode
+import com.yourfinanceapp.rules.settings.DarkIconColors
 import com.yourfinanceapp.rules.settings.MonthStart
 import com.yourfinanceapp.rules.settings.Theme
 import org.springframework.stereotype.Component
@@ -22,6 +23,12 @@ data class PreferencesPayload(
     val numberFormat: String? = null,
     val monthStartDay: Int? = null,
     val emailOptOut: Boolean? = null,
+    /** DEC-160: white text on the feminine theme's colors. */
+    val whiteText: Boolean? = null,
+    /** ADR-0034: the app's sounds. */
+    val soundsEnabled: Boolean? = null,
+    /** DEC-161: the colors of the feminine icons in dark mode. */
+    val darkIconColors: String? = null,
 )
 
 /**
@@ -65,6 +72,12 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
         }
         payload.monthStartDay?.let { set("month_start_day", MonthStart.check(it).orReject()) }
         payload.emailOptOut?.let { set("email_opt_out", it) }
+        payload.whiteText?.let { set("white_text", it) }
+        payload.soundsEnabled?.let { set("sounds_enabled", it) }
+        payload.darkIconColors?.let { code ->
+            if (DarkIconColors.entries.none { it.code == code }) throw CommandRejected("DEC-161", "dark_icon_colors")
+            set("dark_icon_colors", code, "::app.dark_icon_colors")
+        }
         return mapOf("version" to db.sql("select version from app.app_user where id = ?").param(context.userId).query(Long::class.java).single())
     }
 

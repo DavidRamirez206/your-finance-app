@@ -125,3 +125,37 @@ grep CRON /var/log/syslog | tail      # whether cron ran the jobs at all
 On GNOME also check *Settings → Power → Automatic Suspend* (off while plugged in), and closing the lid
 still suspends unless `HandleLidSwitch=ignore` is set in `/etc/systemd/logind.conf`
 (`sudo systemctl restart systemd-logind` afterwards). `systemd-inhibit --list` shows the lock.
+
+## Resetting data
+
+`scripts/reset-data.sql` deletes every user's data in one transaction and keeps the structure and the
+catalogs (currencies, exchange rates, account and transaction types, payment methods, notification types,
+card kinds, icons, default categories). It is meant for starting the published app with a clean database.
+Nothing runs it automatically, and it refuses to run unless the confirmation is set in the same session.
+
+1. **Database.** In the Supabase SQL editor (one run, both statements together), or with `psql`:
+
+   ```sql
+   set yfa.confirm_reset = 'delete every user';
+   \i scripts/reset-data.sql          -- in the SQL editor, paste the file's content instead of this line
+   ```
+
+   Without the first line it stops with `reset refused` and deletes nothing. Running it again is harmless.
+   `ResetDataIT` runs it on a database with data and checks that only the catalogs keep rows.
+
+2. **Profile photos.** Supabase Storage keeps them outside the tables: Supabase dashboard → Storage →
+   `profile-photos` → select every folder → Delete. Keep the bucket itself (private, ADR-0020).
+
+3. **Firebase Authentication accounts.** Firebase console → Authentication → Users lists them; for a few,
+   delete them there one by one. For many, with the Firebase CLI signed in to the project:
+
+   ```bash
+   npx firebase-tools auth:export users.json --format=json --project <project-id>
+   ```
+
+   and delete the exported ids with the Admin SDK's `deleteUsers` (up to 1,000 per call) from a short script
+   run on your machine with a service account; then delete `users.json`, which holds every email.
+   Devices registered for pushes are already gone with the tables.
+
+4. Run `src/backend/src/main/resources/db/data.sql` again only if the structure changed meanwhile; the
+   reset never removes it.

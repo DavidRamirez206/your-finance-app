@@ -339,7 +339,7 @@ class DebtsIT : IntegrationTest() {
         assertEquals(emptyList(), inbox(user))
         reminders.run(Instant.parse("2026-05-01T14:00:00Z"))
         reminders.run(Instant.parse("2026-05-02T14:00:00Z"))
-        assertEquals(listOf("Luis Gómez was due to pay you $ 100.000,00 on April 30."), inbox(user))
+        assertEquals(listOf("Luis Gómez was due to pay you $ 100.000,00 on April 30"), inbox(user))
     }
 
     @Test

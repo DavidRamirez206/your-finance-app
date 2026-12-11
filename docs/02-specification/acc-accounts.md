@@ -25,7 +25,7 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User who owns the account | reference | yes | — | — | system |
 | name | Display name | text | yes | 1–30 characters, spaces counted; unique per owner ignoring case and accents (BR-ACC-001) | — | user |
-| description | What the account is for | text | yes | 1–500 characters, spaces counted (BR-ACC-002) | — | user |
+| description | What the account is for | text | no | 0–500 characters, spaces counted (BR-ACC-002, DEC-167) | empty | user |
 | type | Account type | enum | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage; locked after the first transaction (BR-ACC-008) | — | user |
 | currency | Currency of the account | currency code | yes | one of the user's currencies; locked after the first transaction | — | user |
 | color | Display color | text | yes | hexadecimal `#RRGGBB` | — | user |
@@ -172,7 +172,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Alternative and error flows**
 - **A1 — Invalid or duplicate name** (BR-ACC-001): at step 2 the system rejects the account and indicates the name.
-- **A2 — Missing or too long description** (BR-ACC-002): at step 2 the system rejects the account.
+- **A2 — Too long description** (BR-ACC-002): at step 2 the system rejects the account; an empty one is accepted (DEC-167).
 - **A3 — Initial balance out of bounds** (BR-ACC-003): at step 2 the system rejects the value.
 - **A4 — Cancel** (BR-XCT-010): at step 3 the user cancels; the system asks to confirm the cancellation and discards everything.
 
@@ -184,7 +184,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | name | text | yes | 1–30 characters, unique ignoring case and accents | — | BR-ACC-001 |
-| description | text | yes | 1–500 characters | — | BR-ACC-002 |
+| description | text | no | 0–500 characters | empty | BR-ACC-002 |
 | initialBalance | money | yes | see BR-ACC-003 | 0.00 | BR-ACC-003 |
 | currency | currency code | yes | one of the user's currencies | — | FR-CUR-002 |
 | color | text | yes | `#RRGGBB` | — | FR-ACC-003 |
@@ -210,10 +210,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given an account named "Ahorros"
   When the user tries to create an account named "ahórros"
   Then the account is not created and the name is indicated as duplicated
-- **AC-ACC-001-05 — Description required (BR-ACC-002)**
+- **AC-ACC-001-05 — Description optional (BR-ACC-002, DEC-167)**
   Given a user creating an account
   When they leave the description empty
-  Then the account is not created
+  Then the account is created with an empty description
 - **AC-ACC-001-06 — Description at 500 characters (BR-ACC-002)**
   Given a user creating an account
   When the description has 500 characters including spaces
@@ -654,10 +654,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a credit card at NAMV 24% with a 3-installment plan created at monthly rate 2%
   When the user changes the rate to NAMV 30% and then records a purchase of 600,000.00 in 2 installments
   Then the existing plan keeps 2% and the new plan uses 2.5%
-- **AC-ACC-009-05 — Description still required (BR-ACC-002)**
-  Given an account
+- **AC-ACC-009-05 — Description can be emptied (BR-ACC-002, DEC-167)**
+  Given an account with the description "Emergency fund"
   When the user empties its description and saves
-  Then the change is rejected
+  Then the account keeps no description
 - **AC-ACC-009-06 — Cancel edit (BR-XCT-010)**
   Given a user who changed the color
   When they cancel and confirm the cancellation

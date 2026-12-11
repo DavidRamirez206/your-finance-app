@@ -329,10 +329,14 @@ Private to the owner.
   Given a user enabling the lock
   When they enter "123"
   Then it is rejected; "1234" and "123456" are accepted
-- **AC-SET-006-02 — Background timeout (BR-SET-005)**
-  Given the lock on
+- **AC-SET-006-02 — Background timeout (BR-SET-005, DEC-170)**
+  Given the lock on with the default time of 1 minute
   When the app stays 61 seconds in background and is reopened
   Then the PIN is requested; after 30 seconds it is not
+- **AC-SET-006-05 — Time chosen (BR-SET-005, DEC-170)**
+  Given the lock on
+  When the user chose "immediately" and comes back after 1 second, or chose "5 minutes" and comes back after 301 seconds
+  Then the PIN is requested; with "5 minutes" and 299 seconds it is not
 - **AC-SET-006-03 — No fingerprint hardware (BR-SET-005)**
   Given a device without fingerprint support
   When the user enables the lock

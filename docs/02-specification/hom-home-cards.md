@@ -112,14 +112,18 @@ Private to the owner.
 
 **Acceptance criteria**
 
-- **AC-HOM-002-01 — Order**
+- **AC-HOM-002-01 — Order (DEC-168)**
   Given any user
   When the home is shown
-  Then the gauges card is first and the accounts card second
+  Then the net worth card is first, the gauges card second and the accounts card third
 - **AC-HOM-002-02 — Not removable**
   Given the gauges card
   When the user looks at its actions
   Then there is no remove or move action
+- **AC-HOM-002-03 — Net worth and available money (DEC-168, BR-STA-015)**
+  Given data set S1
+  When the home is shown
+  Then the net worth card shows 2,600,000.00 and, below, the available money of cash, checking and savings accounts
 
 **Edge cases**
 - None.

@@ -12,7 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
 /** The names of a counterparty (FR-CPT-001, FR-CPT-003). The link to a user is made online (FR-CPT-005). */
-data class CounterpartyPayload(val id: UUID, val firstName: String? = null, val lastName: String? = null)
+/** [kind] is person or bank (DEC-172); a bank has only [firstName], its name. */
+data class CounterpartyPayload(val id: UUID, val firstName: String? = null, val lastName: String? = null, val kind: String = "person", val saved: Boolean = true)
 
 data class CounterpartyIdPayload(val id: UUID)
 
@@ -31,9 +32,10 @@ class CreateCounterpartyHandler(private val ledger: TransactionLedger) : Command
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, CounterpartyPayload::class.java)
-        val names = Counterparties.checkNames(payload.firstName, payload.lastName).orReject()
-        context.db.sql("insert into app.counterparty (id, user_id, first_name, last_name) values (?, ?, ?, ?)")
-            .params(payload.id, context.userId, names.firstName, names.lastName).update()
+        if (payload.kind != "person" && payload.kind != "bank") throw CommandRejected("BR-CPT-001", "kind")
+        val names = (if (payload.kind == "bank") Counterparties.checkBankName(payload.firstName) else Counterparties.checkNames(payload.firstName, payload.lastName)).orReject()
+        context.db.sql("insert into app.counterparty (id, user_id, first_name, last_name, kind, saved) values (?, ?, ?, ?, ?, ?)")
+            .params(payload.id, context.userId, names.firstName, names.lastName, payload.kind, payload.saved).update()
         return version(context.db, payload.id)
     }
 }
@@ -46,7 +48,8 @@ class UpdateCounterpartyHandler(private val ledger: TransactionLedger) : Command
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, CounterpartyPayload::class.java)
         lock(context.db, payload.id)
-        val names = Counterparties.checkNames(payload.firstName, payload.lastName).orReject()
+        val bank = context.db.sql("select kind = 'bank' from app.counterparty where id = ?").param(payload.id).query(Boolean::class.java).list().firstOrNull() == true
+        val names = (if (bank) Counterparties.checkBankName(payload.firstName) else Counterparties.checkNames(payload.firstName, payload.lastName)).orReject()
         context.db.sql("update app.counterparty set first_name = ?, last_name = ? where id = ?")
             .params(names.firstName, names.lastName, payload.id).update()
         return version(context.db, payload.id)

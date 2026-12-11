@@ -177,7 +177,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("joint", row.path("access").asText())
         assertEquals("joint", rows(luis, "account").single { it.path("id").asText() == house.toString() }.path("access").asText())
         // FR-NOT-006: the others are told; AC-CHT-003-03: money coming in is not posted.
-        assertEquals(listOf("Ana Pérez recorded a transaction in House."), notices(luis))
+        assertEquals(listOf("Ana Pérez recorded a transaction in House"), notices(luis))
         assertEquals(emptyList(), notices(ana))
         assertEquals(listOf("joined - Ana Pérez"), chat(house))
     }
@@ -685,7 +685,7 @@ class JointAccountsIT : IntegrationTest() {
         val luisPhone = device(luis)
         val wallet = account(ana, "Wallet", 30_000_000)
         ok(online(ana, house, "RecordTransaction", transfer(wallet, house, 10_000_000)))
-        assertEquals(listOf("Ana Pérez recorded a transaction in House."), notices(luis))
+        assertEquals(listOf("Ana Pérez recorded a transaction in House"), notices(luis))
         assertEquals(1, push.receivedBy(luisPhone).size)
         assertEquals(emptyList(), notices(ana))
         assertEquals(emptyList(), push.receivedBy(anaPhone))

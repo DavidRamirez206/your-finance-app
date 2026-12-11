@@ -514,7 +514,7 @@ class SharedPlansIT : IntegrationTest() {
         assertTrue(rows(h.luis, "planned_payment").single().path("access").isMissingNode)
         assertEquals(h.luis.id.toString(), rows(h.marta, "planned_payment").single().path("user_id").asText())
         assertTrue(rent.toString() in gone(h.ana, "planned_payment"))
-        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours." })
+        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours" })
         assertTrue(told(h.marta, "sharing").any { "The fixed expense Rent is now" in it && "yours" !in it })
         // The new owner changes it, and his shares go on.
         ok(joint(h.luis, h.id, "UpdatePlannedPayment", plan(h.luis, h.id, rent, amount = 120_000_000), "2026-03-22"))
@@ -548,7 +548,7 @@ class SharedPlansIT : IntegrationTest() {
         ok(joint(h.ana, h.id, "DeletePlannedPayment", mapOf("id" to gym), "2026-03-21"))
         assertEquals(204, call(h.ana, "DELETE", "/v1/memberships/account/${h.id}").status)
         assertEquals(h.luis.id to null, ownerAndCategory(h.luis, rent))
-        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours. Choose its category." })
+        assertTrue(told(h.luis, "sharing").any { it == "The fixed expense Rent is now yours. Choose its category" })
         // Recording April's payment asks him for one.
         val april = occurrence(h.luis, rent, "2026-04-01")
         assertEquals("error.br_pln_016.category", refused(pay(h.luis, h.id, april, "2026-04-01")))

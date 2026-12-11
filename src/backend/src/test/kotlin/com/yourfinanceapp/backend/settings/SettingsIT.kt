@@ -81,6 +81,23 @@ class SettingsIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-160 white text and sounds are kept in the profile, sounds on by default`() {
+        val user = registerUser()
+        assertEquals(false to true, profileRow(user).let { it.path("white_text").asBoolean() to it.path("sounds_enabled").asBoolean() })
+        assertEquals("accepted", preferences(user, "whiteText" to true, "soundsEnabled" to false).outcome)
+        assertEquals(true to false, profileRow(user).let { it.path("white_text").asBoolean() to it.path("sounds_enabled").asBoolean() })
+    }
+
+    @Test
+    fun `DEC-161 dark icon colors start on orchid and lavender, are kept and validated`() {
+        val user = registerUser()
+        assertEquals("orchid_lavender", profileRow(user).path("dark_icon_colors").asText())
+        assertEquals("accepted", preferences(user, "darkIconColors" to "rose_honey").outcome)
+        assertEquals("rose_honey", profileRow(user).path("dark_icon_colors").asText())
+        assertEquals("DEC-161", preferences(user, "darkIconColors" to "coral").ruleId)
+    }
+
+    @Test
     fun `FR-SET-004 FR-SET-005 FR-SET-008 stored and validated`() {
         val user = registerUser()
         assertEquals("accepted", preferences(user, "numberFormat" to "comma_dot", "monthStartDay" to 25, "emailOptOut" to true).outcome)

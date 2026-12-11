@@ -53,6 +53,7 @@ tasks.test {
     useJUnitPlatform()
     // Integration tests apply the real schema script to a PostgreSQL container.
     systemProperty("yfa.dataSql", file("src/main/resources/db/data.sql").absolutePath)
+    systemProperty("yfa.resetSql", rootProject.file("scripts/reset-data.sql").absolutePath)
     // A change to the script runs the tests again.
     inputs.file(file("src/main/resources/db/data.sql")).withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {

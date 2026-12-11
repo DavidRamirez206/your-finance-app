@@ -46,6 +46,10 @@ data class CreateDebtPayload(
     val tagIds: List<UUID> = emptyList(),
     /** FR-DBT-010: a lent debt offered to the friend the counterparty is linked to. */
     val linked: Boolean = false,
+    /** DEC-172: the terms of a bank loan. */
+    val interestRate: java.math.BigDecimal? = null,
+    val rateType: String? = null,
+    val termMonths: Int? = null,
 )
 
 /** A repayment or an increase of an active debt (FR-DBT-004). */
@@ -146,7 +150,12 @@ class DebtMovements(private val ledger: TransactionLedger) {
 
 /** FR-DBT-001, FR-DBT-002: money lent to or borrowed from a person. */
 @Component
-class CreateDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements, private val links: LinkedDebtSupport) : CommandHandler {
+class CreateDebtHandler(
+    private val ledger: TransactionLedger,
+    private val movements: DebtMovements,
+    private val links: LinkedDebtSupport,
+    private val plans: com.yourfinanceapp.backend.installments.application.InstallmentPlans,
+) : CommandHandler {
     override val type = "CreateDebt"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -154,10 +163,14 @@ class CreateDebtHandler(private val ledger: TransactionLedger, private val movem
         val db = context.db
         val kind = DebtKind.entries.firstOrNull { it.code == payload.kind } ?: throw CommandRejected("BR-DBT-009", "kind")
         val source = DebtSource.entries.firstOrNull { it.code == payload.source } ?: throw CommandRejected("BR-DBT-009", "source")
-        // FR-DBT-003, borrowing through a bank loan or a credit card, is recorded with its account's transactions.
-        if (source != DebtSource.PERSON) throw CommandRejected("BR-DBT-009", "source")
-        val counterpartyKnown = payload.counterpartyId != null &&
-            db.sql("select count(*) from app.counterparty where id = ?").param(payload.counterpartyId).query(Long::class.java).single() > 0
+        // A credit card is borrowed from through its account's transactions (FR-TRX-029); a bank loan is a debt
+        // with a saved bank (DEC-172).
+        if (source == DebtSource.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "source")
+        val counterpartyKind = payload.counterpartyId?.let {
+            db.sql("select kind from app.counterparty where id = ?").param(it).query(String::class.java).list().firstOrNull()
+        }
+        val bankLoan = source == DebtSource.BANK_LOAN
+        val counterpartyKnown = counterpartyKind != null && (counterpartyKind == "bank") == bankLoan
         val account = movements.lockAccount(db, payload.accountId)
         Debts.checkDefinition(
             kind, source, payload.amountMinor, payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone),
@@ -169,17 +182,36 @@ class CreateDebtHandler(private val ledger: TransactionLedger, private val movem
         val accountAmount = movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
         val delta = Debts.accountDelta(kind, DebtMovement.CREATE, accountAmount)
 
+        // BR-DBT-015: a bank loan's installments start one month after today; its due date is the last one.
+        val today = movements.today(context.request.recordedAt, context.request.recordedZone)
+        val rateType = payload.rateType?.let { code -> com.yourfinanceapp.rules.interest.RateType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-DBT-015", "rate_type") }
+        val schedule = if (bankLoan) Debts.bankLoanPlan(payload.amountMinor, payload.interestRate, rateType, payload.termMonths, today).orReject() else null
+        if (bankLoan && kind != DebtKind.BORROWED) throw CommandRejected("BR-DBT-009", "money is borrowed from a bank")
+        if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
+        val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
+
         val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds)
         val opened = Debts.open(payload.amountMinor)
         db.sql(
             """
-            insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id)
-            values (?, ?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)
+            insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
+              origin_transaction_id, interest_rate, rate_type, term_months)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
-            payload.id, context.userId, kind.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
-            payload.dueDate, opened.status.code, payload.transactionId,
+            payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
+            dueDate, opened.status.code, payload.transactionId, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan },
         ).update()
+        if (schedule != null) {
+            // The plan's id comes from the loan's movement, so the device that recorded it names it the same.
+            val bank = db.sql("select first_name from app.counterparty where id = ?").param(payload.counterpartyId).query(String::class.java).single()
+            val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(payload.transactionId)
+            plans.create(
+                db, context.userId, planId, account.id, null, bank, payload.amountMinor,
+                com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!),
+                com.yourfinanceapp.backend.installments.application.InstallmentPlans.FIXED_INSTALLMENT, today, schedule, debtId = payload.id,
+            )
+        }
         if (payload.linked) links.offer(context, payload, kind, currency)
         return movements.result(db, payload.id, balances)
     }

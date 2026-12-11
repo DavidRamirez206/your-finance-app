@@ -1444,3 +1444,235 @@
 - **Answers:** —
 - **Decision:** Signing out leaves nothing of the account on the device for the next one. While the session still exists, the server forgets the installation for that user (`DELETE /v1/devices/{installationId}`) and the push token is dropped, so no more of that user's pushes arrive; a push still on its way is not shown while nobody is signed in. Every local table is emptied and the database compacted (`VACUUM`, then the write-ahead log truncated), so removed rows do not remain in free pages. The PIN or fingerprint lock is turned off and its key removed; the registration kept for an email and its resend times are removed; the notifications shown are cleared; the history filters and the chat socket held in memory are reset. Each step runs on its own: one that fails never keeps the session open.
 - **Changes:** FR-AUT-006 (AC-AUT-006-03, new); ADR-0012 (devices are forgotten on sign-out).
+
+### DEC-160 — Design system of the screens
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Two palettes of 20 colors each, kept complete and with their values unchanged: neutral (Rojo #d73337, Naranja #ec6f00, Ámbar #f5a400, Amarillo #e7c100, Lima #8ab700, Verde #00943e, Turquesa #00917d, Cian #009bab, Celeste #0094ce, Azul #0065d2, Índigo #4449c6, Violeta #7544cd, Púrpura #8c2faf, Magenta #c72da2, Rosa #d8488c, Marrón #945820, Arena #c1a681, Pizarra #576574, Grafito #2f3338, Plata #b9bec4) and feminine (Coral #fda19a, Albaricoque #ffb286, Miel #fbc77c, Limón #f7dd7d, Pistacho #c4e785, Menta #8fe1a1, Espuma #85decd, Aguamarina #7bd9e3, Cielo #85cff3, Aciano #8cbaf7, Pervinca #9dabf7, Lavanda #bda8fc, Lila #d79df0, Orquídea #f292d3, Rosa #f6a0c1, Moca #c39b81, Crema #f8eace, Bruma #bbc5d5, Ciruela #985593, Frambuesa #c94f7c). Text on a neutral color is white, except on Arena and Plata, where it is black. Text on any other color (feminine palette, color picker) is black when the color's relative luminance is above 0.30 and white otherwise; with the feminine theme's option "White text", the threshold is 0.60 and white text gets a soft shadow (0 1px 2px, 35 % black). The 4.5:1 contrast check is a report, not a filter: where a pair falls short, the color is used where text does not depend on it (icon, border, bar, dot, with the text in the theme's normal color beside it) or with large bold text. A color picker with the theme's 20 swatches and a free choice computes the text color live with the same rule. Typography Plus Jakarta Sans (DEC-131); rounded shapes; edge-to-edge layout with system insets; Duolingo-like motion and sounds (ADR-0033, ADR-0034); icons per ADR-0035. The components page is debug-only.
+- **Changes:** BR-SET-002 (feminine option "White text"); ADR-0032 to ADR-0035 (new).
+
+### DEC-161 — Colors of the feminine icons in dark mode
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** In dark mode, the feminine icons (silhouette + decoration) take one of three pairs from the feminine palette, which the user chooses in settings: Rose + Honey (#f6a0c1 + #fbc77c), Lilac + Heaven (#d79df0 + #85cff3) and Orchid + Lavender (#f292d3 + #bda8fc). A new user starts on Orchid + Lavender. The choice is a preference kept in the profile, so every device of the user gets it through the change feed (BR-AUT-010). In light mode the feminine icons stay Raspberry + Orchid (#c94f7c + #f292d3); the neutral icons are green (#00943e) in light mode and light gray (#eceef1) in dark mode. Appearance mode "automatic", the default (BR-SET-009), follows the device's light or dark setting.
+- **Changes:** FR-SET-002 (new preference); ADR-0035 (icon colors per theme and mode).
+
+### DEC-162 — Streak mascot
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Both streaks (personal and one-to-one chat) are shown with the same friendly flame with eyes. While the streak is above 0 the flame is lit, in warm orange and yellow, and moves gently. When the day counts and the number goes up, the flame jumps once, with the streak sound (ADR-0034). When the streak is 0 (lost or never started) the flame is out: sad face, only black, white and gray. A streak still alive because yesterday counted is lit, even if today has not counted yet. The flame keeps the same colors in the neutral and the feminine theme. With reduce motion on, the flame is still and does not jump.
+- **Changes:** UI-STK-001 (new).
+
+### DEC-163 — Entry screens: country, local currency, registration steps
+
+- **Date:** 2026-12-09
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** At registration and at the first Google sign-in, the country is chosen from every ISO 3166 country, named in the app's language and searchable; the device's country is preselected and can be changed. The local currency is chosen from the currencies the app offers (the server's catalog, bundled in the app because the account does not exist yet), searchable; choosing a country suggests its currency when the app offers it, otherwise none is suggested; the user can always change it. Registration is split into three short steps with a progress bar: names; email and password twice; country and local currency. The animated intro of UI-AUT-001 is postponed to the logos step (phase 6, step 15).
+- **Changes:** UI-AUT-001 (intro postponed, registration in steps).
+
+### DEC-164 — History of credit card limits
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Every time a credit card account gets a limit (when it is created) or its limit changes, the change is recorded with its effective time: the time the user made it, taken like the time of a transaction (BR-XCT-007). The record is kept on the server and reaches every device of the owner through the change feed (a credit card is never a joint account, BR-ACC-018). Each record is identified from the account and the effective time, so the device that made the change and the server name it the same. The utilization of a day uses the limit in force at the end of that day: the latest record at or before that moment. For days before the first record the current limit of the account is used. Since the database is emptied before the release, every real user has a complete history.
+- **Changes:** BR-STA-009 (limit in force per day); AC-STA-016-02, AC-STA-016-03 (new).
+
+### DEC-165 — Debts with people in the net worth trend
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each point of the net worth trend counts every debt with a person, linked debts included, with its outstanding amount at the end of that day: today's outstanding amount without the movements made after that day (repayments and increases, and for a linked debt the accepted adjustments, at the time they were accepted). A debt created after that day counts 0. A debt in another currency is converted with the same rule as the rest of the net worth for that day: the rate of that day (BR-CUR-006); without that rate it is left out, as an account would be.
+- **Changes:** BR-STA-015 (historical points); AC-STA-021-03, AC-STA-021-04 (new).
+
+### DEC-166 — Settings applied without confirmation
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** BR-XCT-010 has a closed list of exceptions that apply at once, without asking to confirm: turning a notification type on or off (its reminder time is not included), the number format, the language, and the options of the side menu (dark mode, feminine theme, hide amounts). Any other setting, including every new one not added to this list by a decision, asks to confirm before it is saved.
+- **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-03, AC-XCT-002-04 (new).
+
+### DEC-167 — Account description optional
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The description of an account is optional. It can be left empty or emptied when editing; when written it keeps its limit of 500 characters. An empty description is stored as an empty text. Accounts were the only thing whose description was required.
+- **Changes:** BR-ACC-002 (optional); AC-ACC-001-05, AC-ACC-009-05 (rewritten).
+
+### DEC-168 — Home layout after the first phone test
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The home has one section; budgets and goals are reached only from the side menu. Its fixed cards are, in this order: a net worth card (net worth in large, with the available money below it: the balance of cash, checking and savings accounts), the gauges card showing all seven gauges at once, and the accounts card. The movable cards follow and are reordered by pressing and holding one and dragging it. "Add more cards" opens a searchable list in which every card shows a sample of how it looks with data. The personal streak is shown above the floating button of the new transaction.
+- **Changes:** FR-HOM-002 (three fixed cards); UI-HOM-001 (one section), UI-HOM-002, UI-HOM-006 (withdrawn from the home), UI-STK-001 (home placement); AC-HOM-002-01 (rewritten), AC-HOM-002-03 (new).
+
+### DEC-169 — The balance gauge is called "Cushion"
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The gauge computed as liquid balance ÷ average monthly expenses (BR-STA-014) is named "Cushion" ("Respaldo") and shows its value in months. Its formula and bands do not change; it has no data until there is a complete month with expenses.
+- **Changes:** BR-STA-014 (name of the first gauge).
+
+### DEC-170 — When the app lock asks again
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** With the app lock on, the user chooses how long the app may stay in the background before the PIN or fingerprint is asked again: immediately, 1 minute (the default) or 5 minutes. The choice belongs to the device, like the PIN, and is changed after confirming (DEC-166). The app always asks at start.
+- **Changes:** BR-SET-005 (time chosen); AC-SET-006-02 (rewritten), AC-SET-006-05 (new).
+
+### DEC-171 — Accounting model of the statistics
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Available money is the balance of cash, checking and savings accounts: the money the user can use now. Net worth is assets minus liabilities (BR-STA-015). Lending money lowers the available money and keeps the net worth (the money lent becomes a receivable); borrowing raises the available money and keeps the net worth (the money borrowed is a liability); a repayment received raises the available money and a debt paid lowers it, both keeping the net worth. Loans and their repayments are never income or expenses; interest paid is an expense. Transfers between the user's accounts are never income or expenses. The balance trend card shows the net worth at the end of each sub-period, so loans and transfers do not move it.
+- **Changes:** FR-STA-004 (shows net worth), BR-STA-001, BR-STA-015; AC-STA-004-02 (new).
+
+### DEC-172 — Three kinds of money borrowed; bank loans are debts
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** "I borrowed" offers three kinds: from a person, from a bank, and a credit card cash advance. A bank is saved and chosen like a person (a counterparty of kind bank). A bank loan is a debt with the bank, with its interest rate, rate type, term and fixed installments (D44, D46): each installment is a planned payment whose principal pays the debt and whose interest is an expense; the money borrowed arrives at an account of the user that is not a debt account. The account types loan and mortgage are no longer offered for new accounts; their behavior moves to bank loans. Bank loans appear among the debts the user owes, with what is owed and their payments.
+- **Changes:** FR-DBT-003, FR-ACC-002 (types offered), FR-ACC-015, BR-DBT-007, BR-DBT-010; UI-DBT (choice of three).
+
+### DEC-173 — Credit card cash advances and purchases
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A cash advance is taken from a credit card the user configured, with the card's cash advance interest rate and the number of installments chosen; the money can be received in any of the user's currencies, the local one by default. A credit card asks for its cash advance rate: a percentage from 1 to 100, with decimals in the user's number format and the "%" sign fixed in the field. An expense paid with a credit card lets the user choose the number of installments and the currency of the purchase.
+- **Changes:** FR-ACC-011, FR-TRX-001, BR-TRX-022, BR-ACC-011.
+
+### DEC-174 — Automatic description of a debt
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new debt writes its own note: "X me prestó <amount> <currency>" ("X lent me ...") when a person or a bank lends to the user, "Le presté a X <amount> <currency>" ("I lent X ...") when the user lends, and "Hice un avance desde la tarjeta X por la suma de <amount> <currency>" ("I took a cash advance from card X for ...") for a cash advance, in the app's language. A note written by the user goes below it after a line break. When both do not fit the note's 500 characters, the user is offered the automatic description to edit, or keeps their own note.
+- **Changes:** FR-DBT-001, FR-DBT-002, FR-DBT-003.
+
+### DEC-175 — The movement of a debt is a movement of its account
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Each debt and each debt record creates its transaction on its account (BR-DBT-001), which is the latest transaction of that account until another one follows, and is edited or deleted under the same rule as any transaction (BR-TRX-009 to BR-TRX-011).
+- **Changes:** BR-DBT-001; AC-DBT-001-05 (new).
+
+### DEC-176 — Default categories cannot be edited nor deleted
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Default categories and their default subcategories can no longer be edited nor deleted; they can still be hidden (BR-CAT-006). Only the user's own categories and subcategories are edited and deleted. New subcategories can be added to any category, default or own.
+- **Changes:** BR-CAT-009, FR-CAT-003, FR-CAT-004.
+
+### DEC-177 — Locked and disabled accounts
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The type and the initial balance of an account are locked also while a goal is linked to it (besides BR-ACC-008). An account can be disabled, for example after closing it at the bank: it is no longer offered for new transactions, transfers, debts, planned payments, budgets or goals, keeps its history, can still be opened and searched, and can be enabled again. Deleting keeps its current rules.
+- **Changes:** BR-ACC-008, FR-ACC-022 (new), BR-ACC-026 (new).
+
+### DEC-178 — Payment method follows the account
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The payment method follows the account: a cash account pays in cash, a checking account by bank transfer, a credit card account by credit card (BR-TRX-026); for any other account the user chooses cash or bank transfer.
+- **Changes:** BR-TRX-005.
+
+### DEC-179 — Automatic conversion between currencies
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a transaction moves money between accounts in different currencies, the amount in the second currency is computed by the app with the rate stored on the device for that day, shown before confirming, and is not typed by the user. The server updates the rates in the database every day; the device keeps them, uses the stored ones when it cannot reach the server, and takes the new ones as soon as the server has them. The user can see the rate of each currency.
+- **Changes:** BR-TRX-002, FR-CUR-004, FR-CUR-007 (new).
+
+### DEC-180 — Gauges of receivables and payables
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The receivables gauge is named "On-time collections" ("Cobros al día") and the payables gauge "Debt load" ("Carga de deudas"); their formulas and bands do not change. When there is nothing to measure (nothing lent, or no debt payments) they are shown in gray with "Nothing pending" ("Nada pendiente") instead of a band.
+- **Changes:** BR-STA-014; DEC-169.
+
+### DEC-181 — Variants of the feminine dark theme
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** In dark mode the feminine theme has three variants that the user chooses (they replace the three icon color pairs of DEC-161 and color more than the icons), and the user chooses whether most texts are white or black.
+- **Changes:** DEC-161, DEC-160, FR-SET-002.
+
+### DEC-182 — Saving a contact created during a payment
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A payer or payee created while recording a transaction or a planned payment is used for it, and the user is asked whether to save it for next payments; it is saved only if they agree.
+- **Changes:** FR-CPT-001, UI-TRX-005.
+
+### DEC-183 — Filters inside statistics cards
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The cards balance by account, balance by currency and planned by category can be filtered inside the card by the accounts, currencies or categories they show.
+- **Changes:** FR-STA-005, FR-STA-006, FR-STA-007.
+
+### DEC-184 — Friends and profile photo now
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The friends area (list, profile, streak, photo, message, remove) and the profile photo taken with the camera, chosen from the gallery or from a file are built now instead of in later steps.
+- **Changes:** FR-SOC, FR-AUT-011 (screens).
+
+### DEC-185 — Latest transactions is a fixed card
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The latest transactions card is fixed: it always follows the accounts card on the home and cannot be moved nor removed. The other cards stay movable.
+- **Changes:** FR-HOM-002, FR-HOM-010; DEC-168.
+
+### DEC-186 — Sounds whatever the ringer mode
+
+- **Date:** 2026-12-10
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The app's sounds play also while the phone is in silent or vibrate mode; only the app's sounds switch or the phone's media volume silence them (ADR-0037).
+- **Changes:** ADR-0034 (silent-mode rule superseded by ADR-0037).
+
+### DEC-187 — A stopped upload goes again on a fresh start
+
+- **Date:** 2026-12-10
+- **Status:** assumed
+- **Context:** BR-XCT-006 stops a change after 5 technical failures and notifies the user; when the server was unreachable for a while (no connection to it, a restart), the change stayed stopped after the server came back, until the user sent it again by hand.
+- **Decision:** A change stopped only by technical failures (never one rejected by a rule) goes back to the queue, with the same command id and its attempts reset, each time a sync starts fresh: the app comes to the foreground, the user saves another change, the connection returns or the safety sync runs. Retries within one sync keep the limit of 5 and the notification. A rejected change still waits for the user (BR-XCT-005).
+- **Affects:** BR-XCT-006 (amended), FR-XCT-012
+- **Assumption to confirm:** the user expects uploads to resume by themselves whenever there is a connection.
+
+### DEC-188 — Due state of a debt
+
+- **Date:** 2026-12-10
+- **Status:** confirmed (user)
+- **Decision:** Every active debt says how it stands against its due date: "Overdue" from the day after the due date; "Due soon" from 3 days before the due date to the due date itself, both included; "On time" before that. A closed debt says none.
+- **Affects:** FR-DBT-006 (debt list), UI-DBT notes

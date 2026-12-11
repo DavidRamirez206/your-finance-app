@@ -16,6 +16,7 @@ specification in `../02-specification/`.
 | [`security-and-errors.md`](security-and-errors.md) | Security controls and error handling of the backend and the app |
 | `../../src/backend/src/main/resources/db/data.sql` | Implementation of the data model for Supabase (ADR-0022) |
 | `icon-catalog.md` | Icon keys with their feminine versions, category icon themes and default category icons |
+| `icon-sources.md` | Where each icon key's drawable comes from: Tabler icon or drawn, and how the feminine versions are made |
 
 ## Stack summary
 
@@ -61,6 +62,11 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0029 | Domain events, notifications and change notices | accepted |
 | ADR-0030 | Generic sharing: memberships and invitations | accepted |
 | ADR-0031 | Code coverage with JaCoCo | accepted |
+| ADR-0032 | UI foundation: Material 3 with an own theme | accepted |
+| ADR-0033 | Motion with Compose, Lottie for celebrations | accepted |
+| ADR-0034 | Sounds and haptics | accepted |
+| ADR-0035 | Icon sets | accepted |
+| ADR-0036 | Screen navigation | accepted |
 
 Totals: 26 accepted.
 
@@ -79,7 +85,8 @@ stay counted as not covered, and get integration tests once a Firebase project f
 | `FirebaseIdentityAccounts` | `settings/infrastructure/AccountDeletionController.kt` | Deletes the user from Firebase Authentication |
 | `FcmPushSender` | `notifications/infrastructure/FcmPushSender.kt` | Sends data messages through Firebase Cloud Messaging |
 
-## Pending for the beta preparation
+## Pending after the beta preparation
 
-- `home_card.period` is unused since DEC-153 and stays while the app is tried on the local test server,
-  whose changes to `data.sql` are additive only; drop it in the beta preparation.
+- Tests of the Firebase adapters (`FirebaseIdentity`, `FirebasePushIdentity`, `PushService` in the app;
+  `FirebaseTokenVerifier`, `FcmPushSender` in the backend). When taken up again, the Firebase Local
+  Emulator Suite with a `demo-…` project id runs them without a real project or credentials.

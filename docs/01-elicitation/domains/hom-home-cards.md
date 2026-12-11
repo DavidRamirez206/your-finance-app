@@ -21,7 +21,7 @@ BUD, GOL); the image rendering is in XCT.
 
 ### FR-HOM-002 — Fixed dashboard cards
 
-- **Statement:** The main section always starts with the gauges card followed by the accounts card. These two cards cannot be removed or moved.
+- **Statement:** The home always starts with the net worth card, followed by the gauges card, the accounts card and the latest transactions card. These four cards cannot be removed or moved (DEC-168, DEC-185).
 - **Source:** SRC L123; DEC-039
 - **Status:** confirmed
 - **Screen notes:** UI-HOM-002

@@ -186,7 +186,7 @@ class SharingIT : IntegrationTest() {
         assertEquals(setOf(ana.id.toString(), luis.id.toString()), feedRows(luis, "membership").map { it.path("member").path("id").asText() }.toSet())
         val notified = asUser(ana) { it.sql("select body from app.notification where user_id = ? and type = 'sharing'").param(ana.id).query(String::class.java).list() }
         assertEquals(1, notified.size)
-        assertTrue(notified.single().endsWith("joined Party."), notified.single())
+        assertTrue(notified.single().endsWith("joined Party"), notified.single())
     }
 
     @Test
