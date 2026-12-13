@@ -321,4 +321,19 @@ class GoalsIT : IntegrationTest() {
         assertEquals(1, sent.size)
         assertEquals(setOf("phone-1", "phone-2"), sent.single().tokens.toSet())
     }
+
+    @Test
+    fun `DEC-177 a linked goal locks the type and the initial balance of its account`() {
+        val user = registerUser()
+        val fund = account(user, "Fund", 100_000)
+        fun update(vararg changes: Pair<String, Any?>) = run(user, "UpdateAccount", mapOf(
+            "id" to fund, "name" to "Fund", "description" to "Fund", "type" to "savings", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 100_000,
+        ) + changes)
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "accountIds" to listOf(fund))))
+        assertEquals("error.br_acc_008.goal_linked", refused(update("type" to "checking")))
+        assertEquals("error.br_acc_008.goal_linked", refused(update("initialBalanceMinor" to 5)))
+        // The name still changes.
+        ok(update("name" to "Japan fund"))
+    }
 }
+

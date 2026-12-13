@@ -1714,3 +1714,11 @@
 - **Status:** confirmed (user approved the proposal)
 - **Decision:** Under the cash flow of a period the app shows three figures: the savings rate, which is the net as a share of income in percent with one decimal (rounded half away from zero), shown only when there is income; the day with the largest expenses of the period and their total in local currency (the earliest of equal days), shown only when there are expenses; and the difference between the net of the period and the net of the previous period of the same length.
 - **Affects:** FR-STA-010, UI-STA-001
+
+### DEC-194 — Disabling an account
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user); the treatment of planned payments that already became transactions is assumed
+- **Decision:** An account can be disabled (DEC-177) only while its balance is exactly 0. Disabling it deletes its planned payments that have not been confirmed, after the user confirms.
+- **Assumption:** a planned payment of the account that already became a transaction cannot be deleted (SRC L260); disabling removes only its pending occurrences, so it produces nothing more.
+- **Affects:** FR-ACC-022, BR-ACC-026, FR-PLN

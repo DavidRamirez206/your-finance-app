@@ -209,6 +209,9 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
         val lockedFieldChanged = payload.type != current.type || payload.currency != current.currency ||
             payload.initialBalanceMinor != current.initialBalanceMinor
         if (hasTransactions && lockedFieldChanged) throw CommandRejected("BR-ACC-008")
+        // DEC-177: a linked goal locks the type and the initial balance too.
+        val goalLinked = db.sql("select exists (select 1 from app.goal_account where account_id = ?)").param(payload.id).query(Boolean::class.java).single()
+        if (goalLinked && (payload.type != current.type || payload.initialBalanceMinor != current.initialBalanceMinor)) throw CommandRejected("BR-ACC-008", "goal_linked")
         // A locked initial balance is history: it is not checked again against a new credit limit (BR-ACC-003);
         // the current balance is (BR-ACC-004).
         val account = if (hasTransactions) {
