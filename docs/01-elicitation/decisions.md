@@ -1676,3 +1676,11 @@
 - **Status:** confirmed (user)
 - **Decision:** Every active debt says how it stands against its due date: "Overdue" from the day after the due date; "Due soon" from 3 days before the due date to the due date itself, both included; "On time" before that. A closed debt says none.
 - **Affects:** FR-DBT-006 (debt list), UI-DBT notes
+
+### DEC-189 — Chained movements are never given up
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** A stopped change that is a movement (transaction, debt movement, confirmed installment) or that creates something cannot be given up while any movement recorded after it waits behind it in the upload queue: the movements are chained (balances, latest transaction of each account), so giving up the first one would damage the ones after it. That is why the first change that does not upload holds the rest. It can only be sent again. A change with no movement behind it can still be given up after confirming.
+- **Affects:** BR-XCT-005, FR-XCT-005, FR-XCT-007
+
