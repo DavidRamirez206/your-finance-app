@@ -10,7 +10,10 @@ enum class ShareKind(val code: String) {
     GROUP("group"),
     ACCOUNT("account"),
     GOAL("goal"),
-    SHARED_PLAN("shared_plan");
+    SHARED_PLAN("shared_plan"),
+
+    /** DEC-210: a savings challenge between friends. */
+    CHALLENGE("challenge");
 
     companion object {
         fun of(code: String?): ShareKind? = entries.firstOrNull { it.code == code }
