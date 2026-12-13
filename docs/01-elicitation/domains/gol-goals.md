@@ -152,7 +152,7 @@ is in HOM.
 
 ### BR-GOL-007 — Savings challenges
 
-- **Rule:** Name 1 to 30 characters; end date from 7 days to 12 months after the day it is created; 2 to 10 people counting the creator, invited among friends (ADR-0030, kind "challenge"). Each person takes part with one of their own goals not reached; a goal is in at most one open challenge. Only the creator renames or cancels it; any other person leaves it; deleting the goal leaves the challenge. Every challenge action needs a connection.
+- **Rule:** Name 1 to 30 characters; end date from 7 days to 12 months after the day it is created; 2 to 10 people counting the creator, invited among friends (ADR-0030, kind "challenge"). Each person takes part with one of their own goals not reached; a goal is in at most one open challenge. Only the creator renames or cancels it, while it is open; any other person leaves it; deleting the goal leaves an open challenge, and a creator who leaves this way hands it to the person who joined earliest (BR-SHR-004). An invitation to a challenge is accepted only with a goal. Every challenge action needs a connection.
 - **On violation:** the action is refused and the reason is shown.
 - **Source:** DEC-210
 - **Status:** assumed
@@ -160,7 +160,7 @@ is in HOM.
 
 ### BR-GOL-008 — Standings of a challenge
 
-- **Rule:** A person's progress is the percentage reached of their goal (BR-GOL-003), rounded down to a whole number and at most 100; amounts and goal names are never shown to the others. On the end date the percentages are kept as they were; the highest wins and ties share the place.
+- **Rule:** A person's progress is the percentage reached of their goal (BR-GOL-003), rounded down to a whole number and at most 100; amounts and goal names are never shown to the others. Once the end date is over (the first day after it) the percentages are kept as they were; the highest wins and ties share the place (1, 1, 3).
 - **On violation:** —
 - **Source:** DEC-210
 - **Status:** assumed

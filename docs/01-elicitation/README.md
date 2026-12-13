@@ -32,7 +32,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | DBT | Debts | built | 13 | 14 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 11 | 17 | 1 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
-| GOL | Goals | built | 8 | 6 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
+| GOL | Goals | built | 12 | 8 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 23 | 15 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
 | NOT | Notifications | built | 6 | 8 | 2 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
 | SHP | Shopping lists | built | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |

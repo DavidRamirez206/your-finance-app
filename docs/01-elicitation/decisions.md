@@ -1844,8 +1844,8 @@
   - A user creates a challenge with a name (1 to 30 characters) and an end date from 7 days to 12 months ahead, and invites 1 to 9 friends through the one membership mechanism (ADR-0030, kind "challenge", at most 10 people).
   - Each person takes part with one of their own goals not yet reached: the creator when creating, a friend when accepting. A goal is in at most one open challenge.
   - Everyone in the challenge sees each person's name, photo and percentage reached of their goal, a whole number rounded down and at most 100, ordered from highest to lowest. Never amounts nor the name of the goal.
-  - On the end date the challenge closes: the percentages are kept as they were, the highest percentage wins (ties share the place) and everyone is notified.
-  - The creator renames or cancels it; any other person leaves it. Deleting the goal leaves the challenge. Every challenge action is online (DEC-140).
+  - Once the end date is over (the first day after it) the challenge closes: the percentages are kept as they were, the highest percentage wins (ties share the place) and everyone is notified.
+  - The creator renames or cancels it; any other person leaves it. Deleting the goal leaves an open challenge; when that person is the creator, the person who joined earliest becomes the creator (BR-SHR-004). A closed challenge keeps its result. Every challenge action is online (DEC-140).
 - **Changes:** FR-GOL-009 to FR-GOL-011, BR-GOL-007, BR-GOL-008.
 
 ### DEC-211 — Achievements shared as an image
