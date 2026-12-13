@@ -1773,3 +1773,10 @@
 - **Decision:** The totals of the accounts list show everything the user has in the local currency: the balance of every enabled account converted at the latest stored rate, with the currencies left out for lack of a rate named. Under it, the balance in each of up to 3 currencies the user chooses, searched among the user's currencies. Until the user chooses, the local currency and the currencies with accounts are shown.
 - **Assumption:** the choice of currencies is a display preference kept on the device, like the order of a list.
 - **Affects:** FR-ACC-007, UI-ACC-004
+
+### DEC-202 — Tip about dragging cards after moving one with the menu
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user); keeping "Don't show again" on the device is assumed
+- **Decision:** After "Move up" or "Move down" on a dashboard card, a window explains that holding a card lets the user drag it to any place, with "Close" and "Don't show again".
+- **Affects:** FR-HOM-006, UI-HOM-005
