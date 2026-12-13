@@ -69,6 +69,16 @@ begin
   execute format('alter domain app.%I add constraint %I check (%s)', p_name, p_name || '_check', p_check);
 end $$;
 
+-- DEC-206 repair: a first version made planned_payment.reminders an array of the domain "reminder", which
+-- then blocks redefining that domain; it becomes text[] before the domains are checked.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'planned_payment'
+             and column_name = 'reminders' and udt_name <> '_text') then
+    alter table app.planned_payment alter column reminders type text[] using reminders::text[];
+  end if;
+end $$;
+
 do $domains$
 begin
   -- Text

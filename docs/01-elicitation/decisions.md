@@ -1810,3 +1810,11 @@
 - **Answers:** —
 - **Decision:** As with warranties (DEC-204), a planned payment can have up to three reminders, chosen among the options of BR-PLN-006 (on the due date, one day before, three days before, one week before). Each one is sent on its day. The earliest is also kept as the single reminder that earlier app versions read. A shared fixed expense keeps its single reminder on the payment date (DEC-145).
 - **Changes:** BR-PLN-006, FR-PLN-001, FR-PLN-006.
+
+### DEC-207 — Number format chosen at registration
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The registration asks for the number format (1,234.56 or 1.234,56) with the country and the local currency; the device's own format is suggested. It sets how amounts are written and typed, the calculator included, and can be changed later in the settings (FR-SET-004).
+- **Changes:** FR-AUT-001, FR-SET-004.
