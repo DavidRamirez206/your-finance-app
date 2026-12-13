@@ -91,10 +91,21 @@ object Transactions {
     const val MAX_TAGS = 3
     const val MAX_INSTALLMENTS = 48
 
-    /** BR-TRX-005 and BR-TRX-026: the methods a transaction of [type] on an account of [accountType] can use. */
-    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> = when {
-        type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> listOf(PaymentMethod.CREDIT_CARD)
-        else -> PaymentMethod.entries.filter { it.allowedFor(type) && it != PaymentMethod.CREDIT_CARD }
+    /**
+     * BR-TRX-005, BR-TRX-026 and DEC-178: the methods offered for a transaction of [type] on an account (the
+     * source account of a transfer) of [accountType]. A cash account pays in cash, a checking account by
+     * bank transfer, a credit card expense by credit card; on any other account the user chooses cash or
+     * bank transfer.
+     */
+    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> =
+        forcedMethod(type, accountType)?.let(::listOf) ?: listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER).filter { it.allowedFor(type) }
+
+    /** DEC-178: the method an account sets by itself, or null when the user chooses it. */
+    fun forcedMethod(type: TransactionType, accountType: AccountType?): PaymentMethod? = when {
+        accountType == AccountType.CASH -> PaymentMethod.CASH
+        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER
+        type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> PaymentMethod.CREDIT_CARD
+        else -> null
     }
 
     /** BR-TRX-003: whether an account of this type can be chosen for an income or an expense. */
@@ -133,7 +144,9 @@ object Transactions {
         val type = draft.type
         Money.checkAmount(draft.amountMinor).let { if (it is RuleResult.Rejected) return it }
 
-        var method = draft.paymentMethod
+        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too).
+        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType)
+            ?.takeIf { it != PaymentMethod.CREDIT_CARD } ?: draft.paymentMethod
         if (type == TransactionType.TRANSFER) {
             if (draft.sourceType == null || draft.destinationType == null) return RuleResult.rejected("BR-TRX-002", "source and destination accounts are required")
             if (draft.sameAccount) return RuleResult.rejected("BR-TRX-004", "source and destination must differ")

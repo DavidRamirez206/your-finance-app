@@ -382,11 +382,14 @@ class TransactionCommandsIT : IntegrationTest() {
     @Test
     fun `AC-TRX-008-02 methods for expense`() {
         val user = registerUser()
+        // DEC-178: a checking account pays by bank transfer whatever method is sent.
         val checking = account(user, "Checking", "checking", 100_000_000)
-        for (method in listOf("cash", "bank_transfer", "debit_card", "mobile_payment", "web_payment")) accepted(expense(user, checking, 1_000, method).second)
-        assertEquals("BR-TRX-026", expense(user, checking, 1_000, "credit_card").second.ruleId)
-        assertEquals("BR-TRX-005", expense(user, checking, 1_000, "promise_of_payment").second.ruleId)
-        assertEquals("BR-TRX-005", income(user, checking, 1_000, extra = mapOf("paymentMethod" to "debit_card")).second.ruleId)
+        accepted(expense(user, checking, 1_000, "cash").second)
+        val savings = account(user, "Savings", "savings", 100_000_000)
+        for (method in listOf("cash", "bank_transfer")) accepted(expense(user, savings, 1_000, method).second)
+        assertEquals("BR-TRX-026", expense(user, savings, 1_000, "credit_card").second.ruleId)
+        assertEquals("BR-TRX-005", expense(user, savings, 1_000, "promise_of_payment").second.ruleId)
+        assertEquals("BR-TRX-005", income(user, savings, 1_000, extra = mapOf("paymentMethod" to "debit_card")).second.ruleId)
     }
 
     @Test

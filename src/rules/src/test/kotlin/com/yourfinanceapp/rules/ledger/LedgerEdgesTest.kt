@@ -82,10 +82,10 @@ class LedgerEdgesTest {
         assertEquals("BR-TRX-001", refused(expense.copy(amountMinor = 0)).first)
         assertEquals("BR-TRX-002" to "the account is required", refused(expense.copy(accountType = null)))
         assertEquals("BR-TRX-002" to "the category is required", refused(expense.copy(categoryType = null)))
-        assertEquals("BR-TRX-002" to "the payment method is required", refused(expense.copy(paymentMethod = null)))
+        assertEquals("BR-TRX-002" to "the payment method is required", refused(expense.copy(accountType = AccountType.SAVINGS, paymentMethod = null)))
         assertEquals("BR-CAT-008", refused(expense.copy(categoryType = TransactionType.INCOME)).first)
         assertEquals("BR-TRX-003", refused(TransactionDraft(TransactionType.INCOME, 100, AccountType.CREDIT_CARD, TransactionType.INCOME, paymentMethod = PaymentMethod.CASH)).first)
-        assertEquals("BR-TRX-005", refused(TransactionDraft(TransactionType.INCOME, 100, AccountType.CASH, TransactionType.INCOME, paymentMethod = PaymentMethod.DEBIT_CARD)).first)
+        assertEquals("BR-TRX-005", refused(TransactionDraft(TransactionType.INCOME, 100, AccountType.SAVINGS, TransactionType.INCOME, paymentMethod = PaymentMethod.DEBIT_CARD)).first)
         assertEquals("BR-XCT-004", refused(expense.copy(note = "x".repeat(501))).first)
         assertEquals("BR-TRX-006", refused(expense.copy(tagIds = listOf("a", "b", "c", "d"))).first)
         assertEquals(listOf("a"), assertIs<RuleResult.Ok<TransactionDraft>>(Transactions.check(expense.copy(tagIds = listOf("a", "a")))).value.tagIds)
@@ -96,7 +96,7 @@ class LedgerEdgesTest {
         assertEquals("BR-TRX-004", refused(transfer.copy(sameAccount = true)).first)
         assertEquals("BR-TRX-024", refused(transfer.copy(categoryType = TransactionType.EXPENSE)).first)
         assertEquals("FR-TRX-007", refused(transfer.copy(hasCounterparty = true)).first)
-        assertEquals("BR-TRX-005", refused(transfer.copy(paymentMethod = PaymentMethod.DEBIT_CARD)).first)
+        assertEquals("BR-TRX-005", refused(transfer.copy(sourceType = AccountType.SAVINGS, paymentMethod = PaymentMethod.DEBIT_CARD)).first)
     }
 
     @Test
@@ -104,7 +104,7 @@ class LedgerEdgesTest {
         val onCard = expense.copy(accountType = AccountType.CREDIT_CARD, paymentMethod = null)
         assertEquals(PaymentMethod.CREDIT_CARD, assertIs<RuleResult.Ok<TransactionDraft>>(Transactions.check(onCard)).value.paymentMethod)
         assertEquals("BR-TRX-026", refused(onCard.copy(paymentMethod = PaymentMethod.CASH)).first)
-        assertEquals("BR-TRX-026", refused(expense.copy(paymentMethod = PaymentMethod.CREDIT_CARD)).first)
+        assertEquals("BR-TRX-026", refused(expense.copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.CREDIT_CARD)).first)
         assertEquals(listOf(PaymentMethod.CREDIT_CARD), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CREDIT_CARD))
         assertFalse(PaymentMethod.CREDIT_CARD in Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CASH))
         assertFalse(PaymentMethod.CREDIT_CARD in Transactions.paymentMethods(TransactionType.EXPENSE, null))

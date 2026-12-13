@@ -33,7 +33,9 @@ class TransactionRulesTest {
     fun `AC-TRX-001-02 category required`() {
         assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(categoryType = null))))
         assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(accountType = null))))
-        assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(paymentMethod = null))))
+        // DEC-178: only an account that does not set the method needs one.
+        assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = null))))
+        assertEquals(PaymentMethod.BANK_TRANSFER, Transactions.check(income().copy(paymentMethod = null)).getOrThrow().paymentMethod)
     }
 
     @Test
@@ -133,18 +135,21 @@ class TransactionRulesTest {
 
     @Test
     fun `AC-TRX-008-01 methods for income`() {
-        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CHECKING))
-        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(paymentMethod = PaymentMethod.DEBIT_CARD))))
-        assertEquals("BR-TRX-005", rule(Transactions.check(transfer().copy(paymentMethod = PaymentMethod.WEB_PAYMENT))))
+        // DEC-178: a checking account pays by bank transfer, a cash account in cash; any other offers both.
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CHECKING))
+        assertEquals(listOf(PaymentMethod.CASH), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CASH))
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.SAVINGS))
+        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.DEBIT_CARD))))
+        assertEquals("BR-TRX-005", rule(Transactions.check(transfer(source = AccountType.SAVINGS, destination = AccountType.CASH).copy(paymentMethod = PaymentMethod.WEB_PAYMENT))))
+        // The account's own method replaces another one.
+        assertEquals(PaymentMethod.BANK_TRANSFER, Transactions.check(income().copy(paymentMethod = PaymentMethod.CASH)).getOrThrow().paymentMethod)
     }
 
     @Test
     fun `AC-TRX-008-02 methods for expense`() {
-        assertEquals(
-            listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD, PaymentMethod.MOBILE_PAYMENT, PaymentMethod.WEB_PAYMENT),
-            Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CHECKING),
-        )
-        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.CHECKING, method = PaymentMethod.CREDIT_CARD))))
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CHECKING))
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.SAVINGS))
+        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.SAVINGS, method = PaymentMethod.CREDIT_CARD))))
     }
 
     @Test
