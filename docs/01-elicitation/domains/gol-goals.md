@@ -70,6 +70,34 @@ is in HOM.
 - **Status:** confirmed
 - **Rules:** BR-GOL-005, BR-SHR-007
 
+### FR-GOL-009 — Create a savings challenge
+
+- **Statement:** The user can create a savings challenge with a name, an end date and one of their goals, and invite 1 to 9 friends, after confirming.
+- **Source:** DEC-208, DEC-210
+- **Status:** assumed
+- **Rules:** BR-GOL-007, BR-SHR-001 to BR-SHR-003
+
+### FR-GOL-010 — Join or leave a savings challenge
+
+- **Statement:** The user can accept an invitation to a challenge choosing one of their goals, decline it, or leave a challenge; the creator can rename or cancel it.
+- **Source:** DEC-210
+- **Status:** assumed
+- **Rules:** BR-GOL-007
+
+### FR-GOL-011 — Challenge standings
+
+- **Statement:** The system shall show everyone in a challenge each person's name, photo and percentage reached of their goal, from highest to lowest, and close the challenge on its end date notifying everyone of the result.
+- **Source:** DEC-210
+- **Status:** assumed
+- **Rules:** BR-GOL-008
+
+### FR-GOL-012 — Share a reached goal
+
+- **Statement:** The user can share as an image an achievement card of a goal that reached its target.
+- **Source:** DEC-211
+- **Status:** assumed
+- **Rules:** BR-XCT-011
+
 ## Business rules
 
 ### BR-GOL-001 — Required data and limits
@@ -121,6 +149,22 @@ is in HOM.
 - **Source:** DEC-112
 - **Status:** confirmed
 - **Applies to:** FR-GOL-007
+
+### BR-GOL-007 — Savings challenges
+
+- **Rule:** Name 1 to 30 characters; end date from 7 days to 12 months after the day it is created; 2 to 10 people counting the creator, invited among friends (ADR-0030, kind "challenge"). Each person takes part with one of their own goals not reached; a goal is in at most one open challenge. Only the creator renames or cancels it; any other person leaves it; deleting the goal leaves the challenge. Every challenge action needs a connection.
+- **On violation:** the action is refused and the reason is shown.
+- **Source:** DEC-210
+- **Status:** assumed
+- **Applies to:** FR-GOL-009, FR-GOL-010
+
+### BR-GOL-008 — Standings of a challenge
+
+- **Rule:** A person's progress is the percentage reached of their goal (BR-GOL-003), rounded down to a whole number and at most 100; amounts and goal names are never shown to the others. On the end date the percentages are kept as they were; the highest wins and ties share the place.
+- **On violation:** —
+- **Source:** DEC-210
+- **Status:** assumed
+- **Applies to:** FR-GOL-011
 
 ## NFR candidates
 

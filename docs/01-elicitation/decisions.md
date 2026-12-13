@@ -1818,3 +1818,44 @@
 - **Answers:** —
 - **Decision:** The registration asks for the number format (1,234.56 or 1.234,56) with the country and the local currency; the device's own format is suggested. It sets how amounts are written and typed, the calculator included, and can be changed later in the settings (FR-SET-004).
 - **Changes:** FR-AUT-001, FR-SET-004.
+
+### DEC-208 — What friends are for: value through shared money
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Friends exist to handle money together (SRC L266), so the social features lead to money actions. Taken from the proposal of 2026-12-13: an empty friends area explains what friends are for (UI-SOC-001); splitting an expense with friends (DEC-209); savings challenges between friends (DEC-210); achievements shared as an image (DEC-211). Not taken: a "pending with your people" start, the "what we share" block in a friend's profile, and opening the chat of a shared thing from that thing; streaks for recording movements and debt reminders between friends.
+- **Changes:** UI-SOC-001; DEC-209 to DEC-211.
+
+### DEC-209 — Splitting an expense with friends
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:**
+  - The user who paid records the expense from one of their own accounts and splits it with 1 to 9 friends, equally or with an amount per person. The shares add up to the total; each friend's share is at least 0.01; the payer's own share may be 0. An equal split gives the remaining cents one each, the payer first, then the friends in the order chosen (DEC-125).
+  - **Payer:** one expense with their own share (when above 0) in the category they choose, and one lent linked debt per friend for that friend's share (DEC-113), all out of the same account. Everything is written at once and online (DEC-140).
+  - **Friend:** receives the share as a linked debt marked as a split, with the payer's note. Accepting asks for one of their accounts and one of their categories, and records the borrowed debt into that account and an expense of the same amount out of it, so the account's balance does not change, the expense counts in their statistics and the debt stays owed. In another currency, the conversion of DEC-143 applies to both movements.
+  - **Declined share:** it stays as the payer's ordinary lent debt with the friend as an unlinked counterparty, and the payer is told (DEC-124).
+- **Changes:** FR-DBT-014, FR-DBT-015, BR-DBT-016.
+
+### DEC-210 — Savings challenges between friends
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:**
+  - A user creates a challenge with a name (1 to 30 characters) and an end date from 7 days to 12 months ahead, and invites 1 to 9 friends through the one membership mechanism (ADR-0030, kind "challenge", at most 10 people).
+  - Each person takes part with one of their own goals not yet reached: the creator when creating, a friend when accepting. A goal is in at most one open challenge.
+  - Everyone in the challenge sees each person's name, photo and percentage reached of their goal, a whole number rounded down and at most 100, ordered from highest to lowest. Never amounts nor the name of the goal.
+  - On the end date the challenge closes: the percentages are kept as they were, the highest percentage wins (ties share the place) and everyone is notified.
+  - The creator renames or cancels it; any other person leaves it. Deleting the goal leaves the challenge. Every challenge action is online (DEC-140).
+- **Changes:** FR-GOL-009 to FR-GOL-011, BR-GOL-007, BR-GOL-008.
+
+### DEC-211 — Achievements shared as an image
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** When a goal reaches its target, and when a budget period ends without being exceeded, the app offers an achievement card to share as an image with the mechanics of FR-HOM-013: a title, the name and icon of the goal or budget, and the date; amounts only when they are not hidden (FR-SET-003). It is offered in the detail of the goal or budget and from its notification. Nothing is stored on the server.
+- **Changes:** FR-GOL-012, FR-BUD-008.

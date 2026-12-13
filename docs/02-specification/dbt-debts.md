@@ -666,3 +666,60 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then both are refused and both still see 150,000.00 pending
 
 **Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-149
+
+### FR-DBT-014 — Split an expense with friends
+
+**Actor:** payer · **Trigger:** recording an expense paid for several people
+
+**Preconditions**
+- Connectivity; the people chosen are friends.
+
+**Main flow**
+1. The user enters the total, account, category and note, chooses 1 to 9 friends and an equal split or an amount per person.
+2. After confirming, their own share is recorded as an expense and each friend's share as a lent linked debt, all out of the account.
+
+**Acceptance criteria**
+
+- **AC-DBT-014-01 — Equal split (BR-DBT-016)**
+  Given Ana has 500,000.00 in "Wallet" and is friends with Luis and Marta
+  When she splits a dinner of 100,000.00 equally with both
+  Then "Wallet" has 400,000.00, Ana has an expense of 33,334.00 and lent debts of 33,333.00 to Luis and 33,333.00 to Marta, offered to them
+- **AC-DBT-014-02 — Amount per person (BR-DBT-016)**
+  Given the same
+  When Ana splits 90,000.00 as 0.00 for her, 50,000.00 for Luis and 40,000.00 for Marta
+  Then no expense is recorded for Ana and the two lent debts are 50,000.00 and 40,000.00
+- **AC-DBT-014-03 — Shares that do not add up (BR-DBT-016)**
+  Given shares of 30,000.00 and 50,000.00 on a total of 90,000.00
+  When Ana saves
+  Then the split is refused and nothing is recorded
+- **AC-DBT-014-04 — Only friends (BR-SHR-003)**
+  Given Ana and Pedro are not friends
+  When Ana splits with Pedro
+  Then the split is refused and nothing is recorded
+
+**Traceability:** FR-DBT-014 · BR-DBT-016, BR-DBT-012 · DEC-209
+
+### FR-DBT-015 — Accept a share of a split expense
+
+**Actor:** friend · **Trigger:** share received
+
+**Preconditions**
+- Connectivity.
+
+**Main flow**
+1. The friend sees the share, the payer and the note.
+2. To accept, they choose one of their accounts and categories; the borrowed debt and an expense of the same amount are recorded in that account.
+3. Or they decline, and the payer is told.
+
+**Acceptance criteria**
+
+- **AC-DBT-015-01 — Accepted (BR-DBT-016)**
+  Given Luis has 80,000.00 in "Cash" and a share of 33,333.00 from Ana
+  When he accepts it into "Cash" with the category "Restaurants"
+  Then "Cash" still has 80,000.00, Luis has an expense of 33,333.00 in "Restaurants" and owes Ana 33,333.00
+- **AC-DBT-015-02 — Declined (BR-DBT-016)**
+  Given the same share
+  When Luis declines it
+  Then Ana keeps a lent debt of 33,333.00 with Luis as an unlinked counterparty and is told
+
+**Traceability:** FR-DBT-015 · BR-DBT-016 · DEC-209
