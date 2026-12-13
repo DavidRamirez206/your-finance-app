@@ -577,4 +577,22 @@ class StatisticsRulesTest {
         val income = trx("gone too", TransactionType.INCOME, 1_000, deleted = true)
         assertEquals(CashFlow(0, 0), Flows.cashFlow(listOf(deleted, income), march))
     }
+
+    @Test
+    fun `DEC-193 the day with the largest expenses and the savings rate of a period`() {
+        val list = listOf(
+            trx("a", TransactionType.EXPENSE, 30_000, date = "2026-03-02"),
+            trx("b", TransactionType.EXPENSE, 20_000, date = "2026-03-02"),
+            trx("c", TransactionType.EXPENSE, 50_000, date = "2026-03-09"),
+            trx("d", TransactionType.EXPENSE, 90_000, date = "2026-04-01"),
+            trx("e", TransactionType.INCOME, 200_000, date = "2026-03-10"),
+        )
+        // Two days with 50,000: the earliest wins; April is outside the period.
+        assertEquals(d("2026-03-02") to 50_000L, Flows.topExpenseDay(list, march))
+        assertEquals(null, Flows.topExpenseDay(emptyList(), march))
+        assertEquals(BigDecimal("50.0"), Flows.savingsRate(Flows.cashFlow(list, march)))
+        assertEquals(BigDecimal("-33.3"), Flows.savingsRate(CashFlow(30_000, 40_000)))
+        assertEquals(null, Flows.savingsRate(CashFlow(0, 40_000)))
+    }
 }
+

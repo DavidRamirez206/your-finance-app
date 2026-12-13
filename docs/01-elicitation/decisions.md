@@ -1707,3 +1707,10 @@
 - **Status:** confirmed (user)
 - **Decision:** Going back from any form in which the user has typed or chosen something since it opened asks to discard it, both from the app's back action and from the phone's back. Nothing typed leaves at once. Leaving after saving never asks.
 - **Affects:** BR-XCT-010, FR-XCT confirmations
+
+### DEC-193 — Figures under the cash flow
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user approved the proposal)
+- **Decision:** Under the cash flow of a period the app shows three figures: the savings rate, which is the net as a share of income in percent with one decimal (rounded half away from zero), shown only when there is income; the day with the largest expenses of the period and their total in local currency (the earliest of equal days), shown only when there are expenses; and the difference between the net of the period and the net of the previous period of the same length.
+- **Affects:** FR-STA-010, UI-STA-001

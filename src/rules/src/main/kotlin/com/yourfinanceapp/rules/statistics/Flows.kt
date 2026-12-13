@@ -105,6 +105,19 @@ object Flows {
     fun cashFlow(transactions: Collection<StatTransaction>, period: Period): CashFlow =
         CashFlow(total(income(transactions, period)), total(expenses(transactions, period)))
 
+    /**
+     * DEC-193: the local date with the largest expenses of [period] and their total in local currency; the
+     * earliest of equal days. Null without expenses.
+     */
+    fun topExpenseDay(transactions: Collection<StatTransaction>, period: Period): Pair<java.time.LocalDate, Long>? =
+        expenses(transactions, period).groupBy { it.date }.map { (day, list) -> day to total(list) }
+            .filter { it.second > 0 }.sortedWith(compareByDescending<Pair<java.time.LocalDate, Long>> { it.second }.thenBy { it.first }).firstOrNull()
+
+    /** DEC-193: net as a share of income, in percent with one decimal (half away from zero); null without income. */
+    fun savingsRate(flow: CashFlow): java.math.BigDecimal? =
+        if (flow.incomeMinor <= 0) null
+        else java.math.BigDecimal(flow.netMinor).multiply(java.math.BigDecimal(100)).divide(java.math.BigDecimal(flow.incomeMinor), 1, java.math.RoundingMode.HALF_UP)
+
     /** FR-STA-011: the cash flow of every sub-period of [period] (BR-STA-004). */
     fun trend(transactions: Collection<StatTransaction>, period: Period, calculator: PeriodCalculator): List<Pair<Period, CashFlow>> =
         SubPeriods.split(period, calculator).map { it to cashFlow(transactions, it) }
