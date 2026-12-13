@@ -1729,3 +1729,10 @@
 - **Status:** confirmed (user)
 - **Decision:** A disabled account (DEC-177, DEC-194) cannot be chosen anywhere: transactions, transfers, debts, loans, planned payments, budgets, goals or any other feature. It leaves the accounts card of the home and cannot be chosen for it. It is shown in gray, the gray of an inactive streak, while it keeps the color it was created with, which comes back when it is enabled again. Its detail can still be opened, with "New transaction" unavailable and the action to enable it. While disabled, only its name and description can be edited.
 - **Affects:** FR-ACC-022, BR-ACC-026, FR-HOM-007, UI-ACC notes
+
+### DEC-196 — The history opens on the current month
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (user)
+- **Decision:** The transaction history opens filtered to the current month. The calendar period is named "This month" (today, this week, this year for the other units) while it is the current one, and by its dates when it is an earlier one: the month as its three-letter abbreviation and year ("NOV - 2026"), the day as day, month and year ("11 DEC - 2026"), the week by its first and last day ("7 - 13 DEC 2026") and the year by its number. Periods after the current one cannot be chosen. Dots under the period bars tell that they slide sideways and which one is shown.
+- **Affects:** FR-TRX-018, UI-TRX-008
