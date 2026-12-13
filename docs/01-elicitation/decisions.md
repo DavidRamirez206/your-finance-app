@@ -1800,5 +1800,5 @@
 - **Date:** 2026-12-13
 - **Decided by:** user (product owner)
 - **Answers:** Q-SET-003 (partially: the contact address)
-- **Decision:** The contact address is baradails2627@gmail.com. The drafts of the terms of use and of the privacy policy (DEC-127) are shown in the app, in English and Spanish, inside "About YourFinanceApp" with the contact, marked as drafts under legal review. The privacy policy names Render as the provider of the App's server. The controller's name and ID, city, minimum age, review and retention periods, regions and dates stay open until the client completes them.
-- **Changes:** FR-SET-007, FR-SET-011 (assumption confirmed), Q-SET-003.
+- **Decision:** The contact address is baradails2627@gmail.com. The drafts of the terms of use and of the privacy policy (DEC-127) are shown in the app, in English and Spanish, inside "About YourFinanceApp" with the contact, marked as drafts under legal review. The privacy policy names Render as the provider of the App's server. The App is presented as a personal, non-profit project, without personal data of its owner; there is no minimum age (a minor uses it with the consent of their parents or legal guardians); the documents are in force from the publication on Google Play; the providers' servers are described as outside Colombia. Assumed: reports are reviewed within 5 business days and kept for 1 year. The contact is copied when touched.
+- **Changes:** FR-SET-007, FR-SET-011 (assumption confirmed), Q-SET-003 (answered).

@@ -22,7 +22,7 @@
 | Q-SET-001 | Default number format | minor | client | answered | BR-SET-003 |
 | Q-SET-002 | Text color on feminine palette colors | minor | client | deferred | UI-SET-005 |
 | Q-XCT-001 | Trustworthy time for offline transactions | important | team | answered | BR-XCT-007, BR-TRX-007 |
-| Q-SET-003 | Legal documents, terms of use and contact address | important | client | open | FR-SET-007, FR-SET-011, FR-SOC-008 |
+| Q-SET-003 | Legal documents, terms of use and contact address | important | client | answered | FR-SET-007, FR-SET-011, FR-SOC-008 |
 | Q-ACC-001 | Incomes recorded directly in a joint account | important | client | answered | BR-ACC-019 |
 | Q-ACC-002 | Account types that can be joint | minor | client | answered | BR-ACC-018 |
 | Q-ACC-003 | Editing an approved outflow of a joint account | important | client | withdrawn | FR-ACC-018 |
