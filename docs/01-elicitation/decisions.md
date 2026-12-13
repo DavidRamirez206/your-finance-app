@@ -1780,3 +1780,10 @@
 - **Status:** confirmed (stated by the user); keeping "Don't show again" on the device is assumed
 - **Decision:** After "Move up" or "Move down" on a dashboard card, a window explains that holding a card lets the user drag it to any place, with "Close" and "Don't show again".
 - **Affects:** FR-HOM-006, UI-HOM-005
+
+### DEC-203 — An icon for each shopping list, and searching the lists
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The owner can give a shopping list one of the app's icons, change it or remove it. The lists can be searched by name and description with the app's search (DEC-092).
+- **Affects:** FR-SHP-001, FR-SHP-003, BR-SHP-001

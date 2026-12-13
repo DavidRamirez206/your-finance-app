@@ -1149,6 +1149,8 @@ create table if not exists app.shopping_list (
   updated_at  timestamptz not null default now(),
   version     bigint not null default 0
 );
+-- DEC-203: an optional icon of the list, one of the icons bundled in the app.
+alter table app.shopping_list add column if not exists icon app.icon_key references app.icon_catalog (key);
 
 create table if not exists app.shopping_item (
   id          uuid primary key,
