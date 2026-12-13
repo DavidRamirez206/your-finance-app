@@ -1693,3 +1693,17 @@
 - **Storage:** the items are stored with their income, on the server and on the device, in the order typed, because the cash flow will use them later (confirmed by the user, 2026-12-12).
 - **Affects:** FR-TRX-012, BR-TRX-023, data model (operating cost of a transaction)
 
+
+### DEC-191 — Invalid keys are not taken in an amount
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** An amount entry refuses any key that would make it invalid, instead of accepting it and reporting an error afterwards. Each number of an amount has at most 9 integer digits (999,999,999), one decimal separator (the one of the user's number format) and at most 2 decimals, and no leading zero; a decimal separator typed first becomes "0" followed by the separator; a second operator in a row replaces the first; a closing parenthesis is taken only when one is open. This applies to every amount entry.
+- **Affects:** BR-XCT-001, FR-XCT-001
+
+### DEC-192 — Leaving a form with something typed asks first
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** Going back from any form in which the user has typed or chosen something since it opened asks to discard it, both from the app's back action and from the phone's back. Nothing typed leaves at once. Leaving after saving never asks.
+- **Affects:** BR-XCT-010, FR-XCT confirmations
