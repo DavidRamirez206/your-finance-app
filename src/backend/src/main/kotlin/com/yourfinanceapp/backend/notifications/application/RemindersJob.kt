@@ -110,17 +110,19 @@ class RemindersJob(
         val due = db.sql(
             """
             select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor,
-              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared
+              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared,
+              array_to_string(p.reminders, ',') as reminders
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
-            where o.state = 'pending' and not o.reminder_sent and p.reminder <> 'none'
+            where o.state = 'pending' and ((p.reminders is null and not o.reminder_sent and p.reminder <> 'none') or cardinality(p.reminders) > 0)
             order by o.due_date, p.name
             """,
         ).query { rs, _ ->
             val dueDate = rs.getObject("due_date", LocalDate::class.java)
-            val isDue = PlannedReminders.due(
-                ReminderOffset.fromCode(rs.getString("reminder")), dueDate, OccurrenceState.fromCode(rs.getString("state")),
-                rs.getBoolean("reminder_sent"), today,
-            )
+            val state = OccurrenceState.fromCode(rs.getString("state"))
+            // DEC-206: with several reminders each one is sent on its day; the key of type, day and occurrence
+            // keeps a day from sending twice.
+            val isDue = rs.getString("reminders")?.let { list -> PlannedReminders.dueAny(list.split(',').map(ReminderOffset::fromCode), dueDate, state, today) }
+                ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
             val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
             if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))

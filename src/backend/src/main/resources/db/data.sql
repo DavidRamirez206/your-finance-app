@@ -1700,6 +1700,17 @@ create index if not exists debt_link_event_link_idx on app.debt_link_event (link
 -- paying it, and the shares they confirmed. The shares themselves are calculated, never stored.
 alter table app.planned_payment add column if not exists split text;
 alter table app.planned_payment add column if not exists per_person jsonb;
+-- DEC-206: up to three reminders, earliest first; null keeps the single reminder of the column "reminder",
+-- which also holds the earliest one for app versions that know only one.
+-- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
+alter table app.planned_payment add column if not exists reminders text[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_reminders check (reminders is null or
+      (cardinality(reminders) <= 3 and reminders <@ array['same_day', 'one_day', 'three_days', 'one_week']::text[]));
+  end if;
+end $$;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_split' and conrelid = 'app.planned_payment'::regclass) then

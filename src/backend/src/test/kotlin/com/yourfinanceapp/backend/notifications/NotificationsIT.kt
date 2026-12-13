@@ -112,6 +112,26 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-206 up to three reminders, each sent once on its day`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        val id = UUID.randomUUID()
+        val plan = mapOf(
+            "id" to id, "type" to "expense", "name" to "Rent", "categoryId" to category(user, "housing_rent"), "accountId" to wallet,
+            "amountMinor" to 150_000_000, "currency" to "COP", "paymentMethod" to "bank_transfer", "paymentDate" to "2026-04-01",
+        )
+        val refused = command(user, "CreatePlannedPayment", plan + ("reminders" to listOf("same_day", "one_day", "three_days", "one_week")), recordedAt = at("2026-03-20"))
+        assertEquals("BR-PLN-006", refused.ruleId)
+        ok(command(user, "CreatePlannedPayment", plan + ("reminders" to listOf("same_day", "one_week", "one_day")), recordedAt = at("2026-03-20")))
+        // The earliest is also the single reminder older app versions read.
+        assertEquals("one_week", asUser(user) { it.sql("select reminder from app.planned_payment where id = ?").param(id).query(String::class.java).single() })
+        val days = listOf("2026-03-25", "2026-03-26", "2026-03-31", "2026-04-01")
+        assertEquals(listOf(1, 0, 1, 1), days.map { planned(Instant.parse("${it}T14:00:00Z")) })
+        assertEquals(0, planned(Instant.parse("2026-04-01T15:00:00Z")))
+        assertEquals(3, inbox(user).size)
+    }
+
+    @Test
     fun `AC-PLN-006-02 no reminder for confirmed`() {
         val user = registerUser()
         val payment = rent(user, account(user, 500_000_000))

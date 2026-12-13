@@ -1802,3 +1802,11 @@
 - **Answers:** Q-SET-003 (partially: the contact address)
 - **Decision:** The contact address is baradails2627@gmail.com. The drafts of the terms of use and of the privacy policy (DEC-127) are shown in the app, in English and Spanish, inside "About YourFinanceApp" with the contact, marked as drafts under legal review. The privacy policy names Render as the provider of the App's server. The App is presented as a personal, non-profit project, without personal data of its owner; there is no minimum age (a minor uses it with the consent of their parents or legal guardians); the documents are in force from the publication on Google Play; the providers' servers are described as outside Colombia. Assumed: reports are reviewed within 5 business days and kept for 1 year. The contact is copied when touched.
 - **Changes:** FR-SET-007, FR-SET-011 (assumption confirmed), Q-SET-003 (answered).
+
+### DEC-206 — Up to three reminders per planned payment
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** As with warranties (DEC-204), a planned payment can have up to three reminders, chosen among the options of BR-PLN-006 (on the due date, one day before, three days before, one week before). Each one is sent on its day. The earliest is also kept as the single reminder that earlier app versions read. A shared fixed expense keeps its single reminder on the payment date (DEC-145).
+- **Changes:** BR-PLN-006, FR-PLN-001, FR-PLN-006.
