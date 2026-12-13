@@ -1751,3 +1751,10 @@
 - **Status:** confirmed (stated by the user)
 - **Decision:** A shopping list holds at most 50 items, bought or not.
 - **Affects:** BR-SHP-006, FR-SHP-001, FR-SHP-003
+
+### DEC-199 — Mark every item of a shopping list bought, or none
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The user can mark every item of a list bought at once, and unmark every item at once, so the same list can be used again. Each item that changes is checked as if done one by one (BR-SHP-002).
+- **Affects:** FR-SHP-004
