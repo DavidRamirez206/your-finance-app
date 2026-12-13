@@ -89,6 +89,20 @@ class WarrantiesIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-204 the user chooses up to three reminders, each equal to or fewer days than the one before`() {
+        val user = registerUser()
+        fun rule(days: List<Int>) = command(user, "UpdateNotificationPreferences", mapOf("reminderDays" to mapOf("warranties" to days))).ruleId
+        assertEquals("BR-WAR-003", rule(listOf(3, 15)))
+        assertEquals("BR-WAR-003", rule(listOf(30, 20, 10, 5)))
+        assertEquals("BR-NOT-001", command(user, "UpdateNotificationPreferences", mapOf("reminderDays" to mapOf("planned_payments" to listOf(3)))).ruleId)
+        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderDays" to mapOf("warranties" to listOf(30, 15, 3)))))
+        // Expires on 30 June: reminded on 31 May, 15 June and 27 June, once each.
+        bought(user, Instant.parse("2026-03-30T17:00:00Z"), 3, "Blender Pro")
+        listOf("2026-05-31", "2026-06-01", "2026-06-15", "2026-06-16", "2026-06-27", "2026-06-29").forEach { reminders.run(Instant.parse("${it}T14:00:00Z")) }
+        assertEquals(3, inbox(user).size)
+    }
+
+    @Test
     fun `FR-WAR-003 a warranty without product or note is reminded without a name`() {
         val user = registerUser()
         val wallet = wallet(user, Instant.parse("2026-03-30T16:00:00Z"))

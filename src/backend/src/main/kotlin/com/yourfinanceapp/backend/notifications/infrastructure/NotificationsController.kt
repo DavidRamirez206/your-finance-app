@@ -1,5 +1,7 @@
 package com.yourfinanceapp.backend.notifications.infrastructure
 
+import com.yourfinanceapp.rules.warranty.Warranties
+import com.yourfinanceapp.rules.notification.NotificationType
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.DeleteMapping
 import com.yourfinanceapp.backend.common.db.SystemDatabase
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 
 /** A type with its state and, for a scheduled type, its time (BR-NOT-005, BR-NOT-006). */
-data class NotificationPreference(val type: String, val enabled: Boolean, val reminderTime: LocalTime?)
+data class NotificationPreference(val type: String, val enabled: Boolean, val reminderTime: LocalTime?, val reminderDays: List<Int>? = null)
 
 /** A device of the user: [id] identifies the installation, [timeZone] is the device's IANA zone. */
 data class DevicePayload(val id: UUID, val pushToken: String? = null, val timeZone: String)
@@ -30,11 +32,17 @@ class NotificationsController(private val users: UserTransaction, private val sy
     fun preferences(request: HttpServletRequest): List<NotificationPreference> = users.run(CurrentUser.of(request)) { db ->
         db.sql(
             """
-            select t.code, coalesce(p.enabled, true), coalesce(p.remind_at, t.default_remind_at) from app.notification_type t
+            select t.code, coalesce(p.enabled, true), coalesce(p.remind_at, t.default_remind_at), array_to_string(p.remind_days, ',') from app.notification_type t
             left join app.notification_preference p on p.type = t.code
             order by t.position
             """,
-        ).query { rs, _ -> NotificationPreference(rs.getString(1), rs.getBoolean(2), rs.getObject(3, LocalTime::class.java)) }.list()
+        ).query { rs, _ ->
+            val code = rs.getString(1)
+            // DEC-204: warranties tell their reminders, 30 days when the user chose none.
+            val days = if (code != NotificationType.WARRANTIES.code) null
+            else rs.getString(4)?.split(',')?.map { it.trim().toInt() } ?: Warranties.DEFAULT_REMINDER_DAYS
+            NotificationPreference(code, rs.getBoolean(2), rs.getObject(3, LocalTime::class.java), days)
+        }.list()
     }
 
     /**

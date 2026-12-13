@@ -1787,3 +1787,10 @@
 - **Status:** confirmed (stated by the user)
 - **Decision:** The owner can give a shopping list one of the app's icons, change it or remove it. The lists can be searched by name and description with the app's search (DEC-092).
 - **Affects:** FR-SHP-001, FR-SHP-003, BR-SHP-001
+
+### DEC-204 — The user chooses when warranties are reminded
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The user chooses up to three reminders before a warranty expires, in days before the expiry date, each equal to or fewer days than the one before (for example 30, 15 and 3). The choice applies to every warranty of the user. Without a choice, one reminder 30 days before, as before. Bounds of 1 to 365 days are assumed.
+- **Affects:** FR-WAR-003, BR-WAR-003, FR-NOT-003

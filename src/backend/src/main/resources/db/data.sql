@@ -1076,6 +1076,16 @@ create table if not exists app.notification_preference (
   primary key (user_id, type)
 );
 alter table app.notification_preference add column if not exists remind_at time;
+-- DEC-204: for warranties, the days before expiry of each reminder: one to three, each equal to or fewer
+-- than the one before; null is the default, 30 days.
+alter table app.notification_preference add column if not exists remind_days smallint[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_days' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_days
+      check (remind_days is null or (cardinality(remind_days) between 1 and 3 and 1 <= all (remind_days) and 365 >= all (remind_days)));
+  end if;
+end $$;
 comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, on the hour, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
 do $$
 begin
@@ -1406,6 +1416,10 @@ comment on column app.transaction.author_id is 'Author shown to the members of a
 -- waits for the next one; a new period sets the reminder up again.
 alter table app.transaction add column if not exists warranty_set_at timestamptz;
 update app.transaction set warranty_set_at = recorded_at where warranty_months is not null and warranty_set_at is null;
+-- DEC-204: the days before expiry of the last reminder sent for the warranty; null: none yet. A reminder
+-- sent before DEC-204 was the one of 30 days.
+alter table app.transaction add column if not exists warranty_reminded_days smallint;
+update app.transaction set warranty_reminded_days = 30 where warranty_reminder_sent and warranty_reminded_days is null;
 
 create or replace function app.tg_transaction_warranty() returns trigger
 language plpgsql
@@ -1419,6 +1433,7 @@ begin
   elsif new.warranty_months is distinct from old.warranty_months then
     new.warranty_set_at := now();
     new.warranty_reminder_sent := false;
+    new.warranty_reminded_days := null;
   end if;
   return new;
 end $$;
