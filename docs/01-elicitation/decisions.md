@@ -1765,3 +1765,11 @@
 - **Status:** confirmed (stated by the user)
 - **Decision:** "Refresh rates" asks the server for the latest rates of the user's currencies and the local one. The server asks the provider only when the newest stored rate of a currency was fetched more than 60 minutes ago; otherwise the stored rates are already current. The user always sees the date and time of the last update.
 - **Affects:** FR-CUR-004, BR-CUR-005
+
+### DEC-201 — Total in the local currency and balance by chosen currency in the accounts list
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user); keeping the choice on the device is assumed
+- **Decision:** The totals of the accounts list show everything the user has in the local currency: the balance of every enabled account converted at the latest stored rate, with the currencies left out for lack of a rate named. Under it, the balance in each of up to 3 currencies the user chooses, searched among the user's currencies. Until the user chooses, the local currency and the currencies with accounts are shown.
+- **Assumption:** the choice of currencies is a display preference kept on the device, like the order of a list.
+- **Affects:** FR-ACC-007, UI-ACC-004
