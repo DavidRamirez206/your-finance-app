@@ -33,6 +33,9 @@ enum class GroupRole { OWNER, MEMBER, NONE }
 object Groups {
     const val RULE = "BR-GRP-001"
     const val SPLIT_RULE = "BR-GRP-003"
+
+    /** DEC-209: a split with friends outside a group asks 1 to 9 of them. */
+    const val MAX_FRIENDS_IN_SPLIT = 9
     private val colorCode = Regex("^#[0-9A-Fa-f]{6}$")
     private val hundred = BigDecimal(100)
 

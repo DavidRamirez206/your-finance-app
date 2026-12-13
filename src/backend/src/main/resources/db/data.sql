@@ -1714,6 +1714,8 @@ alter table app.planned_payment add column if not exists per_person jsonb;
 -- which also holds the earliest one for app versions that know only one.
 -- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
 alter table app.planned_payment add column if not exists reminders text[];
+-- DEC-209: an expense can be split with friends outside any group.
+alter table app.split alter column group_id drop not null;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
@@ -3705,7 +3707,8 @@ begin
 
   -- Splits (FR-GRP-006): the payer manages the split; each member answers their own share.
   perform app.set_policy('split', 'backend_read', 'select', 'yfa_backend', 'app.is_split_party(id)');
-  perform app.set_policy('split', 'backend_payer', 'all', 'yfa_backend', own, own || ' and app.is_group_member(group_id)');
+  -- DEC-209: a split with friends belongs to no group.
+  perform app.set_policy('split', 'backend_payer', 'all', 'yfa_backend', own, own || ' and (group_id is null or app.is_group_member(group_id))');
   perform app.set_policy('split_share', 'backend_read', 'select', 'yfa_backend', 'app.is_split_party(split_id)');
   perform app.set_policy('split_share', 'backend_payer_write', 'insert', 'yfa_backend', null, 'app.is_split_payer(split_id)');
   perform app.set_policy('split_share', 'backend_payer_delete', 'delete', 'yfa_backend', 'app.is_split_payer(split_id)');

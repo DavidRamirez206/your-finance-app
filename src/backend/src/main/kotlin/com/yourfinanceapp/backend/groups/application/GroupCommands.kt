@@ -57,11 +57,12 @@ data class GroupBudgetIdPayload(val id: UUID, val groupId: UUID)
 
 data class SharePayload(val userId: UUID, val amountMinor: Long? = null, val percent: BigDecimal? = null)
 
-data class SplitPayload(val id: UUID, val groupId: UUID, val transactionId: UUID, val mode: String? = null, val shares: List<SharePayload> = emptyList())
+/** DEC-209: [groupId] is null for a split with friends outside any group. */
+data class SplitPayload(val id: UUID, val groupId: UUID? = null, val transactionId: UUID, val mode: String? = null, val shares: List<SharePayload> = emptyList())
 
 /** DEC-138: on accepting, the member's account and due date, and the ids of both debts. */
 data class AnswerSharePayload(
-    val groupId: UUID,
+    val groupId: UUID? = null,
     val shareId: UUID,
     val accept: Boolean,
     val accountId: UUID? = null,
@@ -70,7 +71,7 @@ data class AnswerSharePayload(
     val payerDebtId: UUID? = null,
 )
 
-data class SplitIdPayload(val id: UUID, val groupId: UUID)
+data class SplitIdPayload(val id: UUID, val groupId: UUID? = null)
 
 /** What the group commands share: payloads, the user's role, the group's lock and the events after commit. */
 @Component
@@ -289,7 +290,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, SplitPayload::class.java)
         val db = context.db
-        Groups.checkMember(support.role(db, payload.groupId)).orReject()
+        payload.groupId?.let { Groups.checkMember(support.role(db, it)).orReject() }
         data class Expense(val expense: Boolean, val amount: Long, val currency: String)
         val expense = db.sql("select type = 'expense' and not deleted, amount_minor, currency from app.transaction where id = ? and user_id = app.current_user_id()")
             .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim()) }.list().firstOrNull()
@@ -298,8 +299,18 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
         val taken = db.sql("select exists (select 1 from app.split where transaction_id = ?)").param(payload.transactionId).query(Boolean::class.java).single()
         if (taken) throw CommandRejected("BR-GRP-003", "already_split")
         val mode = SplitMode.of(payload.mode ?: SplitMode.EQUAL.code) ?: throw CommandRejected("BR-GRP-003", "mode")
-        val members = support.members(db, payload.groupId)
-        if (payload.shares.any { it.userId !in members }) throw CommandRejected("BR-GRP-003", "not_member")
+        val others = payload.shares.map { it.userId }.filter { it != context.userId }
+        if (payload.groupId != null) {
+            val members = support.members(db, payload.groupId)
+            if (payload.shares.any { it.userId !in members }) throw CommandRejected("BR-GRP-003", "not_member")
+        } else {
+            // DEC-209: without a group, 1 to 9 friends of the payer.
+            if (others.size > Groups.MAX_FRIENDS_IN_SPLIT) throw CommandRejected("BR-GRP-003", "too_many")
+            for (other in others.distinct()) {
+                val friend = db.sql("select app.is_friend(?)").param(other).query(Boolean::class.java).single()
+                if (!friend) throw CommandRejected("BR-SHR-003", "not_friend")
+            }
+        }
         val shares = Groups.split(
             mode, expense.amount, context.userId.toString(),
             payload.shares.map { ShareRequest(it.userId.toString(), it.amountMinor, it.percent) },
@@ -311,7 +322,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
             db.sql("insert into app.split_share (id, split_id, user_id, amount_minor, state, decided_at) values (?, ?, ?, ?, ?, case when ? then now() end)")
                 .params(UUID.randomUUID(), payload.id, UUID.fromString(share.userId), share.amountMinor, if (payer) "accepted" else "pending", payer).update()
         }
-        support.activity(db, payload.groupId, "split_proposed", payload.id)
+        payload.groupId?.let { support.activity(db, it, "split_proposed", payload.id) }
         val asked = shares.filter { it.userId != context.userId.toString() }.associate { UUID.fromString(it.userId) to it.amountMinor }
         support.publish(SplitProposed(payload.groupId, context.userId, expense.currency, asked))
         return support.version(db, "split", payload.id)
@@ -331,13 +342,13 @@ class AnswerSplitShareHandler(private val support: GroupSupport, private val deb
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AnswerSharePayload::class.java)
         val db = context.db
-        Groups.checkMember(support.role(db, payload.groupId)).orReject()
+        payload.groupId?.let { Groups.checkMember(support.role(db, it)).orReject() }
         data class Pending(val state: String, val amount: Long, val split: UUID, val payer: UUID)
         val share = db.sql(
             """
             select sh.state, sh.amount_minor, s.id, s.user_id
             from app.split_share sh join app.split s on s.id = sh.split_id
-            where sh.id = ? and sh.user_id = app.current_user_id() and s.group_id = ?
+            where sh.id = ? and sh.user_id = app.current_user_id() and s.group_id is not distinct from ?
             for update of sh
             """,
         ).params(payload.shareId, payload.groupId).query { rs, _ ->
@@ -362,7 +373,7 @@ class AnswerSplitShareHandler(private val support: GroupSupport, private val deb
         } else {
             db.sql("update app.split_share set state = 'declined', decided_at = now() where id = ?").param(payload.shareId).update()
         }
-        support.activity(db, payload.groupId, "split_answered", share.split)
+        payload.groupId?.let { support.activity(db, it, "split_answered", share.split) }
         support.publish(SplitAnswered(payload.groupId, context.userId, share.payer, payload.accept))
         return support.version(db, "split_share", payload.shareId)
     }
@@ -378,12 +389,12 @@ class CancelSplitHandler(private val support: GroupSupport) : CommandHandler {
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, SplitIdPayload::class.java)
         val db = context.db
-        db.sql("select id from app.split where id = ? and group_id = ? and user_id = app.current_user_id() for update")
+        db.sql("select id from app.split where id = ? and group_id is not distinct from ? and user_id = app.current_user_id() for update")
             .params(payload.id, payload.groupId).query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         val shares = db.sql("select user_id, state from app.split_share where split_id = ? and user_id <> app.current_user_id()")
             .param(payload.id).query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getString(2) }.list()
         Groups.checkCancel(shares.count { it.second == "accepted" }).orReject()
-        db.sql("delete from app.grp_activity where group_id = ? and target_id = ?").params(payload.groupId, payload.id).update()
+        payload.groupId?.let { db.sql("delete from app.grp_activity where group_id = ? and target_id = ?").params(it, payload.id).update() }
         db.sql("delete from app.split where id = ?").param(payload.id).update()
         support.publish(SplitCancelled(payload.groupId, context.userId, shares.filter { it.second == "pending" }.map { it.first }.toSet()))
         return emptyMap()
