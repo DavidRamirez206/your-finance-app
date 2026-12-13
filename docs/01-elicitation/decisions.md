@@ -1736,3 +1736,11 @@
 - **Status:** confirmed (user)
 - **Decision:** The transaction history opens filtered to the current month. The calendar period is named "This month" (today, this week, this year for the other units) while it is the current one, and by its dates when it is an earlier one: the month as its three-letter abbreviation and year ("NOV - 2026"), the day as day, month and year ("11 DEC - 2026"), the week by its first and last day ("7 - 13 DEC 2026") and the year by its number. Periods after the current one cannot be chosen. Dots under the period bars tell that they slide sideways and which one is shown.
 - **Affects:** FR-TRX-018, UI-TRX-008
+
+### DEC-197 — Shopping list items without confirmation
+
+- **Date:** 2026-12-13
+- **Status:** assumed (our reading of SRC L60 for lists that are filled while shopping)
+- **Decision:** Creating, editing and deleting a shopping list, and removing an item, ask to confirm. Adding an item and marking it bought or not bought apply at once, as in any shopping list, and can be undone with the opposite action.
+- **Assumption:** asking to confirm each item added or checked while shopping would make the list unusable; the rule of confirming changes is kept for what cannot be undone at once.
+- **Affects:** FR-SHP-003, FR-SHP-004, BR-XCT-010
