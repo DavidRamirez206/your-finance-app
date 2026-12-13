@@ -1758,3 +1758,10 @@
 - **Status:** confirmed (stated by the user)
 - **Decision:** The user can mark every item of a list bought at once, and unmark every item at once, so the same list can be used again. Each item that changes is checked as if done one by one (BR-SHP-002).
 - **Affects:** FR-SHP-004
+
+### DEC-200 — Refreshing the rates on demand, with the time of the last update
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** "Refresh rates" asks the server for the latest rates of the user's currencies and the local one. The server asks the provider only when the newest stored rate of a currency was fetched more than 60 minutes ago; otherwise the stored rates are already current. The user always sees the date and time of the last update.
+- **Affects:** FR-CUR-004, BR-CUR-005

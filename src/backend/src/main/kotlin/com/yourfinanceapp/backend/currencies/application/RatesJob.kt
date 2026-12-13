@@ -108,6 +108,23 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
         return store(provider.latest(listOf(currency))) > 0
     }
 
+    /**
+     * DEC-200: the user asks for the latest rates of [currencies]. The provider is asked only when the newest of
+     * them was fetched more than [MIN_REFRESH_MINUTES] ago, so asking again and again costs nothing; true when
+     * the stored rates are now that fresh, false when the provider could not answer.
+     */
+    fun refreshNow(currencies: List<String>): Boolean {
+        val wanted = currencies.filter { it != "USD" }.distinct()
+        if (wanted.isEmpty()) return true
+        val fresh = system.run { db ->
+            db.sql(
+                "select count(distinct currency) from app.exchange_rate where currency in (${wanted.joinToString { "?" }}) and fetched_at > now() - make_interval(mins => ?)",
+            ).params(wanted + listOf(MIN_REFRESH_MINUTES)).query(Long::class.java).single()
+        }
+        if (fresh >= wanted.size) return true
+        return store(provider.latest(wanted)) > 0
+    }
+
     private fun store(rates: List<ProviderRate>): Int {
         if (rates.isEmpty()) return 0
         return system.run { db ->
@@ -126,6 +143,7 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
     companion object {
         const val RATE_SCALE = 12
         const val MAX_AGE_DAYS = 7L
+        const val MIN_REFRESH_MINUTES = 60
         const val MAX_DATES_PER_RUN = 60
         const val MAX_TRANSACTIONS_PER_RUN = 5_000
     }

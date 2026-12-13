@@ -30,6 +30,11 @@ class CurrenciesIT : IntegrationTest() {
             .andReturn().response.contentAsString,
     )
 
+    private fun refresh(user: TestUser) = mapper.readTree(
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/currencies/rates/refresh").header(FakeTokenVerifier.HEADER, user.firebaseUid))
+            .andReturn().response.contentAsString,
+    )
+
     private fun add(user: TestUser, code: String) = command(user, "AddCurrency", mapOf("code" to code), recordedAt = today)
     private fun remove(user: TestUser, code: String) = command(user, "RemoveCurrency", mapOf("code" to code), recordedAt = today)
 
@@ -58,6 +63,22 @@ class CurrenciesIT : IntegrationTest() {
         assertTrue("EUR" to "2026-03-09" in rates, rates.toString())
         // A currency the app does not offer.
         assertEquals("FR-CUR-002", add(user, "XXX").ruleId)
+    }
+
+    @Test
+    fun `DEC-200 refreshing asks the provider only for rates older than an hour, and each rate says when it was fetched`() {
+        val user = registerUser()
+        assertEquals("accepted", add(user, "EUR").outcome)
+        // The local currency had no rate yet: the first refresh asks for it.
+        assertTrue(refresh(user).path("refreshed").asBoolean())
+        val before = provider.latestCalls
+        assertTrue(refresh(user).path("refreshed").asBoolean())
+        assertEquals(before, provider.latestCalls)
+        com.yourfinanceapp.backend.support.TestDatabase.asOwner("update app.exchange_rate set fetched_at = now() - interval '2 hours'")
+        assertTrue(refresh(user).path("refreshed").asBoolean())
+        assertEquals(before + 1, provider.latestCalls)
+        val eur = currencies(user, "2026-01-01").path("rates").first { it.path("currency").asText() == "EUR" }
+        assertTrue(eur.path("fetchedAt").asText().isNotBlank(), eur.toString())
     }
 
     @Test
