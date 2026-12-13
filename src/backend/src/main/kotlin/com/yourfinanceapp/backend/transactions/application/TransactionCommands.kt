@@ -51,6 +51,7 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         ledger.insert(db, context.userId, prepared, recordedAt, zone, context.receivedAt)
         val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
         ledger.replacePlan(db, context.userId, prepared, recordedAt, zone)
         if (context.online) joint.recorded(db, context.userId, payload.id)
         return result(db, payload.id, balances)
@@ -96,6 +97,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
         ledger.replacePlan(db, context.userId, prepared, stored.recordedAt, stored.recordedZone)
         return result(db, payload.id, balances)
     }

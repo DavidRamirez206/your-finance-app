@@ -182,6 +182,24 @@ class TransactionRulesTest {
     }
 
     @Test
+    fun `DEC-190 the net amount is the gross amount minus the itemized operating costs`() {
+        val net = income().amountMinor
+        val costs = listOf(OperatingCost(" Fuel ", 30_000_00), OperatingCost("Tolls", 20_000_00))
+        val gross = net + 50_000_00
+        assertEquals(net, OperatingCosts.net(gross, costs))
+        assertEquals(listOf("Fuel", "Tolls"), OperatingCosts.check(gross, net, costs).getOrThrow().map { it.concept })
+        Transactions.check(income().copy(grossAmountMinor = gross, operatingCosts = costs)).getOrThrow()
+        // The net amount must match, the items need a gross amount, a concept and a positive amount, and leave something.
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net - 1, costs)))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(null, net, costs)))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, listOf(OperatingCost("  ", 50_000_00)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net + 50_000_00, listOf(OperatingCost("Fuel", 0)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(100, 0, listOf(OperatingCost("All", 100)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, List(21) { OperatingCost("c$it", 1) })))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, listOf(OperatingCost("x".repeat(51), 50_000_00)))))
+    }
+
+    @Test
     fun `AC-TRX-028-01 installments asked only on credit cards`() {
         assertFalse(Transactions.asksInstallments(expense(account = AccountType.CHECKING)))
         assertTrue(Transactions.asksInstallments(expense(account = AccountType.CREDIT_CARD, method = null)))

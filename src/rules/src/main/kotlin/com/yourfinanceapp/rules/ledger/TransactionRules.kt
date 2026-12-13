@@ -49,7 +49,37 @@ data class TransactionDraft(
     val warrantyMonths: Int? = null,
     val grossAmountMinor: Long? = null,
     val installments: Int = 1,
+    /** DEC-190: the operating costs between the gross and the net amount of an income. */
+    val operatingCosts: List<OperatingCost> = emptyList(),
 )
+
+/** One operating cost of an income (DEC-190): a concept and its amount. */
+data class OperatingCost(val concept: String, val amountMinor: Long)
+
+/** DEC-190: gross income = net amount + operating costs. */
+object OperatingCosts {
+    const val MAX_ITEMS = 20
+    const val CONCEPT_MAX = 50
+
+    /** The net amount of a gross amount and its costs; may be 0 or below, which [check] refuses. */
+    fun net(grossMinor: Long, costs: List<OperatingCost>): Long = grossMinor - costs.sumOf { it.amountMinor }
+
+    /** The costs as they would be stored: concepts trimmed, each one checked. */
+    fun check(grossMinor: Long?, netMinor: Long, costs: List<OperatingCost>): RuleResult<List<OperatingCost>> {
+        if (costs.isEmpty()) return RuleResult.ok(costs)
+        if (grossMinor == null) return RuleResult.rejected("BR-TRX-023", "operating costs need a gross amount")
+        if (costs.size > MAX_ITEMS) return RuleResult.rejected("BR-TRX-023", "at most 20 operating costs")
+        val clean = costs.map { it.copy(concept = it.concept.trim()) }
+        clean.forEach { c ->
+            if (c.concept.isEmpty() || c.concept.codePointCount(0, c.concept.length) > CONCEPT_MAX) return RuleResult.rejected("BR-TRX-023", "concept of 1 to 50 characters")
+            if (c.amountMinor <= 0) return RuleResult.rejected("BR-TRX-023", "operating cost must be greater than 0")
+        }
+        val net = net(grossMinor, clean)
+        if (net <= 0) return RuleResult.rejected("BR-TRX-023", "operating costs reach the gross amount")
+        if (net != netMinor) return RuleResult.rejected("BR-TRX-023", "net amount must be the gross amount minus the operating costs")
+        return RuleResult.ok(clean)
+    }
+}
 
 /** Change of one account's balance caused by a transaction. */
 enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
@@ -146,6 +176,7 @@ object Transactions {
             if (gross < draft.amountMinor) return RuleResult.rejected("BR-TRX-023", "gross amount cannot be below the net amount")
             if (gross > Money.MAX_AMOUNT_MINOR) return RuleResult.rejected("BR-TRX-023", "gross amount must be at most 999,999,999.99")
         }
+        OperatingCosts.check(draft.grossAmountMinor, draft.amountMinor, draft.operatingCosts).let { if (it is RuleResult.Rejected) return it }
 
         checkInstallments(draft.installments).let { if (it is RuleResult.Rejected) return it }
         if (draft.installments > 1 && !asksInstallments(draft)) {

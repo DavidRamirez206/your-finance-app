@@ -624,6 +624,17 @@ create table if not exists app.transaction_tag (
   constraint transaction_tag_tag_fk foreign key (user_id, tag_id) references app.tag (user_id, id)
 );
 
+-- DEC-190: the operating costs between the gross and the net amount of an income, in the order typed.
+create table if not exists app.transaction_operating_cost (
+  user_id        uuid not null,
+  transaction_id uuid not null,
+  position       smallint not null check (position between 1 and 20),
+  concept        text not null check (char_length(btrim(concept)) between 1 and 50),
+  amount_minor   bigint not null check (amount_minor > 0 and amount_minor <= 99999999999),
+  primary key (transaction_id, position),
+  constraint transaction_operating_cost_transaction_fk foreign key (user_id, transaction_id) references app.transaction (user_id, id) on delete cascade
+);
+
 create table if not exists app.account_entry (
   user_id             uuid not null,
   account_id          uuid not null,
@@ -2430,6 +2441,7 @@ begin
   select id from app.transaction
   where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
   delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
+  delete from app.transaction_operating_cost where transaction_id in (select id from pg_temp.orphaned);
   -- A split of the user's expense goes with the user; the debts it created stay with their people.
   delete from app.split where transaction_id in (select id from pg_temp.orphaned);
   update app.transaction t set
@@ -3365,6 +3377,7 @@ begin
   for r in
     select * from (values
       ('transaction_tag', 'transaction', 'id', 'transaction_id'),
+      ('transaction_operating_cost', 'transaction', 'id', 'transaction_id'),
       ('planned_payment_tag', 'planned_payment', 'id', 'planned_payment_id'),
       ('installment', 'installment_plan', 'id', 'plan_id'),
       ('budget_category', 'budget', 'id', 'budget_id'),
@@ -3558,7 +3571,7 @@ begin
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
   for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account',
-                               'alert_state', 'transaction', 'transaction_tag', 'account_entry',
+                               'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',

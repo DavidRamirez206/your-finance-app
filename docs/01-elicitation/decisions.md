@@ -1684,3 +1684,12 @@
 - **Decision:** A stopped change that is a movement (transaction, debt movement, confirmed installment) or that creates something cannot be given up while any movement recorded after it waits behind it in the upload queue: the movements are chained (balances, latest transaction of each account), so giving up the first one would damage the ones after it. That is why the first change that does not upload holds the rest. It can only be sent again. A change with no movement behind it can still be given up after confirming.
 - **Affects:** BR-XCT-005, FR-XCT-005, FR-XCT-007
 
+### DEC-190 — Gross income with itemized operating costs
+
+- **Date:** 2026-12-12
+- **Status:** assumed (user request; the details below are our reading of it)
+- **Decision:** The gross amount of an income is the net amount plus its operating costs, and it stays optional. When the user records a gross amount, the net amount is no longer typed: it is the gross amount minus the sum of the operating costs and cannot be edited by hand. The operating costs are itemized: each item has a concept (1 to 50 characters) and an amount greater than 0; an income has at most 20 items. The items must not add up to more than the gross amount; the net amount that results must be greater than 0. Without a gross amount there are no items and the net amount is typed as before.
+- **Assumption:** each operating cost is one concept with one amount; the items are a breakdown of the income, never expenses of their own, so they do not change balances or statistics beyond the net amount credited.
+- **Storage:** the items are stored with their income, on the server and on the device, in the order typed, because the cash flow will use them later (confirmed by the user, 2026-12-12).
+- **Affects:** FR-TRX-012, BR-TRX-023, data model (operating cost of a transaction)
+

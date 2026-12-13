@@ -54,7 +54,11 @@ data class TransactionPayload(
     val warrantyProduct: String? = null,
     val grossAmountMinor: Long? = null,
     val installments: Int = 1,
+    /** DEC-190: the operating costs of an income with a gross amount. */
+    val operatingCosts: List<OperatingCostPayload> = emptyList(),
 )
+
+data class OperatingCostPayload(val concept: String, val amountMinor: Long)
 
 data class ReclassifyPayload(val id: UUID, val note: String? = null, val categoryId: UUID? = null, val tagIds: List<UUID> = emptyList())
 
@@ -229,6 +233,7 @@ class TransactionLedger(
                 warrantyMonths = payload.warrantyMonths,
                 grossAmountMinor = payload.grossAmountMinor,
                 installments = payload.installments,
+                operatingCosts = payload.operatingCosts.map { com.yourfinanceapp.rules.ledger.OperatingCost(it.concept, it.amountMinor) },
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
@@ -359,6 +364,15 @@ class TransactionLedger(
             }
         }
         return balances
+    }
+
+    /** DEC-190: the operating costs of a transaction, replaced as a whole, concepts trimmed, in the order typed. */
+    fun replaceOperatingCosts(db: JdbcClient, userId: UUID, transactionId: UUID, costs: List<com.yourfinanceapp.rules.ledger.OperatingCost>) {
+        db.sql("delete from app.transaction_operating_cost where transaction_id = ?").param(transactionId).update()
+        costs.forEachIndexed { i, c ->
+            db.sql("insert into app.transaction_operating_cost (user_id, transaction_id, position, concept, amount_minor) values (?, ?, ?, ?, ?)")
+                .params(userId, transactionId, i + 1, c.concept.trim(), c.amountMinor).update()
+        }
     }
 
     fun replaceTags(db: JdbcClient, userId: UUID, transactionId: UUID, tagIds: List<String>) {
