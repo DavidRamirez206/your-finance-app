@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.web.done
 import com.yourfinanceapp.backend.common.web.refused
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.account.JointAccounts
+import com.yourfinanceapp.rules.goal.Challenges
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.sharing.InvitationContext
 import com.yourfinanceapp.rules.sharing.Memberships as Rules
@@ -31,7 +32,7 @@ data class InvitationParties(val thing: Thing, val inviterId: UUID, val inviteeI
 class Memberships(private val events: ApplicationEventPublisher, private val sharedPlans: SharedPlanHandOver) {
 
     /** Kinds whose domain is built: their things exist in the database (`app.share_table`). */
-    fun available(kind: String?): Boolean = ShareKind.of(kind) in setOf(ShareKind.LIST, ShareKind.GROUP, ShareKind.ACCOUNT)
+    fun available(kind: String?): Boolean = ShareKind.of(kind) in setOf(ShareKind.LIST, ShareKind.GROUP, ShareKind.ACCOUNT, ShareKind.CHALLENGE)
 
     /**
      * FR-ACC-016, BR-ACC-018: the owner's first invitation to an account makes it shared: the owner becomes
@@ -100,10 +101,14 @@ class Memberships(private val events: ApplicationEventPublisher, private val sha
         return done(ids)
     }
 
-    /** FR-SHR-002: the invitee accepts (and is a member from now) or declines. */
-    fun answer(db: JdbcClient, userId: UUID, invitationId: UUID, accept: Boolean): Outcome<Unit> {
+    /**
+     * FR-SHR-002: the invitee accepts (and is a member from now) or declines. A challenge is accepted only
+     * with a goal, through JoinChallenge ([joining], FR-GOL-010).
+     */
+    fun answer(db: JdbcClient, userId: UUID, invitationId: UUID, accept: Boolean, joining: Boolean = false): Outcome<Unit> {
         val (thing, inviter, invitee) = parties(db, invitationId) ?: return refused("BR-SHR-001", "not_found", notFound = true)
         if (invitee != userId) return refused("BR-SHR-001", "not_found", notFound = true)
+        if (accept && thing.kind == ShareKind.CHALLENGE.code && !joining) return refused(Challenges.RULE, "goal_needed")
         val state = db.sql("select state from app.invitation where id = ? for update").param(invitationId).query(String::class.java).single()
         (Rules.checkAnswer(state) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
         if (accept && thing.kind == ShareKind.GROUP.code) {
@@ -136,6 +141,10 @@ class Memberships(private val events: ApplicationEventPublisher, private val sha
         if (!available(thing.kind)) return refused("BR-SHR-001", "kind")
         val members = members(db, thing)
         if (userId !in members) return refused("BR-SHR-001", "not_found", notFound = true)
+        // BR-GOL-007: the creator of a challenge cancels it instead of leaving.
+        if (thing.kind == ShareKind.CHALLENGE.code) {
+            (Challenges.checkLeave(isOwner(db, thing)) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
+        }
         if (thing.kind == ShareKind.ACCOUNT.code) {
             // BR-ACC-026 (DEC-137): their planned payments on the account with occurrences still pending.
             // Shared fixed expenses do not count: they pass to the account's new owner (DEC-148).

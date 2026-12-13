@@ -61,9 +61,9 @@ class ChallengeRulesTest {
     }
 
     @Test
-    fun `BR-GOL-008 the challenge closes on its end date`() {
+    fun `BR-GOL-008 the challenge closes once its end date is over`() {
         assertFalse(Challenges.closes(today.plusDays(1), today))
-        assertTrue(Challenges.closes(today, today))
+        assertFalse(Challenges.closes(today, today))
         assertTrue(Challenges.closes(today.minusDays(1), today))
     }
 }

@@ -243,12 +243,31 @@ object NotificationTexts {
 
     private val KIND_EN = mapOf(
         "list" to "the shopping list", "group" to "the group", "account" to "the joint account",
-        "goal" to "the shared goal", "shared_plan" to "the shared fixed expense",
+        "goal" to "the shared goal", "shared_plan" to "the shared fixed expense", "challenge" to "the savings challenge",
     )
     private val KIND_ES = mapOf(
         "list" to "la lista de compras", "group" to "el grupo", "account" to "la cuenta conjunta",
-        "goal" to "la meta compartida", "shared_plan" to "el gasto fijo compartido",
+        "goal" to "la meta compartida", "shared_plan" to "el gasto fijo compartido", "challenge" to "el reto de ahorro",
     )
+
+    /**
+     * FR-GOL-011: the challenge [challenge] ended. The reader [won] (sharing the first place when [shared]), or
+     * [winner] won; null when the winner is not someone the reader knows, or the first place is shared.
+     */
+    fun challengeClosed(reader: Reader, challenge: String, won: Boolean, shared: Boolean, winner: String?): NotificationText = when {
+        reader.spanish && won && shared -> NotificationText("Reto terminado", "Compartes el primer lugar del reto $challenge")
+        reader.spanish && won -> NotificationText("Reto terminado", "Ganaste el reto $challenge")
+        reader.spanish && winner != null -> NotificationText("Reto terminado", "$winner ganó el reto $challenge")
+        reader.spanish -> NotificationText("Reto terminado", "Terminó el reto $challenge")
+        won && shared -> NotificationText("Challenge ended", "You share first place in the challenge $challenge")
+        won -> NotificationText("Challenge ended", "You won the challenge $challenge")
+        winner != null -> NotificationText("Challenge ended", "$winner won the challenge $challenge")
+        else -> NotificationText("Challenge ended", "The challenge $challenge ended")
+    }
+
+    /** FR-GOL-010: the creator cancelled the challenge [challenge]. */
+    fun challengeCancelled(reader: Reader, challenge: String): NotificationText =
+        if (reader.spanish) NotificationText("Reto cancelado", "Se canceló el reto $challenge") else NotificationText("Challenge cancelled", "The challenge $challenge was cancelled")
 
     /** BR-CHT-005, DEC-156: [person] added the reader to the group chat [chat]. */
     fun addedToGroupChat(reader: Reader, person: String, chat: String): NotificationText =

@@ -67,6 +67,6 @@ object Challenges {
         return ordered.mapIndexed { index, e -> ChallengeStanding(e.userId, e.percent, ordered.indexOfFirst { it.percent == e.percent } + 1) }
     }
 
-    /** BR-GOL-008: the challenge closes on its end date. */
-    fun closes(endsOn: LocalDate, today: LocalDate): Boolean = !today.isBefore(endsOn)
+    /** BR-GOL-008: the challenge closes once its end date is over: the first day after it. */
+    fun closes(endsOn: LocalDate, today: LocalDate): Boolean = today.isAfter(endsOn)
 }
