@@ -82,13 +82,27 @@ object Debts {
         if (kind == DebtKind.LENT && source != DebtSource.PERSON) {
             return RuleResult.rejected("BR-DBT-009", "money is lent to a person")
         }
-        if (source == DebtSource.PERSON && !hasCounterparty) return RuleResult.rejected("BR-DBT-007", "counterparty required")
+        // DEC-172: a bank loan is owed to a saved bank, as a debt with a person is owed to that person.
+        if ((source == DebtSource.PERSON || source == DebtSource.BANK_LOAN) && !hasCounterparty) return RuleResult.rejected("BR-DBT-007", "counterparty required")
         if (!hasAccount) return RuleResult.rejected("BR-DBT-009", "account required")
         val amountCheck = Money.checkAmount(amountMinor)
         if (amountCheck is RuleResult.Rejected) return amountCheck
         if (dueDate == null) return RuleResult.rejected("BR-DBT-009", "due date required")
         if (dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
         return RuleResult.ok(Unit)
+    }
+
+    /**
+     * DEC-172: the terms of a bank loan: a rate from 0 to 100 %, its type, and a term of 1 to 480 months.
+     * Its installments are fixed (D44, D46) and its due date is that of the last one.
+     */
+    fun bankLoanPlan(amountMinor: Long, rate: java.math.BigDecimal?, rateType: com.yourfinanceapp.rules.interest.RateType?, termMonths: Int?, start: LocalDate): RuleResult<List<com.yourfinanceapp.rules.interest.Installment>> {
+        if (rate == null || rate.signum() < 0 || rate > java.math.BigDecimal(100)) return RuleResult.rejected("BR-DBT-015", "rate")
+        if (rateType == null) return RuleResult.rejected("BR-DBT-015", "rate_type")
+        if (termMonths == null || termMonths !in 1..480) return RuleResult.rejected("BR-DBT-015", "term")
+        if (amountMinor <= 0) return RuleResult.rejected("BR-TRX-001", "amount must be greater than 0")
+        val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(rate, rateType)
+        return RuleResult.ok(com.yourfinanceapp.rules.interest.Amortization.fixedInstallment(amountMinor, termMonths, monthly, start))
     }
 
     /** A new debt is active with its whole amount outstanding. */
@@ -172,4 +186,19 @@ object Debts {
     /** BR-DBT-008: the 10 most recent active debts. */
     fun recentActive(debts: Collection<DebtListItem>): List<DebtListItem> =
         filter(debts, DebtStatus.ACTIVE, kind = null).take(ACTIVE_LIST_SIZE)
+}
+
+/** DEC-188: how an active debt stands against its due date. */
+enum class DueState { OVERDUE, DUE_SOON, ON_TIME }
+
+object DebtDue {
+    /** Days before the due date that count as "due soon", both ends included. */
+    const val SOON_DAYS = 3L
+
+    /** Overdue after the due date; due soon from [SOON_DAYS] days before it to the due date itself; on time before. */
+    fun state(dueDate: LocalDate, today: LocalDate): DueState = when {
+        today.isAfter(dueDate) -> DueState.OVERDUE
+        !today.isBefore(dueDate.minusDays(SOON_DAYS)) -> DueState.DUE_SOON
+        else -> DueState.ON_TIME
+    }
 }

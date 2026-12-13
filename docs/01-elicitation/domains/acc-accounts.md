@@ -186,11 +186,11 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-002 — Account description
 
-- **Rule:** The description is required, 1–500 characters with spaces counted.
+- **Rule:** The description is optional: empty, or up to 500 characters with spaces counted (DEC-167).
 - **On violation:** The account is not saved.
-- **Source:** SRC L28, L60; DEC-034
+- **Source:** SRC L28, L60; DEC-034, DEC-167
 - **Status:** confirmed
-- **Notes:** The source makes every field of the main section required, which includes the description.
+- **Notes:** The source made every field of the main section required; DEC-167 made the description optional.
 - **Applies to:** FR-ACC-001, FR-ACC-009
 
 ### BR-ACC-003 — Initial balance

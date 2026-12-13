@@ -8,6 +8,7 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.notification.ReminderTimes
+import com.yourfinanceapp.rules.warranty.Warranties
 import java.time.LocalTime
 import java.util.UUID
 import org.springframework.stereotype.Component
@@ -15,7 +16,12 @@ import org.springframework.stereotype.Component
 data class MarkReadPayload(val ids: List<UUID> = emptyList(), val all: Boolean = false)
 
 /** Types to turn on or off, and times of reminder types (`HH:mm`); what is left out keeps its value. */
-data class PreferencesPayload(val preferences: Map<String, Boolean> = emptyMap(), val reminderTimes: Map<String, LocalTime> = emptyMap())
+data class PreferencesPayload(
+    val preferences: Map<String, Boolean> = emptyMap(),
+    val reminderTimes: Map<String, LocalTime> = emptyMap(),
+    /** DEC-204: the days before expiry of each warranty reminder. */
+    val reminderDays: Map<String, List<Int>> = emptyMap(),
+)
 
 /** FR-NOT-001, BR-NOT-004: opening an entry marks it read; "mark all as read" marks every one. */
 @Component
@@ -55,6 +61,20 @@ class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger
             val type = NotificationType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-NOT-001", "unknown_type")
             // BR-NOT-006: only scheduled types have a time; BR-NOT-005: on the hour.
             ReminderTimes.check(type, time).orReject()
+        }
+        // DEC-204: only warranties choose their reminders, one to three.
+        val days = payload.reminderDays.mapValues { (code, list) ->
+            if (code != NotificationType.WARRANTIES.code) throw CommandRejected("BR-NOT-001", "unknown_type")
+            Warranties.checkReminderDays(list).orReject()
+        }
+        for ((code, list) in days) {
+            db.sql(
+                """
+                insert into app.notification_preference (user_id, type, enabled, remind_at, remind_days)
+                select ?, code, true, default_remind_at, ?::smallint[] from app.notification_type where code = ?
+                on conflict (user_id, type) do update set remind_days = excluded.remind_days
+                """,
+            ).params(context.userId, list.joinToString(",", "{", "}"), code).update()
         }
         for ((code, enabled) in payload.preferences) {
             db.sql(

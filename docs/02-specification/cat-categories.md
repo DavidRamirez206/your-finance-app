@@ -271,11 +271,11 @@ Each user's categories are private.
   Given an edit in progress
   When the user cancels and confirms
   Then nothing changes
-- **AC-CAT-004-04 — Only this user's copy (BR-CAT-009)**
-  Given Ana and Luis both have the default "Taxi"
-  When Ana changes the icon of the default category "Taxi"
-  Then Luis still sees the default icon
-- **AC-CAT-004-05 — Name and nature of a default are fixed (BR-CAT-007)**
+- **AC-CAT-004-04 — Defaults are never edited (BR-CAT-009, DEC-176)**
+  Given the default category "Taxi"
+  When the user tries to change its name, nature or icon
+  Then it is rejected; the user can still hide it or add subcategories to it
+- **AC-CAT-004-05 — Name and nature of a default are fixed (BR-CAT-007, DEC-176)**
   Given the default "Taxi" with nature need
   When the user tries to rename it to "Ride apps", or to change its nature to want
   Then it is rejected, and "Taxi" keeps its name in the user's language and its nature
@@ -364,13 +364,17 @@ Each user's categories are private.
   When the user deletes it and confirms
   Then "Tolls" no longer exists
 - **AC-CAT-006-02 — Used by a deleted transaction (BR-CAT-004)**
-  Given "Taxi" used only by a soft-deleted expense
-  When the user tries to delete "Taxi"
+  Given the user's own subcategory "Ride share" used only by a soft-deleted expense
+  When the user tries to delete "Ride share"
   Then it is refused and hiding is suggested
 - **AC-CAT-006-03 — Has subcategories (BR-CAT-004)**
-  Given "Vehicle" with subcategories
-  When the user tries to delete "Vehicle"
+  Given the user's own category "Pets" with subcategories
+  When the user tries to delete "Pets"
   Then it is refused until the subcategories are deleted
+- **AC-CAT-006-05 — Defaults are never deleted (BR-CAT-009, DEC-176)**
+  Given the default category "Vehicle" or its default subcategory "Taxi"
+  When the user tries to delete it
+  Then it is rejected and hiding is suggested
 - **AC-CAT-006-04 — Confirmation (BR-XCT-010)**
   Given an unused category
   When the user declines the confirmation

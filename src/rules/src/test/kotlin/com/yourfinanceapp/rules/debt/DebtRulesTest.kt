@@ -86,8 +86,9 @@ class DebtRulesTest {
     @Test
     fun `AC-DBT-002-05 counterparty required`() {
         assertEquals("BR-DBT-007", rejected(check(kind = DebtKind.BORROWED, hasCounterparty = false)).ruleId)
-        // A bank loan or a credit card names its account instead of a person.
-        assertIs<RuleResult.Ok<*>>(check(kind = DebtKind.BORROWED, source = DebtSource.BANK_LOAN, hasCounterparty = false))
+        // A credit card names its account instead of a person; a bank loan is owed to its bank (DEC-172).
+        assertIs<RuleResult.Ok<*>>(check(kind = DebtKind.BORROWED, source = DebtSource.CREDIT_CARD, hasCounterparty = false))
+        assertEquals("BR-DBT-007", rejected(check(kind = DebtKind.BORROWED, source = DebtSource.BANK_LOAN, hasCounterparty = false)).ruleId)
     }
 
     @Test
@@ -289,5 +290,13 @@ class DebtRulesTest {
         assertEquals(0L, flow.incomeMinor)
         assertEquals(0L, flow.expensesMinor)
     }
-}
 
+    @Test
+    fun `DEC-188 a debt is overdue after its date, due soon within 3 days and on time before`() {
+        val due = java.time.LocalDate.of(2026, 12, 20)
+        assertEquals(DueState.ON_TIME, DebtDue.state(due, due.minusDays(4)))
+        assertEquals(DueState.DUE_SOON, DebtDue.state(due, due.minusDays(3)))
+        assertEquals(DueState.DUE_SOON, DebtDue.state(due, due))
+        assertEquals(DueState.OVERDUE, DebtDue.state(due, due.plusDays(1)))
+    }
+}

@@ -41,6 +41,9 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         val db = context.db
         val accounts = ledger.lockAccounts(db, payload.accountIds(), context.online)
         joint.requireAccount(context, accounts.keys)
+        // DEC-177: a disabled account takes no new transactions.
+        val disabled = db.sql("select count(*) from app.account where id = any(?) and disabled").param(payload.accountIds().toTypedArray()).query(Long::class.java).single()
+        if (disabled > 0) throw CommandRejected("BR-ACC-026", "disabled")
         val prepared = ledger.prepare(db, payload, accounts)
         joint.checkRecord(prepared.type, payload.accountId, accounts)
         val draft = prepared.draft
@@ -51,6 +54,7 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         ledger.insert(db, context.userId, prepared, recordedAt, zone, context.receivedAt)
         val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
         ledger.replacePlan(db, context.userId, prepared, recordedAt, zone)
         if (context.online) joint.recorded(db, context.userId, payload.id)
         return result(db, payload.id, balances)
@@ -96,6 +100,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
+        ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
         ledger.replacePlan(db, context.userId, prepared, stored.recordedAt, stored.recordedZone)
         return result(db, payload.id, balances)
     }

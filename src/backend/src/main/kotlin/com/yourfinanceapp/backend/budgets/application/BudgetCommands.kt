@@ -202,6 +202,7 @@ class CreateBudgetHandler(private val support: BudgetSupport) : CommandHandler {
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, BudgetPayload::class.java)
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
         support.save(context, payload, exists = false)
         return support.version(context.db, payload.id)
     }
@@ -216,6 +217,7 @@ class UpdateBudgetHandler(private val support: BudgetSupport) : CommandHandler {
         val payload = support.payload(context, BudgetPayload::class.java)
         context.db.sql("select id from app.budget where id = ? and user_id = app.current_user_id() for update").param(payload.id).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
         support.save(context, payload, exists = true)
         return support.version(context.db, payload.id)
     }

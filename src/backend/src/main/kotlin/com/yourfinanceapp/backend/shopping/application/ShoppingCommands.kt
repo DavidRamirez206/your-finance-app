@@ -28,6 +28,8 @@ data class ListPayload(
     val name: String = "",
     val description: String? = null,
     val currency: String? = null,
+    /** DEC-203: an icon of the app's catalog, or none. */
+    val icon: String? = null,
     val items: List<ItemPayload> = emptyList(),
 )
 
@@ -66,6 +68,14 @@ class ShoppingSupport(private val mapper: ObjectMapper, private val events: Appl
             .params(id, listId, item.name, item.priceMinor, bought, userId).update()
     }
 
+    /** DEC-203: a blank icon is none; any other must be one of the app's icons. */
+    fun icon(db: JdbcClient, key: String?): String? {
+        val icon = key?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val known = db.sql("select count(*) from app.icon_catalog where key = ?").param(icon).query(Long::class.java).single() > 0
+        if (!known) throw CommandRejected("BR-SHP-001", "icon")
+        return icon
+    }
+
     /** BR-SHP-004: the other people of the list learn that its items changed (grouped, see [ShoppingNotifications]). */
     fun itemsChanged(db: JdbcClient, listId: UUID, userId: UUID) {
         events.publishEvent(ListItemsChanged(listId, userId, others(db, listId, userId)))
@@ -92,9 +102,11 @@ class CreateShoppingListHandler(private val support: ShoppingSupport) : CommandH
         val db = context.db
         val currencies = db.sql("select code from app.user_currency").query(String::class.java).set()
         val list = ShoppingLists.checkList(payload.name, payload.description, payload.currency, currencies).orReject()
+        ShoppingLists.checkRoomFor(0, payload.items.size).orReject()
         val items = payload.items.map { it to support.item(it) }
-        db.sql("insert into app.shopping_list (id, owner_id, name, description, currency) values (?, ?, ?, ?, ?)")
-            .params(payload.id, context.userId, list.name, list.description, list.currency).update()
+        val icon = support.icon(db, payload.icon)
+        db.sql("insert into app.shopping_list (id, owner_id, name, description, currency, icon) values (?, ?, ?, ?, ?, ?)")
+            .params(payload.id, context.userId, list.name, list.description, list.currency, icon).update()
         items.forEach { (raw, item) -> support.insertItem(db, payload.id, context.userId, raw.id, item, raw.bought) }
         return support.version(db, "shopping_list", payload.id)
     }
@@ -113,8 +125,9 @@ class UpdateShoppingListHandler(private val support: ShoppingSupport) : CommandH
         ShoppingLists.checkEditList(support.role(db, payload.id)).orReject()
         val currencies = db.sql("select code from app.user_currency").query(String::class.java).set()
         val list = ShoppingLists.checkList(payload.name, payload.description, payload.currency, currencies).orReject()
-        db.sql("update app.shopping_list set name = ?, description = ?, currency = ? where id = ?")
-            .params(list.name, list.description, list.currency, payload.id).update()
+        val icon = support.icon(db, payload.icon)
+        db.sql("update app.shopping_list set name = ?, description = ?, currency = ?, icon = ? where id = ?")
+            .params(list.name, list.description, list.currency, icon, payload.id).update()
         return support.version(db, "shopping_list", payload.id)
     }
 }
@@ -150,6 +163,9 @@ class AddShoppingItemHandler(private val support: ShoppingSupport) : CommandHand
         val db = context.db
         ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
         val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor))
+        // BR-SHP-006: a retried command finds its own item already there and is not counted twice.
+        val others = db.sql("select count(*) from app.shopping_item where list_id = ? and id <> ?").params(payload.listId, payload.id).query(Int::class.java).single()
+        ShoppingLists.checkRoomFor(others).orReject()
         support.insertItem(db, payload.listId, context.userId, payload.id, item, payload.bought)
         support.itemsChanged(db, payload.listId, context.userId)
         return support.version(db, "shopping_item", payload.id)

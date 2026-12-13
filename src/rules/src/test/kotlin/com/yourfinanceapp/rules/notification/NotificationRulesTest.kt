@@ -195,4 +195,19 @@ class NotificationRulesTest {
         // A zone with a half-hour offset sees the hourly run at 07:30: it is sent then.
         assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 30), chosen))
     }
+
+    @Test
+    fun `DEC-206 up to three different reminders, earliest first, each on its own day`() {
+        assertEquals(RuleResult.ok(listOf(ReminderOffset.ONE_WEEK, ReminderOffset.ONE_DAY, ReminderOffset.SAME_DAY)), PlannedReminders.check(listOf("same_day", "one_week", "one_day")))
+        assertEquals(RuleResult.ok(emptyList()), PlannedReminders.check(listOf("none")))
+        assertTrue(PlannedReminders.check(listOf("one_day", "one_day")) is RuleResult.Rejected)
+        assertTrue(PlannedReminders.check(listOf("same_day", "one_day", "three_days", "one_week")) is RuleResult.Rejected)
+        assertTrue(PlannedReminders.check(listOf("two_days")) is RuleResult.Rejected)
+        val due = LocalDate.of(2026, 4, 10)
+        val offsets = listOf(ReminderOffset.ONE_WEEK, ReminderOffset.ONE_DAY)
+        assertTrue(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 3)))
+        assertTrue(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 9)))
+        assertFalse(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 5)))
+        assertFalse(PlannedReminders.dueAny(offsets, due, OccurrenceState.CONFIRMED, LocalDate.of(2026, 4, 9)))
+    }
 }

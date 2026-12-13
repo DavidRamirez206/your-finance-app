@@ -1,6 +1,8 @@
 yfa:
   rates:
     provider: fake
+    schedule:
+      enabled: false
   jobs:
     token: test-jobs-token
   auth:

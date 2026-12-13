@@ -8,6 +8,7 @@ import com.yourfinanceapp.backend.support.TestUser
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
+import com.yourfinanceapp.backend.support.TestDatabase
 import kotlin.test.assertEquals
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -121,5 +122,15 @@ class HomeIT : IntegrationTest() {
         assertEquals(listOf("latest_transactions"), cards(user))
         assertEquals("last_6_months", profile(user).path("card_periods").path("cash_flow").asText())
         assertEquals(emptyList(), shown(user))
+    }
+
+    @Test
+    fun `DEC-153 a database with the old period of home cards keeps the periods and loses the column`() {
+        val user = registerUser()
+        TestDatabase.asOwner("alter table app.home_card add column period app.card_period")
+        TestDatabase.asOwner("update app.home_card set period = 'last_1_year' where user_id = '${user.id}' and kind = 'spending_breakdown'")
+        TestDatabase.reapply()
+        assertEquals("last_1_year", TestDatabase.queryAsOwner("select period from app.card_setting where user_id = '${user.id}' and kind = 'spending_breakdown'"))
+        assertEquals("0", TestDatabase.queryAsOwner("select count(*) from information_schema.columns where table_schema = 'app' and table_name = 'home_card' and column_name = 'period'"))
     }
 }

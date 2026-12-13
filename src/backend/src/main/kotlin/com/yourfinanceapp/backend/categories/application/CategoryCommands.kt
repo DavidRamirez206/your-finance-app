@@ -144,7 +144,7 @@ class DeleteCategoryHandler(private val ledger: TransactionLedger) : CommandHand
     override fun handle(context: CommandContext): Map<String, Any?> {
         val id = ledger.payload(context, CategoryIdPayload::class.java).id
         val db = context.db
-        db.sql("select id from app.category where id = ? for update").param(id).query(UUID::class.java).list().firstOrNull()
+        val isDefault = db.sql("select default_key is not null from app.category where id = ? for update").param(id).query(Boolean::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         fun count(sql: String) = db.sql(sql).param(id).query(Long::class.java).single()
         val references = CategoryReferences(
@@ -153,14 +153,14 @@ class DeleteCategoryHandler(private val ledger: TransactionLedger) : CommandHand
             budgets = count("select count(*) from app.budget_category where category_id = ?"),
             subcategories = count("select count(*) from app.category where parent_id = ?"),
         )
-        val checked = Categories.checkDelete(references)
+        val checked = Categories.checkDelete(references, isDefault)
         if (checked is RuleResult.Rejected) {
             val details = linkedMapOf<String, Any?>()
             if (references.subcategories > 0) details["subcategories"] = references.subcategories
             if (references.transactions > 0) details["transactions"] = references.transactions
             if (references.plannedPayments > 0) details["plannedPayments"] = references.plannedPayments
             if (references.budgets > 0) details["budgets"] = references.budgets
-            throw CommandRejected("BR-CAT-004", checked.violation.detail, details)
+            throw CommandRejected(checked.violation.ruleId, checked.violation.detail, details)
         }
         db.sql("delete from app.category where id = ?").param(id).update()
         return emptyMap()

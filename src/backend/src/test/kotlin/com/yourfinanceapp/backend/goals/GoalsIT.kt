@@ -142,7 +142,7 @@ class GoalsIT : IntegrationTest() {
         income(user, fund, 4_999_999)
         assertEquals(emptyList(), reached(user))
         income(user, fund, 1)
-        assertEquals(listOf("You reached your goal Car."), reached(user))
+        assertEquals(listOf("You reached your goal Car"), reached(user))
     }
 
     @Test
@@ -275,8 +275,8 @@ class GoalsIT : IntegrationTest() {
         transferIn(luis, bank, trip, 9_999_999)
         assertEquals(emptyList(), told(ana, "goals") + told(luis, "goals"))
         transferIn(luis, bank, trip, 1)
-        assertEquals(listOf("You reached your goal Trip."), told(ana, "goals"))
-        assertEquals(listOf("You reached your goal Trip."), told(luis, "goals"))
+        assertEquals(listOf("You reached your goal Trip"), told(ana, "goals"))
+        assertEquals(listOf("You reached your goal Trip"), told(luis, "goals"))
         // Once, for everyone.
         transferIn(luis, bank, trip, 5)
         assertEquals(1, told(ana, "goals").size)
@@ -316,9 +316,24 @@ class GoalsIT : IntegrationTest() {
         val fund = account(user, "Car fund", 299_000_000)
         ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Car", "targetMinor" to 300_000_000, "accountIds" to listOf(fund))))
         income(user, fund, 1_000_000)
-        assertEquals(listOf("You reached your goal Car."), reached(user))
+        assertEquals(listOf("You reached your goal Car"), reached(user))
         val sent = push.sent.filter { it.tokens.any { token -> token.startsWith("phone-") } }
         assertEquals(1, sent.size)
         assertEquals(setOf("phone-1", "phone-2"), sent.single().tokens.toSet())
     }
+
+    @Test
+    fun `DEC-177 a linked goal locks the type and the initial balance of its account`() {
+        val user = registerUser()
+        val fund = account(user, "Fund", 100_000)
+        fun update(vararg changes: Pair<String, Any?>) = run(user, "UpdateAccount", mapOf(
+            "id" to fund, "name" to "Fund", "description" to "Fund", "type" to "savings", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 100_000,
+        ) + changes)
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "accountIds" to listOf(fund))))
+        assertEquals("error.br_acc_008.goal_linked", refused(update("type" to "checking")))
+        assertEquals("error.br_acc_008.goal_linked", refused(update("initialBalanceMinor" to 5)))
+        // The name still changes.
+        ok(update("name" to "Japan fund"))
+    }
 }
+

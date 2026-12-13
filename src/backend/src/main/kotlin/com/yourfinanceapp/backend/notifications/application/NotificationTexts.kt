@@ -26,18 +26,18 @@ data class Reader(val language: String, val hideAmounts: Boolean, val numberForm
 object NotificationTexts {
     /** BR-ACC-006: [credit] when a credit card watches its available credit. */
     fun minimumBalance(reader: Reader, account: String, watched: String?, credit: Boolean): NotificationText = when {
-        reader.spanish && credit -> NotificationText("Crédito disponible bajo", watched?.let { "$account tiene $it de crédito disponible." } ?: "$account llegó a su alerta de crédito disponible.")
-        reader.spanish -> NotificationText("Saldo mínimo alcanzado", watched?.let { "El saldo de $account es $it." } ?: "$account llegó a su saldo mínimo.")
-        credit -> NotificationText("Low available credit", watched?.let { "$account has $it of available credit." } ?: "$account reached its available credit alert.")
-        else -> NotificationText("Minimum balance reached", watched?.let { "The balance of $account is $it." } ?: "$account reached its minimum balance.")
+        reader.spanish && credit -> NotificationText("Crédito disponible bajo", watched?.let { "$account tiene $it de crédito disponible" } ?: "$account llegó a su alerta de crédito disponible")
+        reader.spanish -> NotificationText("Saldo mínimo alcanzado", watched?.let { "El saldo de $account es $it" } ?: "$account llegó a su saldo mínimo")
+        credit -> NotificationText("Low available credit", watched?.let { "$account has $it of available credit" } ?: "$account reached its available credit alert")
+        else -> NotificationText("Minimum balance reached", watched?.let { "The balance of $account is $it" } ?: "$account reached its minimum balance")
     }
 
     /** BR-ACC-007. */
     fun maximumBalance(reader: Reader, account: String, balance: String?): NotificationText =
         if (reader.spanish) {
-            NotificationText("Saldo máximo alcanzado", balance?.let { "El saldo de $account es $it." } ?: "$account llegó a su saldo máximo.")
+            NotificationText("Saldo máximo alcanzado", balance?.let { "El saldo de $account es $it" } ?: "$account llegó a su saldo máximo")
         } else {
-            NotificationText("Maximum balance reached", balance?.let { "The balance of $account is $it." } ?: "$account reached its maximum balance.")
+            NotificationText("Maximum balance reached", balance?.let { "The balance of $account is $it" } ?: "$account reached its maximum balance")
         }
 
     /** FR-DBT-008: [lent] when the user lent the money; [amount] is null while amounts are hidden. */
@@ -45,9 +45,9 @@ object NotificationTexts {
         val day = reader.date(dueDate)
         val sum = amount?.let { " $it" } ?: ""
         return if (reader.spanish) {
-            NotificationText("Deuda vencida", if (lent) "$person debía pagarte$sum el $day." else "Debías pagarle$sum a $person el $day.")
+            NotificationText("Deuda vencida", if (lent) "$person debía pagarte$sum el $day" else "Debías pagarle$sum a $person el $day")
         } else {
-            NotificationText("Overdue debt", if (lent) "$person was due to pay you$sum on $day." else "You were due to pay $person$sum on $day.")
+            NotificationText("Overdue debt", if (lent) "$person was due to pay you$sum on $day" else "You were due to pay $person$sum on $day")
         }
     }
 
@@ -55,45 +55,45 @@ object NotificationTexts {
     fun warrantyReminder(reader: Reader, product: String?, expiry: LocalDate): NotificationText {
         val day = reader.date(expiry)
         return when {
-            reader.spanish && product != null -> NotificationText("Garantía por vencer", "La garantía de $product vence el $day.")
-            reader.spanish -> NotificationText("Garantía por vencer", "Una garantía vence el $day.")
-            product != null -> NotificationText("Warranty expiring", "The warranty of $product expires on $day.")
-            else -> NotificationText("Warranty expiring", "A warranty expires on $day.")
+            reader.spanish && product != null -> NotificationText("Garantía por vencer", "La garantía de $product vence el $day")
+            reader.spanish -> NotificationText("Garantía por vencer", "Una garantía vence el $day")
+            product != null -> NotificationText("Warranty expiring", "The warranty of $product expires on $day")
+            else -> NotificationText("Warranty expiring", "A warranty expires on $day")
         }
     }
 
     /** FR-NOT-006: another member recorded a transaction in a joint account. */
     fun jointAccountTransaction(reader: Reader, member: String, account: String): NotificationText =
-        if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account.")
-        else NotificationText("Transaction in $account", "$member recorded a transaction in $account.")
+        if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account")
+        else NotificationText("Transaction in $account", "$member recorded a transaction in $account")
 
     /**
      * BR-ACC-019: [member] spent ([spent]) or withdrew money from the joint account [account]; [amount] is
      * null when the reader hides amounts.
      */
     fun jointAccountOutflow(reader: Reader, member: String, amount: String?, account: String, spent: Boolean): NotificationText = when {
-        reader.spanish && spent -> NotificationText("Gasto en $account", if (amount != null) "$member gastó $amount de $account." else "$member registró un gasto en $account.")
-        reader.spanish -> NotificationText("Retiro de $account", if (amount != null) "$member retiró $amount de $account." else "$member retiró dinero de $account.")
-        spent -> NotificationText("Expense in $account", if (amount != null) "$member spent $amount from $account." else "$member recorded an expense in $account.")
-        else -> NotificationText("Withdrawal from $account", if (amount != null) "$member withdrew $amount from $account." else "$member withdrew money from $account.")
+        reader.spanish && spent -> NotificationText("Gasto en $account", if (amount != null) "$member gastó $amount de $account" else "$member registró un gasto en $account")
+        reader.spanish -> NotificationText("Retiro de $account", if (amount != null) "$member retiró $amount de $account" else "$member retiró dinero de $account")
+        spent -> NotificationText("Expense in $account", if (amount != null) "$member spent $amount from $account" else "$member recorded an expense in $account")
+        else -> NotificationText("Withdrawal from $account", if (amount != null) "$member withdrew $amount from $account" else "$member withdrew money from $account")
     }
 
     /** FR-SHR-001: [person] invited the user to [thing], a shared thing of [kind]. */
     fun invitationReceived(reader: Reader, person: String, kind: String, thing: String): NotificationText =
         if (reader.spanish) {
-            NotificationText("Invitación", "$person te invitó a ${KIND_ES[kind] ?: "compartir"} $thing.")
+            NotificationText("Invitación", "$person te invitó a ${KIND_ES[kind] ?: "compartir"} $thing")
         } else {
-            NotificationText("Invitation", "$person invited you to ${KIND_EN[kind] ?: "share"} $thing.")
+            NotificationText("Invitation", "$person invited you to ${KIND_EN[kind] ?: "share"} $thing")
         }
 
     /** FR-SHR-002: [person] accepted the invitation to [thing]. */
     fun invitationAccepted(reader: Reader, person: String, thing: String): NotificationText =
-        if (reader.spanish) NotificationText("Nuevo miembro", "$person se unió a $thing.") else NotificationText("New member", "$person joined $thing.")
+        if (reader.spanish) NotificationText("Nuevo miembro", "$person se unió a $thing") else NotificationText("New member", "$person joined $thing")
 
     /** BR-SHP-004: [person] changed items of the shopping list [list]; grouped per 10 minutes. */
     fun listItemsChanged(reader: Reader, person: String, list: String): NotificationText =
-        if (reader.spanish) NotificationText("Lista actualizada", "$person cambió productos de $list.")
-        else NotificationText("List updated", "$person changed items of $list.")
+        if (reader.spanish) NotificationText("Lista actualizada", "$person cambió productos de $list")
+        else NotificationText("List updated", "$person changed items of $list")
 
     /**
      * BR-SHP-003, FR-ACC-021: the owner deleted [thing], a shared thing of [kind]; [person] is null when the
@@ -102,54 +102,54 @@ object NotificationTexts {
     fun thingDeleted(reader: Reader, person: String?, kind: String, thing: String): NotificationText {
         val named = if (reader.spanish) "${KIND_ES[kind] ?: ""} $thing".trim() else "${KIND_EN[kind] ?: ""} $thing".trim()
         return when {
-            reader.spanish && person != null -> NotificationText("Eliminado", "$person eliminó $named.")
-            reader.spanish -> NotificationText("Eliminado", "Se eliminó $named.")
-            person != null -> NotificationText("Deleted", "$person deleted $named.")
-            else -> NotificationText("Deleted", "$named was deleted.".replaceFirstChar { it.uppercase() })
+            reader.spanish && person != null -> NotificationText("Eliminado", "$person eliminó $named")
+            reader.spanish -> NotificationText("Eliminado", "Se eliminó $named")
+            person != null -> NotificationText("Deleted", "$person deleted $named")
+            else -> NotificationText("Deleted", "$named was deleted".replaceFirstChar { it.uppercase() })
         }
     }
 
     /** FR-SHR-003, BR-SHP-004: [person] left [thing]. */
     fun memberLeft(reader: Reader, person: String, thing: String): NotificationText =
-        if (reader.spanish) NotificationText("Un miembro salió", "$person salió de $thing.") else NotificationText("A member left", "$person left $thing.")
+        if (reader.spanish) NotificationText("Un miembro salió", "$person salió de $thing") else NotificationText("A member left", "$person left $thing")
 
     /** FR-SHR-003, BR-SHP-004: the owner removed the user from [thing], a shared thing of [kind]. */
     fun accessRemoved(reader: Reader, kind: String, thing: String): NotificationText =
         if (reader.spanish) {
-            NotificationText("Ya no eres miembro", "Ya no tienes acceso a ${KIND_ES[kind] ?: ""} $thing.".replace("  ", " "))
+            NotificationText("Ya no eres miembro", "Ya no tienes acceso a ${KIND_ES[kind] ?: ""} $thing".replace("  ", " "))
         } else {
-            NotificationText("You are no longer a member", "You no longer have access to ${KIND_EN[kind] ?: ""} $thing.".replace("  ", " "))
+            NotificationText("You are no longer a member", "You no longer have access to ${KIND_EN[kind] ?: ""} $thing".replace("  ", " "))
         }
 
     /** FR-GRP-006: [payer] asks the reader for their share of an expense in [group]; [amount] is null when amounts are hidden. */
     fun splitProposed(reader: Reader, payer: String, amount: String?, group: String): NotificationText = when {
-        reader.spanish && amount != null -> NotificationText("Gasto dividido en $group", "$payer te pide $amount de un gasto compartido.")
-        reader.spanish -> NotificationText("Gasto dividido en $group", "$payer te pide tu parte de un gasto compartido.")
-        amount != null -> NotificationText("Split expense in $group", "$payer asks you for $amount of a shared expense.")
-        else -> NotificationText("Split expense in $group", "$payer asks you for your share of a shared expense.")
+        reader.spanish && amount != null -> NotificationText("Gasto dividido en $group", "$payer te pide $amount de un gasto compartido")
+        reader.spanish -> NotificationText("Gasto dividido en $group", "$payer te pide tu parte de un gasto compartido")
+        amount != null -> NotificationText("Split expense in $group", "$payer asks you for $amount of a shared expense")
+        else -> NotificationText("Split expense in $group", "$payer asks you for your share of a shared expense")
     }
 
     /** FR-GRP-006: [member] accepted or declined their share of the reader's split in [group]. */
     fun splitAnswered(reader: Reader, member: String, accepted: Boolean, group: String): NotificationText = when {
-        reader.spanish && accepted -> NotificationText("Parte aceptada en $group", "$member aceptó su parte del gasto.")
-        reader.spanish -> NotificationText("Parte rechazada en $group", "$member rechazó su parte del gasto.")
-        accepted -> NotificationText("Share accepted in $group", "$member accepted their share of the expense.")
-        else -> NotificationText("Share declined in $group", "$member declined their share of the expense.")
+        reader.spanish && accepted -> NotificationText("Parte aceptada en $group", "$member aceptó su parte del gasto")
+        reader.spanish -> NotificationText("Parte rechazada en $group", "$member rechazó su parte del gasto")
+        accepted -> NotificationText("Share accepted in $group", "$member accepted their share of the expense")
+        else -> NotificationText("Share declined in $group", "$member declined their share of the expense")
     }
 
     /** DEC-138: [payer] cancelled the split that asked the reader for a share in [group]. */
     fun splitCancelled(reader: Reader, payer: String, group: String): NotificationText =
-        if (reader.spanish) NotificationText("División cancelada en $group", "$payer canceló la división del gasto; ya no debes tu parte.")
-        else NotificationText("Split cancelled in $group", "$payer cancelled the split of the expense; you no longer owe your share.")
+        if (reader.spanish) NotificationText("División cancelada en $group", "$payer canceló la división del gasto; ya no debes tu parte")
+        else NotificationText("Split cancelled in $group", "$payer cancelled the split of the expense; you no longer owe your share")
 
     /** DEC-139: [member] is no longer in [group], so the share the reader asked them for was cancelled. */
     fun shareCancelled(reader: Reader, member: String, group: String): NotificationText =
-        if (reader.spanish) NotificationText("Parte cancelada en $group", "$member ya no está en el grupo; la parte que le pediste se canceló.")
-        else NotificationText("Share cancelled in $group", "$member is no longer in the group; the share you asked them for was cancelled.")
+        if (reader.spanish) NotificationText("Parte cancelada en $group", "$member ya no está en el grupo; la parte que le pediste se canceló")
+        else NotificationText("Share cancelled in $group", "$member is no longer in the group; the share you asked them for was cancelled")
 
     /** FR-GOL-006: the goal [goal] reached its target. */
     fun goalReached(reader: Reader, goal: String): NotificationText =
-        if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal.") else NotificationText("Goal reached", "You reached your goal $goal.")
+        if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal") else NotificationText("Goal reached", "You reached your goal $goal")
 
     /**
      * FR-DBT-010 to FR-DBT-013: what [person] did in a linked debt with the reader; [amount] is null when the
@@ -159,44 +159,44 @@ object NotificationTexts {
         val sum = amount?.let { " ($it)" }.orEmpty()
         return if (reader.spanish) {
             when (what) {
-                "offered" -> NotificationText("Deuda para aceptar", "$person te prestó dinero$sum. Acéptalo o recházalo.")
-                "accepted" -> NotificationText("Deuda aceptada", "$person aceptó la deuda$sum.")
-                "declined" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; se eliminó con su movimiento.")
-                "declined_kept" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; la conservas como deuda normal, sin vínculo.")
-                "repaid" -> NotificationText("Abono para confirmar", "$person registró un abono$sum. Confírmalo o recházalo.")
-                "confirmed" -> NotificationText("Abono confirmado", "$person confirmó tu abono$sum.")
-                "rejected" -> NotificationText("Abono rechazado", "$person rechazó tu abono; se eliminó su movimiento.")
-                "rejected_kept" -> NotificationText("Abono rechazado", "$person rechazó tu abono; quedó como un gasto tuyo sin categoría. Corrígelo.")
-                "proposed" -> NotificationText("Cambio propuesto", "$person propone un cambio en la deuda.")
-                "change_accepted" -> NotificationText("Cambio aceptado", "$person aceptó el cambio de la deuda.")
-                else -> NotificationText("Cambio rechazado", "$person rechazó el cambio de la deuda.")
+                "offered" -> NotificationText("Deuda para aceptar", "$person te prestó dinero$sum. Acéptalo o recházalo")
+                "accepted" -> NotificationText("Deuda aceptada", "$person aceptó la deuda$sum")
+                "declined" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; se eliminó con su movimiento")
+                "declined_kept" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; la conservas como deuda normal, sin vínculo")
+                "repaid" -> NotificationText("Abono para confirmar", "$person registró un abono$sum. Confírmalo o recházalo")
+                "confirmed" -> NotificationText("Abono confirmado", "$person confirmó tu abono$sum")
+                "rejected" -> NotificationText("Abono rechazado", "$person rechazó tu abono; se eliminó su movimiento")
+                "rejected_kept" -> NotificationText("Abono rechazado", "$person rechazó tu abono; quedó como un gasto tuyo sin categoría. Corrígelo")
+                "proposed" -> NotificationText("Cambio propuesto", "$person propone un cambio en la deuda")
+                "change_accepted" -> NotificationText("Cambio aceptado", "$person aceptó el cambio de la deuda")
+                else -> NotificationText("Cambio rechazado", "$person rechazó el cambio de la deuda")
             }
         } else {
             when (what) {
-                "offered" -> NotificationText("Debt to accept", "$person lent you money$sum. Accept or decline it.")
-                "accepted" -> NotificationText("Debt accepted", "$person accepted the debt$sum.")
-                "declined" -> NotificationText("Debt declined", "$person declined the debt; it was deleted with its movement.")
-                "declined_kept" -> NotificationText("Debt declined", "$person declined the debt; you keep it as an ordinary debt, unlinked.")
-                "repaid" -> NotificationText("Repayment to confirm", "$person recorded a repayment$sum. Confirm or reject it.")
-                "confirmed" -> NotificationText("Repayment confirmed", "$person confirmed your repayment$sum.")
-                "rejected" -> NotificationText("Repayment rejected", "$person rejected your repayment; its movement was deleted.")
-                "rejected_kept" -> NotificationText("Repayment rejected", "$person rejected your repayment; it stayed as an expense of yours without a category. Correct it.")
-                "proposed" -> NotificationText("Change proposed", "$person proposes a change to the debt.")
-                "change_accepted" -> NotificationText("Change accepted", "$person accepted the change to the debt.")
-                else -> NotificationText("Change declined", "$person declined the change to the debt.")
+                "offered" -> NotificationText("Debt to accept", "$person lent you money$sum. Accept or decline it")
+                "accepted" -> NotificationText("Debt accepted", "$person accepted the debt$sum")
+                "declined" -> NotificationText("Debt declined", "$person declined the debt; it was deleted with its movement")
+                "declined_kept" -> NotificationText("Debt declined", "$person declined the debt; you keep it as an ordinary debt, unlinked")
+                "repaid" -> NotificationText("Repayment to confirm", "$person recorded a repayment$sum. Confirm or reject it")
+                "confirmed" -> NotificationText("Repayment confirmed", "$person confirmed your repayment$sum")
+                "rejected" -> NotificationText("Repayment rejected", "$person rejected your repayment; its movement was deleted")
+                "rejected_kept" -> NotificationText("Repayment rejected", "$person rejected your repayment; it stayed as an expense of yours without a category. Correct it")
+                "proposed" -> NotificationText("Change proposed", "$person proposes a change to the debt")
+                "change_accepted" -> NotificationText("Change accepted", "$person accepted the change to the debt")
+                else -> NotificationText("Change declined", "$person declined the change to the debt")
             }
         }
     }
 
     /** BR-GOL-006: [owner] changed the shared goal [goal]. */
     fun sharedGoalChanged(reader: Reader, owner: String, goal: String): NotificationText =
-        if (reader.spanish) NotificationText("Meta compartida actualizada", "$owner cambió la meta $goal.")
-        else NotificationText("Shared goal updated", "$owner changed the goal $goal.")
+        if (reader.spanish) NotificationText("Meta compartida actualizada", "$owner cambió la meta $goal")
+        else NotificationText("Shared goal updated", "$owner changed the goal $goal")
 
     /** BR-PLN-017: the owner created, changed or deleted the shared fixed expense [plan]. */
     fun sharedPlanChanged(reader: Reader, owner: String, plan: String): NotificationText =
-        if (reader.spanish) NotificationText("Gasto fijo compartido actualizado", "$owner cambió el gasto fijo $plan.")
-        else NotificationText("Shared fixed expense updated", "$owner changed the fixed expense $plan.")
+        if (reader.spanish) NotificationText("Gasto fijo compartido actualizado", "$owner cambió el gasto fijo $plan")
+        else NotificationText("Shared fixed expense updated", "$owner changed the fixed expense $plan")
 
     /**
      * DEC-148: [plan] passed to [owner], or to the reader when [owner] is null; [chooseCategory] when the
@@ -205,9 +205,9 @@ object NotificationTexts {
     fun sharedPlanHandedOver(reader: Reader, plan: String, owner: String?, chooseCategory: Boolean): NotificationText {
         val spanish = reader.spanish
         val body = when {
-            owner != null -> if (spanish) "El gasto fijo $plan ahora es de $owner." else "The fixed expense $plan is now $owner's."
-            chooseCategory -> if (spanish) "El gasto fijo $plan ahora es tuyo. Elige su categoría." else "The fixed expense $plan is now yours. Choose its category."
-            else -> if (spanish) "El gasto fijo $plan ahora es tuyo." else "The fixed expense $plan is now yours."
+            owner != null -> if (spanish) "El gasto fijo $plan ahora es de $owner" else "The fixed expense $plan is now $owner's"
+            chooseCategory -> if (spanish) "El gasto fijo $plan ahora es tuyo. Elige su categoría" else "The fixed expense $plan is now yours. Choose its category"
+            else -> if (spanish) "El gasto fijo $plan ahora es tuyo" else "The fixed expense $plan is now yours"
         }
         return NotificationText(if (spanish) "Gasto fijo compartido con nuevo dueño" else "Shared fixed expense with a new owner", body)
     }
@@ -216,26 +216,26 @@ object NotificationTexts {
     fun shareReminder(reader: Reader, plan: String, amount: String?, dueDate: LocalDate): NotificationText {
         val day = reader.date(dueDate)
         return if (reader.spanish) {
-            NotificationText("Tu parte de $plan", listOfNotNull("Tu parte", amount).joinToString(": ") + ", vence el $day.")
+            NotificationText("Tu parte de $plan", listOfNotNull("Tu parte", amount).joinToString(": ") + ", vence el $day")
         } else {
-            NotificationText("Your share of $plan", listOfNotNull("Your share", amount).joinToString(": ") + ", due on $day.")
+            NotificationText("Your share of $plan", listOfNotNull("Your share", amount).joinToString(": ") + ", due on $day")
         }
     }
 
     /** FR-BUD-006, FR-BUD-007: the budget [budget] is exceeded, or will be at the current pace. */
     fun budgetAlert(reader: Reader, budget: String, exceeded: Boolean): NotificationText = when {
-        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "Superaste el presupuesto $budget.")
-        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, superarás el presupuesto $budget.")
-        exceeded -> NotificationText("Budget exceeded", "You exceeded the budget $budget.")
-        else -> NotificationText("Budget at risk", "At this pace, you will exceed the budget $budget.")
+        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "Superaste el presupuesto $budget")
+        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, superarás el presupuesto $budget")
+        exceeded -> NotificationText("Budget exceeded", "You exceeded the budget $budget")
+        else -> NotificationText("Budget at risk", "At this pace, you will exceed the budget $budget")
     }
 
     /** FR-GRP-005, BR-BUD-007, BR-BUD-008: the group budget [budget] of [group] is exceeded or at risk. */
     fun groupBudgetAlert(reader: Reader, budget: String, group: String, exceeded: Boolean): NotificationText = when {
-        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "El presupuesto $budget del grupo $group se superó.")
-        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, el presupuesto $budget del grupo $group se superará.")
-        exceeded -> NotificationText("Budget exceeded", "The budget $budget of the group $group was exceeded.")
-        else -> NotificationText("Budget at risk", "At this pace, the budget $budget of the group $group will be exceeded.")
+        reader.spanish && exceeded -> NotificationText("Presupuesto superado", "El presupuesto $budget del grupo $group se superó")
+        reader.spanish -> NotificationText("Presupuesto en riesgo", "Al ritmo actual, el presupuesto $budget del grupo $group se superará")
+        exceeded -> NotificationText("Budget exceeded", "The budget $budget of the group $group was exceeded")
+        else -> NotificationText("Budget at risk", "At this pace, the budget $budget of the group $group will be exceeded")
     }
 
     private val KIND_EN = mapOf(
@@ -249,22 +249,22 @@ object NotificationTexts {
 
     /** BR-CHT-005, DEC-156: [person] added the reader to the group chat [chat]. */
     fun addedToGroupChat(reader: Reader, person: String, chat: String): NotificationText =
-        if (reader.spanish) NotificationText("Chat de grupo", "$person te añadió a $chat.") else NotificationText("Group chat", "$person added you to $chat.")
+        if (reader.spanish) NotificationText("Chat de grupo", "$person te añadió a $chat") else NotificationText("Group chat", "$person added you to $chat")
 
     /** BR-SOC-003: a friend request arrived from [person]. */
     fun friendRequestReceived(reader: Reader, person: String): NotificationText =
-        if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo.") else NotificationText("Friend request", "$person wants to be your friend.")
+        if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo") else NotificationText("Friend request", "$person wants to be your friend")
 
     /** BR-SOC-003: [person] accepted the user's friend request. */
     fun friendRequestAccepted(reader: Reader, person: String): NotificationText =
-        if (reader.spanish) NotificationText("Nuevo amigo", "$person aceptó tu solicitud de amistad.") else NotificationText("New friend", "$person accepted your friend request.")
+        if (reader.spanish) NotificationText("Nuevo amigo", "$person aceptó tu solicitud de amistad") else NotificationText("New friend", "$person accepted your friend request")
 
     /** FR-NOT-005. */
     fun usageReminder(reader: Reader): NotificationText =
         if (reader.spanish) {
-            NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento.")
+            NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento")
         } else {
-            NotificationText("Record your day", "You have not recorded any transaction today.")
+            NotificationText("Record your day", "You have not recorded any transaction today")
         }
 
     /** FR-PLN-006: [income] for a planned income. */
@@ -273,12 +273,12 @@ object NotificationTexts {
         return if (reader.spanish) {
             NotificationText(
                 if (income) "Ingreso planificado" else "Pago planificado",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "previsto para el $day." else "vence el $day."),
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "previsto para el $day" else "vence el $day"),
             )
         } else {
             NotificationText(
                 if (income) "Planned income" else "Planned payment",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "expected on $day." else "due on $day."),
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "expected on $day" else "due on $day"),
             )
         }
     }

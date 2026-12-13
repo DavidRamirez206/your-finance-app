@@ -154,7 +154,7 @@ class SocialIT : IntegrationTest() {
         assertEquals(ana.id.toString(), row.path("other").path("id").asText())
         assertEquals("Ana", row.path("other").path("first_name").asText())
         assertFalse(row.path("other").has("email"))
-        assertEquals(listOf("friends:Ana Pérez wants to be your friend."), notifications(luis))
+        assertEquals(listOf("friends:Ana Pérez wants to be your friend"), notifications(luis))
     }
 
     @Test
@@ -201,7 +201,7 @@ class SocialIT : IntegrationTest() {
         assertEquals("friend", relation(luis, ana))
         assertEquals(luis.id.toString(), feedRows(ana, "friendship").single().path("friend_id").asText())
         assertEquals(ana.id.toString(), feedRows(luis, "friendship").single().path("friend_id").asText())
-        assertEquals(listOf("friends:Ana Pérez accepted your friend request."), notifications(ana))
+        assertEquals(listOf("friends:Ana Pérez accepted your friend request"), notifications(ana))
         assertEquals("error.br_soc_003.already_friends", ruleOf(request(ana, luis)))
     }
 

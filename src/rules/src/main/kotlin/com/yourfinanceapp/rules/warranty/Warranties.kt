@@ -38,6 +38,36 @@ object Warranties {
     fun listOrder(items: List<WarrantyListItem>, today: LocalDate): List<WarrantyListItem> =
         items.sortedWith(compareBy<WarrantyListItem> { !isActive(it.expiryDate, today) }.thenBy { it.expiryDate })
 
+    /** DEC-204: at most three reminders. */
+    const val MAX_REMINDERS = 3
+
+    /** DEC-204: each reminder is 1 to 365 days before the expiry date. */
+    const val MAX_REMINDER_DAYS = 365
+
+    /** DEC-204: what the user has not chosen: one reminder 30 days before. */
+    val DEFAULT_REMINDER_DAYS = listOf(REMINDER_DAYS.toInt())
+
+    /**
+     * DEC-204: one to three reminders, each 1 to 365 days before the expiry date, each equal to or fewer
+     * days than the one before; an equal one is the same reminder, so it is kept once.
+     */
+    fun checkReminderDays(days: List<Int>): RuleResult<List<Int>> = when {
+        days.isEmpty() || days.size > MAX_REMINDERS -> RuleResult.rejected("BR-WAR-003", "one to $MAX_REMINDERS reminders")
+        days.any { it !in 1..MAX_REMINDER_DAYS } -> RuleResult.rejected("BR-WAR-003", "a reminder is 1 to $MAX_REMINDER_DAYS days before")
+        days.zipWithNext().any { (before, after) -> after > before } -> RuleResult.rejected("BR-WAR-003", "each reminder is equal to or fewer days than the one before")
+        else -> RuleResult.ok(days.distinct())
+    }
+
+    /**
+     * DEC-204: the reminder to send today, as its days before expiry, or null. [remindedDays] is the last one
+     * sent for this warranty (null: none). Reminders whose day passed together are sent as one, the nearest.
+     */
+    fun reminderToSend(expiryDate: LocalDate, today: LocalDate, days: List<Int>, remindedDays: Int?): Int? {
+        if (!isActive(expiryDate, today)) return null
+        val left = daysLeft(expiryDate, today)
+        return days.filter { left <= it && (remindedDays == null || it < remindedDays) }.minOrNull()
+    }
+
     /**
      * BR-WAR-003: one reminder from 30 days before the expiry date, which is at once for a warranty
      * set with fewer than 30 days left. Changing the months sets [reminderSent] back to false.

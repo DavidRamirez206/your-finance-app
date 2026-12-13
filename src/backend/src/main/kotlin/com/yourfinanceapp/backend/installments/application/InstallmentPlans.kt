@@ -31,13 +31,15 @@ class InstallmentPlans {
         method: String,
         start: LocalDate,
         installments: List<Installment>,
+        /** DEC-172: the bank loan the plan repays; its installments repay the debt instead of a debt account. */
+        debtId: UUID? = null,
     ) {
         db.sql(
             """
-            insert into app.installment_plan (id, user_id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate, method, start_date)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            insert into app.installment_plan (id, user_id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate, method, start_date, debt_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-        ).params(planId, userId, accountId, originTransactionId, principalMinor, installments.size, monthlyRate, method, start).update()
+        ).params(planId, userId, accountId, originTransactionId, principalMinor, installments.size, monthlyRate, method, start, debtId).update()
 
         val currency = db.sql("select currency from app.account where id = ?").param(accountId).query(String::class.java).single().trim()
         val category = db.sql("select id from app.category where default_key = ?").param(INTEREST_CATEGORY)

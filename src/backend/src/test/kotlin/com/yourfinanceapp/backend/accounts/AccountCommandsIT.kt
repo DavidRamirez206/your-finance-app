@@ -97,10 +97,10 @@ class AccountCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-001-05 description required`() {
+    fun `AC-ACC-001-05 description optional`() {
         val user = registerUser()
-        assertEquals("BR-ACC-002", command(user, "CreateAccount", account(description = "")).ruleId)
-        assertEquals(0L, count(user))
+        val id = create(user, account(description = ""))
+        assertEquals("", field(user, id, "description", String::class.java))
     }
 
     @Test
@@ -231,11 +231,11 @@ class AccountCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-009-05 description still required`() {
+    fun `AC-ACC-009-05 description can be emptied`() {
         val user = registerUser()
         val id = create(user, account())
-        assertEquals("BR-ACC-002", command(user, "UpdateAccount", account(id = id, description = " ")).ruleId)
-        assertEquals("Emergency fund", field(user, id, "description", String::class.java))
+        assertEquals("accepted", command(user, "UpdateAccount", account(id = id, description = " ")).outcome)
+        assertEquals("", field(user, id, "description", String::class.java))
     }
 
     @Test

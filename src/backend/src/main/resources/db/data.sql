@@ -69,6 +69,16 @@ begin
   execute format('alter domain app.%I add constraint %I check (%s)', p_name, p_name || '_check', p_check);
 end $$;
 
+-- DEC-206 repair: a first version made planned_payment.reminders an array of the domain "reminder", which
+-- then blocks redefining that domain; it becomes text[] before the domains are checked.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'planned_payment'
+             and column_name = 'reminders' and udt_name <> '_text') then
+    alter table app.planned_payment alter column reminders type text[] using reminders::text[];
+  end if;
+end $$;
+
 do $domains$
 begin
   -- Text
@@ -94,6 +104,7 @@ begin
   perform app.ensure_domain('language',         'text', $c$value in ('en', 'es')$c$);
   perform app.ensure_domain('theme',            'text', $c$value in ('neutral', 'feminine')$c$);
   perform app.ensure_domain('appearance_mode',  'text', $c$value in ('light', 'dark', 'automatic')$c$);
+  perform app.ensure_domain('dark_icon_colors', 'text', $c$value in ('rose_honey', 'lilac_heaven', 'orchid_lavender')$c$);
   perform app.ensure_domain('number_format',    'text', $c$value in ('comma_dot', 'dot_comma')$c$);
   perform app.ensure_domain('rate_type',        'text', $c$value in ('ea', 'mv', 'namv')$c$);
   perform app.ensure_domain('category_type',    'text', $c$value in ('income', 'expense')$c$);
@@ -369,6 +380,11 @@ comment on table app.user_search is 'User searches per user, counted to limit th
 -- BR-SOC-007: the version of the terms of use the user accepted, needed to use the chat.
 alter table app.app_user add column if not exists chat_terms_version integer;
 alter table app.app_user add column if not exists chat_terms_accepted_at timestamptz;
+-- DEC-160: the feminine theme's "White text" option; ADR-0034: the app's sounds (on by default).
+alter table app.app_user add column if not exists white_text boolean not null default false;
+alter table app.app_user add column if not exists sounds_enabled boolean not null default true;
+-- DEC-161: the colors of the feminine icons in dark mode, chosen in settings.
+alter table app.app_user add column if not exists dark_icon_colors app.dark_icon_colors not null default 'orchid_lavender';
 comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (
@@ -618,6 +634,17 @@ create table if not exists app.transaction_tag (
   constraint transaction_tag_tag_fk foreign key (user_id, tag_id) references app.tag (user_id, id)
 );
 
+-- DEC-190: the operating costs between the gross and the net amount of an income, in the order typed.
+create table if not exists app.transaction_operating_cost (
+  user_id        uuid not null,
+  transaction_id uuid not null,
+  position       smallint not null check (position between 1 and 20),
+  concept        text not null check (char_length(btrim(concept)) between 1 and 50),
+  amount_minor   bigint not null check (amount_minor > 0 and amount_minor <= 99999999999),
+  primary key (transaction_id, position),
+  constraint transaction_operating_cost_transaction_fk foreign key (user_id, transaction_id) references app.transaction (user_id, id) on delete cascade
+);
+
 create table if not exists app.account_entry (
   user_id             uuid not null,
   account_id          uuid not null,
@@ -831,6 +858,69 @@ create table if not exists app.debt_due_date_change (
   constraint debt_due_date_change_later check (new_due_date > previous_due_date)
 );
 
+-- DEC-172: a bank is saved like a person (kind bank, its name in first_name and no last name); a bank loan is a
+-- debt with that bank, its rate, rate type and term, and a fixed-installment plan linked to the debt. Loan and
+-- mortgage accounts stay for the data that has them, but are no longer offered.
+alter table app.counterparty add column if not exists kind text not null default 'person';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'counterparty_kind') then
+    alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank'));
+  end if;
+  -- A bank has no last name: the column takes an empty one only for banks. Its search key is generated from
+  -- it, so the key is made again around the change (its index is created again further down).
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'counterparty'
+             and column_name = 'last_name' and domain_name = 'name_50') then
+    alter table app.counterparty drop column name_key;
+    alter table app.counterparty alter column last_name type varchar(50);
+    alter table app.counterparty add column name_key text generated always as (app.normalize_key(btrim(first_name || ' ' || last_name))) stored;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'counterparty_last_name') then
+    alter table app.counterparty add constraint counterparty_last_name check (
+      last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind = 'bank'));
+  end if;
+end $$;
+-- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
+alter table app.counterparty add column if not exists saved boolean not null default true;
+alter table app.debt add column if not exists interest_rate app.interest_rate;
+alter table app.debt add column if not exists rate_type app.rate_type;
+alter table app.debt add column if not exists term_months smallint check (term_months between 1 and 480);
+alter table app.debt drop constraint if exists debt_source_shape;
+alter table app.debt add constraint debt_source_shape check (
+  case source
+    when 'person' then counterparty_id is not null and debt_account_id is null
+    -- A bank loan is owed to a bank (DEC-172), or, in older data, tracked in a loan account.
+    when 'bank_loan' then kind = 'borrowed' and (counterparty_id is not null or debt_account_id is not null)
+    else kind = 'borrowed' and debt_account_id is not null
+  end);
+alter table app.installment_plan add column if not exists debt_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'installment_plan_debt_fk') then
+    alter table app.installment_plan add constraint installment_plan_debt_fk foreign key (user_id, debt_id) references app.debt (user_id, id) on delete cascade;
+  end if;
+end $$;
+-- DEC-173: the interest rate of a credit card's cash advances.
+alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+-- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
+alter table app.account add column if not exists disabled boolean not null default false;
+
+-- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
+-- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
+-- The rows go with their account. A credit card is never a joint account (BR-ACC-018): only its owner sees them.
+create table if not exists app.credit_limit_change (
+  id           uuid primary key,
+  user_id      uuid references app.app_user (id) on delete set null,
+  account_id   uuid not null references app.account (id) on delete cascade,
+  limit_minor  app.amount_minor not null,
+  effective_at timestamptz not null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  version      bigint not null default 0
+);
+comment on table app.credit_limit_change is 'Each limit of a credit card with the time it took effect (DEC-164, BR-STA-009).';
+create index if not exists credit_limit_change_account_idx on app.credit_limit_change (account_id, effective_at);
+
 -- -----------------------------------------------------------------------------
 -- 11. Budgets and goals
 -- -----------------------------------------------------------------------------
@@ -933,7 +1023,6 @@ create table if not exists app.home_card (
   user_id    uuid not null references app.app_user (id) on delete cascade,
   kind       app.code not null references app.card_kind (code),
   position   smallint not null check (position >= 1),
-  period     app.card_period,
   created_at timestamptz not null default now(),
   primary key (user_id, kind),
   constraint home_card_position_unique unique (user_id, position) deferrable initially deferred
@@ -951,12 +1040,18 @@ create table if not exists app.card_setting (
 );
 comment on table app.card_setting is 'Period chosen for each dashboard card, on the home and in statistics (FR-HOM-012, FR-STA-023, DEC-153).';
 
--- The period used to live on the home card: copied to card_setting. home_card.period stays, unused, so
--- versions of the server still running keep working (changes stay additive while the app is tried out).
-comment on column app.home_card.period is 'Unused since DEC-153; the period of a card is in card_setting.';
-insert into app.card_setting (user_id, kind, period)
-select user_id, kind, period from app.home_card where period is not null and period <> 'this_month'
-on conflict do nothing;
+-- The period used to live on the home card (before DEC-153): copied once to card_setting, then dropped.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'home_card' and column_name = 'period') then
+    insert into app.card_setting (user_id, kind, period)
+    select user_id, kind, period from app.home_card where period is not null and period <> 'this_month'
+    on conflict do nothing;
+    -- Deferred checks of the rows just copied run now, so later steps can alter card_setting.
+    set constraints all immediate;
+    alter table app.home_card drop column period;
+  end if;
+end $$;
 
 create table if not exists app.home_account (
   user_id    uuid not null,
@@ -991,6 +1086,16 @@ create table if not exists app.notification_preference (
   primary key (user_id, type)
 );
 alter table app.notification_preference add column if not exists remind_at time;
+-- DEC-204: for warranties, the days before expiry of each reminder: one to three, each equal to or fewer
+-- than the one before; null is the default, 30 days.
+alter table app.notification_preference add column if not exists remind_days smallint[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_days' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_days
+      check (remind_days is null or (cardinality(remind_days) between 1 and 3 and 1 <= all (remind_days) and 365 >= all (remind_days)));
+  end if;
+end $$;
 comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, on the hour, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
 do $$
 begin
@@ -1064,6 +1169,8 @@ create table if not exists app.shopping_list (
   updated_at  timestamptz not null default now(),
   version     bigint not null default 0
 );
+-- DEC-203: an optional icon of the list, one of the icons bundled in the app.
+alter table app.shopping_list add column if not exists icon app.icon_key references app.icon_catalog (key);
 
 create table if not exists app.shopping_item (
   id          uuid primary key,
@@ -1294,12 +1401,15 @@ begin
   drop domain if exists app.membership_state;
 end $$;
 
--- Every list and group has its owner as a membership with role owner.
+-- Every list and group has its owner as a membership with role owner. Only the missing rows: the limit
+-- checks of membership run before a conflict is detected, so a run again must not try existing rows.
 insert into app.membership (kind, thing_id, user_id, role, joined_at)
 select 'list', l.id, l.owner_id, 'owner', l.created_at from app.shopping_list l
+where not exists (select 1 from app.membership m where m.kind = 'list' and m.thing_id = l.id and m.user_id = l.owner_id)
 on conflict (kind, thing_id, user_id) do nothing;
 insert into app.membership (kind, thing_id, user_id, role, joined_at)
 select 'group', g.id, g.owner_id, 'owner', g.created_at from app.grp g
+where not exists (select 1 from app.membership m where m.kind = 'group' and m.thing_id = g.id and m.user_id = g.owner_id)
 on conflict (kind, thing_id, user_id) do nothing;
 
 -- -----------------------------------------------------------------------------
@@ -1316,6 +1426,10 @@ comment on column app.transaction.author_id is 'Author shown to the members of a
 -- waits for the next one; a new period sets the reminder up again.
 alter table app.transaction add column if not exists warranty_set_at timestamptz;
 update app.transaction set warranty_set_at = recorded_at where warranty_months is not null and warranty_set_at is null;
+-- DEC-204: the days before expiry of the last reminder sent for the warranty; null: none yet. A reminder
+-- sent before DEC-204 was the one of 30 days.
+alter table app.transaction add column if not exists warranty_reminded_days smallint;
+update app.transaction set warranty_reminded_days = 30 where warranty_reminder_sent and warranty_reminded_days is null;
 
 create or replace function app.tg_transaction_warranty() returns trigger
 language plpgsql
@@ -1329,6 +1443,7 @@ begin
   elsif new.warranty_months is distinct from old.warranty_months then
     new.warranty_set_at := now();
     new.warranty_reminder_sent := false;
+    new.warranty_reminded_days := null;
   end if;
   return new;
 end $$;
@@ -1595,6 +1710,17 @@ create index if not exists debt_link_event_link_idx on app.debt_link_event (link
 -- paying it, and the shares they confirmed. The shares themselves are calculated, never stored.
 alter table app.planned_payment add column if not exists split text;
 alter table app.planned_payment add column if not exists per_person jsonb;
+-- DEC-206: up to three reminders, earliest first; null keeps the single reminder of the column "reminder",
+-- which also holds the earliest one for app versions that know only one.
+-- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
+alter table app.planned_payment add column if not exists reminders text[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_reminders check (reminders is null or
+      (cardinality(reminders) <= 3 and reminders <@ array['same_day', 'one_day', 'three_days', 'one_week']::text[]));
+  end if;
+end $$;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_split' and conrelid = 'app.planned_payment'::regclass) then
@@ -2355,6 +2481,7 @@ begin
   select id from app.transaction
   where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
   delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
+  delete from app.transaction_operating_cost where transaction_id in (select id from pg_temp.orphaned);
   -- A split of the user's expense goes with the user; the debts it created stay with their people.
   delete from app.split where transaction_id in (select id from pg_temp.orphaned);
   update app.transaction t set
@@ -3290,6 +3417,7 @@ begin
   for r in
     select * from (values
       ('transaction_tag', 'transaction', 'id', 'transaction_id'),
+      ('transaction_operating_cost', 'transaction', 'id', 'transaction_id'),
       ('planned_payment_tag', 'planned_payment', 'id', 'planned_payment_id'),
       ('installment', 'installment_plan', 'id', 'plan_id'),
       ('budget_category', 'budget', 'id', 'budget_id'),
@@ -3483,7 +3611,7 @@ begin
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
   for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account',
-                               'alert_state', 'transaction', 'transaction_tag', 'account_entry',
+                               'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',
@@ -3598,6 +3726,11 @@ begin
   perform app.set_policy('account', 'backend_member_ledger', 'update', 'yfa_backend',
     'app.is_member(''account'', id)', 'app.is_member(''account'', id)');
   perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  -- DEC-164: the limits of a card are seen and recorded by the card's owner.
+  perform app.set_policy('credit_limit_change', 'backend_read', 'select', 'yfa_backend',
+    'exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
+  perform app.set_policy('credit_limit_change', 'backend_owner_insert', 'insert', 'yfa_backend', null,
+    'user_id = app.current_user_id() and exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
   perform app.set_policy('account_entry', 'backend_member_insert', 'insert', 'yfa_backend', null, 'app.is_member(''account'', account_id)');
   perform app.set_policy('account_entry', 'backend_member_update', 'update', 'yfa_backend',
     'app.is_member(''account'', account_id)', 'app.is_member(''account'', account_id)');
@@ -4176,6 +4309,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('act_copy', 'action', null),
   ('act_check', 'action', null),
   ('act_invite', 'action', null),
+  ('act_menu', 'action', null),
   ('sts_success', 'status', null),
   ('sts_warning', 'status', null),
   ('sts_error', 'status', null),

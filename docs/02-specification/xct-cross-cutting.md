@@ -175,11 +175,16 @@ The queue and its contents belong to the device and user that made the changes.
   Given an account edit with two changed fields
   When the user cancels and confirms the cancellation
   Then the account keeps all its previous values
+- **AC-XCT-002-03 — Settings applied at once (BR-XCT-010, DEC-166)**
+  Given the notification settings, the advanced settings, the language choice and the side menu
+  When the user turns a notification type off, chooses another number format or language, or switches dark mode, the feminine theme or hide amounts
+  Then the change is saved at once, without a confirmation
+- **AC-XCT-002-04 — Any other setting asks to confirm (BR-XCT-010, DEC-166)**
+  Given the reminder time of the planned payments, the month start day, the optional emails, the app lock or the profile icon
+  When the user changes one of them and declines the confirmation
+  Then nothing is saved
 
-**Edge cases**
-- Leaving a form by navigating back counts as cancelling.
-
-**Traceability:** FR-XCT-002 · BR-XCT-010 · SRC L32, L60, L114
+**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166 · SRC L32, L60, L114
 
 ### FR-XCT-003 — Search while typing
 
@@ -430,10 +435,10 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-007-01 — Discard unblocks (BR-XCT-005)**
-  Given A failed and B waiting
-  When the user discards A and confirms
-  Then A's effect is reverted locally and B is uploaded
+- **AC-XCT-007-01 — Discard only without movements behind (BR-XCT-005, DEC-189)**
+  Given A, a movement that failed, and B, a movement waiting behind it
+  When the user looks at A
+  Then A can only be sent again, because B depends on it; once no movement waits behind A, the user can discard A after confirming and A's effect is reverted locally
 - **AC-XCT-007-02 — Edit and retry (BR-XCT-005)**
   Given A, an expense of 40,000.00 rejected for insufficient balance where 30,000.00 is available
   When the user changes it to 30,000.00 and retries

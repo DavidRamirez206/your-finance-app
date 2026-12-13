@@ -146,9 +146,9 @@ handling.
 
 ### BR-XCT-006 — Retries
 
-- **Rule:** A failed upload is retried automatically up to 5 times with increasing waits; then the user is notified (unsynced transactions notification type). Rejections by business rules are not retried: the user is notified at once.
+- **Rule:** A failed upload is retried automatically up to 5 times with increasing waits; then the user is notified (unsynced transactions notification type). Rejections by business rules are not retried: the user is notified at once. A change stopped by technical failures goes back to the queue, with the same command id, at each fresh sync: app in the foreground, a new change, the connection back or the safety sync (DEC-187).
 - **On violation:** —
-- **Source:** DEC-014
+- **Source:** DEC-014, DEC-187
 - **Status:** assumed
 - **Assumption:** The number of retries and the immediate notice for rule rejections are team proposals.
 - **Applies to:** FR-XCT-006, FR-XCT-007
@@ -180,9 +180,9 @@ handling.
 
 ### BR-XCT-010 — Confirmation rules
 
-- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially.
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, and the side menu options dark mode, feminine theme and hide amounts. Every other setting asks to confirm.
 - **On violation:** —
-- **Source:** SRC L32, L60, L114
+- **Source:** SRC L32, L60, L114; DEC-166
 - **Status:** confirmed
 - **Applies to:** FR-XCT-002
 

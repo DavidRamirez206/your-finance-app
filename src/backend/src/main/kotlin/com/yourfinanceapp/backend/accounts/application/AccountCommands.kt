@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.accounts.application
 
+import com.yourfinanceapp.rules.statistics.CreditLimits
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
@@ -44,6 +45,7 @@ data class AccountPayload(
     val interestRate: BigDecimal? = null,
     val rateType: String? = null,
     val termMonths: Int? = null,
+    val cashAdvanceRate: BigDecimal? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -99,6 +101,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
                 minAlertThresholdMinor = payload.minAlertThresholdMinor,
                 maxAlertEnabled = payload.maxAlertEnabled,
                 maxAlertThresholdMinor = payload.maxAlertThresholdMinor,
+                cashAdvanceRate = payload.cashAdvanceRate,
             ),
         ).orReject()
     }
@@ -132,6 +135,20 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
         alerts.settingsChanged(db, userId, accountId)
     }
 
+    /**
+     * DEC-164: a credit card's limit from the time the user set it; its id comes from the account and that time,
+     * so a retried command records it once and the device that made it names it the same.
+     */
+    fun recordLimit(db: JdbcClient, userId: UUID, accountId: UUID, limitMinor: Long?, at: java.time.Instant) {
+        if (limitMinor == null) return
+        db.sql(
+            """
+            insert into app.credit_limit_change (id, user_id, account_id, limit_minor, effective_at)
+            values (?::uuid, ?, ?, ?, ?) on conflict (id) do nothing
+            """,
+        ).params(CreditLimits.changeId(accountId.toString(), at), userId, accountId, limitMinor, java.sql.Timestamp.from(at)).update()
+    }
+
     fun version(db: JdbcClient, accountId: UUID): Map<String, Any?> =
         mapOf("version" to db.sql("select version from app.account where id = ?").param(accountId).query(Long::class.java).single())
 }
@@ -151,16 +168,17 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
-            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths,
+            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
+        support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
         support.replaceDebtPlan(db, plans, context.userId, payload.id, account, context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate())
         return support.version(db, payload.id)
     }
@@ -174,23 +192,31 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
     /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
     override fun sharedThings(request: CommandRequest) = support.idIn(request)
 
-    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean)
+    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AccountPayload::class.java)
         val db = context.db
-        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id() from app.account where id = ? for update")
+        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor from app.account where id = ? for update")
             .param(payload.id)
-            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5)) }
+            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?) }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
         if (!current.owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        // DEC-195: while disabled only the name and the description change.
+        val disabled = db.sql("select disabled from app.account where id = ?").param(payload.id).query(Boolean::class.java).single()
+        if (disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
+                !payload.color.equals(db.sql("select color from app.account where id = ?").param(payload.id).query(String::class.java).single(), ignoreCase = true) ||
+                payload.creditLimitMinor != current.limitMinor)) throw CommandRejected("BR-ACC-026", "disabled")
         // BR-ACC-008: any transaction, even a deleted one, locks currency, type and initial balance.
         val hasTransactions = db.sql("select exists (select 1 from app.account_entry where account_id = ?)")
             .param(payload.id).query(Boolean::class.java).single()
         val lockedFieldChanged = payload.type != current.type || payload.currency != current.currency ||
             payload.initialBalanceMinor != current.initialBalanceMinor
         if (hasTransactions && lockedFieldChanged) throw CommandRejected("BR-ACC-008")
+        // DEC-177: a linked goal locks the type and the initial balance too.
+        val goalLinked = db.sql("select exists (select 1 from app.goal_account where account_id = ?)").param(payload.id).query(Boolean::class.java).single()
+        if (goalLinked && (payload.type != current.type || payload.initialBalanceMinor != current.initialBalanceMinor)) throw CommandRejected("BR-ACC-008", "goal_linked")
         // A locked initial balance is history: it is not checked again against a new credit limit (BR-ACC-003);
         // the current balance is (BR-ACC-004).
         val account = if (hasTransactions) {
@@ -208,16 +234,17 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
               balance_minor = ?, excluded_from_statistics = ?, min_alert_enabled = ?, min_alert_threshold_minor = ?,
               max_alert_enabled = ?, max_alert_threshold_minor = ?, credit_limit_minor = ?, interest_rate = ?, rate_type = ?,
-              term_months = ?
+              term_months = ?, cash_advance_rate = ?
             where id = ?
             """,
         ).params(
             account.name, account.description, account.type.code, payload.currency, account.color, account.initialBalanceMinor,
             balance, payload.excludedFromStatistics, account.minAlertEnabled, account.minAlertThresholdMinor,
             account.maxAlertEnabled, account.maxAlertThresholdMinor, account.creditLimitMinor, account.interestRate,
-            account.rateType?.code, account.termMonths, payload.id,
+            account.rateType?.code, account.termMonths, account.cashAdvanceRate, payload.id,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
+        if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
         // Until the account has transactions its debt, rate and term can still change, and the plan with them.
         if (!hasTransactions) {
             val start = db.sql("select start_date from app.installment_plan where account_id = ? and origin_transaction_id is null").param(payload.id)
@@ -277,3 +304,56 @@ class DeleteAccountHandler(
         return emptyMap()
     }
 }
+
+/**
+ * DEC-177, DEC-194: disables an account whose balance is exactly 0. Its planned payments that never became a
+ * transaction are deleted; the others lose their pending occurrences and produce no more. History stays.
+ */
+@Component
+class DisableAccountHandler(private val support: AccountSupport) : CommandHandler {
+    override val type = "DisableAccount"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = support.payload(context, AccountIdPayload::class.java).id
+        val db = context.db
+        val row = db.sql("select user_id = app.current_user_id(), balance_minor from app.account where id = ? for update").param(id)
+            .query { rs, _ -> rs.getBoolean(1) to rs.getLong(2) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!row.first) throw CommandRejected("BR-SHR-001", "not_owner")
+        if (row.second != 0L) throw CommandRejected("BR-ACC-026", "balance_not_zero")
+        val deleted = db.sql(
+            """
+            delete from app.planned_payment p where p.account_id = ? and p.installment_plan_id is null
+              and not exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'confirmed')
+              and not exists (select 1 from app.share_payment s join app.occurrence o on o.id = s.occurrence_id where o.planned_payment_id = p.id)
+            """,
+        ).param(id).update()
+        db.sql(
+            """
+            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and p.account_id = ? and o.state = 'pending'
+              and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id)
+            """,
+        ).param(id).update()
+        db.sql("update app.account set disabled = true where id = ?").param(id).update()
+        return mapOf("deletedPlannedPayments" to deleted)
+    }
+}
+
+/** DEC-177: a disabled account is offered again. */
+@Component
+class EnableAccountHandler(private val support: AccountSupport) : CommandHandler {
+    override val type = "EnableAccount"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = support.payload(context, AccountIdPayload::class.java).id
+        val owned = context.db.sql("select user_id = app.current_user_id() from app.account where id = ? for update").param(id)
+            .query(Boolean::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        context.db.sql("update app.account set disabled = false where id = ?").param(id).update()
+        return emptyMap()
+    }
+}
+

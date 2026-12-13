@@ -241,3 +241,11 @@ None found in the source for this domain.
 | FR-ACC-015 | Accounts | Installment plans for loans. |
 | FR-CUR-005 | Currencies | Conversion between currencies. |
 | FR-CPT-001 | Counterparties | People involved in debts. |
+
+### BR-DBT-015 — Terms of a bank loan
+
+- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense.
+- **On violation:** The loan is not recorded.
+- **Source:** DEC-172, D44, D46
+- **Status:** confirmed
+- **Applies to:** FR-DBT-003

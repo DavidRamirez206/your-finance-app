@@ -24,6 +24,19 @@ enum class Theme(val code: String) {
     }
 }
 
+/**
+ * DEC-161: the colors of the feminine icons in dark mode, silhouette + decoration, chosen in settings.
+ * A new user starts on [ORCHID_LAVENDER].
+ */
+enum class DarkIconColors(val code: String) {
+    ROSE_HONEY("rose_honey"), LILAC_HEAVEN("lilac_heaven"), ORCHID_LAVENDER("orchid_lavender");
+
+    companion object {
+        val DEFAULT = ORCHID_LAVENDER
+        fun fromCode(code: String?): DarkIconColors = entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
 /** Appearance preferences (FR-SET-001, FR-SET-002, BR-SET-009, BR-AUT-010). */
 object Appearance {
     /** A new user starts on automatic (BR-SET-009) with the neutral theme (FR-SET-002). */
@@ -49,9 +62,21 @@ object MonthStart {
 }
 
 /** App lock (FR-SET-006, BR-SET-005). */
+/** DEC-170: how long the app may stay in the background before the lock asks again. */
+enum class LockAfter(val code: String, val duration: Duration) {
+    IMMEDIATELY("immediately", Duration.ZERO),
+    ONE_MINUTE("one_minute", Duration.ofMinutes(1)),
+    FIVE_MINUTES("five_minutes", Duration.ofMinutes(5));
+
+    companion object {
+        val DEFAULT = ONE_MINUTE
+        fun fromCode(code: String?): LockAfter = entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
 object AppLock {
-    /** The app locks again after this long in the background. */
-    val LOCK_AFTER: Duration = Duration.ofMinutes(1)
+    /** The app locks again after this long in the background, unless the user chose another time (DEC-170). */
+    val LOCK_AFTER: Duration = LockAfter.DEFAULT.duration
     private val digits = Regex("^[0-9]{4,6}$")
 
     /** BR-SET-005: 4 to 6 digits, typed twice. */
@@ -62,11 +87,11 @@ object AppLock {
     }
 
     /**
-     * BR-SET-005: with the lock on, the app asks at start ([backgroundSince] null) and when it was in
-     * the background for a minute or more.
+     * BR-SET-005, DEC-170: with the lock on, the app asks at start ([backgroundSince] null) and when it was
+     * in the background for the chosen time or more; "immediately" asks after any time in the background.
      */
-    fun isRequired(enabled: Boolean, backgroundSince: Instant?, now: Instant): Boolean =
-        enabled && (backgroundSince == null || Duration.between(backgroundSince, now) >= LOCK_AFTER)
+    fun isRequired(enabled: Boolean, backgroundSince: Instant?, now: Instant, after: LockAfter = LockAfter.DEFAULT): Boolean =
+        enabled && (backgroundSince == null || Duration.between(backgroundSince, now) >= after.duration)
 
     /** BR-SET-005: the fingerprint is offered only where the device supports it. */
     fun offersFingerprint(deviceSupports: Boolean): Boolean = deviceSupports

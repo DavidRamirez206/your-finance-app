@@ -41,8 +41,9 @@ class AccountRulesTest {
     }
 
     @Test
-    fun `AC-ACC-001-05 description required`() {
-        assertEquals("BR-ACC-002", rejectedRule(Accounts.check(account(description = ""))))
+    fun `AC-ACC-001-05 description optional`() {
+        assertEquals("", assertIs<RuleResult.Ok<com.yourfinanceapp.rules.account.AccountDefinition>>(Accounts.check(account(description = ""))).value.description)
+        assertEquals("", assertIs<RuleResult.Ok<com.yourfinanceapp.rules.account.AccountDefinition>>(Accounts.check(account(description = "   "))).value.description)
     }
 
     @Test

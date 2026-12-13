@@ -1,0 +1,39 @@
+# Google Play data safety form
+
+What to declare in Play Console → App content → Data safety, from what the app and its backend actually
+do. Review it again whenever a feature collects something new. The privacy policy draft says the same in
+the client's words (`cliente/borradores-legales/`).
+
+## General answers
+
+| Question | Answer | Why |
+|---|---|---|
+| Does the app collect or share user data? | Yes, collects | Accounts, finances, chat |
+| Is all data encrypted in transit? | Yes | HTTPS only in release builds (NFR-SEC); the local database is encrypted too (ADR-0011) |
+| Can users ask for their data to be deleted? | Yes, in the app | Delete all data, delete the profile (FR-SET-009, FR-SET-010) |
+| Is data shared with third parties? | No | Firebase, Cloud Run and Supabase process data on our behalf (service providers), which Play does not count as sharing |
+
+## Data types collected
+
+| Play category | Data type | Required or optional | Purposes | Where it comes from |
+|---|---|---|---|---|
+| Personal info | Name | Required | Account management, app functionality | Profile |
+| Personal info | Email address | Required | Account management | Sign-in (Firebase Authentication) |
+| Personal info | User IDs | Required | Account management, app functionality | Username, account id |
+| Personal info | Other info | Optional | App functionality | Country, local currency, profile icon |
+| Financial info | Other financial info | Required | App functionality | Accounts, balances, transactions, debts, budgets, goals (no card or bank account numbers are asked for) |
+| Photos and videos | Photos | Optional | App functionality | Profile photo (one per user) |
+| Messages | Other in-app messages | Optional | App functionality | Chat (DEC-110); deleted texts kept 30 days for reports (DEC-157) |
+| App activity | Other user-generated content | Optional | App functionality | Notes, tags, shopping lists, reports of users |
+| App activity | App interactions | Required | App functionality | Days the app was opened, for the streak (DEC-158) |
+| App info and performance | Crash logs | Required | Analytics (stability) | Firebase Crashlytics, scrubbed: no ids, emails, amounts or user text (ADR-0019) |
+| App info and performance | Diagnostics | Required | Analytics (stability) | Device model, Android version, app version in crash reports |
+| Device or other IDs | Device or other IDs | Required | App functionality, analytics | Push token and installation id (ADR-0012); Crashlytics installation id |
+
+Not collected: precise or approximate location (only the time zone, which Play does not list), contacts,
+calendar, health, audio, files, web browsing, purchase history of the store.
+
+## Before submitting
+
+- Confirm the regions of the providers in the privacy policy (`[REGIÓN]` placeholders).
+- The privacy policy URL is required in the form and in the store listing.

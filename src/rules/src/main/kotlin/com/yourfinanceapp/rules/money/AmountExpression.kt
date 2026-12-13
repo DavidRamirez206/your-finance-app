@@ -28,6 +28,8 @@ object AmountExpression {
             return RuleResult.rejected("BR-XCT-001", "malformed expression: ${e.message}")
         }
         if (value.signum() < 0) return RuleResult.rejected("BR-XCT-001", "negative result")
+        // A result larger than any amount never reaches the conversion to cents, which would overflow.
+        if (value > Money.fromMinor(bounds.maxMinor)) return RuleResult.rejected("BR-XCT-001", "result above the maximum")
         val minor = Money.toMinor(value)
         return when {
             minor < bounds.minMinor -> RuleResult.rejected("BR-XCT-001", "result below the minimum")

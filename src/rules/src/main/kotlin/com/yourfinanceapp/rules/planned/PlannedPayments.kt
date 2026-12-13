@@ -57,6 +57,8 @@ data class PlannedDraft(
     val reminder: String = "none",
     /** Null for a one-time planned payment. */
     val recurrence: RecurrenceSpec? = null,
+    /** DEC-206: every reminder, earliest first; null keeps the single [reminder]. */
+    val reminders: List<String>? = null,
 )
 
 /** The checked planned payment: what is stored, with the recurrence completed with its defaults. */
@@ -94,6 +96,7 @@ object PlannedPayments {
         }
         if (paymentDateChanged && draft.paymentDate.isBefore(today)) return RuleResult.rejected("BR-PLN-002", "the payment date cannot be in the past")
         if (draft.reminder !in REMINDERS) return RuleResult.rejected("BR-PLN-006", "unknown reminder")
+        draft.reminders?.let { (com.yourfinanceapp.rules.notification.PlannedReminders.check(it) as? RuleResult.Rejected)?.let { r -> return r } }
 
         val spec = draft.recurrence?.let { complete(it, draft.paymentDate) }
         val recurrence = spec?.let {

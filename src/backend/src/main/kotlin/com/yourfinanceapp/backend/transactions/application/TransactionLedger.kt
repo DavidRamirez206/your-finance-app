@@ -54,7 +54,11 @@ data class TransactionPayload(
     val warrantyProduct: String? = null,
     val grossAmountMinor: Long? = null,
     val installments: Int = 1,
+    /** DEC-190: the operating costs of an income with a gross amount. */
+    val operatingCosts: List<OperatingCostPayload> = emptyList(),
 )
+
+data class OperatingCostPayload(val concept: String, val amountMinor: Long)
 
 data class ReclassifyPayload(val id: UUID, val note: String? = null, val categoryId: UUID? = null, val tagIds: List<UUID> = emptyList())
 
@@ -70,6 +74,8 @@ data class LedgerAccount(
     val lastSequence: Long,
     val interestRate: BigDecimal?,
     val rateType: RateType?,
+    /** DEC-173: a credit card's cash advance rate. */
+    val cashAdvanceRate: BigDecimal? = null,
     /** The account's owner, whose ledger entries these are (ADR-0027). */
     val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
@@ -128,7 +134,7 @@ class TransactionLedger(
         return sorted.associateWith { id ->
             val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, user_id, app.is_joint(id) as joint
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, user_id, app.is_joint(id) as joint
                 from app.account where id = ? for update
                 """,
             ).param(id).query { rs, _ ->
@@ -141,6 +147,7 @@ class TransactionLedger(
                     lastSequence = rs.getLong("last_sequence"),
                     interestRate = rs.getBigDecimal("interest_rate"),
                     rateType = rs.getString("rate_type")?.let { code -> RateType.entries.first { it.code == code } },
+                    cashAdvanceRate = rs.getBigDecimal("cash_advance_rate"),
                     ownerId = rs.getObject("user_id", UUID::class.java),
                     joint = rs.getBoolean("joint"),
                 )
@@ -226,6 +233,7 @@ class TransactionLedger(
                 warrantyMonths = payload.warrantyMonths,
                 grossAmountMinor = payload.grossAmountMinor,
                 installments = payload.installments,
+                operatingCosts = payload.operatingCosts.map { com.yourfinanceapp.rules.ledger.OperatingCost(it.concept, it.amountMinor) },
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
@@ -358,6 +366,15 @@ class TransactionLedger(
         return balances
     }
 
+    /** DEC-190: the operating costs of a transaction, replaced as a whole, concepts trimmed, in the order typed. */
+    fun replaceOperatingCosts(db: JdbcClient, userId: UUID, transactionId: UUID, costs: List<com.yourfinanceapp.rules.ledger.OperatingCost>) {
+        db.sql("delete from app.transaction_operating_cost where transaction_id = ?").param(transactionId).update()
+        costs.forEachIndexed { i, c ->
+            db.sql("insert into app.transaction_operating_cost (user_id, transaction_id, position, concept, amount_minor) values (?, ?, ?, ?, ?)")
+                .params(userId, transactionId, i + 1, c.concept.trim(), c.amountMinor).update()
+        }
+    }
+
     fun replaceTags(db: JdbcClient, userId: UUID, transactionId: UUID, tagIds: List<String>) {
         db.sql("delete from app.transaction_tag where transaction_id = ?").param(transactionId).update()
         for (tagId in tagIds) {
@@ -417,7 +434,8 @@ class TransactionLedger(
         }
         if (prepared.draft.installments <= 1) return
         val card = prepared.mainAccount
-        val monthlyRate = Rates.monthly(card.interestRate!!, card.rateType!!)
+        val advance = prepared.draft.type == TransactionType.TRANSFER
+        val monthlyRate = Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!)
         val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
         plans.create(
             db, userId, planId(transactionId), card.id, transactionId, plans.name(db, card.id, prepared.draft.note, prepared.payload.categoryId),

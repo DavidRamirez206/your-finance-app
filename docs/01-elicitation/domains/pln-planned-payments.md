@@ -138,9 +138,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-006 — Reminder options
 
-- **Rule:** Reminder is one of: none, on the due date, one day before, three days before, one week before.
-- **On violation:** —
-- **Source:** SRC L240
+- **Rule:** The reminders are none, or one to three different ones among: on the due date, one day before, three days before, one week before (DEC-206). Each is sent once, on its day, at the planned-payment reminder time.
+- **On violation:** an unknown reminder, a repeated one or more than three are refused and nothing changes.
+- **Source:** SRC L240, DEC-206
 - **Status:** confirmed
 - **Applies to:** FR-PLN-001, FR-PLN-006
 

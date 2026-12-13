@@ -43,3 +43,11 @@ instrumented tests nightly instead of on every change.
 
 - **Positive:** automatic tests and deployments in both repositories.
 - **Negative / trade-offs:** if the free allowance is exceeded, nightly jobs are the first to cut.
+
+## Update 2026-12-13 — Render
+
+The backend runs on Render (Dockerfile at the repository root) instead of Cloud Run. GitHub Actions
+(`.github/workflows/ci.yml`) runs the `rules` and `backend` tests on every pull request and on every push
+to `master`; Render's Auto-Deploy is set to "After CI checks pass", so `master` is deployed only when the
+tests pass. The Android repository runs its unit tests the same way, building `rules` from a checkout of
+this repository. Uploading to the Play Console stays manual for the beta.
