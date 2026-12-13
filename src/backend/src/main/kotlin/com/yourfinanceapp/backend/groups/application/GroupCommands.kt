@@ -315,8 +315,8 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
             mode, expense.amount, context.userId.toString(),
             payload.shares.map { ShareRequest(it.userId.toString(), it.amountMinor, it.percent) },
         ).orReject()
-        db.sql("insert into app.split (id, user_id, group_id, transaction_id, mode) values (?, ?, ?, ?, ?)")
-            .params(payload.id, context.userId, payload.groupId, payload.transactionId, mode.code).update()
+        db.sql("insert into app.split (id, user_id, group_id, transaction_id, mode, currency) values (?, ?, ?, ?, ?, ?)")
+            .params(payload.id, context.userId, payload.groupId, payload.transactionId, mode.code, expense.currency).update()
         for (share in shares) {
             val payer = share.userId == context.userId.toString()
             db.sql("insert into app.split_share (id, split_id, user_id, amount_minor, state, decided_at) values (?, ?, ?, ?, ?, case when ? then now() end)")

@@ -323,8 +323,8 @@ class GroupsIT : IntegrationTest() {
         assertEquals("3333334", TestDatabase.queryAsOwner("select amount_minor from app.split_share where split_id = '$id' and user_id = '${ana.id}'"))
         assertEquals("3333333", TestDatabase.queryAsOwner("select amount_minor from app.split_share where split_id = '$id' and user_id = '${luis.id}'"))
         assertEquals(1, notices(luis, "sharing").count { it.startsWith("Split expense") && " in " !in it.substringBefore(":") })
-        // The friend reads the split and their share.
-        assertTrue(id.toString() in ids(luis, "split"))
+        // The friend reads the split, with its currency, and their share.
+        assertEquals("COP", rows(luis, "split").single { it.path("id").asText() == id.toString() }.path("currency").asText().trim())
         // AC-GRP-006-10: accepting creates both debts and moves no money.
         val cash = account(luis, "Cash", 8_000_000)
         val share = shareOf(luis, id)

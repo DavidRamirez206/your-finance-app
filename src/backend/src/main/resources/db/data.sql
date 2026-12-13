@@ -1716,6 +1716,9 @@ alter table app.planned_payment add column if not exists per_person jsonb;
 alter table app.planned_payment add column if not exists reminders text[];
 -- DEC-209: an expense can be split with friends outside any group.
 alter table app.split alter column group_id drop not null;
+-- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
+alter table app.split add column if not exists currency app.currency_code;
+update app.split s set currency = t.currency from app.transaction t where t.id = s.transaction_id and s.currency is null;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
