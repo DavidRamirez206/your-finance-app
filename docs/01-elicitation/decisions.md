@@ -1794,3 +1794,11 @@
 - **Status:** confirmed (stated by the user)
 - **Decision:** The user chooses up to three reminders before a warranty expires, in days before the expiry date, each equal to or fewer days than the one before (for example 30, 15 and 3). The choice applies to every warranty of the user. Without a choice, one reminder 30 days before, as before. Bounds of 1 to 365 days are assumed.
 - **Affects:** FR-WAR-003, BR-WAR-003, FR-NOT-003
+
+### DEC-205 — Contact address and legal drafts in the app
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** Q-SET-003 (partially: the contact address)
+- **Decision:** The contact address is baradails2627@gmail.com. The drafts of the terms of use and of the privacy policy (DEC-127) are shown in the app, in English and Spanish, inside "About YourFinanceApp" with the contact, marked as drafts under legal review. The privacy policy names Render as the provider of the App's server. The controller's name and ID, city, minimum age, review and retention periods, regions and dates stay open until the client completes them.
+- **Changes:** FR-SET-007, FR-SET-011 (assumption confirmed), Q-SET-003.
