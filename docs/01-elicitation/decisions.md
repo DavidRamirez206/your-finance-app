@@ -1722,3 +1722,10 @@
 - **Decision:** An account can be disabled (DEC-177) only while its balance is exactly 0. Disabling it deletes its planned payments that have not been confirmed, after the user confirms.
 - **Assumption:** a planned payment of the account that already became a transaction cannot be deleted (SRC L260); disabling removes only its pending occurrences, so it produces nothing more.
 - **Affects:** FR-ACC-022, BR-ACC-026, FR-PLN
+
+### DEC-195 — A disabled account is as if it did not exist
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** A disabled account (DEC-177, DEC-194) cannot be chosen anywhere: transactions, transfers, debts, loans, planned payments, budgets, goals or any other feature. It leaves the accounts card of the home and cannot be chosen for it. It is shown in gray, the gray of an inactive streak, while it keeps the color it was created with, which comes back when it is enabled again. Its detail can still be opened, with "New transaction" unavailable and the action to enable it. While disabled, only its name and description can be edited.
+- **Affects:** FR-ACC-022, BR-ACC-026, FR-HOM-007, UI-ACC notes

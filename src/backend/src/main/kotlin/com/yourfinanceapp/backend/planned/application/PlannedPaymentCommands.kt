@@ -24,6 +24,7 @@ class CreatePlannedPaymentHandler(
     override fun handle(context: CommandContext): Map<String, Any?> {
         val raw = ledger.payload(context, PlannedPaymentPayload::class.java)
         val payload = if (raw.split == null) raw else shared.checkPlan(context, raw, null)
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, listOf(payload.accountId))
         val today = store.today(context)
         val checked = store.check(context.db, payload, today, paymentDateChanged = true)
         store.write(context.db, context.userId, payload, checked, insert = true)
@@ -52,6 +53,7 @@ class UpdatePlannedPaymentHandler(
         val db = context.db
         val today = store.today(context)
         val stored = store.lockOwn(db, raw.id, context.userId)
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(raw.accountId))
         // BR-PLN-017: a shared fixed expense stays one, on its account; a planned payment does not become one.
         val payload = if (stored.split == null && raw.split == null) raw else shared.checkPlan(context, raw, stored)
         val scheduleChanged = payload.paymentDate != stored.paymentDate ||

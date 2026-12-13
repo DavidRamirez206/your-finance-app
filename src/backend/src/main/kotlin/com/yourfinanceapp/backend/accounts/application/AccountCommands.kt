@@ -203,6 +203,11 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
         if (!current.owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        // DEC-195: while disabled only the name and the description change.
+        val disabled = db.sql("select disabled from app.account where id = ?").param(payload.id).query(Boolean::class.java).single()
+        if (disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
+                !payload.color.equals(db.sql("select color from app.account where id = ?").param(payload.id).query(String::class.java).single(), ignoreCase = true) ||
+                payload.creditLimitMinor != current.limitMinor)) throw CommandRejected("BR-ACC-026", "disabled")
         // BR-ACC-008: any transaction, even a deleted one, locks currency, type and initial balance.
         val hasTransactions = db.sql("select exists (select 1 from app.account_entry where account_id = ?)")
             .param(payload.id).query(Boolean::class.java).single()

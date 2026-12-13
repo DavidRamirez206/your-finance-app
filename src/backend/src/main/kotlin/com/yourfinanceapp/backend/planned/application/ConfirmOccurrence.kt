@@ -73,6 +73,7 @@ class ConfirmOccurrenceHandler(
         if (state != "pending") throw CommandRejected("FR-PLN-005", "not_pending")
         val recordedAt = context.request.recordedAt
         // BR-ACC-022: a planned payment charged to a joint account is confirmed online by the member who made it.
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payment.accountId))
         val accounts = ledger.lockAccounts(db, listOf(payment.accountId), context.online)
         joint.requireAccount(context, accounts.keys)
         val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, payment.amountMinor, payload.amountMinor).orReject()
@@ -150,6 +151,7 @@ class ConfirmOccurrenceHandler(
     private fun confirmInstallment(context: CommandContext, payload: ConfirmOccurrencePayload): Map<String, Any?> {
         val db = context.db
         val payingAccountId = payload.payingAccountId ?: throw CommandRejected("BR-ACC-016", "paying_account")
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payingAccountId))
         val transferId = payload.transferId ?: throw CommandRejected("BR-XCT-008", "transfer_id")
         val interestId = payload.interestId ?: throw CommandRejected("BR-XCT-008", "interest_id")
         val occurrence = db.sql(
