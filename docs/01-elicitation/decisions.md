@@ -1857,5 +1857,5 @@
 - **Date:** 2026-12-13
 - **Decided by:** user (product owner); details assumed by the team, to be confirmed
 - **Answers:** —
-- **Decision:** When a goal reaches its target, and when a budget period ends without being exceeded, the app offers an achievement card to share as an image with the mechanics of FR-HOM-013: a title, the name and icon of the goal or budget, and the date; amounts only when they are not hidden (FR-SET-003). It is offered in the detail of the goal or budget and from its notification. Nothing is stored on the server.
+- **Decision:** When a goal reaches its target, and when a budget period ends without being exceeded, the app offers an achievement card to share as an image with the mechanics of FR-HOM-013: a title, the name and icon of the goal or budget, and the date; amounts only when they are not hidden (FR-SET-003). It is offered in the list of goals and of budgets; a budget period without any spending in its scope is not an achievement. Nothing is stored on the server.
 - **Changes:** FR-GOL-012, FR-BUD-008.
