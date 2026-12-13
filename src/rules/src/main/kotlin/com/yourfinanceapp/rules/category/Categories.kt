@@ -70,11 +70,8 @@ object Categories {
         siblingNameKeys: Set<String>,
     ): RuleResult<CategoryChange> {
         if (nature !in NATURES) return RuleResult.rejected("BR-CAT-001", "nature is none, must, need or want")
-        if (isDefault) {
-            if (name != null) return RuleResult.rejected("BR-CAT-007", "a default category cannot be renamed")
-            if (nature != currentNature) return RuleResult.rejected("BR-CAT-007", "the nature of a default category is fixed")
-            return RuleResult.ok(CategoryChange(null, currentNature, icon))
-        }
+        // DEC-176: a default category or subcategory is never edited; it can still be hidden.
+        if (isDefault) return RuleResult.rejected("BR-CAT-009", "default")
         val clean = when (val checked = checkName(name.orEmpty(), siblingNameKeys)) {
             is RuleResult.Rejected -> return checked
             is RuleResult.Ok -> checked.value
@@ -90,7 +87,9 @@ object Categories {
      * BR-CAT-004: refused while a transaction (deleted ones too), planned payment or budget references it,
      * or while it has subcategories; the detail suggests hiding it instead.
      */
-    fun checkDelete(references: CategoryReferences): RuleResult<Unit> = when {
+    fun checkDelete(references: CategoryReferences, isDefault: Boolean = false): RuleResult<Unit> = when {
+        // DEC-176: a default category or subcategory is never deleted.
+        isDefault -> RuleResult.rejected("BR-CAT-009", "default")
         references.subcategories > 0 -> RuleResult.rejected("BR-CAT-004", "has_subcategories")
         !references.none -> RuleResult.rejected("BR-CAT-004", "in_use")
         else -> RuleResult.ok(Unit)

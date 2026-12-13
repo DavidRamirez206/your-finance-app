@@ -61,6 +61,8 @@ data class PlannedPaymentPayload(
     val tagIds: List<UUID> = emptyList(),
     val paymentDate: LocalDate,
     val reminder: String = "none",
+    /** DEC-206: one to three reminders; null keeps the single [reminder]. */
+    val reminders: List<String>? = null,
     /** Null for a one-time planned payment. */
     val recurrence: RecurrencePayload? = null,
     /** FR-PLN-009: equal or per_person on a shared fixed expense charged to a joint account; null otherwise. */
@@ -156,7 +158,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
                 accountType = accountType, categoryType = ledger.categoryType(db, payload.categoryId),
                 paymentMethod = payload.paymentMethod?.let { PaymentMethod.fromCode(it) ?: throw CommandRejected("BR-TRX-005") },
                 tagIds = payload.tagIds.map(UUID::toString), hasCounterparty = payload.counterpartyId != null,
-                paymentDate = payload.paymentDate, reminder = payload.reminder, recurrence = payload.recurrence?.spec(),
+                paymentDate = payload.paymentDate, reminder = payload.reminder, recurrence = payload.recurrence?.spec(), reminders = payload.reminders,
             ),
             today, paymentDateChanged,
         ).orReject()
@@ -193,6 +195,22 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             ).params(values + shared + listOf(payload.id)).update()
         }
         replaceTags(db, userId, payload.id, payload.tagIds)
+        writeReminders(db, payload.id, payload.reminders)
+    }
+
+    /**
+     * DEC-206: the list of reminders, and in "reminder" the earliest one, for app versions that know only one.
+     * Without a list (an older app) the single reminder stands alone.
+     */
+    fun writeReminders(db: JdbcClient, id: UUID, codes: List<String>?) {
+        if (codes == null) {
+            db.sql("update app.planned_payment set reminders = null where id = ?").param(id).update()
+            return
+        }
+        val offsets = com.yourfinanceapp.rules.notification.PlannedReminders.check(codes).orReject()
+        val first = offsets.firstOrNull()?.code ?: "none"
+        db.sql("update app.planned_payment set reminders = ?::text[], reminder = ? where id = ?")
+            .params(offsets.joinToString(",", "{", "}") { it.code }, first, id).update()
     }
 
     /** BR-PLN-011, BR-PLN-014: the editable fields of an installment plan's planned payment. */
@@ -213,6 +231,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             """,
         ).params(name, name, description, payload.categoryId, payload.counterpartyId, payload.reminder, stored.id).update()
         replaceTags(db, userId, stored.id, payload.tagIds)
+        writeReminders(db, stored.id, payload.reminders)
     }
 
     fun replaceTags(db: JdbcClient, userId: UUID, id: UUID, tagIds: List<UUID>) {
@@ -229,6 +248,8 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
      */
     fun extend(db: JdbcClient, userId: UUID, payment: StoredPlanned, today: LocalDate, regenerate: Boolean = false): Int {
         if (payment.installmentPlanId != null) return 0
+        // DEC-194: a disabled account produces no more occurrences.
+        if (db.sql("select disabled from app.account where id = ?").param(payment.accountId).query(Boolean::class.java).list().firstOrNull() == true) return 0
         if (regenerate) {
             // A member's confirmed share keeps its occurrence (BR-PLN-017).
             db.sql(

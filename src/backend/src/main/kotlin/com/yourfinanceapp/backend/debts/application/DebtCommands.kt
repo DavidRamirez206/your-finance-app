@@ -171,6 +171,7 @@ class CreateDebtHandler(
         }
         val bankLoan = source == DebtSource.BANK_LOAN
         val counterpartyKnown = counterpartyKind != null && (counterpartyKind == "bank") == bankLoan
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payload.accountId))
         val account = movements.lockAccount(db, payload.accountId)
         Debts.checkDefinition(
             kind, source, payload.amountMinor, payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone),

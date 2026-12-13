@@ -45,7 +45,10 @@ class RemindersJob(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private data class Schedule(val userId: UUID, val zone: ZoneId, val plannedAt: LocalTime, val usageAt: LocalTime, val debtsAt: LocalTime, val warrantiesAt: LocalTime)
+    private data class Schedule(
+        val userId: UUID, val zone: ZoneId, val plannedAt: LocalTime, val usageAt: LocalTime, val debtsAt: LocalTime, val warrantiesAt: LocalTime,
+        val warrantyDays: List<Int> = Warranties.DEFAULT_REMINDER_DAYS,
+    )
 
     private data class Due(
         val occurrenceId: UUID,
@@ -61,7 +64,7 @@ class RemindersJob(
         val schedules = system.run { db ->
             db.sql(
                 """
-                select u.id, u.time_zone, p.remind_at, r.remind_at, d.remind_at, w.remind_at from app.app_user u
+                select u.id, u.time_zone, p.remind_at, r.remind_at, d.remind_at, w.remind_at, array_to_string(w.remind_days, ',') from app.app_user u
                 left join app.notification_preference p on p.user_id = u.id and p.type = ?
                 left join app.notification_preference r on r.user_id = u.id and r.type = ?
                 left join app.notification_preference d on d.user_id = u.id and d.type = ?
@@ -72,6 +75,7 @@ class RemindersJob(
                     rs.getObject(1, UUID::class.java), zoneOrDefault(rs.getString(2)),
                     rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
                     rs.getObject(5, LocalTime::class.java) ?: DEBTS.defaultTime!!, rs.getObject(6, LocalTime::class.java) ?: WARRANTIES.defaultTime!!,
+                    rs.getString(7)?.split(',')?.map { it.trim().toInt() } ?: Warranties.DEFAULT_REMINDER_DAYS,
                 )
             }.list()
         }
@@ -91,7 +95,7 @@ class RemindersJob(
             }
             if (ReminderTimes.reached(local.toLocalTime(), schedule.warrantiesAt)) {
                 val chosen = local.toLocalDate().atTime(schedule.warrantiesAt).atZone(schedule.zone).toInstant()
-                warranties += isolated(log, "warranty reminders", schedule.userId, 0) { users.run(schedule.userId) { db -> remindWarranties(db, schedule.userId, local.toLocalDate(), chosen) } }
+                warranties += isolated(log, "warranty reminders", schedule.userId, 0) { users.run(schedule.userId) { db -> remindWarranties(db, schedule.userId, local.toLocalDate(), chosen, schedule.warrantyDays) } }
             }
             if (ReminderTimes.reached(local.toLocalTime(), schedule.usageAt)) {
                 usage += isolated(log, "usage reminder", schedule.userId, 0) { users.run(schedule.userId) { db -> remindUsage(db, schedule.userId, local) } }
@@ -106,17 +110,19 @@ class RemindersJob(
         val due = db.sql(
             """
             select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor,
-              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared
+              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared,
+              array_to_string(p.reminders, ',') as reminders
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
-            where o.state = 'pending' and not o.reminder_sent and p.reminder <> 'none'
+            where o.state = 'pending' and ((p.reminders is null and not o.reminder_sent and p.reminder <> 'none') or cardinality(p.reminders) > 0)
             order by o.due_date, p.name
             """,
         ).query { rs, _ ->
             val dueDate = rs.getObject("due_date", LocalDate::class.java)
-            val isDue = PlannedReminders.due(
-                ReminderOffset.fromCode(rs.getString("reminder")), dueDate, OccurrenceState.fromCode(rs.getString("state")),
-                rs.getBoolean("reminder_sent"), today,
-            )
+            val state = OccurrenceState.fromCode(rs.getString("state"))
+            // DEC-206: with several reminders each one is sent on its day; the key of type, day and occurrence
+            // keeps a day from sending twice.
+            val isDue = rs.getString("reminders")?.let { list -> PlannedReminders.dueAny(list.split(',').map(ReminderOffset::fromCode), dueDate, state, today) }
+                ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
             val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
             if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
@@ -190,27 +196,30 @@ class RemindersJob(
      * FR-WAR-003, BR-WAR-003: one reminder from 30 days before a warranty expires, at the chosen time (DEC-152);
      * a warranty set with fewer days left is reminded at the next chosen time.
      */
-    private fun remindWarranties(db: JdbcClient, userId: UUID, today: LocalDate, chosen: Instant): Int {
-        class Held(val id: UUID, val product: String?, val expiry: LocalDate)
+    private fun remindWarranties(db: JdbcClient, userId: UUID, today: LocalDate, chosen: Instant, days: List<Int>): Int {
+        class Held(val id: UUID, val product: String?, val expiry: LocalDate, val reminded: Int?)
         val held = db.sql(
             """
-            select id, coalesce(warranty_product, note), warranty_months, recorded_at, recorded_zone from app.transaction
-            where warranty_months is not null and not deleted and not warranty_reminder_sent and user_id = ? and warranty_set_at <= ?
+            select id, coalesce(warranty_product, note), warranty_months, recorded_at, recorded_zone, warranty_reminded_days from app.transaction
+            where warranty_months is not null and not deleted and user_id = ? and warranty_set_at <= ?
             order by recorded_at, id
             """,
         ).params(userId, java.sql.Timestamp.from(chosen)).query { rs, _ ->
             val day = rs.getTimestamp(4).toInstant().atZone(ZoneId.of(rs.getString(5))).toLocalDate()
-            Held(rs.getObject(1, UUID::class.java), rs.getString(2), Warranties.expiryDate(day, rs.getInt(3)))
+            val reminded = rs.getInt(6).takeUnless { rs.wasNull() }
+            Held(rs.getObject(1, UUID::class.java), rs.getString(2), Warranties.expiryDate(day, rs.getInt(3)), reminded)
         }.list()
         var sent = 0
         for (warranty in held) {
-            if (!Warranties.reminderDue(warranty.expiry, today, reminderSent = false)) continue
-            val entry = notifier.notify(db, userId, WARRANTIES, Target("transaction", warranty.id), "${WARRANTIES.code}:${warranty.expiry}:${warranty.id}") { reader ->
+            // DEC-204: each reminder the user chose, once; those due together are one, the nearest.
+            val reminder = Warranties.reminderToSend(warranty.expiry, today, days, warranty.reminded) ?: continue
+            val key = "${WARRANTIES.code}:${warranty.expiry}:${warranty.id}" + if (reminder == Warranties.REMINDER_DAYS.toInt()) "" else ":$reminder"
+            val entry = notifier.notify(db, userId, WARRANTIES, Target("transaction", warranty.id), key) { reader ->
                 NotificationTexts.warrantyReminder(reader, warranty.product, warranty.expiry)
             }
             if (entry != null) sent++
-            // Marked even when the type is off: that warranty's reminder is over either way.
-            db.sql("update app.transaction set warranty_reminder_sent = true where id = ?").param(warranty.id).update()
+            // Marked even when the type is off: that reminder is over either way.
+            db.sql("update app.transaction set warranty_reminded_days = ?, warranty_reminder_sent = true where id = ?").params(reminder, warranty.id).update()
         }
         return sent
     }

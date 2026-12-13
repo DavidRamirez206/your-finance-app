@@ -1676,3 +1676,145 @@
 - **Status:** confirmed (user)
 - **Decision:** Every active debt says how it stands against its due date: "Overdue" from the day after the due date; "Due soon" from 3 days before the due date to the due date itself, both included; "On time" before that. A closed debt says none.
 - **Affects:** FR-DBT-006 (debt list), UI-DBT notes
+
+### DEC-189 — Chained movements are never given up
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** A stopped change that is a movement (transaction, debt movement, confirmed installment) or that creates something cannot be given up while any movement recorded after it waits behind it in the upload queue: the movements are chained (balances, latest transaction of each account), so giving up the first one would damage the ones after it. That is why the first change that does not upload holds the rest. It can only be sent again. A change with no movement behind it can still be given up after confirming.
+- **Affects:** BR-XCT-005, FR-XCT-005, FR-XCT-007
+
+### DEC-190 — Gross income with itemized operating costs
+
+- **Date:** 2026-12-12
+- **Status:** assumed (user request; the details below are our reading of it)
+- **Decision:** The gross amount of an income is the net amount plus its operating costs, and it stays optional. When the user records a gross amount, the net amount is no longer typed: it is the gross amount minus the sum of the operating costs and cannot be edited by hand. The operating costs are itemized: each item has a concept (1 to 50 characters) and an amount greater than 0; an income has at most 20 items. The items must not add up to more than the gross amount; the net amount that results must be greater than 0. Without a gross amount there are no items and the net amount is typed as before.
+- **Assumption:** each operating cost is one concept with one amount; the items are a breakdown of the income, never expenses of their own, so they do not change balances or statistics beyond the net amount credited.
+- **Storage:** the items are stored with their income, on the server and on the device, in the order typed, because the cash flow will use them later (confirmed by the user, 2026-12-12).
+- **Affects:** FR-TRX-012, BR-TRX-023, data model (operating cost of a transaction)
+
+
+### DEC-191 — Invalid keys are not taken in an amount
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** An amount entry refuses any key that would make it invalid, instead of accepting it and reporting an error afterwards. Each number of an amount has at most 9 integer digits (999,999,999), one decimal separator (the one of the user's number format) and at most 2 decimals, and no leading zero; a decimal separator typed first becomes "0" followed by the separator; a second operator in a row replaces the first; a closing parenthesis is taken only when one is open. This applies to every amount entry.
+- **Affects:** BR-XCT-001, FR-XCT-001
+
+### DEC-192 — Leaving a form with something typed asks first
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** Going back from any form in which the user has typed or chosen something since it opened asks to discard it, both from the app's back action and from the phone's back. Nothing typed leaves at once. Leaving after saving never asks.
+- **Affects:** BR-XCT-010, FR-XCT confirmations
+
+### DEC-193 — Figures under the cash flow
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user approved the proposal)
+- **Decision:** Under the cash flow of a period the app shows three figures: the savings rate, which is the net as a share of income in percent with one decimal (rounded half away from zero), shown only when there is income; the day with the largest expenses of the period and their total in local currency (the earliest of equal days), shown only when there are expenses; and the difference between the net of the period and the net of the previous period of the same length.
+- **Affects:** FR-STA-010, UI-STA-001
+
+### DEC-194 — Disabling an account
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user); the treatment of planned payments that already became transactions is assumed
+- **Decision:** An account can be disabled (DEC-177) only while its balance is exactly 0. Disabling it deletes its planned payments that have not been confirmed, after the user confirms.
+- **Assumption:** a planned payment of the account that already became a transaction cannot be deleted (SRC L260); disabling removes only its pending occurrences, so it produces nothing more.
+- **Affects:** FR-ACC-022, BR-ACC-026, FR-PLN
+
+### DEC-195 — A disabled account is as if it did not exist
+
+- **Date:** 2026-12-12
+- **Status:** confirmed (user)
+- **Decision:** A disabled account (DEC-177, DEC-194) cannot be chosen anywhere: transactions, transfers, debts, loans, planned payments, budgets, goals or any other feature. It leaves the accounts card of the home and cannot be chosen for it. It is shown in gray, the gray of an inactive streak, while it keeps the color it was created with, which comes back when it is enabled again. Its detail can still be opened, with "New transaction" unavailable and the action to enable it. While disabled, only its name and description can be edited.
+- **Affects:** FR-ACC-022, BR-ACC-026, FR-HOM-007, UI-ACC notes
+
+### DEC-196 — The history opens on the current month
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (user)
+- **Decision:** The transaction history opens filtered to the current month. The calendar period is named "This month" (today, this week, this year for the other units) while it is the current one, and by its dates when it is an earlier one: the month as its three-letter abbreviation and year ("NOV - 2026"), the day as day, month and year ("11 DEC - 2026"), the week by its first and last day ("7 - 13 DEC 2026") and the year by its number. Periods after the current one cannot be chosen. Dots under the period bars tell that they slide sideways and which one is shown.
+- **Affects:** FR-TRX-018, UI-TRX-008
+
+### DEC-197 — Shopping list items without confirmation
+
+- **Date:** 2026-12-13
+- **Status:** assumed (our reading of SRC L60 for lists that are filled while shopping)
+- **Decision:** Creating, editing and deleting a shopping list, and removing an item, ask to confirm. Adding an item and marking it bought or not bought apply at once, as in any shopping list, and can be undone with the opposite action.
+- **Assumption:** asking to confirm each item added or checked while shopping would make the list unusable; the rule of confirming changes is kept for what cannot be undone at once.
+- **Affects:** FR-SHP-003, FR-SHP-004, BR-XCT-010
+
+### DEC-198 — At most 50 items per shopping list
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** A shopping list holds at most 50 items, bought or not.
+- **Affects:** BR-SHP-006, FR-SHP-001, FR-SHP-003
+
+### DEC-199 — Mark every item of a shopping list bought, or none
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The user can mark every item of a list bought at once, and unmark every item at once, so the same list can be used again. Each item that changes is checked as if done one by one (BR-SHP-002).
+- **Affects:** FR-SHP-004
+
+### DEC-200 — Refreshing the rates on demand, with the time of the last update
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** "Refresh rates" asks the server for the latest rates of the user's currencies and the local one. The server asks the provider only when the newest stored rate of a currency was fetched more than 60 minutes ago; otherwise the stored rates are already current. The user always sees the date and time of the last update.
+- **Affects:** FR-CUR-004, BR-CUR-005
+
+### DEC-201 — Total in the local currency and balance by chosen currency in the accounts list
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user); keeping the choice on the device is assumed
+- **Decision:** The totals of the accounts list show everything the user has in the local currency: the balance of every enabled account converted at the latest stored rate, with the currencies left out for lack of a rate named. Under it, the balance in each of up to 3 currencies the user chooses, searched among the user's currencies. Until the user chooses, the local currency and the currencies with accounts are shown.
+- **Assumption:** the choice of currencies is a display preference kept on the device, like the order of a list.
+- **Affects:** FR-ACC-007, UI-ACC-004
+
+### DEC-202 — Tip about dragging cards after moving one with the menu
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user); keeping "Don't show again" on the device is assumed
+- **Decision:** After "Move up" or "Move down" on a dashboard card, a window explains that holding a card lets the user drag it to any place, with "Close" and "Don't show again".
+- **Affects:** FR-HOM-006, UI-HOM-005
+
+### DEC-203 — An icon for each shopping list, and searching the lists
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The owner can give a shopping list one of the app's icons, change it or remove it. The lists can be searched by name and description with the app's search (DEC-092).
+- **Affects:** FR-SHP-001, FR-SHP-003, BR-SHP-001
+
+### DEC-204 — The user chooses when warranties are reminded
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** The user chooses up to three reminders before a warranty expires, in days before the expiry date, each equal to or fewer days than the one before (for example 30, 15 and 3). The choice applies to every warranty of the user. Without a choice, one reminder 30 days before, as before. Bounds of 1 to 365 days are assumed.
+- **Affects:** FR-WAR-003, BR-WAR-003, FR-NOT-003
+
+### DEC-205 — Contact address and legal drafts in the app
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** Q-SET-003 (partially: the contact address)
+- **Decision:** The contact address is baradails2627@gmail.com. The drafts of the terms of use and of the privacy policy (DEC-127) are shown in the app, in English and Spanish, inside "About YourFinanceApp" with the contact, marked as drafts under legal review. The privacy policy names Render as the provider of the App's server. The App is presented as a personal, non-profit project, without personal data of its owner; there is no minimum age (a minor uses it with the consent of their parents or legal guardians); the documents are in force from the publication on Google Play; the providers' servers are described as outside Colombia. Assumed: reports are reviewed within 5 business days and kept for 1 year. The contact is copied when touched.
+- **Changes:** FR-SET-007, FR-SET-011 (assumption confirmed), Q-SET-003 (answered).
+
+### DEC-206 — Up to three reminders per planned payment
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** As with warranties (DEC-204), a planned payment can have up to three reminders, chosen among the options of BR-PLN-006 (on the due date, one day before, three days before, one week before). Each one is sent on its day. The earliest is also kept as the single reminder that earlier app versions read. A shared fixed expense keeps its single reminder on the payment date (DEC-145).
+- **Changes:** BR-PLN-006, FR-PLN-001, FR-PLN-006.
+
+### DEC-207 — Number format chosen at registration
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The registration asks for the number format (1,234.56 or 1.234,56) with the country and the local currency; the device's own format is suggested. It sets how amounts are written and typed, the calculator included, and can be changed later in the settings (FR-SET-004).
+- **Changes:** FR-AUT-001, FR-SET-004.

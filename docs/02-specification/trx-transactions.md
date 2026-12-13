@@ -545,14 +545,14 @@ a group (later release) are read-only for other members.
 
 **Acceptance criteria**
 
-- **AC-TRX-008-01 — Methods for income (BR-TRX-005)**
-  Given a user recording an income
+- **AC-TRX-008-01 — Methods follow the account (BR-TRX-005, DEC-178)**
+  Given a user recording an income or an expense
+  When the account is a cash account, a checking account or, for an expense, a credit card
+  Then the payment method is set to cash, bank transfer or credit card and cannot be changed; on any other account only cash and bank transfer are offered
+- **AC-TRX-008-02 — Methods for expense (BR-TRX-005, DEC-178)**
+  Given a user recording an expense on a savings account
   When they choose the payment method
-  Then only cash and bank transfer are offered
-- **AC-TRX-008-02 — Methods for expense (BR-TRX-005)**
-  Given a user recording an expense on a checking account
-  When they choose the payment method
-  Then cash, bank transfer, debit card, mobile payment and web payment are offered, and credit card is not (BR-TRX-026)
+  Then cash and bank transfer are offered, and credit card is not (BR-TRX-026)
 - **AC-TRX-008-03 — Fixed on credit card accounts (BR-TRX-026)**
   Given a user recording an expense on "Visa" (credit card)
   When they reach the payment method

@@ -69,6 +69,16 @@ begin
   execute format('alter domain app.%I add constraint %I check (%s)', p_name, p_name || '_check', p_check);
 end $$;
 
+-- DEC-206 repair: a first version made planned_payment.reminders an array of the domain "reminder", which
+-- then blocks redefining that domain; it becomes text[] before the domains are checked.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'planned_payment'
+             and column_name = 'reminders' and udt_name <> '_text') then
+    alter table app.planned_payment alter column reminders type text[] using reminders::text[];
+  end if;
+end $$;
+
 do $domains$
 begin
   -- Text
@@ -624,6 +634,17 @@ create table if not exists app.transaction_tag (
   constraint transaction_tag_tag_fk foreign key (user_id, tag_id) references app.tag (user_id, id)
 );
 
+-- DEC-190: the operating costs between the gross and the net amount of an income, in the order typed.
+create table if not exists app.transaction_operating_cost (
+  user_id        uuid not null,
+  transaction_id uuid not null,
+  position       smallint not null check (position between 1 and 20),
+  concept        text not null check (char_length(btrim(concept)) between 1 and 50),
+  amount_minor   bigint not null check (amount_minor > 0 and amount_minor <= 99999999999),
+  primary key (transaction_id, position),
+  constraint transaction_operating_cost_transaction_fk foreign key (user_id, transaction_id) references app.transaction (user_id, id) on delete cascade
+);
+
 create table if not exists app.account_entry (
   user_id             uuid not null,
   account_id          uuid not null,
@@ -881,6 +902,8 @@ begin
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+-- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
+alter table app.account add column if not exists disabled boolean not null default false;
 
 -- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
 -- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
@@ -1063,6 +1086,16 @@ create table if not exists app.notification_preference (
   primary key (user_id, type)
 );
 alter table app.notification_preference add column if not exists remind_at time;
+-- DEC-204: for warranties, the days before expiry of each reminder: one to three, each equal to or fewer
+-- than the one before; null is the default, 30 days.
+alter table app.notification_preference add column if not exists remind_days smallint[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_days' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_days
+      check (remind_days is null or (cardinality(remind_days) between 1 and 3 and 1 <= all (remind_days) and 365 >= all (remind_days)));
+  end if;
+end $$;
 comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, on the hour, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
 do $$
 begin
@@ -1136,6 +1169,8 @@ create table if not exists app.shopping_list (
   updated_at  timestamptz not null default now(),
   version     bigint not null default 0
 );
+-- DEC-203: an optional icon of the list, one of the icons bundled in the app.
+alter table app.shopping_list add column if not exists icon app.icon_key references app.icon_catalog (key);
 
 create table if not exists app.shopping_item (
   id          uuid primary key,
@@ -1391,6 +1426,10 @@ comment on column app.transaction.author_id is 'Author shown to the members of a
 -- waits for the next one; a new period sets the reminder up again.
 alter table app.transaction add column if not exists warranty_set_at timestamptz;
 update app.transaction set warranty_set_at = recorded_at where warranty_months is not null and warranty_set_at is null;
+-- DEC-204: the days before expiry of the last reminder sent for the warranty; null: none yet. A reminder
+-- sent before DEC-204 was the one of 30 days.
+alter table app.transaction add column if not exists warranty_reminded_days smallint;
+update app.transaction set warranty_reminded_days = 30 where warranty_reminder_sent and warranty_reminded_days is null;
 
 create or replace function app.tg_transaction_warranty() returns trigger
 language plpgsql
@@ -1404,6 +1443,7 @@ begin
   elsif new.warranty_months is distinct from old.warranty_months then
     new.warranty_set_at := now();
     new.warranty_reminder_sent := false;
+    new.warranty_reminded_days := null;
   end if;
   return new;
 end $$;
@@ -1670,6 +1710,17 @@ create index if not exists debt_link_event_link_idx on app.debt_link_event (link
 -- paying it, and the shares they confirmed. The shares themselves are calculated, never stored.
 alter table app.planned_payment add column if not exists split text;
 alter table app.planned_payment add column if not exists per_person jsonb;
+-- DEC-206: up to three reminders, earliest first; null keeps the single reminder of the column "reminder",
+-- which also holds the earliest one for app versions that know only one.
+-- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
+alter table app.planned_payment add column if not exists reminders text[];
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_reminders check (reminders is null or
+      (cardinality(reminders) <= 3 and reminders <@ array['same_day', 'one_day', 'three_days', 'one_week']::text[]));
+  end if;
+end $$;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_split' and conrelid = 'app.planned_payment'::regclass) then
@@ -2430,6 +2481,7 @@ begin
   select id from app.transaction
   where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
   delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
+  delete from app.transaction_operating_cost where transaction_id in (select id from pg_temp.orphaned);
   -- A split of the user's expense goes with the user; the debts it created stay with their people.
   delete from app.split where transaction_id in (select id from pg_temp.orphaned);
   update app.transaction t set
@@ -3365,6 +3417,7 @@ begin
   for r in
     select * from (values
       ('transaction_tag', 'transaction', 'id', 'transaction_id'),
+      ('transaction_operating_cost', 'transaction', 'id', 'transaction_id'),
       ('planned_payment_tag', 'planned_payment', 'id', 'planned_payment_id'),
       ('installment', 'installment_plan', 'id', 'plan_id'),
       ('budget_category', 'budget', 'id', 'budget_id'),
@@ -3558,7 +3611,7 @@ begin
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
   for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account',
-                               'alert_state', 'transaction', 'transaction_tag', 'account_entry',
+                               'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
                                'budget_category', 'budget_account', 'budget_tag', 'budget_period_state',

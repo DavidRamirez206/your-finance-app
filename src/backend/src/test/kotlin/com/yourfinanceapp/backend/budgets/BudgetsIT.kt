@@ -289,4 +289,17 @@ class BudgetsIT : IntegrationTest() {
         assertEquals(1, notices(user).size)
         assertEquals(1, push.receivedBy("budget-phone").size)
     }
+
+    @Test
+    fun `AC-SET-003-01 with hidden amounts the push of an exceeded budget shows no amount`() {
+        push.reset()
+        val user = registerUser()
+        device(user, "hidden-phone")
+        ok(command(user, "UpdatePreferences", mapOf("hideAmounts" to true)))
+        val wallet = account(user, "Wallet")
+        ok(run(user, "CreateBudget", budget(UUID.randomUUID())))
+        expense(user, wallet, 80_000_001)
+        val body = push.receivedBy("hidden-phone").single().body
+        assertTrue(body.none { it.isDigit() }, body)
+    }
 }

@@ -24,6 +24,10 @@ object ShoppingLists {
     /** BR-SHP-001: an item name has 1–50 characters. */
     const val ITEM_NAME = 50
 
+    /** BR-SHP-006 (DEC-198). */
+    const val MAX_ITEMS = 50
+    const val ITEMS_RULE = "BR-SHP-006"
+
     /**
      * BR-SHP-001: a name of 1–30 characters, an optional description of up to 500 and a currency among
      * [currencies], the user's currencies.
@@ -46,6 +50,10 @@ object ShoppingLists {
         if (price is RuleResult.Rejected) return price
         return RuleResult.ok(ItemFields((checkedName as RuleResult.Ok).value, priceMinor))
     }
+
+    /** BR-SHP-006: a list holds at most [MAX_ITEMS] items, so one more fits only below that. */
+    fun checkRoomFor(existing: Int, adding: Int = 1): RuleResult<Unit> =
+        if (existing + adding <= MAX_ITEMS) RuleResult.ok(Unit) else RuleResult.rejected(ITEMS_RULE, "full")
 
     /** BR-SHP-002: only the owner changes the list's name, description and currency, and deletes it. */
     fun checkEditList(role: ListRole): RuleResult<Unit> =

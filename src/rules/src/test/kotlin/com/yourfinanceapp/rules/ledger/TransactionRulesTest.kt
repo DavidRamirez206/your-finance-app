@@ -33,7 +33,9 @@ class TransactionRulesTest {
     fun `AC-TRX-001-02 category required`() {
         assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(categoryType = null))))
         assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(accountType = null))))
-        assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(paymentMethod = null))))
+        // DEC-178: only an account that does not set the method needs one.
+        assertEquals("BR-TRX-002", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = null))))
+        assertEquals(PaymentMethod.BANK_TRANSFER, Transactions.check(income().copy(paymentMethod = null)).getOrThrow().paymentMethod)
     }
 
     @Test
@@ -133,18 +135,21 @@ class TransactionRulesTest {
 
     @Test
     fun `AC-TRX-008-01 methods for income`() {
-        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CHECKING))
-        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(paymentMethod = PaymentMethod.DEBIT_CARD))))
-        assertEquals("BR-TRX-005", rule(Transactions.check(transfer().copy(paymentMethod = PaymentMethod.WEB_PAYMENT))))
+        // DEC-178: a checking account pays by bank transfer, a cash account in cash; any other offers both.
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CHECKING))
+        assertEquals(listOf(PaymentMethod.CASH), Transactions.paymentMethods(TransactionType.INCOME, AccountType.CASH))
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.INCOME, AccountType.SAVINGS))
+        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.DEBIT_CARD))))
+        assertEquals("BR-TRX-005", rule(Transactions.check(transfer(source = AccountType.SAVINGS, destination = AccountType.CASH).copy(paymentMethod = PaymentMethod.WEB_PAYMENT))))
+        // The account's own method replaces another one.
+        assertEquals(PaymentMethod.BANK_TRANSFER, Transactions.check(income().copy(paymentMethod = PaymentMethod.CASH)).getOrThrow().paymentMethod)
     }
 
     @Test
     fun `AC-TRX-008-02 methods for expense`() {
-        assertEquals(
-            listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD, PaymentMethod.MOBILE_PAYMENT, PaymentMethod.WEB_PAYMENT),
-            Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CHECKING),
-        )
-        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.CHECKING, method = PaymentMethod.CREDIT_CARD))))
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CHECKING))
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.SAVINGS))
+        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.SAVINGS, method = PaymentMethod.CREDIT_CARD))))
     }
 
     @Test
@@ -179,6 +184,24 @@ class TransactionRulesTest {
         assertEquals("BR-TRX-023", rule(Transactions.check(income().copy(grossAmountMinor = 199_999_999))))
         assertEquals("BR-TRX-023", rule(Transactions.check(income().copy(grossAmountMinor = 100_000_000_000))))
         assertEquals("BR-TRX-023", rule(Transactions.check(expense().copy(grossAmountMinor = 3_000_000))))
+    }
+
+    @Test
+    fun `DEC-190 the net amount is the gross amount minus the itemized operating costs`() {
+        val net = income().amountMinor
+        val costs = listOf(OperatingCost(" Fuel ", 30_000_00), OperatingCost("Tolls", 20_000_00))
+        val gross = net + 50_000_00
+        assertEquals(net, OperatingCosts.net(gross, costs))
+        assertEquals(listOf("Fuel", "Tolls"), OperatingCosts.check(gross, net, costs).getOrThrow().map { it.concept })
+        Transactions.check(income().copy(grossAmountMinor = gross, operatingCosts = costs)).getOrThrow()
+        // The net amount must match, the items need a gross amount, a concept and a positive amount, and leave something.
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net - 1, costs)))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(null, net, costs)))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, listOf(OperatingCost("  ", 50_000_00)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net + 50_000_00, listOf(OperatingCost("Fuel", 0)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(100, 0, listOf(OperatingCost("All", 100)))))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, List(21) { OperatingCost("c$it", 1) })))
+        assertEquals("BR-TRX-023", rule(OperatingCosts.check(gross, net, listOf(OperatingCost("x".repeat(51), 50_000_00)))))
     }
 
     @Test

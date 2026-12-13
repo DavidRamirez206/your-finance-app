@@ -67,6 +67,8 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0034 | Sounds and haptics | accepted |
 | ADR-0035 | Icon sets | accepted |
 | ADR-0036 | Screen navigation | accepted |
+| ADR-0037 | Sounds in silent and vibrate mode | accepted |
+| ADR-0038 | Exchange rates fetched by the backend every 8 hours | accepted |
 
 Totals: 26 accepted.
 

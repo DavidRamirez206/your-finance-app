@@ -163,6 +163,28 @@ class ShoppingListsIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-203 a list may carry one of the app's icons, changed or removed by the owner`() {
+        val luis = registerUser()
+        val id = UUID.randomUUID()
+        assertEquals("BR-SHP-001", rule(command(luis, "CreateShoppingList", mapOf("id" to id, "name" to "Party", "currency" to "COP", "icon" to "not_an_icon"))))
+        ok(command(luis, "CreateShoppingList", mapOf("id" to id, "name" to "Party", "currency" to "COP", "icon" to "nav_shopping_lists")))
+        assertEquals("nav_shopping_lists", rows(luis, "shopping_list").single().path("icon").asText())
+        ok(command(luis, "UpdateShoppingList", mapOf("id" to id, "name" to "Party", "currency" to "COP")))
+        assertTrue(rows(luis, "shopping_list").single().path("icon").isNull)
+    }
+
+    @Test
+    fun `AC-SHP-003-05 BR-SHP-006 a list holds at most 50 items`() {
+        val luis = registerUser()
+        assertEquals("BR-SHP-006", rule(command(luis, "CreateShoppingList", mapOf("id" to UUID.randomUUID(), "name" to "Big", "currency" to "COP",
+            "items" to (1..51).map { item("Item $it", 0) }))))
+        val party = create(luis, "Party", *(1..49).map { item("Item $it", 0) }.toTypedArray())
+        ok(add(luis, party, "Item 50", 0))
+        assertEquals("BR-SHP-006", rule(add(luis, party, "Item 51", 0)))
+        assertEquals(50, items(luis).size)
+    }
+
+    @Test
     fun `AC-SHP-004-01 a member checks off, the owner sees it bought`() {
         val (luis, ana, party) = pair()
         val ice = UUID.randomUUID()

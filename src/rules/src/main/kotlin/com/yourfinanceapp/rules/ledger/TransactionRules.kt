@@ -49,7 +49,37 @@ data class TransactionDraft(
     val warrantyMonths: Int? = null,
     val grossAmountMinor: Long? = null,
     val installments: Int = 1,
+    /** DEC-190: the operating costs between the gross and the net amount of an income. */
+    val operatingCosts: List<OperatingCost> = emptyList(),
 )
+
+/** One operating cost of an income (DEC-190): a concept and its amount. */
+data class OperatingCost(val concept: String, val amountMinor: Long)
+
+/** DEC-190: gross income = net amount + operating costs. */
+object OperatingCosts {
+    const val MAX_ITEMS = 20
+    const val CONCEPT_MAX = 50
+
+    /** The net amount of a gross amount and its costs; may be 0 or below, which [check] refuses. */
+    fun net(grossMinor: Long, costs: List<OperatingCost>): Long = grossMinor - costs.sumOf { it.amountMinor }
+
+    /** The costs as they would be stored: concepts trimmed, each one checked. */
+    fun check(grossMinor: Long?, netMinor: Long, costs: List<OperatingCost>): RuleResult<List<OperatingCost>> {
+        if (costs.isEmpty()) return RuleResult.ok(costs)
+        if (grossMinor == null) return RuleResult.rejected("BR-TRX-023", "operating costs need a gross amount")
+        if (costs.size > MAX_ITEMS) return RuleResult.rejected("BR-TRX-023", "at most 20 operating costs")
+        val clean = costs.map { it.copy(concept = it.concept.trim()) }
+        clean.forEach { c ->
+            if (c.concept.isEmpty() || c.concept.codePointCount(0, c.concept.length) > CONCEPT_MAX) return RuleResult.rejected("BR-TRX-023", "concept of 1 to 50 characters")
+            if (c.amountMinor <= 0) return RuleResult.rejected("BR-TRX-023", "operating cost must be greater than 0")
+        }
+        val net = net(grossMinor, clean)
+        if (net <= 0) return RuleResult.rejected("BR-TRX-023", "operating costs reach the gross amount")
+        if (net != netMinor) return RuleResult.rejected("BR-TRX-023", "net amount must be the gross amount minus the operating costs")
+        return RuleResult.ok(clean)
+    }
+}
 
 /** Change of one account's balance caused by a transaction. */
 enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
@@ -61,10 +91,21 @@ object Transactions {
     const val MAX_TAGS = 3
     const val MAX_INSTALLMENTS = 48
 
-    /** BR-TRX-005 and BR-TRX-026: the methods a transaction of [type] on an account of [accountType] can use. */
-    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> = when {
-        type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> listOf(PaymentMethod.CREDIT_CARD)
-        else -> PaymentMethod.entries.filter { it.allowedFor(type) && it != PaymentMethod.CREDIT_CARD }
+    /**
+     * BR-TRX-005, BR-TRX-026 and DEC-178: the methods offered for a transaction of [type] on an account (the
+     * source account of a transfer) of [accountType]. A cash account pays in cash, a checking account by
+     * bank transfer, a credit card expense by credit card; on any other account the user chooses cash or
+     * bank transfer.
+     */
+    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> =
+        forcedMethod(type, accountType)?.let(::listOf) ?: listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER).filter { it.allowedFor(type) }
+
+    /** DEC-178: the method an account sets by itself, or null when the user chooses it. */
+    fun forcedMethod(type: TransactionType, accountType: AccountType?): PaymentMethod? = when {
+        accountType == AccountType.CASH -> PaymentMethod.CASH
+        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER
+        type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> PaymentMethod.CREDIT_CARD
+        else -> null
     }
 
     /** BR-TRX-003: whether an account of this type can be chosen for an income or an expense. */
@@ -103,7 +144,9 @@ object Transactions {
         val type = draft.type
         Money.checkAmount(draft.amountMinor).let { if (it is RuleResult.Rejected) return it }
 
-        var method = draft.paymentMethod
+        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too).
+        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType)
+            ?.takeIf { it != PaymentMethod.CREDIT_CARD } ?: draft.paymentMethod
         if (type == TransactionType.TRANSFER) {
             if (draft.sourceType == null || draft.destinationType == null) return RuleResult.rejected("BR-TRX-002", "source and destination accounts are required")
             if (draft.sameAccount) return RuleResult.rejected("BR-TRX-004", "source and destination must differ")
@@ -146,6 +189,7 @@ object Transactions {
             if (gross < draft.amountMinor) return RuleResult.rejected("BR-TRX-023", "gross amount cannot be below the net amount")
             if (gross > Money.MAX_AMOUNT_MINOR) return RuleResult.rejected("BR-TRX-023", "gross amount must be at most 999,999,999.99")
         }
+        OperatingCosts.check(draft.grossAmountMinor, draft.amountMinor, draft.operatingCosts).let { if (it is RuleResult.Rejected) return it }
 
         checkInstallments(draft.installments).let { if (it is RuleResult.Rejected) return it }
         if (draft.installments > 1 && !asksInstallments(draft)) {

@@ -161,6 +161,23 @@ class TransactionCommandsIT : IntegrationTest() {
         assertEquals("BR-TRX-023", income(user, checking, 200_000_000, extra = mapOf("grossAmountMinor" to 199_999_999)).second.ruleId)
     }
 
+    @Test
+    fun `DEC-190 an income with a gross amount keeps its itemized operating costs and sends them in the changes`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", "checking")
+        val costs = listOf(mapOf("concept" to " Fuel ", "amountMinor" to 30_000_000), mapOf("concept" to "Tolls", "amountMinor" to 20_000_000))
+        val (id, answer) = income(user, checking, 200_000_000, extra = mapOf("grossAmountMinor" to 250_000_000, "operatingCosts" to costs))
+        accepted(answer)
+        val stored = asUser(user) { it.sql("select string_agg(concept || '=' || amount_minor, ',' order by position) from app.transaction_operating_cost where transaction_id = ?").param(id).query(String::class.java).single() }
+        assertEquals("Fuel=30000000,Tolls=20000000", stored)
+        val row = mapper.readTree(mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/changes?since=0&limit=1000")
+            .header(com.yourfinanceapp.backend.common.security.FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.contentAsString)
+            .path("changes").first { it.path("table").asText() == "transaction" && it.path("row").path("id").asText() == id.toString() }.path("row")
+        assertEquals(listOf("Fuel", "Tolls"), row.path("operating_costs").map { it.path("concept").asText() })
+        // Costs that do not leave the net amount are refused.
+        assertEquals("BR-TRX-023", income(user, checking, 200_000_000, extra = mapOf("grossAmountMinor" to 240_000_000, "operatingCosts" to costs)).second.ruleId)
+    }
+
     // ---- FR-TRX-002: expense ----
 
     @Test
@@ -365,11 +382,14 @@ class TransactionCommandsIT : IntegrationTest() {
     @Test
     fun `AC-TRX-008-02 methods for expense`() {
         val user = registerUser()
+        // DEC-178: a checking account pays by bank transfer whatever method is sent.
         val checking = account(user, "Checking", "checking", 100_000_000)
-        for (method in listOf("cash", "bank_transfer", "debit_card", "mobile_payment", "web_payment")) accepted(expense(user, checking, 1_000, method).second)
-        assertEquals("BR-TRX-026", expense(user, checking, 1_000, "credit_card").second.ruleId)
-        assertEquals("BR-TRX-005", expense(user, checking, 1_000, "promise_of_payment").second.ruleId)
-        assertEquals("BR-TRX-005", income(user, checking, 1_000, extra = mapOf("paymentMethod" to "debit_card")).second.ruleId)
+        accepted(expense(user, checking, 1_000, "cash").second)
+        val savings = account(user, "Savings", "savings", 100_000_000)
+        for (method in listOf("cash", "bank_transfer")) accepted(expense(user, savings, 1_000, method).second)
+        assertEquals("BR-TRX-026", expense(user, savings, 1_000, "credit_card").second.ruleId)
+        assertEquals("BR-TRX-005", expense(user, savings, 1_000, "promise_of_payment").second.ruleId)
+        assertEquals("BR-TRX-005", income(user, savings, 1_000, extra = mapOf("paymentMethod" to "debit_card")).second.ruleId)
     }
 
     @Test

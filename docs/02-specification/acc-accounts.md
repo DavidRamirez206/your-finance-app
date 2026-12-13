@@ -276,10 +276,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Acceptance criteria**
 
-- **AC-ACC-002-01 — Ten types offered**
+- **AC-ACC-002-01 — Eight types offered (DEC-172)**
   Given a user creating an account
   When they choose the type
-  Then exactly these ten types are offered: general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage
+  Then exactly these eight types are offered: general, cash, checking, credit card, savings, bonus, insurance, investment; a loan or a mortgage is recorded as money borrowed from a bank (DEC-172)
 - **AC-ACC-002-02 — Type limits income accounts (BR-TRX-003)**
   Given a credit card account "Visa" and a cash account "Wallet"
   When the user records an income

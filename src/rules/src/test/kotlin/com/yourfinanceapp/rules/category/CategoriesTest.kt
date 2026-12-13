@@ -42,16 +42,19 @@ class CategoriesTest {
     }
 
     @Test
-    fun `AC-CAT-004-04 only the icon of a default category changes`() {
-        val change = assertIs<RuleResult.Ok<CategoryChange>>(Categories.checkEdit(true, "need", null, "need", "cat_transport_bus", siblings)).value
-        assertEquals(CategoryChange(null, "need", "cat_transport_bus"), change)
+    fun `AC-CAT-004-04 a default category is never edited, not even its icon`() {
+        assertEquals("BR-CAT-009", rule(Categories.checkEdit(true, "need", null, "need", "cat_transport_bus", siblings)))
     }
 
     @Test
     fun `AC-CAT-004-05 name and nature of a default are fixed`() {
-        assertEquals("BR-CAT-007", rule(Categories.checkEdit(true, "need", "Ride apps", "need", "i", siblings)))
-        assertEquals("BR-CAT-007", rule(Categories.checkEdit(true, "need", null, "want", "i", siblings)))
-        // Also its own catalog name sent back as a name is a rename.
-        assertEquals("BR-CAT-007", rule(Categories.checkEdit(true, "need", "Taxi", "need", "i", siblings)))
+        assertEquals("BR-CAT-009", rule(Categories.checkEdit(true, "need", "Ride apps", "need", "i", siblings)))
+        assertEquals("BR-CAT-009", rule(Categories.checkEdit(true, "need", null, "want", "i", siblings)))
+    }
+
+    @Test
+    fun `AC-CAT-006-05 a default category is never deleted`() {
+        assertEquals("BR-CAT-009", rule(Categories.checkDelete(CategoryReferences(0, 0, 0, 0), isDefault = true)))
+        assertIs<RuleResult.Ok<Unit>>(Categories.checkDelete(CategoryReferences(0, 0, 0, 0)))
     }
 }

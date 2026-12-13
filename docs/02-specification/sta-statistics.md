@@ -114,10 +114,10 @@ Private to the owner.
   Given the gauges card
   When the user selects the credit gauge
   Then the statistics area opens on the credit section
-- **AC-STA-001-02 — Seven sections**
+- **AC-STA-001-02 — Eight sections (DEC-168)**
   Given the statistics area
   When the user looks at the sections
-  Then they are balance, outlook, cash flow, spending, credit, reports and assets
+  Then they are gauges, balance, outlook, cash flow, spending, credit, reports and assets; the gauges section explains how each gauge is computed
 
 **Edge cases**
 - A new user sees empty states, never errors.

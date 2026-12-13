@@ -97,6 +97,12 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             val tags = db.sql(tagQueries.getValue(change.table)).param(change.row.path("id").asText()).query(String::class.java).list()
             (change.row as ObjectNode).putArray("tag_ids").apply { tags.forEach(::add) }
         }
+        // DEC-190: a transaction travels with its operating costs, as [{"concept", "amount_minor"}] in their order.
+        changes.filter { it.table == "transaction" }.forEach { change ->
+            val costs = db.sql("select concept, amount_minor from app.transaction_operating_cost where transaction_id = ?::uuid order by position")
+                .param(change.row.path("id").asText()).query { rs, _ -> rs.getString(1) to rs.getLong(2) }.list()
+            (change.row as ObjectNode).putArray("operating_costs").apply { costs.forEach { (c, a) -> addObject().put("concept", c).put("amount_minor", a) } }
+        }
         // A budget travels with its scope and a goal with its linked accounts (BR-BUD-003, BR-GOL-002).
         for ((table, field, query) in SETS) {
             changes.filter { it.table == table }.forEach { change ->

@@ -180,6 +180,7 @@ class CreateGoalHandler(private val support: GoalSupport) : CommandHandler {
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, GoalPayload::class.java)
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
         support.save(context, payload, exists = false)
         return support.version(context.db, payload.id)
     }
@@ -198,6 +199,7 @@ class UpdateGoalHandler(private val support: GoalSupport) : CommandHandler {
         val owned = context.db.sql("select user_id = app.current_user_id() from app.goal where id = ?").param(payload.id).query(Boolean::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         Goals.checkOwner(owned).orReject()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
         val before = support.members(context.db, payload.id)
         support.save(context, payload, exists = true)
         val told = before + support.members(context.db, payload.id)

@@ -87,7 +87,7 @@ class SharedPlanSupport(
                 payload.amountMinor, payload.perPerson.orEmpty().mapKeys { it.key.toString() }, members(db, payload.accountId).map { it.userId }.toSet(),
             ).orRefuse().mapKeys { UUID.fromString(it.key) }
         }
-        return payload.copy(perPerson = perPerson, reminder = ReminderOffset.SAME_DAY.code)
+        return payload.copy(perPerson = perPerson, reminder = ReminderOffset.SAME_DAY.code, reminders = null)
     }
 
     /** BR-PLN-017: every other member of the account is told after commit. */

@@ -149,6 +149,27 @@ enum class ReminderOffset(val code: String, val daysBefore: Long?) {
 
 /** FR-PLN-006: one reminder per pending occurrence, at the planned-payment reminder time on the reminder day. */
 object PlannedReminders {
+    /** DEC-206: at most three reminders per planned payment. */
+    const val MAX = 3
+
+    /**
+     * DEC-206: none, or one to three different reminders among those of BR-PLN-006, sorted from the earliest
+     * (most days before) to the latest. "none" alone means no reminder.
+     */
+    fun check(codes: List<String>): RuleResult<List<ReminderOffset>> {
+        val known = codes.map { code -> ReminderOffset.entries.firstOrNull { it.code == code } ?: return RuleResult.rejected("BR-PLN-006", "unknown reminder") }
+        val chosen = known.filter { it != ReminderOffset.NONE }
+        return when {
+            chosen.size != chosen.distinct().size -> RuleResult.rejected("BR-PLN-006", "a reminder is chosen once")
+            chosen.size > MAX -> RuleResult.rejected("BR-PLN-006", "at most $MAX reminders")
+            else -> RuleResult.ok(chosen.sortedByDescending { it.daysBefore })
+        }
+    }
+
+    /** DEC-206: a pending occurrence is reminded on the day of each of its reminders. */
+    fun dueAny(offsets: List<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, today: LocalDate): Boolean =
+        state == OccurrenceState.PENDING && offsets.any { it.reminderDate(dueDate) == today }
+
     /** Evaluated when the planned-payment reminder time (BR-NOT-005) arrives on [today]. */
     fun due(offset: ReminderOffset, dueDate: LocalDate, state: OccurrenceState, reminderSent: Boolean, today: LocalDate): Boolean =
         state == OccurrenceState.PENDING && !reminderSent && offset.reminderDate(dueDate) == today

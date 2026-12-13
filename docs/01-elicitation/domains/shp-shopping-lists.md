@@ -116,6 +116,14 @@ transactions.
 - **Assumption:** Allowing 0 and not converting on currency change are team proposals.
 - **Applies to:** FR-SHP-001, FR-SHP-003
 
+### BR-SHP-006 — At most 50 items per list
+
+- **Rule:** A list holds at most 50 items, bought or not. Adding the 51st item is refused; removing an item frees a place.
+- **On violation:** The item is not added and the user is told the list is full.
+- **Source:** DEC-198
+- **Status:** confirmed
+- **Applies to:** FR-SHP-001, FR-SHP-003
+
 ## NFR candidates
 
 None found in the source for this domain.

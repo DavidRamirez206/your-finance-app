@@ -435,10 +435,10 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-007-01 — Discard unblocks (BR-XCT-005)**
-  Given A failed and B waiting
-  When the user discards A and confirms
-  Then A's effect is reverted locally and B is uploaded
+- **AC-XCT-007-01 — Discard only without movements behind (BR-XCT-005, DEC-189)**
+  Given A, a movement that failed, and B, a movement waiting behind it
+  When the user looks at A
+  Then A can only be sent again, because B depends on it; once no movement waits behind A, the user can discard A after confirming and A's effect is reverted locally
 - **AC-XCT-007-02 — Edit and retry (BR-XCT-005)**
   Given A, an expense of 40,000.00 rejected for insufficient balance where 30,000.00 is available
   When the user changes it to 30,000.00 and retries

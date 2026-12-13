@@ -224,4 +224,25 @@ class PlannedEdgesIT : IntegrationTest() {
         assertEquals("completed", one(user, "select status from app.installment_plan where account_id = ?", String::class.java, loan))
         assertEquals(2L, one(user, "select count(*) from app.occurrence where planned_payment_id = ? and state = 'skipped'", Long::class.java, payment))
     }
+
+    @Test
+    fun `DEC-177 DEC-194 an account is disabled only at zero balance, loses its unconfirmed planned payments and takes no new transactions`() {
+        val user = registerUser()
+        val full = account(user, "Full", balance = 10_000)
+        assertEquals("BR-ACC-026", command(user, "DisableAccount", mapOf("id" to full), recordedAt = tick()).ruleId)
+        val empty = account(user, "Empty")
+        val plan = UUID.randomUUID()
+        accepted(create(user, empty, plan))
+        accepted(command(user, "DisableAccount", mapOf("id" to empty), recordedAt = tick()))
+        assertEquals(0L, one(user, "select count(*) from app.planned_payment where id = ?", Long::class.java, plan))
+        assertEquals(true, one(user, "select disabled from app.account where id = ?", Boolean::class.java, empty))
+        val expense = mapOf(
+            "id" to UUID.randomUUID(), "type" to "income", "amountMinor" to 1_000, "accountId" to empty, "categoryId" to category(user, "income_salary"),
+            "paymentMethod" to "bank_transfer", "tagIds" to emptyList<UUID>(),
+        )
+        assertEquals("BR-ACC-026", command(user, "RecordTransaction", expense, recordedAt = tick()).ruleId)
+        accepted(command(user, "EnableAccount", mapOf("id" to empty), recordedAt = tick()))
+        accepted(command(user, "RecordTransaction", expense, recordedAt = tick()))
+    }
 }
+

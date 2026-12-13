@@ -113,9 +113,19 @@ class CategoryCatalogIT : IntegrationTest() {
     @Test
     fun `AC-CAT-006-03 has subcategories`() {
         val user = registerUser()
-        val vehicle = id(user, "vehicle")
-        val answer = command(user, "DeleteCategory", mapOf("id" to vehicle))
+        val pets = UUID.randomUUID()
+        assertEquals("accepted", command(user, "CreateCategory", mapOf("id" to pets, "type" to "expense", "name" to "Pets", "icon" to "cat_transport_taxi")).outcome)
+        own(user, pets, "Vet")
+        val answer = command(user, "DeleteCategory", mapOf("id" to pets))
         assertEquals("error.br_cat_004.has_subcategories", answer.body.path("messageKey").asText())
+        assertEquals(true, exists(user, pets))
+    }
+
+    @Test
+    fun `AC-CAT-006-05 a default category is never deleted`() {
+        val user = registerUser()
+        val vehicle = id(user, "vehicle")
+        assertEquals("error.br_cat_009.default", command(user, "DeleteCategory", mapOf("id" to vehicle)).body.path("messageKey").asText())
         assertEquals(true, exists(user, vehicle))
     }
 

@@ -76,10 +76,10 @@ Private to the owner.
 
 **Acceptance criteria**
 
-- **AC-HOM-001-01 — Two sections**
+- **AC-HOM-001-01 — One section (DEC-168)**
   Given a signed-in user with one budget and no goals
-  When they move to the second section
-  Then the budget is shown and the goals block shows its welcome message
+  When they open the home
+  Then the home has one section with its fixed cards, and the budgets and the goals are reached from the side menu
 
 **Edge cases**
 - None.
