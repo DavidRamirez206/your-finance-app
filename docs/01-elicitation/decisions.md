@@ -1744,3 +1744,10 @@
 - **Decision:** Creating, editing and deleting a shopping list, and removing an item, ask to confirm. Adding an item and marking it bought or not bought apply at once, as in any shopping list, and can be undone with the opposite action.
 - **Assumption:** asking to confirm each item added or checked while shopping would make the list unusable; the rule of confirming changes is kept for what cannot be undone at once.
 - **Affects:** FR-SHP-003, FR-SHP-004, BR-XCT-010
+
+### DEC-198 — At most 50 items per shopping list
+
+- **Date:** 2026-12-13
+- **Status:** confirmed (stated by the user)
+- **Decision:** A shopping list holds at most 50 items, bought or not.
+- **Affects:** BR-SHP-006, FR-SHP-001, FR-SHP-003

@@ -46,6 +46,7 @@ stateDiagram-v2
 
 - BR-SHP-002 — Only the owner changes list data, members and deletion.
 - BR-SHP-003 — Deleting a list removes it for everyone.
+- BR-SHP-006 — A list holds at most 50 items.
 
 ## 5. Events and notifications
 
@@ -194,10 +195,15 @@ nothing until they accept.
   When the user cancels and confirms
   Then nothing changes
 
+- **AC-SHP-003-05 — At most 50 items (BR-SHP-006)**
+  Given the list "Party" has 50 items
+  When Luis adds another item
+  Then it is rejected and the list keeps 50 items
+
 **Edge cases**
 - Changing the currency does not convert prices (BR-SHP-005).
 
-**Traceability:** FR-SHP-003 · BR-SHP-001, BR-SHP-002, BR-XCT-010 · SRC L264
+**Traceability:** FR-SHP-003 · BR-SHP-001, BR-SHP-002, BR-SHP-006, BR-XCT-010 · SRC L264; DEC-198
 
 ### FR-SHP-004 — Check off items
 

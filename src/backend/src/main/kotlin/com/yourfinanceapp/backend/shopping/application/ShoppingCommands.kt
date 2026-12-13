@@ -92,6 +92,7 @@ class CreateShoppingListHandler(private val support: ShoppingSupport) : CommandH
         val db = context.db
         val currencies = db.sql("select code from app.user_currency").query(String::class.java).set()
         val list = ShoppingLists.checkList(payload.name, payload.description, payload.currency, currencies).orReject()
+        ShoppingLists.checkRoomFor(0, payload.items.size).orReject()
         val items = payload.items.map { it to support.item(it) }
         db.sql("insert into app.shopping_list (id, owner_id, name, description, currency) values (?, ?, ?, ?, ?)")
             .params(payload.id, context.userId, list.name, list.description, list.currency).update()
@@ -150,6 +151,9 @@ class AddShoppingItemHandler(private val support: ShoppingSupport) : CommandHand
         val db = context.db
         ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
         val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor))
+        // BR-SHP-006: a retried command finds its own item already there and is not counted twice.
+        val others = db.sql("select count(*) from app.shopping_item where list_id = ? and id <> ?").params(payload.listId, payload.id).query(Int::class.java).single()
+        ShoppingLists.checkRoomFor(others).orReject()
         support.insertItem(db, payload.listId, context.userId, payload.id, item, payload.bought)
         support.itemsChanged(db, payload.listId, context.userId)
         return support.version(db, "shopping_item", payload.id)

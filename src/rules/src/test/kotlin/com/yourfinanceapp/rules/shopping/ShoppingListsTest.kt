@@ -72,4 +72,12 @@ class ShoppingListsTest {
         assertEquals(ListTotals(0, 0), ShoppingLists.totals(emptyList()))
         assertEquals(199_999_999_998, ShoppingLists.totals(List(2) { PricedItem(99_999_999_999, false) }).totalMinor)
     }
+
+    @Test
+    fun `AC-SHP-003-05 BR-SHP-006 a list holds at most 50 items`() {
+        assertIs<RuleResult.Ok<Unit>>(ShoppingLists.checkRoomFor(49))
+        assertEquals("BR-SHP-006", (ShoppingLists.checkRoomFor(50) as RuleResult.Rejected).violation.ruleId)
+        assertIs<RuleResult.Ok<Unit>>(ShoppingLists.checkRoomFor(0, 50))
+        assertIs<RuleResult.Rejected>(ShoppingLists.checkRoomFor(0, 51))
+    }
 }
