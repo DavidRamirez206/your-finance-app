@@ -24,7 +24,11 @@ class SystemDatabase(
             it.username = username
             it.password = password
             it.maximumPoolSize = 2
-            it.minimumIdle = 0
+            // As the main pool: renewed before Supabase's pooler closes idle connections.
+            it.maxLifetime = 300_000
+            it.idleTimeout = 120_000
+            it.keepaliveTime = 60_000
+            it.minimumIdle = 1
             it.poolName = "system"
             // Row values of error details stay out of exception messages and logs.
             it.addDataSourceProperty("logServerErrorDetail", "false")
