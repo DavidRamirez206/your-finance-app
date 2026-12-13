@@ -229,6 +229,8 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
      */
     fun extend(db: JdbcClient, userId: UUID, payment: StoredPlanned, today: LocalDate, regenerate: Boolean = false): Int {
         if (payment.installmentPlanId != null) return 0
+        // DEC-194: a disabled account produces no more occurrences.
+        if (db.sql("select disabled from app.account where id = ?").param(payment.accountId).query(Boolean::class.java).list().firstOrNull() == true) return 0
         if (regenerate) {
             // A member's confirmed share keeps its occurrence (BR-PLN-017).
             db.sql(

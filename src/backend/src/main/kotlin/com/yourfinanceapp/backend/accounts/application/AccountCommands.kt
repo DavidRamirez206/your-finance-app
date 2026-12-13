@@ -299,3 +299,56 @@ class DeleteAccountHandler(
         return emptyMap()
     }
 }
+
+/**
+ * DEC-177, DEC-194: disables an account whose balance is exactly 0. Its planned payments that never became a
+ * transaction are deleted; the others lose their pending occurrences and produce no more. History stays.
+ */
+@Component
+class DisableAccountHandler(private val support: AccountSupport) : CommandHandler {
+    override val type = "DisableAccount"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = support.payload(context, AccountIdPayload::class.java).id
+        val db = context.db
+        val row = db.sql("select user_id = app.current_user_id(), balance_minor from app.account where id = ? for update").param(id)
+            .query { rs, _ -> rs.getBoolean(1) to rs.getLong(2) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!row.first) throw CommandRejected("BR-SHR-001", "not_owner")
+        if (row.second != 0L) throw CommandRejected("BR-ACC-026", "balance_not_zero")
+        val deleted = db.sql(
+            """
+            delete from app.planned_payment p where p.account_id = ? and p.installment_plan_id is null
+              and not exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'confirmed')
+              and not exists (select 1 from app.share_payment s join app.occurrence o on o.id = s.occurrence_id where o.planned_payment_id = p.id)
+            """,
+        ).param(id).update()
+        db.sql(
+            """
+            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and p.account_id = ? and o.state = 'pending'
+              and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id)
+            """,
+        ).param(id).update()
+        db.sql("update app.account set disabled = true where id = ?").param(id).update()
+        return mapOf("deletedPlannedPayments" to deleted)
+    }
+}
+
+/** DEC-177: a disabled account is offered again. */
+@Component
+class EnableAccountHandler(private val support: AccountSupport) : CommandHandler {
+    override val type = "EnableAccount"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = support.payload(context, AccountIdPayload::class.java).id
+        val owned = context.db.sql("select user_id = app.current_user_id() from app.account where id = ? for update").param(id)
+            .query(Boolean::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        context.db.sql("update app.account set disabled = false where id = ?").param(id).update()
+        return emptyMap()
+    }
+}
+

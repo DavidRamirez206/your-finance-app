@@ -892,6 +892,8 @@ begin
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+-- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
+alter table app.account add column if not exists disabled boolean not null default false;
 
 -- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
 -- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.

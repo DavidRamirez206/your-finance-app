@@ -41,6 +41,9 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         val db = context.db
         val accounts = ledger.lockAccounts(db, payload.accountIds(), context.online)
         joint.requireAccount(context, accounts.keys)
+        // DEC-177: a disabled account takes no new transactions.
+        val disabled = db.sql("select count(*) from app.account where id = any(?) and disabled").param(payload.accountIds().toTypedArray()).query(Long::class.java).single()
+        if (disabled > 0) throw CommandRejected("BR-ACC-026", "disabled")
         val prepared = ledger.prepare(db, payload, accounts)
         joint.checkRecord(prepared.type, payload.accountId, accounts)
         val draft = prepared.draft
