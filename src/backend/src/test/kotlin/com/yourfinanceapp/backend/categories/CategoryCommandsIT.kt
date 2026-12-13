@@ -84,15 +84,12 @@ class CategoryCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-CAT-004-04 only this user's copy`() {
+    fun `AC-CAT-004-04 a default category is never edited, not even its icon`() {
         val ana = registerUser()
-        val luis = registerUser()
         val taxi = defaultId(ana, "transportation_taxi")
-        val before = row(luis, defaultId(luis, "transportation_taxi")).icon
-        val answer = update(ana, taxi, null, row(ana, taxi).nature, "cat_transport_bus")
-        assertEquals("accepted", answer.outcome, answer.body.toString())
-        assertEquals("cat_transport_bus", row(ana, taxi).icon)
-        assertEquals(before, row(luis, defaultId(luis, "transportation_taxi")).icon)
+        val before = row(ana, taxi).icon
+        assertEquals("BR-CAT-009", update(ana, taxi, null, row(ana, taxi).nature, "cat_transport_bus").ruleId)
+        assertEquals(before, row(ana, taxi).icon)
     }
 
     @Test
@@ -100,9 +97,9 @@ class CategoryCommandsIT : IntegrationTest() {
         val user = registerUser()
         val taxi = defaultId(user, "transportation_taxi")
         val before = row(user, taxi)
-        assertEquals("BR-CAT-007", update(user, taxi, "Ride apps", before.nature, before.icon).ruleId)
+        assertEquals("BR-CAT-009", update(user, taxi, "Ride apps", before.nature, before.icon).ruleId)
         val other = if (before.nature == "want") "need" else "want"
-        assertEquals("BR-CAT-007", update(user, taxi, null, other, before.icon).ruleId)
+        assertEquals("BR-CAT-009", update(user, taxi, null, other, before.icon).ruleId)
         val after = row(user, taxi)
         assertEquals(listOf(null, before.nature, before.icon), listOf(after.name, after.nature, after.icon))
     }
