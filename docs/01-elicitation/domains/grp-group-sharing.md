@@ -53,8 +53,8 @@ conversations.
 
 ### FR-GRP-006 — Split a shared expense
 
-- **Statement:** A member who records an expense can split it among group members (equally, by amounts or by percentages); when the other members accept their share, the system creates the corresponding debts (lent for the payer, borrowed for each member), which are then repaid as ordinary debts.
-- **Source:** SRC L266; DEC-016, DEC-057
+- **Statement:** A member who records an expense can split it among group members, or among 1 to 9 friends without a group (DEC-209), equally, by amounts or by percentages; when the others accept their share, the system creates the corresponding debts (lent for the payer, borrowed for each of them), which are then repaid as ordinary debts.
+- **Source:** SRC L266; DEC-016, DEC-057, DEC-209
 - **Status:** confirmed
 - **Rules:** BR-GRP-003
 - **Depends on:** FR-DBT-001, FR-DBT-002
@@ -86,9 +86,9 @@ conversations.
 
 ### BR-GRP-003 — Splits
 
-- **Rule:** The shares of a split add up exactly to the expense amount. A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138).
+- **Rule:** The shares of a split add up exactly to the expense amount. A split is among members of one group, or among the payer and 1 to 9 of their friends without a group (DEC-209). A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138).
 - **On violation:** The split is not saved.
-- **Source:** DEC-016, DEC-057, DEC-138
+- **Source:** DEC-016, DEC-057, DEC-138, DEC-209
 - **Status:** confirmed
 - **Applies to:** FR-GRP-006
 

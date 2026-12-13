@@ -410,3 +410,22 @@ Shared data is read-only for others.
 - Hide amounts masks feed amounts for the viewer.
 
 **Traceability:** FR-GRP-007 · BR-GRP-002 · DEC-057
+
+### FR-GRP-006 (DEC-209) — Split with friends outside a group
+
+**Acceptance criteria**
+
+- **AC-GRP-006-08 — Friends without a group (BR-GRP-003)**
+  Given Ana recorded a dinner of 100,000.00 and is friends with Luis and Marta, with no group in common
+  When she splits it equally with both
+  Then Luis and Marta are asked for 33,333.00 each and Ana's share is 33,334.00
+- **AC-GRP-006-09 — Only friends (BR-SHR-003)**
+  Given Ana and Pedro are not friends
+  When Ana splits an expense with Pedro without a group
+  Then the split is refused and nothing is saved
+- **AC-GRP-006-10 — Accepted share (BR-GRP-003)**
+  Given Luis was asked for 33,333.00 by Ana
+  When he accepts it into "Cash" due on 2027-01-15
+  Then Luis owes Ana 33,333.00, Ana is owed 33,333.00 by Luis, and no account balance changes
+
+**Traceability:** FR-GRP-006 · BR-GRP-003 · DEC-209

@@ -1832,12 +1832,8 @@
 - **Date:** 2026-12-13
 - **Decided by:** user (product owner); details assumed by the team, to be confirmed
 - **Answers:** —
-- **Decision:**
-  - The user who paid records the expense from one of their own accounts and splits it with 1 to 9 friends, equally or with an amount per person. The shares add up to the total; each friend's share is at least 0.01; the payer's own share may be 0. An equal split gives the remaining cents one each, the payer first, then the friends in the order chosen (DEC-125).
-  - **Payer:** one expense with their own share (when above 0) in the category they choose, and one lent linked debt per friend for that friend's share (DEC-113), all out of the same account. Everything is written at once and online (DEC-140).
-  - **Friend:** receives the share as a linked debt marked as a split, with the payer's note. Accepting asks for one of their accounts and one of their categories, and records the borrowed debt into that account and an expense of the same amount out of it, so the account's balance does not change, the expense counts in their statistics and the debt stays owed. In another currency, the conversion of DEC-143 applies to both movements.
-  - **Declined share:** it stays as the payer's ordinary lent debt with the friend as an unlinked counterparty, and the payer is told (DEC-124).
-- **Changes:** FR-DBT-014, FR-DBT-015, BR-DBT-016.
+- **Decision:** The split of a group expense (FR-GRP-006, BR-GRP-003, DEC-138) also works with friends outside any group: the user who paid records the expense and splits it with 1 to 9 friends, equally, by amounts or by percentages. Each friend accepts their share, choosing their account and the due date, or declines it; accepting creates the friend's borrowed debt and the payer's lent debt, with no money moving. The payer can cancel the split while no one has accepted. The remaining cents of an equal split go one each to the payer first and then to the friends in the order chosen. Every step is online (DEC-140). A split with friends belongs to no group, so it shows in no group activity.
+- **Changes:** FR-GRP-006, BR-GRP-003; FR-DBT-014, FR-DBT-015 (withdrawn, the group split covers them).
 
 ### DEC-210 — Savings challenges between friends
 

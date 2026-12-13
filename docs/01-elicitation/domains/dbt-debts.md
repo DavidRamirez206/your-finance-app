@@ -111,17 +111,15 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-014 — Split an expense with friends
 
-- **Statement:** The user can record an expense they paid and split it with 1 to 9 friends, equally or with an amount per person, after confirming; each friend's share becomes a lent linked debt.
-- **Source:** DEC-208, DEC-209
-- **Status:** assumed
-- **Rules:** BR-DBT-016, BR-DBT-012, BR-SHR-003
+- **Statement:** —
+- **Source:** DEC-209
+- **Status:** withdrawn — covered by FR-GRP-006, which now also works with friends outside a group (DEC-209)
 
 ### FR-DBT-015 — Accept a share of a split expense
 
-- **Statement:** The user can accept a share of an expense a friend split with them, choosing one of their accounts and one of their categories, or decline it.
+- **Statement:** —
 - **Source:** DEC-209
-- **Status:** assumed
-- **Rules:** BR-DBT-016, BR-DBT-013
+- **Status:** withdrawn — covered by FR-GRP-006 (DEC-209)
 
 ## Business rules
 
@@ -243,11 +241,10 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-016 — Split expenses
 
-- **Rule:** The shares add up to the total of the expense; each friend's share is at least 0.01 and the payer's own share at least 0.00; 1 to 9 friends, all friends of the payer, without repeating one. An equal split gives the remaining cents one each, the payer first and then the friends in the order chosen (DEC-125). The payer records, out of one of their own accounts, an expense with their own share when above 0 and a lent linked debt per friend; all at once and online. Accepting a share records, in the friend's chosen account, the borrowed debt and an expense of the same amount in the chosen category, so the account's balance does not change. A declined share stays as the payer's ordinary lent debt with an unlinked counterparty (DEC-124).
-- **On violation:** the split is refused, nothing is recorded and the reason is shown.
+- **Rule:** —
+- **On violation:** —
 - **Source:** DEC-209
-- **Status:** assumed
-- **Applies to:** FR-DBT-014, FR-DBT-015
+- **Status:** withdrawn — covered by BR-GRP-003 (DEC-209)
 
 ## NFR candidates
 
