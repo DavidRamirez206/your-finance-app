@@ -1872,3 +1872,19 @@
 - **Decision:** The user can clear a chat, which removes its messages up to that moment for that user only, and delete a chat, which also removes it from their list of chats; the other people of the chat keep their messages. A deleted one-to-one chat comes back, empty of the old messages, when a new message arrives. Deleting a membership or free group chat does not mean leaving it. Both ask to confirm. Built with the chat screens.
 - **Changes:** FR-CHT-008.
 
+
+### DEC-214 — First release without friends and shared things
+
+- **Date:** 2026-12-14
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The first release on Google Play leaves out friends and everything shared between friends: user search and profiles, friend requests, invitations, joint accounts and other shared things, splitting expenses with friends, savings challenges, chat and their notification settings. Their code stays and is switched off in that build; development and preview builds keep them on while they are reviewed in detail. A notification about any of them opens nothing in a build without them. Personal streaks stay. The privacy policy and the terms of use of the first release describe only what it offers.
+- **Changes:** none to the requirements of SOC, SHR, GRP, CHT and the social parts of GOL and DBT, which stay as specified; they are not delivered in the first release.
+
+### DEC-215 — Free app with public code under a noncommercial license
+
+- **Date:** 2026-12-14
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** YourFinanceApp is free, with no ads and no in-app purchases, developed by Ismael Barrionuevo in 2026. Both repositories are public and published under the PolyForm Noncommercial License 1.0.0: anyone can use, study, change and share the code free of charge for noncommercial purposes, and selling it or using it commercially is not allowed. The terms of use, the privacy policy and the about section name the developer, the year, the repositories and the license. Third-party material keeps its own license.
+- **Changes:** FR-SET-007, FR-SET-011 (content of the legal documents and the about section).
