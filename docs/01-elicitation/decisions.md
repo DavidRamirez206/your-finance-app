@@ -1888,3 +1888,11 @@
 - **Answers:** —
 - **Decision:** YourFinanceApp is free, with no ads and no in-app purchases, developed by Ismael Barrionuevo in 2026. Both repositories are public and published under the PolyForm Noncommercial License 1.0.0: anyone can use, study, change and share the code free of charge for noncommercial purposes, and selling it or using it commercially is not allowed. The terms of use, the privacy policy and the about section name the developer, the year, the repositories and the license. Third-party material keeps its own license.
 - **Changes:** FR-SET-007, FR-SET-011 (content of the legal documents and the about section).
+
+### DEC-216 — Target audience on Google Play: 13 years and older
+
+- **Date:** 2026-12-14
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The target audience declared on Google Play is the age groups 13-15, 16-17 and 18 and over. Children of 12 and under are not a target audience, so the Families policy does not apply. The terms of use keep the rule of DEC-127: there is no minimum age, and a minor uses the App with the consent of their parents or legal guardians. The App is not designed to appeal to children. Switching on the social features (DEC-214) requires reviewing this declaration and the content rating.
+- **Changes:** none in requirements; it is recorded in `docs/03-technical/play-data-safety.md`.
