@@ -311,3 +311,31 @@ Each user sees only their notifications.
   Then Luis's device still learns there are changes, and Luis sees nothing
 
 **Traceability:** FR-NOT-006 · BR-NOT-001, BR-NOT-002, BR-NOT-008 · DEC-104, DEC-115, DEC-117, DEC-119
+
+### FR-NOT-007 — Clear the notification history
+
+**Actor:** user · **Trigger:** clearing the inbox
+
+**Main flow**
+1. After confirming, every entry received until that moment leaves the inbox and counts as read, on every device of the user (DEC-212).
+
+**Alternative and error flows**
+- **A1 — Without a connection**: the inbox clears on the device at once and the change is uploaded later (BR-XCT-005).
+
+**Acceptance criteria**
+
+- **AC-NOT-007-01 — Inbox cleared (BR-NOT-004)**
+  Given Ana has 3 notifications, 1 of them unread
+  When she clears the history and confirms
+  Then her inbox is empty, the unread indicator is gone, and her other device shows the same after syncing
+- **AC-NOT-007-02 — Declining keeps everything**
+  Given Ana has 3 notifications
+  When she clears the history and declines the confirmation
+  Then the 3 notifications stay
+- **AC-NOT-007-03 — Later notifications arrive (BR-NOT-006)**
+  Given Ana cleared her history at 10:00, after the app usage reminder of the day
+  When the hourly run comes back at 11:00 and Luis sends her a friend request at 11:05
+  Then the reminder of the day is not sent again and the request appears in the inbox
+
+**Traceability:** FR-NOT-007 · BR-NOT-004, BR-NOT-006, BR-XCT-005 · DEC-212
+

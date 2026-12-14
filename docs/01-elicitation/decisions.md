@@ -1855,3 +1855,20 @@
 - **Answers:** —
 - **Decision:** When a goal reaches its target, and when a budget period ends without being exceeded, the app offers an achievement card to share as an image with the mechanics of FR-HOM-013: a title, the name and icon of the goal or budget, and the date; amounts only when they are not hidden (FR-SET-003). It is offered in the list of goals and of budgets; a budget period without any spending in its scope is not an achievement. Nothing is stored on the server.
 - **Changes:** FR-GOL-012, FR-BUD-008.
+
+### DEC-212 — Clearing the notification history
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** The user can clear the notification inbox after confirming. Every entry received until that moment leaves the inbox on all their devices and counts as read; later notifications arrive as usual. A cleared notification is never sent again, so a scheduled one already sent that day does not come back. Without a connection the clearing applies on the device and is uploaded later.
+- **Changes:** FR-NOT-007, BR-NOT-004.
+
+### DEC-213 — Clearing and deleting chats
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** The user can clear a chat, which removes its messages up to that moment for that user only, and delete a chat, which also removes it from their list of chats; the other people of the chat keep their messages. A deleted one-to-one chat comes back, empty of the old messages, when a new message arrives. Deleting a membership or free group chat does not mean leaving it. Both ask to confirm. Built with the chat screens.
+- **Changes:** FR-CHT-008.
+

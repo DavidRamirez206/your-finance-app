@@ -60,6 +60,13 @@ membership chat of each shared thing, where its events also appear.
 - **Status:** confirmed
 - **Rules:** BR-CHT-007, BR-NOT-002
 
+### FR-CHT-008 — Clear or delete a chat
+
+- **Statement:** The user can clear a chat, removing its messages up to that moment only for them, and delete a chat, which also removes it from their list of chats; the other people of the chat keep their messages.
+- **Source:** DEC-213
+- **Status:** assumed
+- **Rules:** —
+
 ## Business rules
 
 ### BR-CHT-001 — Content
