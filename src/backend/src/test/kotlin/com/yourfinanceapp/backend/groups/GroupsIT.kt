@@ -325,6 +325,8 @@ class GroupsIT : IntegrationTest() {
         assertEquals(1, notices(luis, "sharing").count { it.startsWith("Split expense") && " in " !in it.substringBefore(":") })
         // The friend reads the split, with its currency, and their share.
         assertEquals("COP", rows(luis, "split").single { it.path("id").asText() == id.toString() }.path("currency").asText().trim())
+        // Its notification opens the split.
+        assertEquals("split:$id", TestDatabase.queryAsOwner("select target_type || ':' || target_id from app.notification where user_id = '${luis.id}' and type = 'sharing' order by created_at desc limit 1"))
         // AC-GRP-006-10: accepting creates both debts and moves no money.
         val cash = account(luis, "Cash", 8_000_000)
         val share = shareOf(luis, id)

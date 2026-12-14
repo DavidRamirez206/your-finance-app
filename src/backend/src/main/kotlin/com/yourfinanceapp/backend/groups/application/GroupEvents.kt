@@ -29,12 +29,12 @@ import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 
 /** FR-GRP-006: [payer] asks each member of [asked] for their share, in [currency]. */
-data class SplitProposed(val groupId: UUID?, val payer: UUID, val currency: String, val asked: Map<UUID, Long>) : ChangesForOthers {
+data class SplitProposed(val groupId: UUID?, val payer: UUID, val currency: String, val asked: Map<UUID, Long>, val splitId: UUID? = null) : ChangesForOthers {
     override val affectedUsers get() = asked.keys
 }
 
 /** FR-GRP-006: [member] accepted or declined their share of [payer]'s split. */
-data class SplitAnswered(val groupId: UUID?, val member: UUID, val payer: UUID, val accepted: Boolean) : ChangesForOthers {
+data class SplitAnswered(val groupId: UUID?, val member: UUID, val payer: UUID, val accepted: Boolean, val splitId: UUID? = null) : ChangesForOthers {
     override val affectedUsers get() = setOf(payer)
 }
 
@@ -132,7 +132,8 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
      * the group or the person is no longer there for the user by the time this runs.
      */
     /** [group] is null for a split with friends outside any group (DEC-209); the text then names no group. */
-    private fun tell(user: UUID, groupId: UUID?, person: UUID, type: NotificationType, text: (JdbcClient, Reader, String?, String) -> NotificationText) {
+    /** A split's notification opens the split (its shares to answer, or the debts it made); others open the group. */
+    private fun tell(user: UUID, groupId: UUID?, person: UUID, type: NotificationType, splitId: UUID? = null, text: (JdbcClient, Reader, String?, String) -> NotificationText) {
         userTransaction.runSeparately(user) { db ->
             val group = groupId?.let { db.sql("select name from app.grp where id = ?").param(it).query(String::class.java).list().firstOrNull() }
             // The reader's own name is theirs to read; anyone else's only while they are related (BR-SOC-005).
@@ -143,14 +144,14 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
                 select first_name || ' ' || last_name from app.related_user(?) where id <> app.current_user_id()
                 """,
             ).params(person, person).query(String::class.java).list().firstOrNull()
-            if ((groupId == null || group != null) && name != null) notifier.notify(db, user, type, groupId?.let { Target("group", it) }) { text(db, it, group, name) }
+            if ((groupId == null || group != null) && name != null) notifier.notify(db, user, type, splitId?.let { Target("split", it) } ?: groupId?.let { Target("group", it) }) { text(db, it, group, name) }
         }
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SplitProposed) {
         for ((user, amount) in event.asked) {
-            tell(user, event.groupId, event.payer, NotificationType.SHARING) { db, reader, group, payer ->
+            tell(user, event.groupId, event.payer, NotificationType.SHARING, event.splitId) { db, reader, group, payer ->
                 NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency)), group)
             }
         }
@@ -158,7 +159,7 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SplitAnswered) =
-        tell(event.payer, event.groupId, event.member, NotificationType.SHARING) { _, reader, group, member ->
+        tell(event.payer, event.groupId, event.member, NotificationType.SHARING, event.splitId) { _, reader, group, member ->
             NotificationTexts.splitAnswered(reader, member, event.accepted, group)
         }
 

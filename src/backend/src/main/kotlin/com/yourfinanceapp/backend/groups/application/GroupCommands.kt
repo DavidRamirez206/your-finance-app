@@ -324,7 +324,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
         }
         payload.groupId?.let { support.activity(db, it, "split_proposed", payload.id) }
         val asked = shares.filter { it.userId != context.userId.toString() }.associate { UUID.fromString(it.userId) to it.amountMinor }
-        support.publish(SplitProposed(payload.groupId, context.userId, expense.currency, asked))
+        support.publish(SplitProposed(payload.groupId, context.userId, expense.currency, asked, payload.id))
         return support.version(db, "split", payload.id)
     }
 }
@@ -374,7 +374,7 @@ class AnswerSplitShareHandler(private val support: GroupSupport, private val deb
             db.sql("update app.split_share set state = 'declined', decided_at = now() where id = ?").param(payload.shareId).update()
         }
         payload.groupId?.let { support.activity(db, it, "split_answered", share.split) }
-        support.publish(SplitAnswered(payload.groupId, context.userId, share.payer, payload.accept))
+        support.publish(SplitAnswered(payload.groupId, context.userId, share.payer, payload.accept, share.split))
         return support.version(db, "split_share", payload.shareId)
     }
 }
