@@ -383,3 +383,86 @@ Private to the owner.
   Then Luis's 500,000.00 still count, under his name
 
 **Traceability:** FR-GOL-008 · BR-GOL-005, BR-SHR-007 · DEC-112
+
+### FR-GOL-009 — Create a savings challenge
+
+**Actor:** user · **Trigger:** creating a challenge
+
+**Preconditions**
+- Connectivity; the user has a goal not reached and at least one friend.
+
+**Main flow**
+1. The user enters a name and an end date, chooses one of their goals and 1 to 9 friends.
+2. After confirming, the challenge exists with the user in it and the friends are invited.
+
+**Acceptance criteria**
+
+- **AC-GOL-009-01 — Created (BR-GOL-007)**
+  Given Ana has the goal "Trip" at 40 % and is friends with Luis
+  When she creates "December saving" ending in 30 days and invites Luis
+  Then the challenge shows Ana at 40 % and Luis invited
+- **AC-GOL-009-02 — End date too close (BR-GOL-007)**
+  Given an end date 3 days ahead
+  When Ana creates the challenge
+  Then it is refused and nothing is created
+- **AC-GOL-009-03 — Goal already in a challenge (BR-GOL-007)**
+  Given "Trip" is in an open challenge
+  When Ana creates another one with "Trip"
+  Then it is refused
+
+**Traceability:** FR-GOL-009 · BR-GOL-007 · DEC-210
+
+### FR-GOL-010 — Join or leave a savings challenge
+
+**Actor:** invited friend, member or creator · **Trigger:** invitation or challenge open
+
+**Main flow**
+1. The invited friend accepts choosing one of their goals, or declines.
+2. A member leaves; the creator renames or cancels.
+
+**Acceptance criteria**
+
+- **AC-GOL-010-01 — Joined with a goal (BR-GOL-007)**
+  Given Luis is invited to "December saving" and has the goal "Bike" at 25 %
+  When he accepts with "Bike"
+  Then everyone in the challenge sees Luis at 25 %
+- **AC-GOL-010-02 — A reached goal does not take part (BR-GOL-007)**
+  Given Luis's only goal is reached
+  When he accepts
+  Then he is asked for a goal not reached and is not joined
+
+**Traceability:** FR-GOL-010 · BR-GOL-007 · DEC-210
+
+### FR-GOL-011 — Challenge standings
+
+**Actor:** system · **Trigger:** opening a challenge; its end date
+
+**Acceptance criteria**
+
+- **AC-GOL-011-01 — Percentages only (BR-GOL-008)**
+  Given Ana's goal has 400,000.00 of 1,000,000.00 and Luis's 50,000.00 of 300,000.00
+  When either opens the challenge
+  Then they read Ana 40 % and Luis 16 %, in that order, without amounts nor goal names
+- **AC-GOL-011-02 — Closed on the end date (BR-GOL-008)**
+  Given the challenge ends today with Ana at 55 % and Luis at 55 %
+  When the day ends
+  Then the challenge is closed with both first and everyone is notified
+
+**Traceability:** FR-GOL-011 · BR-GOL-008 · DEC-210
+
+### FR-GOL-012 — Share a reached goal
+
+**Actor:** user · **Trigger:** a goal reached its target
+
+**Acceptance criteria**
+
+- **AC-GOL-012-01 — Achievement card (BR-XCT-011)**
+  Given the goal "Trip" reached its target
+  When the user shares the achievement
+  Then an image with "Goal reached", "Trip", its icon and the date is shared
+- **AC-GOL-012-02 — Hidden amounts (FR-SET-003)**
+  Given amounts are hidden
+  When the user shares the achievement
+  Then the image shows no amount
+
+**Traceability:** FR-GOL-012 · DEC-211

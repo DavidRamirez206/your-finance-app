@@ -159,3 +159,14 @@ Nothing runs it automatically, and it refuses to run unless the confirmation is 
 
 4. Run `src/backend/src/main/resources/db/data.sql` again only if the structure changed meanwhile; the
    reset never removes it.
+
+## License
+
+YourFinanceApp is free and its code is public. It is developed by Ismael Barrionuevo (2026) and published
+under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): anyone can use, study, change and share it
+free of charge for noncommercial purposes. Selling it or using it for commercial purposes is not allowed.
+Third-party libraries, icons, sounds and fonts keep their own licenses (see `app/src/main/assets/credits.md`
+and `app/src/main/assets/licenses/` in the Android repository).
+
+- Android app: https://github.com/DavidRamirez206/your-finance-app-android
+- Server, shared rules and docs: https://github.com/DavidRamirez206/your-finance-app

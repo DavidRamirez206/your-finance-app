@@ -398,6 +398,21 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-NOT-007-01 AC-NOT-007-03 clearing leaves the entries read and cleared, and a later one stays`() {
+        val user = registerUser()
+        asUser(user) { db ->
+            repeat(3) { db.sql("insert into app.notification (user_id, type, title, body, created_at) values (?, 'accounts', 'Old', 'Body', now() - interval '1 hour')").params(user.id).update() }
+            db.sql("insert into app.notification (user_id, type, title, body, created_at) values (?, 'accounts', 'New', 'Body', now() + interval '1 second')").params(user.id).update()
+        }
+        val until = java.time.Instant.now()
+        ok(command(user, "ClearNotifications", mapOf("until" to until.toString())))
+        val rows = asUser(user) { db -> db.sql("select title, read, cleared from app.notification order by title").query { rs, _ -> Triple(rs.getString(1), rs.getBoolean(2), rs.getBoolean(3)) }.list() }
+        assertEquals(listOf(Triple("New", false, false), Triple("Old", true, true), Triple("Old", true, true), Triple("Old", true, true)), rows)
+        // The rows stay, so a scheduled notification already sent keeps its dedupe key and is not sent again.
+        assertEquals(4, rows.size)
+    }
+
+    @Test
     fun `ADR-0023 the hourly job needs the scheduler's token`() {
         val path = "/internal/jobs/hourly"
         assertEquals(401, mockMvc.perform(post(path)).andReturn().response.status)

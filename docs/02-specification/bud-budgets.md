@@ -403,3 +403,20 @@ Private to the owner (group budgets come with the later group sharing release).
 - The alert turned on while spent is already above the amount sends nothing; it notifies after spent drops to the amount or below and exceeds it again (BR-BUD-008, BR-NOT-006). The tendency alert behaves the same way.
 
 **Traceability:** FR-BUD-007 · BR-BUD-007, BR-BUD-008, BR-NOT-006 · DEC-075, DEC-086 · SRC L160
+
+### FR-BUD-008 — Share a kept budget
+
+**Actor:** user · **Trigger:** a budget period ended without being exceeded
+
+**Acceptance criteria**
+
+- **AC-BUD-008-01 — Achievement card (BR-XCT-011)**
+  Given the budget "Food" ended November with 380,000.00 spent of 400,000.00
+  When the user shares the achievement
+  Then an image with "Budget kept", "Food", "November" and its icon is shared
+- **AC-BUD-008-02 — Exceeded budget (BR-BUD-007)**
+  Given the budget "Fun" ended November exceeded
+  When the user opens it
+  Then no achievement is offered
+
+**Traceability:** FR-BUD-008 · DEC-211

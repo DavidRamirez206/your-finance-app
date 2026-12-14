@@ -22,8 +22,13 @@ interface ChangesForOthers {
  * that is lost (the instance stops, the push service fails) is repaired by the next opening or by the
  * 12-hour safety sync of the device.
  */
+/** ADR-0039: a live connection that hears, at once, that a user has changes to download. */
+interface LiveChanges {
+    fun changed(users: Collection<UUID>)
+}
+
 @Component
-class ChangeNotices(private val sender: PushSender, private val system: SystemDatabase) {
+class ChangeNotices(private val sender: PushSender, private val system: SystemDatabase, private val live: List<LiveChanges> = emptyList()) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -31,6 +36,10 @@ class ChangeNotices(private val sender: PushSender, private val system: SystemDa
 
     /** One message per user, to all of the user's devices; a burst for the same user collapses into one. */
     fun announce(users: Collection<UUID>) {
+        // ADR-0039: the devices with the app open hear it first; the data message reaches the rest.
+        for (channel in live) {
+            try { channel.changed(users) } catch (e: RuntimeException) { log.warn("live change notice not sent error={}", e.javaClass.simpleName) }
+        }
         for (user in users.toSet()) {
             try {
                 // The devices of another user: only the system role reads them.

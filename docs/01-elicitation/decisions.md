@@ -1818,3 +1818,73 @@
 - **Answers:** —
 - **Decision:** The registration asks for the number format (1,234.56 or 1.234,56) with the country and the local currency; the device's own format is suggested. It sets how amounts are written and typed, the calculator included, and can be changed later in the settings (FR-SET-004).
 - **Changes:** FR-AUT-001, FR-SET-004.
+
+### DEC-208 — What friends are for: value through shared money
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Friends exist to handle money together (SRC L266), so the social features lead to money actions. Taken from the proposal of 2026-12-13: an empty friends area explains what friends are for (UI-SOC-001); splitting an expense with friends (DEC-209); savings challenges between friends (DEC-210); achievements shared as an image (DEC-211). Not taken: a "pending with your people" start, the "what we share" block in a friend's profile, and opening the chat of a shared thing from that thing; streaks for recording movements and debt reminders between friends.
+- **Changes:** UI-SOC-001; DEC-209 to DEC-211.
+
+### DEC-209 — Splitting an expense with friends
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** The split of a group expense (FR-GRP-006, BR-GRP-003, DEC-138) also works with friends outside any group: the user who paid records the expense and splits it with 1 to 9 friends, equally, by amounts or by percentages. Each friend accepts their share, choosing their account and the due date, or declines it; accepting creates the friend's borrowed debt and the payer's lent debt, with no money moving. The payer can cancel the split while no one has accepted. The remaining cents of an equal split go one each to the payer first and then to the friends in the order chosen. Every step is online (DEC-140). A split with friends belongs to no group, so it shows in no group activity.
+- **Changes:** FR-GRP-006, BR-GRP-003; FR-DBT-014, FR-DBT-015 (withdrawn, the group split covers them).
+
+### DEC-210 — Savings challenges between friends
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:**
+  - A user creates a challenge with a name (1 to 30 characters) and an end date from 7 days to 12 months ahead, and invites 1 to 9 friends through the one membership mechanism (ADR-0030, kind "challenge", at most 10 people).
+  - Each person takes part with one of their own goals not yet reached: the creator when creating, a friend when accepting. A goal is in at most one open challenge.
+  - Everyone in the challenge sees each person's name, photo and percentage reached of their goal, a whole number rounded down and at most 100, ordered from highest to lowest. Never amounts nor the name of the goal.
+  - Once the end date is over (the first day after it) the challenge closes: the percentages are kept as they were, the highest percentage wins (ties share the place) and everyone is notified.
+  - The creator renames or cancels it; any other person leaves it. Deleting the goal leaves an open challenge; when that person is the creator, the person who joined earliest becomes the creator (BR-SHR-004). A closed challenge keeps its result. Every challenge action is online (DEC-140).
+- **Changes:** FR-GOL-009 to FR-GOL-011, BR-GOL-007, BR-GOL-008.
+
+### DEC-211 — Achievements shared as an image
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** When a goal reaches its target, and when a budget period ends without being exceeded, the app offers an achievement card to share as an image with the mechanics of FR-HOM-013: a title, the name and icon of the goal or budget, and the date; amounts only when they are not hidden (FR-SET-003). It is offered in the list of goals and of budgets; a budget period without any spending in its scope is not an achievement. Nothing is stored on the server.
+- **Changes:** FR-GOL-012, FR-BUD-008.
+
+### DEC-212 — Clearing the notification history
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** The user can clear the notification inbox after confirming. Every entry received until that moment leaves the inbox on all their devices and counts as read; later notifications arrive as usual. A cleared notification is never sent again, so a scheduled one already sent that day does not come back. Without a connection the clearing applies on the device and is uploaded later.
+- **Changes:** FR-NOT-007, BR-NOT-004.
+
+### DEC-213 — Clearing and deleting chats
+
+- **Date:** 2026-12-13
+- **Decided by:** user (product owner); details assumed by the team, to be confirmed
+- **Answers:** —
+- **Decision:** The user can clear a chat, which removes its messages up to that moment for that user only, and delete a chat, which also removes it from their list of chats; the other people of the chat keep their messages. A deleted one-to-one chat comes back, empty of the old messages, when a new message arrives. Deleting a membership or free group chat does not mean leaving it. Both ask to confirm. Built with the chat screens.
+- **Changes:** FR-CHT-008.
+
+
+### DEC-214 — First release without friends and shared things
+
+- **Date:** 2026-12-14
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The first release on Google Play leaves out friends and everything shared between friends: user search and profiles, friend requests, invitations, joint accounts and other shared things, splitting expenses with friends, savings challenges, chat and their notification settings. Their code stays and is switched off in that build; development and preview builds keep them on while they are reviewed in detail. A notification about any of them opens nothing in a build without them. Personal streaks stay. The privacy policy and the terms of use of the first release describe only what it offers.
+- **Changes:** none to the requirements of SOC, SHR, GRP, CHT and the social parts of GOL and DBT, which stay as specified; they are not delivered in the first release.
+
+### DEC-215 — Free app with public code under a noncommercial license
+
+- **Date:** 2026-12-14
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** YourFinanceApp is free, with no ads and no in-app purchases, developed by Ismael Barrionuevo in 2026. Both repositories are public and published under the PolyForm Noncommercial License 1.0.0: anyone can use, study, change and share the code free of charge for noncommercial purposes, and selling it or using it commercially is not allowed. The terms of use, the privacy policy and the about section name the developer, the year, the repositories and the license. Third-party material keeps its own license.
+- **Changes:** FR-SET-007, FR-SET-011 (content of the legal documents and the about section).

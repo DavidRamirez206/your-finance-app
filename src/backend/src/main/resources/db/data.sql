@@ -125,7 +125,7 @@ begin
   perform app.ensure_domain('occurrence_state', 'text', $c$value in ('pending', 'confirmed', 'skipped')$c$);
   perform app.ensure_domain('budget_period',    'text', $c$value in ('weekly', 'monthly', 'yearly', 'one_time')$c$);
   perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
-  perform app.ensure_domain('share_kind',       'text', $c$value in ('list', 'group', 'account', 'goal', 'shared_plan')$c$);
+  perform app.ensure_domain('share_kind',       'text', $c$value in ('list', 'group', 'account', 'goal', 'shared_plan', 'challenge')$c$);
   perform app.ensure_domain('invitation_state', 'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('group_role',       'text', $c$value in ('owner', 'member')$c$);
   perform app.ensure_domain('split_mode',       'text', $c$value in ('equal', 'amounts', 'percentages')$c$);
@@ -1016,6 +1016,36 @@ create table if not exists app.goal_account (
 );
 comment on table app.goal_account is 'Savings accounts linked to a goal; each account in at most one goal (BR-GOL-002).';
 
+-- DEC-210: savings challenges between friends, shared through memberships (ADR-0030, kind challenge).
+create table if not exists app.challenge (
+  id         uuid primary key,
+  owner_id   uuid not null references app.app_user (id) on delete cascade,
+  name       app.name_30 not null,
+  ends_on    date not null,
+  closed_at  timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  version    bigint not null default 0
+);
+comment on table app.challenge is 'Savings challenges (FR-GOL-009); closed_at is set on the end date and freezes the standings (BR-GOL-008).';
+
+-- Each person takes part with one of their goals; the others see only the percentage (BR-GOL-008). The goal
+-- has no foreign key: deleting it leaves an open challenge (BR-GOL-007) and keeps the result of a closed one.
+create table if not exists app.challenge_entry (
+  id           uuid primary key default gen_random_uuid(),
+  challenge_id uuid not null references app.challenge (id) on delete cascade,
+  user_id      uuid not null references app.app_user (id) on delete cascade,
+  goal_id      uuid not null,
+  percent      smallint not null default 0 check (percent between 0 and 100),
+  place        smallint check (place >= 1),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  version      bigint not null default 0,
+  constraint challenge_entry_once unique (challenge_id, user_id)
+);
+comment on table app.challenge_entry is 'Who takes part in a challenge, with which goal and the percentage reached; place once closed (BR-GOL-008).';
+create index if not exists challenge_entry_goal_idx on app.challenge_entry (goal_id);
+
 -- -----------------------------------------------------------------------------
 -- 12. Home, notifications and sync support
 -- -----------------------------------------------------------------------------
@@ -1078,6 +1108,8 @@ create table if not exists app.notification (
 comment on table app.notification is 'Inbox (NOT), written in the user''s language by the backend.';
 alter table app.notification add column if not exists dedupe_key text;
 comment on column app.notification.dedupe_key is 'Scheduled notifications: type, local date and item, so a repeated hourly run sends nothing twice (BR-NOT-006).';
+alter table app.notification add column if not exists cleared boolean not null default false;
+comment on column app.notification.cleared is 'DEC-212: left the inbox when the user cleared the history. The row stays, so its dedupe key keeps it from being sent again.';
 
 create table if not exists app.notification_preference (
   user_id uuid not null references app.app_user (id) on delete cascade,
@@ -1714,6 +1746,11 @@ alter table app.planned_payment add column if not exists per_person jsonb;
 -- which also holds the earliest one for app versions that know only one.
 -- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
 alter table app.planned_payment add column if not exists reminders text[];
+-- DEC-209: an expense can be split with friends outside any group.
+alter table app.split alter column group_id drop not null;
+-- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
+alter table app.split add column if not exists currency app.currency_code;
+update app.split s set currency = t.currency from app.transaction t where t.id = s.transaction_id and s.currency is null;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
@@ -1926,7 +1963,8 @@ as $$ select app.is_member('group', p_group_id) $$;
 -- The table and owner column of each kind of shared thing; null for kinds whose domain is not built yet.
 create or replace function app.share_table(p_kind text)
 returns text language sql immutable set search_path = ''
-as $$ select case p_kind when 'list' then 'shopping_list' when 'group' then 'grp' when 'account' then 'account' end $$;
+as $$ select case p_kind when 'list' then 'shopping_list' when 'group' then 'grp' when 'account' then 'account'
+                         when 'challenge' then 'challenge' end $$;
 
 -- The name of a shared thing, for the people who take part in it or are invited to it (FR-SHR-002).
 create or replace function app.thing_name(p_kind text, p_thing_id uuid)
@@ -1967,6 +2005,10 @@ begin
     update app.transaction set updated_at = now() where p_thing_id in (account_id, source_account_id, destination_account_id);
     -- BR-GOL-005: and the shared goal set on it.
     update app.goal set updated_at = now() where id in (select goal_id from app.goal_account where account_id = p_thing_id);
+  elsif p_kind = 'challenge' then
+    -- DEC-210: a new person downloads the challenge and everyone's progress.
+    update app.challenge set updated_at = now() where id = p_thing_id;
+    update app.challenge_entry set updated_at = now() where challenge_id = p_thing_id;
   end if;
   update app.conversation set updated_at = now() where thing_kind = p_kind and thing_id = p_thing_id;
   update app.chat_message set updated_at = now()
@@ -3390,6 +3432,7 @@ begin
       ('budget', 'user_id', 'none', ''), ('goal', 'user_id', 'none', ''), ('notification', 'user_id', 'none', ''),
       ('shopping_list', 'owner_id', 'list', 'id'), ('shopping_item', 'created_by', 'list', 'list_id'),
       ('grp', 'owner_id', 'group', 'id'), ('grp_budget', 'created_by', 'group', 'group_id'),
+      ('challenge', 'owner_id', 'challenge', 'id'), ('challenge_entry', 'user_id', 'challenge', 'challenge_id'),
       ('split', 'user_id', 'group', 'group_id'), ('split_share', 'user_id', 'none', ''),
       ('debt_link', 'lender_id', 'none', ''),
       -- Someone who leaves a chat, or is removed, reaches their devices and those of the rest (DEC-155).
@@ -3459,7 +3502,7 @@ end $$;
 do $$
 declare r record;
 begin
-  for r in select * from (values ('shopping_list', 'list'), ('grp', 'group')) as v(table_name, kind) loop
+  for r in select * from (values ('shopping_list', 'list'), ('grp', 'group'), ('challenge', 'challenge')) as v(table_name, kind) loop
     execute format('create or replace trigger owner_membership after insert or update of owner_id on app.%I
                     for each row execute function app.tg_owner_membership(%L)', r.table_name, r.kind);
     execute format('create or replace trigger thing_deleted after delete on app.%I
@@ -3468,6 +3511,45 @@ begin
 end $$;
 create or replace trigger check_membership before insert or update on app.membership
   for each row execute function app.tg_check_membership();
+
+-- FR-GOL-010: whether a challenge is still open, for the people in it and those invited to it (an
+-- invitee does not read the challenge until joining); null for anyone else.
+create or replace function app.challenge_open(p_challenge uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select c.closed_at is null from app.challenge c
+  where c.id = p_challenge
+    and (app.is_member('challenge', c.id) or exists (
+      select 1 from app.invitation i where i.kind = 'challenge' and i.thing_id = c.id and app.current_user_id() in (i.inviter_id, i.invitee_id)))
+$$;
+
+-- DEC-210: whoever is no longer in a challenge takes their goal out of it.
+create or replace function app.tg_challenge_member_gone()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if old.kind = 'challenge' then
+    delete from app.challenge_entry where challenge_id = old.thing_id and user_id = old.user_id;
+  end if;
+  return null;
+end $$;
+create or replace trigger challenge_member_gone after delete on app.membership
+  for each row execute function app.tg_challenge_member_gone();
+
+-- BR-GOL-007: deleting a goal leaves the open challenge it takes part in; a closed one keeps its result.
+create or replace function app.tg_goal_leaves_challenge()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  for r in select e.user_id, e.challenge_id from app.challenge_entry e join app.challenge c on c.id = e.challenge_id
+           where e.goal_id = old.id and c.closed_at is null loop
+    perform app.leave_thing(r.user_id, 'challenge', r.challenge_id);
+  end loop;
+  return null;
+end $$;
+create or replace trigger goal_leaves_challenge after delete on app.goal
+  for each row execute function app.tg_goal_leaves_challenge();
 create or replace trigger membership_joined after insert on app.membership
   for each row execute function app.tg_membership_joined();
 create or replace trigger membership_removed after delete on app.membership
@@ -3660,6 +3742,18 @@ begin
   perform app.set_policy('shopping_item', 'backend_members', 'all', 'yfa_backend',
     'app.is_list_member(list_id)', 'app.is_list_member(list_id)');
 
+  -- Savings challenges (DEC-210, BR-GOL-007): the people in it read it; the creator writes it. Each person
+  -- writes only their own entry; the others read its percentage.
+  perform app.set_policy('challenge', 'backend_read', 'select', 'yfa_backend',
+    'owner_id = app.current_user_id() or app.is_member(''challenge'', id)');
+  perform app.set_policy('challenge', 'backend_insert', 'insert', 'yfa_backend', null, 'owner_id = app.current_user_id()');
+  perform app.set_policy('challenge', 'backend_update', 'update', 'yfa_backend',
+    'owner_id = app.current_user_id()', 'owner_id = app.current_user_id()');
+  perform app.set_policy('challenge', 'backend_delete', 'delete', 'yfa_backend', 'owner_id = app.current_user_id()');
+  perform app.set_policy('challenge_entry', 'backend_read', 'select', 'yfa_backend', 'app.is_member(''challenge'', challenge_id)');
+  perform app.set_policy('challenge_entry', 'backend_own', 'all', 'yfa_backend',
+    'user_id = app.current_user_id()', 'user_id = app.current_user_id() and app.is_member(''challenge'', challenge_id)');
+
   -- Groups (BR-GRP-001, BR-GRP-002).
   perform app.set_policy('grp', 'backend_read', 'select', 'yfa_backend',
     'owner_id = app.current_user_id() or app.is_group_member(id)');
@@ -3705,7 +3799,8 @@ begin
 
   -- Splits (FR-GRP-006): the payer manages the split; each member answers their own share.
   perform app.set_policy('split', 'backend_read', 'select', 'yfa_backend', 'app.is_split_party(id)');
-  perform app.set_policy('split', 'backend_payer', 'all', 'yfa_backend', own, own || ' and app.is_group_member(group_id)');
+  -- DEC-209: a split with friends belongs to no group.
+  perform app.set_policy('split', 'backend_payer', 'all', 'yfa_backend', own, own || ' and (group_id is null or app.is_group_member(group_id))');
   perform app.set_policy('split_share', 'backend_read', 'select', 'yfa_backend', 'app.is_split_party(split_id)');
   perform app.set_policy('split_share', 'backend_payer_write', 'insert', 'yfa_backend', null, 'app.is_split_payer(split_id)');
   perform app.set_policy('split_share', 'backend_payer_delete', 'delete', 'yfa_backend', 'app.is_split_payer(split_id)');

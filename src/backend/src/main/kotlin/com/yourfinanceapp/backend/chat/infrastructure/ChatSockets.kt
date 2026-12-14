@@ -2,6 +2,7 @@ package com.yourfinanceapp.backend.chat.infrastructure
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.db.SystemDatabase
+import com.yourfinanceapp.backend.common.events.LiveChanges
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import jakarta.annotation.PreDestroy
 import java.sql.Connection
@@ -39,7 +40,7 @@ class ChatSockets(
     private val mapper: ObjectMapper,
     /** Stable across restarts of the same instance, so it can clean what it left behind (DEC-157). */
     @Value("\${yfa.chat.instance-id:\${HOSTNAME:local}}") val instanceId: String,
-) {
+) : LiveChanges {
     private val log = LoggerFactory.getLogger(javaClass)
 
     /** DEC-157: on start, the presence this instance left when it stopped without closing its sockets. */
@@ -97,6 +98,20 @@ class ChatSockets(
         }
     }
 
+    /** ADR-0039: the open sockets of [users] are told to download; the message carries no data. */
+    override fun changed(users: Collection<UUID>) {
+        val wanted = users.toSet()
+        for (target in open.values.filter { it.userId in wanted }) send(target, CHANGES)
+    }
+
+    private fun send(target: Open, text: TextMessage) {
+        try {
+            synchronized(target.session) { if (target.session.isOpen) target.session.sendMessage(text) }
+        } catch (e: Exception) {
+            log.warn("chat socket write failed error={}", e.javaClass.simpleName)
+        }
+    }
+
     /** A stored message, read again after its NOTIFY, to the sockets showing its chat. */
     fun deliver(conversationId: UUID, messageId: UUID) {
         val targets = open.values.filter { it.conversationId == conversationId }
@@ -119,18 +134,16 @@ class ChatSockets(
             }.list().firstOrNull()
         } ?: return
         val text = TextMessage(mapper.writeValueAsString(mapOf("type" to "message", "message" to row)))
-        for (target in targets) {
-            try {
-                synchronized(target.session) { if (target.session.isOpen) target.session.sendMessage(text) }
-            } catch (e: Exception) {
-                log.warn("chat socket write failed error={}", e.javaClass.simpleName)
-            }
-        }
+        for (target in targets) send(target, text)
     }
 
     @PreDestroy
     fun close() {
         runCatching { system.run { db -> db.sql("delete from app.chat_presence where instance_id = ?").param(instanceId).update() } }
+    }
+
+    private companion object {
+        val CHANGES = TextMessage("""{"type":"changes"}""")
     }
 }
 

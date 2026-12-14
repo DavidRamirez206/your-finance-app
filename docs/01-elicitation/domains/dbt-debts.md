@@ -109,6 +109,18 @@ loan and credit card interest is in ACC.
 - **Status:** confirmed
 - **Rules:** BR-DBT-013
 
+### FR-DBT-014 — Split an expense with friends
+
+- **Statement:** —
+- **Source:** DEC-209
+- **Status:** withdrawn — covered by FR-GRP-006, which now also works with friends outside a group (DEC-209)
+
+### FR-DBT-015 — Accept a share of a split expense
+
+- **Statement:** —
+- **Source:** DEC-209
+- **Status:** withdrawn — covered by FR-GRP-006 (DEC-209)
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -226,6 +238,13 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-113, DEC-141
 - **Status:** confirmed
 - **Applies to:** FR-DBT-012
+
+### BR-DBT-016 — Split expenses
+
+- **Rule:** —
+- **On violation:** —
+- **Source:** DEC-209
+- **Status:** withdrawn — covered by BR-GRP-003 (DEC-209)
 
 ## NFR candidates
 

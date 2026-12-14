@@ -69,6 +69,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0036 | Screen navigation | accepted |
 | ADR-0037 | Sounds in silent and vibrate mode | accepted |
 | ADR-0038 | Exchange rates fetched by the backend every 8 hours | accepted |
+| ADR-0039 | Change notices over a live socket while the app is open | accepted |
 
 Totals: 26 accepted.
 

@@ -1,17 +1,18 @@
 # Google Play data safety form
 
 What to declare in Play Console → App content → Data safety, from what the app and its backend actually
-do. Review it again whenever a feature collects something new. The privacy policy draft says the same in
-the client's words (`cliente/borradores-legales/`).
+do in the first release (DEC-214: no friends, chat or shared things). Review it again whenever a feature
+collects something new, and before the social features are switched on. The privacy policy says the same
+(`app/src/main/assets/legal/` in the Android repository).
 
 ## General answers
 
 | Question | Answer | Why |
 |---|---|---|
-| Does the app collect or share user data? | Yes, collects | Accounts, finances, chat |
+| Does the app collect or share user data? | Yes, collects | Accounts and personal finances |
 | Is all data encrypted in transit? | Yes | HTTPS only in release builds (NFR-SEC); the local database is encrypted too (ADR-0011) |
 | Can users ask for their data to be deleted? | Yes, in the app | Delete all data, delete the profile (FR-SET-009, FR-SET-010) |
-| Is data shared with third parties? | No | Firebase, Cloud Run and Supabase process data on our behalf (service providers), which Play does not count as sharing |
+| Is data shared with third parties? | No | Firebase, Render and Supabase process data on our behalf (service providers), which Play does not count as sharing |
 
 ## Data types collected
 
@@ -23,8 +24,7 @@ the client's words (`cliente/borradores-legales/`).
 | Personal info | Other info | Optional | App functionality | Country, local currency, profile icon |
 | Financial info | Other financial info | Required | App functionality | Accounts, balances, transactions, debts, budgets, goals (no card or bank account numbers are asked for) |
 | Photos and videos | Photos | Optional | App functionality | Profile photo (one per user) |
-| Messages | Other in-app messages | Optional | App functionality | Chat (DEC-110); deleted texts kept 30 days for reports (DEC-157) |
-| App activity | Other user-generated content | Optional | App functionality | Notes, tags, shopping lists, reports of users |
+| App activity | Other user-generated content | Optional | App functionality | Notes, tags, shopping lists |
 | App activity | App interactions | Required | App functionality | Days the app was opened, for the streak (DEC-158) |
 | App info and performance | Crash logs | Required | Analytics (stability) | Firebase Crashlytics, scrubbed: no ids, emails, amounts or user text (ADR-0019) |
 | App info and performance | Diagnostics | Required | Analytics (stability) | Device model, Android version, app version in crash reports |
@@ -35,5 +35,9 @@ calendar, health, audio, files, web browsing, purchase history of the store.
 
 ## Before submitting
 
-- Confirm the regions of the providers in the privacy policy (`[REGIÓN]` placeholders).
-- The privacy policy URL is required in the form and in the store listing.
+- The privacy policy URL is required in the form and in the store listing. It is public in the Android
+  repository once merged into `master`:
+  - Spanish: https://github.com/DavidRamirez206/your-finance-app-android/blob/master/app/src/main/assets/legal/privacy.es.md
+  - English: https://github.com/DavidRamirez206/your-finance-app-android/blob/master/app/src/main/assets/legal/privacy.en.md
+- When the social features are switched on (DEC-214), add back: Messages → Other in-app messages (chat,
+  DEC-110, DEC-157) and reports of users under other user-generated content.

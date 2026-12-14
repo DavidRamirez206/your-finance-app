@@ -55,6 +55,13 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Status:** confirmed
 - **Rules:** BR-NOT-001, BR-NOT-002, BR-NOT-008
 
+### FR-NOT-007 — Clear the notification history
+
+- **Statement:** The user can clear the notification inbox; the entries received until then leave it on every device of the user and are not sent again.
+- **Source:** DEC-212
+- **Status:** assumed
+- **Rules:** BR-NOT-004
+
 ## Business rules
 
 ### BR-NOT-001 — Notification types

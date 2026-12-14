@@ -305,6 +305,47 @@ class GroupsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-GRP-006-08 AC-GRP-006-09 AC-GRP-006-10 an expense is split with friends outside any group`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val marta = registerUser()
+        val pedro = registerUser()
+        befriend(ana, luis)
+        befriend(ana, marta)
+        val checking = account(ana, "Checking", 50_000_000)
+        val paid = expense(ana, checking, 10_000_000)
+        fun friendSplit(who: List<TestUser>, id: UUID = UUID.randomUUID()) =
+            run(ana, "ProposeSplit", mapOf("id" to id, "transactionId" to paid, "mode" to "equal", "shares" to (listOf(ana) + who).map { mapOf("userId" to it.id) }))
+        // AC-GRP-006-09: only friends.
+        assertEquals("error.br_shr_003.not_friend", refused(friendSplit(listOf(luis, pedro))))
+        val id = UUID.randomUUID()
+        ok(friendSplit(listOf(luis, marta), id))
+        assertEquals("3333334", TestDatabase.queryAsOwner("select amount_minor from app.split_share where split_id = '$id' and user_id = '${ana.id}'"))
+        assertEquals("3333333", TestDatabase.queryAsOwner("select amount_minor from app.split_share where split_id = '$id' and user_id = '${luis.id}'"))
+        assertEquals(1, notices(luis, "sharing").count { it.startsWith("Split expense") && " in " !in it.substringBefore(":") })
+        // The friend reads the split, with its currency, and their share.
+        assertEquals("COP", rows(luis, "split").single { it.path("id").asText() == id.toString() }.path("currency").asText().trim())
+        // Its notification opens the split.
+        assertEquals("split:$id", TestDatabase.queryAsOwner("select target_type || ':' || target_id from app.notification where user_id = '${luis.id}' and type = 'sharing' order by created_at desc limit 1"))
+        // AC-GRP-006-10: accepting creates both debts and moves no money.
+        val cash = account(luis, "Cash", 8_000_000)
+        val share = shareOf(luis, id)
+        ok(run(luis, "AnswerSplitShare", mapOf("shareId" to share, "accept" to true, "accountId" to cash, "dueDate" to LocalDate.now().plusDays(30), "debtId" to UUID.randomUUID(), "payerDebtId" to UUID.randomUUID())))
+        assertEquals("borrowed 3333333", debts(luis).single().split(' ').take(2).joinToString(" "))
+        assertTrue(debts(ana).single().startsWith("lent 3333333 "))
+        assertEquals(8_000_000, TestDatabase.queryAsOwner("select balance_minor from app.account where id = '$cash'").toLong())
+        assertEquals(1, notices(ana, "sharing").count { "accepted" in it })
+    }
+
+    @Test
+    fun `DEC-209 more than nine friends in a split without a group is refused`() {
+        val ana = registerUser()
+        val friends = (1..10).map { registerUser().also { f -> befriend(ana, f) } }
+        val paid = expense(ana, account(ana, "Checking", 50_000_000), 10_000_000)
+        assertEquals("error.br_grp_003.too_many", refused(run(ana, "ProposeSplit", mapOf("id" to UUID.randomUUID(), "transactionId" to paid, "mode" to "equal", "shares" to friends.map { mapOf("userId" to it.id) }))))
+    }
+
+    @Test
     fun `AC-GRP-006-02 rounding gives the cent to the payer`() {
         val (people, home, paid) = dinner(10_000_000)
         val (ana, luis, marta) = people
