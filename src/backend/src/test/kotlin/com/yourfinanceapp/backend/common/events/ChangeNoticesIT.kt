@@ -149,4 +149,41 @@ class ChangeNoticesIT : IntegrationTest() {
         sendRequest(ana, luis)
         assertTrue(asUser(luis) { it.sql("select count(*) from app.device where push_token is not null").query(Int::class.java).single() } == 0)
     }
+
+    /** A socket of this instance that keeps what it is sent. */
+    private fun socket(sent: MutableList<String>): org.springframework.web.socket.WebSocketSession {
+        val id = UUID.randomUUID().toString()
+        return java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(org.springframework.web.socket.WebSocketSession::class.java)) { _, method, args ->
+            when (method.name) {
+                "getId" -> id
+                "isOpen" -> true
+                "sendMessage" -> { sent += (args[0] as org.springframework.web.socket.TextMessage).payload; null }
+                "hashCode" -> id.hashCode()
+                "equals" -> args[0] === this
+                else -> null
+            }
+        } as org.springframework.web.socket.WebSocketSession
+    }
+
+    @Autowired private lateinit var sockets: com.yourfinanceapp.backend.chat.infrastructure.ChatSockets
+
+    @Test
+    fun `ADR-0039 an open app hears at once that a friend request arrived, the sender's app does not`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val toAna = mutableListOf<String>()
+        val toLuis = mutableListOf<String>()
+        val anaSocket = socket(toAna)
+        val luisSocket = socket(toLuis)
+        sockets.connected(anaSocket, ana.id)
+        sockets.connected(luisSocket, luis.id)
+        try {
+            sendRequest(ana, luis)
+            assertEquals(listOf("""{"type":"changes"}"""), toLuis)
+            assertTrue(toAna.isEmpty())
+        } finally {
+            sockets.disconnected(anaSocket)
+            sockets.disconnected(luisSocket)
+        }
+    }
 }
