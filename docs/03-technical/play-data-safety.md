@@ -41,3 +41,8 @@ calendar, health, audio, files, web browsing, purchase history of the store.
   - English: https://github.com/DavidRamirez206/your-finance-app-android/blob/master/app/src/main/assets/legal/privacy.en.md
 - When the social features are switched on (DEC-214), add back: Messages → Other in-app messages (chat,
   DEC-110, DEC-157) and reports of users under other user-generated content.
+
+## Target audience and content rating
+
+- Target audience: 13-15, 16-17 and 18 and over (DEC-216); the App does not appeal to children unintentionally; no ads.
+- Content rating questionnaire: category "All other app types"; every answer is No (no user interaction in the first release, no online content, no age-restricted products, no location sharing, no digital purchases, no rewards). Answer again when the social features are switched on.
