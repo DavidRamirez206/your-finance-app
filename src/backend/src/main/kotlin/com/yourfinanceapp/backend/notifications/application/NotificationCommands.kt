@@ -47,6 +47,27 @@ class MarkNotificationsReadHandler(private val ledger: TransactionLedger) : Comm
     }
 }
 
+data class ClearPayload(val until: java.time.Instant? = null)
+
+/**
+ * FR-NOT-007 (DEC-212): clears the inbox. The entries created until [ClearPayload.until] (the device's moment of
+ * clearing, never later than now) leave it read and cleared; a notification that arrived meanwhile stays.
+ */
+@Component
+class ClearNotificationsHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "ClearNotifications"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ClearPayload::class.java)
+        val now = java.time.Instant.now()
+        val until = payload.until?.takeIf { it.isBefore(now) } ?: now
+        val cleared = context.db.sql(
+            "update app.notification set cleared = true, read = true where not cleared and created_at <= ?",
+        ).params(java.sql.Timestamp.from(until)).update()
+        return mapOf("cleared" to cleared)
+    }
+}
+
 /** FR-NOT-003: turns notification types on or off and sets the time of reminder types (BR-NOT-005). */
 @Component
 class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger) : CommandHandler {

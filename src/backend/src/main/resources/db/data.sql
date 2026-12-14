@@ -1108,6 +1108,8 @@ create table if not exists app.notification (
 comment on table app.notification is 'Inbox (NOT), written in the user''s language by the backend.';
 alter table app.notification add column if not exists dedupe_key text;
 comment on column app.notification.dedupe_key is 'Scheduled notifications: type, local date and item, so a repeated hourly run sends nothing twice (BR-NOT-006).';
+alter table app.notification add column if not exists cleared boolean not null default false;
+comment on column app.notification.cleared is 'DEC-212: left the inbox when the user cleared the history. The row stays, so its dedupe key keeps it from being sent again.';
 
 create table if not exists app.notification_preference (
   user_id uuid not null references app.app_user (id) on delete cascade,
