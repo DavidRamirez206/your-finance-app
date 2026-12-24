@@ -4,7 +4,7 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.TransactionType
 
-/** What an outflow of a joint account posts in its membership chat (BR-ACC-019, FR-CHT-003). */
+/** What an outflow of a joint account adds to its activity (BR-ACC-019, FR-SHR-007). */
 enum class JointEvent(val code: String) {
     /** An expense from the joint account. */
     SPENT("spent"),

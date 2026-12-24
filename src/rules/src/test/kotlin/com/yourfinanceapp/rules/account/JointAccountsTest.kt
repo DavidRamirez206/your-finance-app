@@ -61,7 +61,7 @@ class JointAccountsTest {
     }
 
     @Test
-    fun `AC-CHT-003-03 a transfer in is told, not posted`() {
+    fun `BR-SHR-010 a transfer in is told, not in the activity`() {
         assertEquals(JointActivity.INFLOW, JointAccounts.activity(fromJoint = false, intoJoint = true))
         assertEquals(JointActivity.OUTFLOW, JointAccounts.activity(fromJoint = true, intoJoint = true))
         assertNull(JointAccounts.activity(fromJoint = false, intoJoint = false))

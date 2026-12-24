@@ -36,7 +36,7 @@ data class JointAccountMoved(
 /**
  * What a write through a joint account's endpoint adds to the ledger's steps (ADR-0027): the account of
  * the endpoint is one the transaction touches, no income enters a joint account, and every outflow posts
- * its event in the membership chat and is told to the other members.
+ * its entry in the activity and is told to the other members.
  */
 @Component
 class JointAccountWrites(private val events: ApplicationEventPublisher) {

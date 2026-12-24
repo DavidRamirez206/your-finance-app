@@ -34,9 +34,11 @@ class NotificationsController(private val users: UserTransaction, private val sy
             """
             select t.code, coalesce(p.enabled, true), coalesce(p.remind_at, t.default_remind_at), array_to_string(p.remind_days, ',') from app.notification_type t
             left join app.notification_preference p on p.type = t.code
+            where t.code = any(string_to_array(?, ','))
             order by t.position
             """,
-        ).query { rs, _ ->
+            // The catalog keeps the row of the withdrawn chat (DEC-217): only the types in force are listed.
+        ).param(NotificationType.entries.joinToString(",") { it.code }).query { rs, _ ->
             val code = rs.getString(1)
             // DEC-204: warranties tell their reminders, 30 days when the user chose none.
             val days = if (code != NotificationType.WARRANTIES.code) null

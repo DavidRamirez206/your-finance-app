@@ -1,16 +1,12 @@
 package com.yourfinanceapp.rules.streak
 
 import java.time.LocalDate
-import java.time.ZoneId
 
 /** A streak as it is read (BR-STK-003): the run that ends today or yesterday, and the longest ever. */
 data class Streak(val current: Int, val best: Int)
 
-/** Streaks, computed when read from the days that counted (BR-STK-001 to BR-STK-003, DEC-158). */
+/** Streaks, computed when read from the days that counted (BR-STK-001, BR-STK-003, DEC-158). */
 object Streaks {
-    /** BR-STK-002: the chat streak's days are those of Bogotá. */
-    val CHAT_ZONE: ZoneId = ZoneId.of("America/Bogota")
-
     /**
      * The current streak is the run of consecutive days that ends today, or yesterday while today has not
      * counted yet; a missing day restarts it at 0. The best is the longest run ever.
@@ -38,8 +34,4 @@ object Streaks {
         }
         return Streak(current, best)
     }
-
-    /** BR-STK-002: a chat day counts when both wrote that day, both of them since the friendship began. */
-    fun chatDays(mine: Collection<LocalDate>, theirs: Collection<LocalDate>, friendsSince: LocalDate): Set<LocalDate> =
-        mine.filter { !it.isBefore(friendsSince) }.toSet().intersect(theirs.toSet())
 }

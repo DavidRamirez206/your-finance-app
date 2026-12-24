@@ -269,10 +269,6 @@ object NotificationTexts {
     fun challengeCancelled(reader: Reader, challenge: String): NotificationText =
         if (reader.spanish) NotificationText("Reto cancelado", "Se canceló el reto $challenge") else NotificationText("Challenge cancelled", "The challenge $challenge was cancelled")
 
-    /** BR-CHT-005, DEC-156: [person] added the reader to the group chat [chat]. */
-    fun addedToGroupChat(reader: Reader, person: String, chat: String): NotificationText =
-        if (reader.spanish) NotificationText("Chat de grupo", "$person te añadió a $chat") else NotificationText("Group chat", "$person added you to $chat")
-
     /** BR-SOC-003: a friend request arrived from [person]. */
     fun friendRequestReceived(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo") else NotificationText("Friend request", "$person wants to be your friend")

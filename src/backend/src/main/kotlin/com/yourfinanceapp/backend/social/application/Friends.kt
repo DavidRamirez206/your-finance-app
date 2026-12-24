@@ -7,12 +7,10 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.social.FriendRequestContext
 import com.yourfinanceapp.rules.social.FriendRequests
 import com.yourfinanceapp.rules.social.Reports
-import com.yourfinanceapp.rules.social.TermsOfUse
 import com.yourfinanceapp.rules.social.UserSearch
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
@@ -34,14 +32,13 @@ data class SearchPage(val users: List<PublicUser>, val more: Boolean)
 data class Relation(val state: String, val requestId: UUID?)
 
 /**
- * Search, profiles, friend requests, friends, blocks, reports and terms of use (FR-SOC-001 to FR-SOC-008).
+ * Search, profiles, friend requests, friends, blocks and reports (FR-SOC-001 to FR-SOC-007).
  * Every function runs inside the caller's transaction as the current user; writes that the other user
  * also sees run in a transaction that locks both users ([com.yourfinanceapp.backend.common.db.UserTransaction.runForPair]).
  */
 @Component
 class Friends(
     private val events: ApplicationEventPublisher,
-    @Value("\${yfa.chat.terms-version:1}") private val termsVersion: Int,
 ) {
     private fun now(db: JdbcClient): Instant = db.sql("select now()").query(Timestamp::class.java).single().toInstant()
 
@@ -153,7 +150,7 @@ class Friends(
 
     /**
      * FR-SOC-006, BR-SOC-005: no friendship, no pending request and no pending invitation between them any
-     * more. Group chats and shared things are not touched.
+     * more. Shared things are not touched.
      */
     fun block(db: JdbcClient, userId: UUID, other: UUID): Outcome<Unit> {
         if (userId == other) return refused("BR-SOC-005", "self")
@@ -198,40 +195,5 @@ class Friends(
         db.sql("insert into app.user_report (id, reporter_id, reported_user_id, reported_username, reason, text) values (?, ?, ?, ?, ?, ?)")
             .params(id, userId, other, username, report.reason.code, report.text).update()
         return done(id)
-    }
-
-    /**
-     * BR-SOC-006: a message of any chat the user sees, also one already deleted (DEC-155); the report keeps
-     * the text as it is now, whatever happens to the message later.
-     */
-    fun reportMessage(db: JdbcClient, userId: UUID, messageId: UUID, reason: String?, text: String?): Outcome<UUID> {
-        val report = when (val checked = Reports.check(reason, text)) {
-            is RuleResult.Rejected -> return refused(checked.violation.ruleId, checked.violation.detail)
-            is RuleResult.Ok -> checked.value
-        }
-        class Message(val author: UUID?, val body: String?)
-        val message = db.sql("select author_id, body from app.chat_message where id = ? and kind = 'text'").param(messageId)
-            .query { rs, _ -> Message(rs.getObject(1, UUID::class.java), rs.getString(2)) }.list().firstOrNull()
-            ?: return refused("BR-SOC-006", "not_found", notFound = true)
-        val author = message.author ?: return refused("BR-SOC-006", "not_found", notFound = true)
-        if (author == userId) return refused("BR-SOC-006", "self")
-        val username = db.sql("select app.username_of(?)").param(author).query(String::class.java).single()
-        val id = UUID.randomUUID()
-        db.sql("insert into app.user_report (id, reporter_id, reported_user_id, reported_username, message_id, reported_text, reason, text) values (?, ?, ?, ?, ?, ?, ?, ?)")
-            .params(id, userId, author, username, messageId, message.body, report.reason.code, report.text).update()
-        return done(id)
-    }
-
-    /** BR-SOC-007: the version in force and the one the user accepted. */
-    fun terms(db: JdbcClient, userId: UUID): Map<String, Any?> {
-        val accepted = db.sql("select chat_terms_version from app.app_user where id = ?").param(userId).query { rs, _ -> rs.getObject(1) as Int? }.list().single()
-        return mapOf("currentVersion" to termsVersion, "acceptedVersion" to accepted, "mustAccept" to TermsOfUse.mustAccept(accepted, termsVersion))
-    }
-
-    /** FR-SOC-008, BR-SOC-007: only the version in force can be accepted. */
-    fun acceptTerms(db: JdbcClient, userId: UUID, version: Int): Outcome<Unit> {
-        (TermsOfUse.checkAcceptance(version, termsVersion) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
-        db.sql("update app.app_user set chat_terms_version = ?, chat_terms_accepted_at = now() where id = ?").params(version, userId).update()
-        return done(Unit)
     }
 }

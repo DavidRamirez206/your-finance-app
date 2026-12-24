@@ -50,7 +50,7 @@ class Memberships(private val events: ApplicationEventPublisher, private val sha
         return done(Unit)
     }
 
-    /** FR-CHT-003: the system posts [event] of [author] in the membership chat of [thing]. */
+    /** FR-SHR-007: the system adds [event] of [author] to the activity of [thing]. */
     private fun post(db: JdbcClient, thing: Thing, author: UUID, event: String) {
         db.sql("select app.post_event(?, ?, ?, ?)").params(thing.kind, thing.id, author, event).query { _, _ -> 0 }.list()
     }

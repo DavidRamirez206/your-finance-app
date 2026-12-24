@@ -206,7 +206,7 @@ data class PaySharedOccurrencePayload(val occurrenceId: UUID, val transactionId:
 
 /**
  * FR-PLN-009, DEC-126, DEC-145: any member records the payment of an occurrence from the joint account,
- * an ordinary outflow that posts its event in the membership chat; the first payment closes the occurrence
+ * an ordinary outflow that adds its entry to the activity; the first payment closes the occurrence
  * for everyone, so no other reminder of it is sent.
  */
 @Component

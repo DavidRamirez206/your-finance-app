@@ -166,7 +166,7 @@ class CancelChallengeHandler(private val support: ChallengeSupport, private val 
         val thing = Thing(ShareKind.CHALLENGE.code, payload.id)
         val others = memberships.members(db, thing) - context.userId
         val name = db.sql("select name from app.challenge where id = ?").param(payload.id).query(String::class.java).single()
-        // The thing's delete trigger removes its memberships, invitations and chat; each person's devices drop it.
+        // The thing's delete trigger removes its memberships, invitations and activity; each person's devices drop it.
         db.sql("delete from app.challenge where id = ?").param(payload.id).update()
         support.publish(ChallengeCancelled(payload.id, name, others))
         return emptyMap()

@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.common.events
 
+import com.yourfinanceapp.backend.common.security.CurrentUser
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.settings.infrastructure.ProfileDeleted
 import com.yourfinanceapp.backend.support.FakePushSender
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.web.socket.CloseStatus
 
 /** ADR-0029, FR-XCT-012, BR-NOT-008: after a change commits, the other users' devices are told to download. */
 class ChangeNoticesIT : IntegrationTest() {
@@ -151,12 +153,13 @@ class ChangeNoticesIT : IntegrationTest() {
     }
 
     /** A socket of this instance that keeps what it is sent. */
-    private fun socket(sent: MutableList<String>): org.springframework.web.socket.WebSocketSession {
+    private fun socket(sent: MutableList<String>, user: TestUser): org.springframework.web.socket.WebSocketSession {
         val id = UUID.randomUUID().toString()
         return java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(org.springframework.web.socket.WebSocketSession::class.java)) { _, method, args ->
             when (method.name) {
                 "getId" -> id
                 "isOpen" -> true
+                "getAttributes" -> mutableMapOf<String, Any>(CurrentUser.ATTRIBUTE to user.id)
                 "sendMessage" -> { sent += (args[0] as org.springframework.web.socket.TextMessage).payload; null }
                 "hashCode" -> id.hashCode()
                 "equals" -> args[0] === this
@@ -165,7 +168,7 @@ class ChangeNoticesIT : IntegrationTest() {
         } as org.springframework.web.socket.WebSocketSession
     }
 
-    @Autowired private lateinit var sockets: com.yourfinanceapp.backend.chat.infrastructure.ChatSockets
+    @Autowired private lateinit var sockets: LiveSockets
 
     @Test
     fun `ADR-0039 an open app hears at once that a friend request arrived, the sender's app does not`() {
@@ -173,17 +176,17 @@ class ChangeNoticesIT : IntegrationTest() {
         val luis = registerUser()
         val toAna = mutableListOf<String>()
         val toLuis = mutableListOf<String>()
-        val anaSocket = socket(toAna)
-        val luisSocket = socket(toLuis)
-        sockets.connected(anaSocket, ana.id)
-        sockets.connected(luisSocket, luis.id)
+        val anaSocket = socket(toAna, ana)
+        val luisSocket = socket(toLuis, luis)
+        sockets.afterConnectionEstablished(anaSocket)
+        sockets.afterConnectionEstablished(luisSocket)
         try {
             sendRequest(ana, luis)
             assertEquals(listOf("""{"type":"changes"}"""), toLuis)
             assertTrue(toAna.isEmpty())
         } finally {
-            sockets.disconnected(anaSocket)
-            sockets.disconnected(luisSocket)
+            sockets.afterConnectionClosed(anaSocket, CloseStatus.NORMAL)
+            sockets.afterConnectionClosed(luisSocket, CloseStatus.NORMAL)
         }
     }
 }

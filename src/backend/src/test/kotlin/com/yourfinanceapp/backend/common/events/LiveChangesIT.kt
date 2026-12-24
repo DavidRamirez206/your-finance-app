@@ -1,6 +1,6 @@
 package com.yourfinanceapp.backend.common.events
 
-import com.yourfinanceapp.backend.chat.ChatSupport
+import com.yourfinanceapp.backend.support.ApiTest
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
@@ -25,7 +25,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler
 
 /** ADR-0039 on a real port, and actions that arrive at the same time (concurrency). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class LiveChangesIT : ChatSupport() {
+class LiveChangesIT : ApiTest() {
     @LocalServerPort private var port: Int = 0
 
     private class Received : TextWebSocketHandler() {
@@ -35,7 +35,7 @@ class LiveChangesIT : ChatSupport() {
         }
     }
 
-    /** The app of [user] in the foreground: the socket open, no chat shown. */
+    /** The app of [user] in the foreground: the socket open. */
     private fun open(user: TestUser, received: Received): WebSocketSession {
         val headers = WebSocketHttpHeaders().apply { add(FakeTokenVerifier.HEADER, user.firebaseUid) }
         return StandardWebSocketClient().execute(received, headers, URI("ws://localhost:$port/v1/chat/socket")).get(10, TimeUnit.SECONDS)
@@ -69,8 +69,8 @@ class LiveChangesIT : ChatSupport() {
 
     @Test
     fun `ADR-0039 an open app hears a friend request and its answer at once, the author's app does not`() {
-        val ana = chatter()
-        val luis = chatter()
+        val ana = registerUser()
+        val luis = registerUser()
         val toAna = Received()
         val toLuis = Received()
         val anaApp = open(ana, toAna)
@@ -87,15 +87,15 @@ class LiveChangesIT : ChatSupport() {
             luisApp.close()
         }
         // Closed (the app in the background): nothing is sent to it, and nothing fails.
-        val marta = chatter()
+        val marta = registerUser()
         assertEquals(201, request(marta, luis).status)
         assertNull(toLuis.messages.poll(500, TimeUnit.MILLISECONDS))
     }
 
     @Test
     fun `ADR-0039 twenty requests at the same time reach one open app as twenty whole notices`() {
-        val luis = chatter()
-        val senders = (1..20).map { chatter() }
+        val luis = registerUser()
+        val senders = (1..20).map { registerUser() }
         val received = Received()
         val app = open(luis, received)
         try {
@@ -111,8 +111,8 @@ class LiveChangesIT : ChatSupport() {
 
     @Test
     fun `BR-SOC-003 the same request sent twice at the same time leaves one pending request and no server error`() {
-        val ana = chatter()
-        val luis = chatter()
+        val ana = registerUser()
+        val luis = registerUser()
         val answers = together(listOf({ request(ana, luis) }, { request(ana, luis) }))
         assertEquals(1, answers.count { it.status == 201 }, answers.map { it.status }.toString())
         assertTrue(answers.none { it.status >= 500 }, answers.map { it.contentAsString }.toString())
@@ -121,8 +121,8 @@ class LiveChangesIT : ChatSupport() {
 
     @Test
     fun `BR-SOC-003 two people asking each other at the same time never end with two pending requests`() {
-        val ana = chatter()
-        val luis = chatter()
+        val ana = registerUser()
+        val luis = registerUser()
         val answers = together(listOf({ request(ana, luis) }, { request(luis, ana) }))
         assertTrue(answers.none { it.status >= 500 }, answers.map { it.contentAsString }.toString())
         assertTrue(pendingBetween(ana, luis) + friendships(ana, luis) == 1)
@@ -130,8 +130,8 @@ class LiveChangesIT : ChatSupport() {
 
     @Test
     fun `AC-SOC-004-01 a request accepted twice at the same time makes one friendship and no server error`() {
-        val ana = chatter()
-        val luis = chatter()
+        val ana = registerUser()
+        val luis = registerUser()
         val id = json(request(ana, luis)).path("id").asText()
         val answers = together(listOf({ answer(luis, id) }, { answer(luis, id) }))
         assertTrue(answers.none { it.status >= 500 }, answers.map { it.contentAsString }.toString())

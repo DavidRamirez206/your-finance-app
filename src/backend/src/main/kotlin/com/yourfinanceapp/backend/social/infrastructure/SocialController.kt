@@ -26,9 +26,7 @@ data class FriendRequestBody(val userId: UUID? = null)
 
 data class AnswerBody(val accept: Boolean? = null)
 
-data class ReportBody(val userId: UUID? = null, val messageId: UUID? = null, val reason: String? = null, val text: String? = null)
-
-data class TermsBody(val version: Int? = null)
+data class ReportBody(val userId: UUID? = null, val reason: String? = null, val text: String? = null)
 
 /**
  * Social endpoints (FR-SOC-001 to FR-SOC-008). They need the server, so they are direct calls and not
@@ -103,25 +101,8 @@ class SocialController(private val userTransaction: UserTransaction, private val
     @PostMapping("/v1/reports")
     fun report(@RequestBody body: ReportBody, request: HttpServletRequest): ResponseEntity<Any> {
         val current = CurrentUser.of(request)
-        // DEC-118, DEC-155: a message of any chat, its author being the user reported.
-        body.messageId?.let { message ->
-            return respond(userTransaction.run(current) { db -> friends.reportMessage(db, current, message, body.reason, body.text) }) { ResponseEntity.noContent().build() }
-        }
         val other = body.userId ?: return refusal(Refusal("BR-SOC-006", "user"))
         return respond(userTransaction.run(current) { db -> friends.report(db, current, other, body.reason, body.text) }) { ResponseEntity.noContent().build() }
-    }
-
-    @GetMapping("/v1/terms")
-    fun terms(request: HttpServletRequest): ResponseEntity<Any> {
-        val current = CurrentUser.of(request)
-        return ResponseEntity.ok(userTransaction.run(current) { db -> friends.terms(db, current) })
-    }
-
-    @PostMapping("/v1/terms-acceptance")
-    fun acceptTerms(@RequestBody body: TermsBody, request: HttpServletRequest): ResponseEntity<Any> {
-        val current = CurrentUser.of(request)
-        val version = body.version ?: return refusal(Refusal("BR-SOC-007", "version"))
-        return respond(userTransaction.run(current) { db -> friends.acceptTerms(db, current, version) }) { ResponseEntity.noContent().build() }
     }
 
     /** Reads the two users of a request first, so both are locked in order before it changes. */

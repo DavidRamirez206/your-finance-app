@@ -31,7 +31,7 @@ class ResetDataIT {
         check(container.execInContainer("createdb", "-U", container.username, database).exitCode == 0)
         container.copyFileToContainer(MountableFile.forHostPath(System.getProperty("yfa.resetSql")), "/reset-data.sql")
         check(psql("-f", "/data.sql").exitCode == 0)
-        // Two users with data: profile, defaults, an account, a transaction, a friendship, a chat, a streak day.
+        // Two users with data: profile, defaults, an account, a transaction, a friendship, a streak day.
         val (ana, luis) = UUID.randomUUID() to UUID.randomUUID()
         for ((id, handle) in listOf(ana to "ana", luis to "luis")) {
             query("insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format) values ('$id', 'uid-$handle', 'A', 'B', '$handle@example.test', '$handle${id.toString().take(6)}', 'CO', 'COP', 'dot_comma')")
