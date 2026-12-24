@@ -271,6 +271,9 @@ class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private va
         val db = context.db
         val debt = movements.lockDebt(db, payload.debtId)
         if (debt.status != DebtStatus.ACTIVE) throw CommandRejected("BR-DBT-005", "closed")
+        // BR-DBT-013: the date of a linked debt changes only when both agree.
+        val linked = db.sql("select exists (select 1 from app.debt_link where ? in (lender_debt_id, borrower_debt_id))").param(debt.id).query(Boolean::class.java).single()
+        if (linked) throw CommandRejected(LinkedDebts.CHANGE_RULE, "both_agree")
         val dates = Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate).orReject()
         db.sql("insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (?, ?, ?, ?)")
             .params(context.userId, debt.id, debt.dueDate, dates.current).update()

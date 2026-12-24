@@ -115,6 +115,8 @@ class SkipOccurrenceHandler(private val ledger: TransactionLedger, private val s
         val paymentId = db.sql("select planned_payment_id from app.occurrence where id = ?").param(occurrenceId).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         val payment = store.lockOwn(db, paymentId, context.userId)
+        // BR-PLN-012: a date of a shared fixed expense is skipped online, as another member may be paying it.
+        if (payment.split != null) ledger.lockAccounts(db, listOf(payment.accountId), context.online)
         val state = db.sql("select state from app.occurrence where id = ? for update").param(occurrenceId).query(String::class.java).single()
         if (state != "pending") throw CommandRejected("FR-PLN-008", "not_pending")
         db.sql("update app.occurrence set state = 'skipped' where id = ?").param(occurrenceId).update()

@@ -151,8 +151,8 @@ class SharedPlansIT : IntegrationTest() {
         TestDatabase.queryAsOwner("select coalesce(string_agg(body, '|' order by created_at), '') from app.notification where user_id = '${user.id}' and type = '$type'")
             .split('|').filter { it.isNotEmpty() }
 
-    /** The events of the account's membership chat, as `event amount`. */
-    private fun chat(account: UUID): List<String> =
+    /** The entries of the account's activity, as `event amount`. */
+    private fun activity(account: UUID): List<String> =
         TestDatabase.queryAsOwner(
             """
             select coalesce(string_agg(m.event || ' ' || coalesce(m.amount_minor::text, '-'), '|' order by m.received_at, m.version), '')
@@ -323,7 +323,7 @@ class SharedPlansIT : IntegrationTest() {
         assertEquals("confirmed", state(h.ana, april))
         val row = rows(h.ana, "transaction").single { it.path("id").asText() == payment.toString() }
         assertEquals(listOf(h.marta.id.toString(), "expense", "Rent"), listOf("author_id", "type", "note").map { row.path(it).asText() })
-        assertEquals(listOf("spent 150000000"), chat(h.id))
+        assertEquals(listOf("spent 150000000"), activity(h.id))
         assertTrue(told(h.luis, "joint_account_activity").isNotEmpty())
         // AC-PLN-009-10: paid once, for everyone.
         assertEquals("error.br_pln_016.paid", refused(pay(h.luis, h.id, april, "2026-04-01", category(h.luis))))
@@ -452,7 +452,10 @@ class SharedPlansIT : IntegrationTest() {
         assertEquals("error.br_pln_015.no_share", refused(share(h.luis, h.id, occurrence(h.luis, rent, "2026-04-01"), "2026-03-25")))
         val wallet = account(h.ana, "Wallet", 300_000_000)
         ok(accept(h.ana, rent, wallet))
-        ok(command(h.ana, "SkipOccurrence", mapOf("occurrenceId" to occurrence(h.ana, rent, "2026-04-01")), recordedAt = at("2026-03-25")))
+        val april = mapOf("occurrenceId" to occurrence(h.ana, rent, "2026-04-01"))
+        // BR-PLN-012: never from the queue of a device.
+        assertEquals("error.br_acc_020.online_only", refused(command(h.ana, "SkipOccurrence", april, recordedAt = at("2026-03-25"))))
+        ok(joint(h.ana, h.id, "SkipOccurrence", april, "2026-03-25"))
         assertEquals("error.br_pln_015.skipped", refused(share(h.ana, h.id, occurrence(h.ana, rent, "2026-04-01"), "2026-03-25")))
         // A confirmed share that is deleted is no longer paid.
         val transfer = UUID.randomUUID()

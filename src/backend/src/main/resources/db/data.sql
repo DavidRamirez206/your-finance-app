@@ -2943,6 +2943,9 @@ begin
           v_amount, v_amount, p_due, 'active', p_share),
          (p_payer_debt, v_payer, 'lent', 'person', app.linked_counterparty(v_payer, v_member), v_payer_account, v_currency,
           v_amount, v_amount, p_due, 'active', p_share);
+  -- DEC-219: both debts are one linked debt, so a repayment reaches the payer, who confirms it.
+  insert into app.debt_link (id, lender_id, borrower_id, lender_debt_id, borrower_debt_id, currency, amount_minor, due_date, state)
+  values (p_payer_debt, v_payer, v_member, p_payer_debt, p_member_debt, v_currency, v_amount, p_due, 'accepted');
   update app.split_share set state = 'accepted', decided_at = now() where id = p_share;
 end $$;
 

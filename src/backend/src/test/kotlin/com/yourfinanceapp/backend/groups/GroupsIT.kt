@@ -26,6 +26,9 @@ class GroupsIT : IntegrationTest() {
 
     private fun tick(): Instant = clock.plusSeconds(10).also { clock = it }
 
+    /** The day the commands are recorded on: the test clock starts an hour ago, which can be yesterday. */
+    private fun recordingDay(): LocalDate = clock.atZone(java.time.ZoneId.of("America/Bogota")).toLocalDate()
+
     private fun call(user: TestUser, builder: MockHttpServletRequestBuilder, body: Any? = null): MockHttpServletResponse {
         val request = builder.header(FakeTokenVerifier.HEADER, user.firebaseUid)
         if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))
@@ -388,7 +391,7 @@ class GroupsIT : IntegrationTest() {
         ok(split(ana, home, paid, "amounts", listOf(mapOf("userId" to ana.id, "amountMinor" to 10_000_000), mapOf("userId" to luis.id, "amountMinor" to 5_000_000)), id))
         val bank = account(luis, "Bank")
         val due = LocalDate.now().plusDays(15)
-        assertEquals("error.br_dbt_005", refused(accept(luis, home, id, bank, LocalDate.now().minusDays(1))))
+        assertEquals("error.br_dbt_005", refused(accept(luis, home, id, bank, recordingDay().minusDays(1))))
         assertEquals("error.br_xct_008.not_found", refused(accept(luis, home, id, account(ana, "Not his"))))
         // Luis already had Ana as a counterparty linked to her: it is used again.
         val existing = UUID.randomUUID()
@@ -521,6 +524,20 @@ class GroupsIT : IntegrationTest() {
         val debt = UUID.fromString(TestDatabase.queryAsOwner("select id from app.debt where user_id = '${luis.id}'"))
         ok(run(luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to debt, "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to bank, "amountMinor" to 1_000_000)))
         assertEquals("repayment", activity(home).last())
+    }
+
+    @Test
+    fun `AC-GRP-006-11 the repayment of a share waits for the payer`() {
+        val (people, home, paid) = dinner()
+        val (ana, luis) = people
+        val id = UUID.randomUUID()
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        val bank = account(luis, "Bank", 10_000_000)
+        ok(accept(luis, home, id, bank))
+        val debt = UUID.fromString(TestDatabase.queryAsOwner("select id from app.debt where user_id = '${luis.id}'"))
+        assertEquals("accepted ${ana.id} ${luis.id}", TestDatabase.queryAsOwner("select state || ' ' || lender_id || ' ' || borrower_id from app.debt_link where borrower_debt_id = '$debt'"))
+        ok(run(luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to debt, "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to bank, "amountMinor" to 1_000_000)))
+        assertEquals("repayment pending 1000000", TestDatabase.queryAsOwner("select e.kind || ' ' || e.state || ' ' || e.amount_minor from app.debt_link_event e join app.debt_link l on l.id = e.link_id where l.lender_id = '${ana.id}'"))
     }
 
     private fun budget(user: TestUser, group: UUID, amount: Long, id: UUID = UUID.randomUUID(), exceeded: Boolean = true) =
