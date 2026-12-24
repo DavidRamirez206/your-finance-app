@@ -1896,3 +1896,35 @@
 - **Answers:** —
 - **Decision:** The target audience declared on Google Play is the age groups 13-15, 16-17 and 18 and over. Children of 12 and under are not a target audience, so the Families policy does not apply. The terms of use keep the rule of DEC-127: there is no minimum age, and a minor uses the App with the consent of their parents or legal guardians. The App is not designed to appeal to children. Switching on the social features (DEC-214) requires reviewing this declaration and the content rating.
 - **Changes:** none in requirements; it is recorded in `docs/03-technical/play-data-safety.md`.
+
+### DEC-217 — The app has no chat
+
+- **Date:** 2026-12-23
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users do not write to each other in the app: one-to-one chats, free group chats, messages in the chat of a shared thing, chat streaks, chat notifications and the terms accepted before chatting are withdrawn. Everything else that is shared stays. What the system posted in the chat of a shared thing (a member joined, left, spent or withdrew) becomes the activity of that thing: its members read it and nobody writes in it. A report names a user, no longer a message. The terms of use of the app apply to everyone and need no separate acceptance.
+- **Changes:** every FR-CHT and BR-CHT, FR-STK-002, BR-STK-002, FR-SOC-008 and BR-SOC-007 withdrawn; new FR-SHR-007 and BR-SHR-010; FR-SOC-007, BR-SOC-004, BR-SOC-005, BR-SOC-006, BR-NOT-001 and BR-NOT-008 amended. It replaces DEC-110, DEC-118 (messages), DEC-155 to DEC-157 and DEC-213, and the chat part of DEC-111 and DEC-158.
+
+### DEC-218 — Friends and shared things are part of the app that is published
+
+- **Date:** 2026-12-23
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Friends and everything shared between friends, except the chat (DEC-217), are delivered: invitations, joint accounts, shared shopping lists, groups with their budgets and expenses, shared goals and challenges, shared fixed expenses, and debts between friends. The build for Google Play has them on. The privacy policy, the terms of use and the data safety declaration describe them.
+- **Changes:** replaces DEC-214. None to the requirements of SHR, SOC, GRP, ACC, GOL, DBT and PLN.
+
+### DEC-219 — The debts of an accepted share are a linked debt
+
+- **Date:** 2026-12-23
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** When a friend or a member accepts their share of a split, the borrowed debt and the lent debt it creates are one linked debt, already accepted. The person who owes repays it online and the payer confirms or rejects each repayment; its amount and due date change only when both agree. Shares accepted before this decision stay as two ordinary debts.
+- **Changes:** BR-GRP-003, BR-DBT-012 and DEC-138 (what an accepted share creates); AC-GRP-006-11 (new).
+
+### DEC-220 — What another member can make impossible is an online write
+
+- **Date:** 2026-12-23
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** The owner of a shared fixed expense skips one of its occurrences with a connection, like every other change of it (DEC-147), and the owner of a joint account disables or deletes it with a connection. Queued on the device, the change could arrive after another member paid that occurrence or moved money in the account; the server would refuse it and the owner's later changes would wait behind it.
+- **Changes:** FR-PLN-008, BR-PLN-012, BR-ACC-020; AC-PLN-008-03 (new).

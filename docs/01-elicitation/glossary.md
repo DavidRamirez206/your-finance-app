@@ -101,13 +101,11 @@
 | friend request | solicitud de amistad | Request to become friends: pending until accepted, declined or cancelled. | DEC-108 | defined |
 | block | bloquear | Cut every one-to-one contact with another user. | DEC-109 | defined |
 | report | reportar | Tell the product owner about a user or a message, with a reason. | DEC-109 | defined |
-| terms of use | términos de uso | Rules of the chat and of user content, accepted before the chat. Draft until the client approves it. | DEC-109, DEC-127 | defined |
+| terms of use | términos de uso | Rules of the app and of what users share; they apply to everyone. | DEC-109, DEC-127, DEC-217 | defined |
 | public profile | perfil visible | What other users see of a user: photo, names, username and personal streak. | DEC-108 | defined |
-| chat | chat | Messages between users: one-to-one, free group chat or membership chat. | DEC-110 | defined |
-| membership chat | chat de membresía | The chat of a shared thing, with its members and its events. | DEC-110 | defined |
+| activity | actividad | What happened in a shared thing: members joining and leaving, and outflows of a joint account. | DEC-217 | defined |
 | deleted user | usuario eliminado | Author shown for what a user who deleted their profile or data left in shared things. | DEC-104, DEC-110 | defined |
 | personal streak | racha personal | Consecutive days on which the user's app reached the server. | DEC-111 | defined |
-| chat streak | racha de chat | Consecutive days on which two friends both wrote in their one-to-one chat. | DEC-111 | defined |
 | shared goal | meta compartida | Goal set on a joint account. | DEC-112 | defined |
 | linked debt | deuda vinculada | Lent debt of a user joined to the borrowed debt of a friend. | DEC-113 | defined |
 | shared fixed expense | gasto fijo compartido | Planned payment charged to a joint account and split among its members. | DEC-114 | defined |

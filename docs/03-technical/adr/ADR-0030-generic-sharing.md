@@ -67,3 +67,4 @@ expiries or jobs for them.
   memberships: they live in `conversation_member`, because one enters a group chat without invitation or
   acceptance (BR-CHT-005). The ten-people limit and the friends-only rule are the same; the chat of a shared
   thing still follows that thing's memberships.
+- **2026-12-23 (DEC-217):** there are no chats; what happened in a shared thing is read in its activity (FR-SHR-007).

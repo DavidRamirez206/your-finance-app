@@ -217,9 +217,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-012 — Linked debts
 
-- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty. The debt keeps its currency; accounts in another currency convert at the rate of the day, editable, and the friend gets the currency when they do not have it (DEC-143).
+- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty. The debt keeps its currency; accounts in another currency convert at the rate of the day, editable, and the friend gets the currency when they do not have it (DEC-143). The debts that an accepted share of a split creates are a linked debt too, already accepted (DEC-219).
 - **On violation:** —
-- **Source:** DEC-113, DEC-106, DEC-143
+- **Source:** DEC-113, DEC-106, DEC-143, DEC-219
 - **Status:** confirmed
 - **Applies to:** FR-DBT-010 to FR-DBT-013
 

@@ -5,8 +5,8 @@
 
 ## Scope
 
-Two streaks validated by the server: the personal streak of each user, for using the app, and the
-chat streak of each pair of friends.
+The personal streak of each user, for using the app, validated by the server. The chat streak was
+withdrawn with the chat (DEC-217).
 
 ## Functional requirements
 
@@ -21,7 +21,8 @@ chat streak of each pair of friends.
 
 - **Statement:** The system shall show two friends their current chat streak in their one-to-one chat.
 - **Source:** DEC-111
-- **Status:** confirmed
+- **Status:** withdrawn
+- **Reason:** DEC-217: the app has no chat.
 - **Rules:** BR-STK-002, BR-STK-003
 
 ## Business rules
@@ -39,7 +40,8 @@ chat streak of each pair of friends.
 - **Rule:** For a pair of friends, a day counts when both sent at least one message in their one-to-one chat that day, by the server's arrival time, in the Bogotá time zone; a message written offline counts on the day it reaches the server. A message deleted later still counts; edits never count (DEC-158). Current streak as in BR-STK-001; if one of them does not write on a day, it is lost. Ending the friendship or a block ends it, and a new friendship starts from zero. Only the two see it. Group and membership chats count for no streak.
 - **On violation:** —
 - **Source:** DEC-111, DEC-158
-- **Status:** confirmed
+- **Status:** withdrawn
+- **Reason:** DEC-217: the app has no chat.
 - **Applies to:** FR-STK-002
 
 ### BR-STK-003 — Computed when asked

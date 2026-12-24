@@ -56,3 +56,8 @@ Accepted on 2026-12-14: Option 1.
 - **Negative / trade-offs:** with several instances, only the instance holding the socket sends the
   live notice; the data message covers the rest.
 - **Follow-up work:** none.
+
+## Amendment
+
+- **2026-12-23 (DEC-217):** with the chat withdrawn, the socket only carries change notices: `show`, `hide` and messages
+  no longer exist. Its path stays `/v1/chat/socket` for the versions already installed.

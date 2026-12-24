@@ -140,7 +140,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-017 — Record transactions in a joint account
 
-- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is posted in the membership chat and notified to the other members.
+- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is added to its activity (FR-SHR-007) and notified to the other members.
 - **Source:** DEC-104, DEC-105, DEC-117, DEC-121
 - **Status:** confirmed
 - **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021
@@ -333,7 +333,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-019 — Money in and out of a joint account
 
-- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
+- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the activity (FR-SHR-007) ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
 - **On violation:** An income in a joint account is not recorded.
 - **Source:** DEC-105, DEC-117, DEC-121
 - **Status:** confirmed
@@ -341,7 +341,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-020 — Joint account writes are online and serialized
 
-- **Rule:** Recording, editing or deleting a transaction of a joint account, transfers from or to it and confirming planned payments charged to it included, needs a connection: it goes straight to the server and is shown as saved only when the server confirms it. Offline, the account shows its last copy and recording is refused with a notice. The server takes the joint account's lock in the fixed order of shared things and applies the latest-transaction rule; when another member recorded first, the request is rejected with a clear message and the device refreshes the account.
+- **Rule:** Recording, editing or deleting a transaction of a joint account, transfers from or to it and confirming planned payments charged to it included, and disabling or deleting the account (DEC-220), needs a connection: it goes straight to the server and is shown as saved only when the server confirms it. Offline, the account shows its last copy and recording is refused with a notice. The server takes the joint account's lock in the fixed order of shared things and applies the latest-transaction rule; when another member recorded first, the request is rejected with a clear message and the device refreshes the account.
 - **On violation:** Nothing is recorded.
 - **Source:** DEC-104
 - **Status:** confirmed

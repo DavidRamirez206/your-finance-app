@@ -1,6 +1,6 @@
 # ADR-0028 — Real time for the chat: WebSocket and PostgreSQL LISTEN/NOTIFY
 
-- **Status:** accepted
+- **Status:** superseded on 2026-12-23: the app has no chat (DEC-217); the live connection is that of ADR-0039
 - **Date:** 2026-12-08
 - **Deciders:** product owner
 

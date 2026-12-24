@@ -67,7 +67,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 ### FR-PLN-008 — Skip an occurrence
 
 - **Statement:** The user can skip a due occurrence without creating a transaction.
-- **Source:** DEC-021, DEC-050
+- **Source:** DEC-021, DEC-050, DEC-220
 - **Status:** confirmed
 - **Rules:** BR-PLN-012
 
@@ -208,9 +208,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-012 — Skipped occurrences
 
-- **Rule:** A skipped occurrence is kept as skipped, creates no transaction and is no longer pending. Skipping asks for confirmation. The remaining occurrences, and an end "after N occurrences", count skipped ones as used.
+- **Rule:** A skipped occurrence is kept as skipped, creates no transaction and is no longer pending. Skipping asks for confirmation. The remaining occurrences, and an end "after N occurrences", count skipped ones as used. Only the owner of a shared fixed expense skips one of its occurrences, for every member, and it is an online write (DEC-220).
 - **On violation:** —
-- **Source:** DEC-050
+- **Source:** DEC-050, DEC-220
 - **Status:** assumed
 - **Assumption:** Skipping is decided; counting skipped occurrences toward "after N occurrences" is a team proposal.
 - **Applies to:** FR-PLN-008
@@ -225,7 +225,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-016 — Payments of the plan
 
-- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat. The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145). The payment reminder always falls on the payment date (DEC-146). Without a category of the expense, whoever records the payment, the owner included, chooses one of their own (DEC-148).
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and adds its entry to the activity (FR-SHR-007). The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145). The payment reminder always falls on the payment date (DEC-146). Without a category of the expense, whoever records the payment, the owner included, chooses one of their own (DEC-148).
 - **On violation:** —
 - **Source:** DEC-114, DEC-117, DEC-126, DEC-145, DEC-146, DEC-148
 - **Status:** confirmed

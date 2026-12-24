@@ -86,9 +86,9 @@ conversations.
 
 ### BR-GRP-003 — Splits
 
-- **Rule:** The shares of a split add up exactly to the expense amount. A split is among members of one group, or among the payer and 1 to 9 of their friends without a group (DEC-209). A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138).
+- **Rule:** The shares of a split add up exactly to the expense amount. A split is among members of one group, or among the payer and 1 to 9 of their friends without a group (DEC-209). A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138). The two debts of an accepted share are one linked debt (DEC-219).
 - **On violation:** The split is not saved.
-- **Source:** DEC-016, DEC-057, DEC-138, DEC-209
+- **Source:** DEC-016, DEC-057, DEC-138, DEC-209, DEC-219
 - **Status:** confirmed
 - **Applies to:** FR-GRP-006
 

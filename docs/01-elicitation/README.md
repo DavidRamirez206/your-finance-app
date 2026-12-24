@@ -40,10 +40,10 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | GRP | Group sharing | built | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 11 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
 | XCT | Cross-cutting | specified | 12 | 21 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
-| SOC | Social: search, friends and safety | specified | 8 | 7 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |
-| CHT | Chat | built | 7 | 7 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
-| STK | Streaks | built | 2 | 3 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
-| SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
+| SOC | Social: search, friends and safety | specified | 7 | 6 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |
+| CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
+| STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
+| SHR | Sharing: membership and invitations | built | 7 | 10 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
 | | **Total** | | **239** | **233** | **49** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.

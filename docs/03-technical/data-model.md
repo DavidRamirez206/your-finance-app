@@ -136,15 +136,15 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
   (`thing_name`) and the other person's public fields (`other`). Membership rows carry `member`.
 - `list_member` and `grp_member` were moved into these tables by `data.sql`, once (DEC-120).
 
-### Joint accounts and membership chats (ADR-0027, DEC-137)
+### Joint accounts and the activity of shared things (ADR-0027, DEC-137, DEC-217)
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `conversation` | id, kind (direct, group, membership), thing_kind, thing_id, name, direct_key, version | unique (thing_kind, thing_id); a membership chat belongs to one shared thing and goes with it; a one-to-one chat is the pair `direct_key`, once; a group chat has a name of 1–30 characters |
-| `conversation_member` | id, conversation_id, user_id, role (manager, member), joined_at, version | the people of one-to-one and group chats; unique (conversation_id, user_id); leaving hands a group chat to the longest-standing member, and with nobody left the chat is deleted (BR-CHT-005); a removal reaches every device through a tombstone of scope `chat` |
-| `chat_message` | id (made on the device), conversation_id, author_id, author_name, kind (text, event), body, event (spent, withdrew, joined, left), amount_minor, currency, received_at, position, edited, deleted, version | events carry no text; amount and currency together; the author's name is cleared with the profile (BR-CHT-006); `position` is the server's order (BR-CHT-007); a deleted message keeps its text hidden for 30 days, longer while an open report names it (DEC-155, DEC-157); `deleted_at` |
-| `streak_day` | user_id, day, recorded_at | PK (user_id, day); the local date in the profile's zone when a real opening reached the server, kept if the zone changes (DEC-158); the chat streak is computed from `chat_message` and `friendship` |
-| `chat_presence` | user_id, conversation_id, instance_id, seen_at | who has a chat open on which instance (ADR-0028); ignored after 60 seconds without a refresh (DEC-157) |
+| `conversation` | id, kind, thing_kind, thing_id, version | the activity of one shared thing (`kind` = membership); unique (thing_kind, thing_id); it goes with its thing (BR-SHR-010) |
+| `conversation_member` | id, conversation_id, user_id, role, joined_at, version | no longer written (DEC-217); kept because the schema only grows |
+| `chat_message` | id, conversation_id, author_id, author_name, kind (event), event (spent, withdrew, joined, left), amount_minor, currency, received_at, position, version | the entries of an activity, written only by the server (BR-SHR-010); amount and currency together; the author's name is cleared with the profile. The columns of written messages are no longer used (DEC-217) |
+| `streak_day` | user_id, day, recorded_at | PK (user_id, day); the local date in the profile's zone when a real opening reached the server, kept if the zone changes (DEC-158) |
+| `chat_presence` | user_id, conversation_id, instance_id, seen_at | no longer written (DEC-217) |
 
 - An account is shared like any thing (`app.share_table`: account → `account`); its first invitation
   makes the owner its owner membership (`app.share_account`). Debt accounts and accounts shared with a
@@ -217,7 +217,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `user_report` | id, reporter_id, reported_user_id, reported_username, message_id, reported_text, reason, text VARCHAR(500), reviewed_at, review_note | not synced; written by the backend, reviewed in Supabase (BR-SOC-006); survives profile deletions |
 | `user_search` | user_id, searched_at | not synced; 30 searches a minute (BR-SOC-001) |
 
-`app_user` also keeps `chat_terms_version` and `chat_terms_accepted_at` (BR-SOC-007). Friend rows in the
+`app_user` keeps `chat_terms_version` and `chat_terms_accepted_at`, no longer used (DEC-217). Friend rows in the
 change feed carry `other`: the public fields of the other user (BR-SOC-002).
 
 ### Sync support

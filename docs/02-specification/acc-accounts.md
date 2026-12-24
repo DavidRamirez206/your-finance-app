@@ -1061,7 +1061,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Main flow**
 1. A member transfers money from one of their accounts into the joint account; it goes straight to the server, not to the outbox.
 2. The device shows it as saved only when the server confirms it; the other members are notified (FR-NOT-006).
-3. An expense or a transfer out is recorded the same way; it posts an event in the account's membership chat and notifies the other members (BR-ACC-019). Nobody approves it.
+3. An expense or a transfer out is recorded the same way; it adds an entry to the account's activity (FR-SHR-007) and notifies the other members (BR-ACC-019). Nobody approves it.
 
 **Alternative and error flows**
 - **A1 — Offline**: recording is refused with a notice; the account shows its last copy.
@@ -1089,7 +1089,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - **AC-ACC-017-06 — Outflow recorded directly (BR-ACC-019)**
   Given the joint account "House" of Ana, Luis and Marta with 500,000.00
   When Ana records an expense of 120,000.00 from it
-  Then it is recorded at once with author Ana, the balance is 380,000.00, the membership chat shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
+  Then it is recorded at once with author Ana, the balance is 380,000.00, the activity shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
 - **AC-ACC-017-07 — No incomes (BR-ACC-019)**
   Given the joint account "House"
   When Ana records an income of 50,000.00 in it

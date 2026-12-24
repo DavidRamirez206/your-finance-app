@@ -524,6 +524,10 @@ Private to the owner.
   Given a planned payment ending after 3 occurrences, with the first confirmed and the second skipped
   When occurrences are listed
   Then only one more occurrence remains
+- **AC-PLN-008-03 — A shared one needs a connection (BR-PLN-012, BR-PLN-017)**
+  Given Ana owns the shared fixed expense "Rent" and has no connection
+  When Ana skips April
+  Then it is refused, April is still pending and nothing waits to be uploaded
 
 **Edge cases**
 - Skipping an installment: the plan completes when its last installment is confirmed or skipped; skipped installments are not re-planned.
@@ -531,7 +535,7 @@ Private to the owner.
 **Assumptions**
 - Counting skipped occurrences toward the end is a team proposal.
 
-**Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050
+**Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050, DEC-220
 
 ### FR-PLN-009 — Shared fixed expense
 
@@ -567,7 +571,7 @@ Private to the owner.
 - **AC-PLN-009-07 — Any member pays the expense (BR-PLN-016)**
   Given April's "Rent" and "House" with 1,500,000.00
   When Marta records the payment of 1,500,000.00 from "House"
-  Then it is recorded with author Marta, without approval, and the chat of "House" shows the payment
+  Then it is recorded with author Marta, without approval, and the activity of "House" shows the payment
 - **AC-PLN-009-08 — Only the owner changes it (BR-PLN-017)**
   Given "Rent" owned by Ana
   When Luis looks for changing its amount
@@ -579,7 +583,7 @@ Private to the owner.
 - **AC-PLN-009-10 — One payment closes it (BR-PLN-016)**
   Given April's "Rent" with reminders for Ana, Luis and Marta
   When Marta records the payment
-  Then the occurrence is paid for everyone, no other reminder of it is sent, and the chat of "House" shows the payment
+  Then the occurrence is paid for everyone, no other reminder of it is sent, and the activity of "House" shows the payment
 - **AC-PLN-009-11 — In the account's currency, with notice (BR-PLN-015, BR-PLN-017)**
   Given "House" in COP of Ana, Luis and Marta
   When Ana creates "Rent" in USD

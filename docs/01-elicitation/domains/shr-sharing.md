@@ -55,6 +55,13 @@ happens to shared things when a user deletes their data or their profile.
 - **Status:** confirmed
 - **Rules:** BR-SHR-006
 
+### FR-SHR-007 — Activity of a shared thing
+
+- **Statement:** The system shall show the members of a shared thing its activity: members joining and leaving, and the outflows of a joint account.
+- **Source:** DEC-110, DEC-117, DEC-217
+- **Status:** confirmed
+- **Rules:** BR-SHR-010
+
 ## Business rules
 
 ### BR-SHR-001 — Roles and invitation states
@@ -129,6 +136,14 @@ happens to shared things when a user deletes their data or their profile.
 - **Status:** confirmed
 - **Applies to:** FR-SHR-003
 
+### BR-SHR-010 — What the activity keeps
+
+- **Rule:** The system writes each entry when the fact happens, by the server's clock, with the name the person had then; nobody writes, edits or deletes one. Only current members read it, the newest first. When a person deletes the profile, their entries stay with author "Deleted user". It goes away with the shared thing.
+- **On violation:** The activity is not shown.
+- **Source:** DEC-110, DEC-217
+- **Status:** confirmed
+- **Applies to:** FR-SHR-007
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |
@@ -141,4 +156,3 @@ happens to shared things when a user deletes their data or their profile.
 |---|---|---|
 | FR-SOC-003 | Social | Friendship is required to invite. |
 | BR-ACC-019 | Accounts | Money enters a joint account only by transfer. |
-| FR-CHT-003 | Chat | Events appear in the membership chat. |

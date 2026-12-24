@@ -5,11 +5,10 @@
 
 ## 1. Overview
 
-The personal streak counts consecutive days on which the user's app reached the server; the chat
-streak counts consecutive days on which two friends both wrote to each other. The server's clock
-decides; both are computed when read.
+The personal streak counts consecutive days on which the user's app reached the server. The
+server's clock decides; it is computed when read.
 
-Depends on: AUT (profile time zone), CHT, SOC.
+Depends on: AUT (profile time zone), SOC.
 
 ## 2. Functional requirements
 
@@ -60,45 +59,4 @@ Depends on: AUT (profile time zone), CHT, SOC.
 
 ### FR-STK-002 — Chat streak
 
-**Actor:** system · **Trigger:** a message reaches the server; reading a one-to-one chat
-
-**Main flow**
-1. The server takes, per author, the Bogotá day each one-to-one message arrived since the friendship began.
-2. Reading the chat computes the pair's streak (BR-STK-002).
-
-**Acceptance criteria**
-
-- **AC-STK-002-01 — Both wrote (BR-STK-002)**
-  Given Ana and Luis both wrote on 1 and 2 March (Bogotá)
-  When their streak is read on 2 March
-  Then it is 2
-- **AC-STK-002-02 — One did not write (BR-STK-002)**
-  Given both wrote on 1 March and only Ana on 2 March
-  When it is read on 3 March before any message
-  Then it is 0
-- **AC-STK-002-03 — Only the two see it (BR-STK-002)**
-  Given Ana and Luis have a streak of 7
-  When Marta opens Ana's profile
-  Then she does not see it
-- **AC-STK-002-04 — Group chats do not count (BR-STK-002)**
-  Given Ana and Luis wrote on 1 March only in the group chat "Trip"
-  When their streak is read
-  Then 1 March did not count
-- **AC-STK-002-05 — Ends with the friendship (BR-STK-002)**
-  Given a streak of 5
-  When Luis removes Ana as a friend
-  Then the streak is over; a block ends it the same way
-- **AC-STK-002-06 — A deleted message still counts, an edit does not (DEC-158)**
-  Given on 2 March Luis's only message was deleted within 15 minutes, and Ana only edited a message of 1 March
-  When the streak is read on 2 March
-  Then Luis's day counts and Ana's does not
-- **AC-STK-002-07 — A new friendship starts from zero (DEC-158)**
-  Given a streak of 5 that ended when they stopped being friends
-  When they become friends again and both write that day
-  Then the streak is 1
-- **AC-STK-002-08 — A message written offline counts when it arrives (DEC-158)**
-  Given Ana wrote on 1 March at 23:50 without a connection and it reached the server on 2 March
-  When the streak is read
-  Then it counts for 2 March
-
-**Traceability:** FR-STK-002 · BR-STK-002, BR-STK-003 · DEC-111
+Withdrawn (DEC-217): the app has no chat. Its acceptance criteria are not reused.

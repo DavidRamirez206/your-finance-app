@@ -366,6 +366,10 @@ Shared data is read-only for others.
   Given Ana's split with Luis and Marta, both pending
   When Ana cancels it
   Then the split no longer exists and both are told; once Luis has accepted a split, cancelling it is refused
+- **AC-GRP-006-11 — The repayment of a share waits for the payer (DEC-219)**
+  Given Luis accepted his share of Ana's expense
+  When Luis repays 10,000.00
+  Then the repayment counts for both and waits for Ana, who confirms or rejects it
 
 **Edge cases**
 - The payer's own share creates no debt.

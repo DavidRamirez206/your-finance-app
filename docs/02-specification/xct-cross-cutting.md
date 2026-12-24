@@ -563,7 +563,6 @@ The queue and its contents belong to the device and user that made the changes.
 | person names | text | — | 50 | — | BR-XCT-004 |
 | notes and descriptions | text | — | 500 | — | BR-XCT-004 |
 | search queries | text | — | 100 | — | BR-XCT-004 |
-| chat messages | text | yes | 1,000 | — | BR-CHT-001 |
 | any text | text | — | NFC; code points; allowed characters | — | BR-XCT-018, BR-XCT-019, BR-XCT-020 |
 
 **Acceptance criteria**
@@ -586,7 +585,7 @@ The queue and its contents belong to the device and user that made the changes.
   Then both are stored identically, in NFC, with 4 characters, and the second is a duplicate name of the first
 - **AC-XCT-010-05 — Line breaks (BR-XCT-020)**
   Given a text of two lines
-  When it is saved as a note, a description or a chat message
+  When it is saved as a note or a description
   Then it is accepted with its line break
   And when it is saved as a name, it is refused with the message that a name fits on one line
 - **AC-XCT-010-06 — Code is refused (BR-XCT-018)**
@@ -602,7 +601,7 @@ The queue and its contents belong to the device and user that made the changes.
   When it is saved
   Then it is refused as empty
 - **AC-XCT-010-09 — Length in code points (BR-XCT-019)**
-  Given a chat message of exactly 1,000 code points with emoji
+  Given a note of exactly 500 code points with emoji
   When it is checked
   Then it is accepted, and one more code point is refused
 - **AC-XCT-010-10 — Cut by whole graphemes (BR-XCT-019)**

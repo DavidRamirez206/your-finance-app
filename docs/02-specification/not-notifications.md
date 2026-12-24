@@ -302,7 +302,7 @@ Each user sees only their notifications.
   When Ana records a transaction in "House"
   Then Luis gets no push and no inbox entry
 - **AC-NOT-006-04 — Its own type, on by default (BR-NOT-008)**
-  Given Luis never changed his notification preferences and turned chat notifications off
+  Given Luis never changed his notification preferences and turned sharing notifications off
   When Ana spends 40,000.00 from "House"
   Then Luis gets the joint account activity notification
 - **AC-NOT-006-03 — Sync notices are not notifications (BR-NOT-008)**

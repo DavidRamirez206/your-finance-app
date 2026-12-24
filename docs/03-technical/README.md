@@ -58,7 +58,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0025 | Recent sign-in for deletions | accepted |
 | ADR-0026 | Password recovery through the backend | accepted |
 | ADR-0027 | Joint accounts | accepted |
-| ADR-0028 | Real time for the chat | accepted |
+| ADR-0028 | Real time for the chat | superseded (DEC-217) |
 | ADR-0029 | Domain events, notifications and change notices | accepted |
 | ADR-0030 | Generic sharing: memberships and invitations | accepted |
 | ADR-0031 | Code coverage with JaCoCo | accepted |
@@ -70,6 +70,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0037 | Sounds in silent and vibrate mode | accepted |
 | ADR-0038 | Exchange rates fetched by the backend every 8 hours | accepted |
 | ADR-0039 | Change notices over a live socket while the app is open | accepted |
+| ADR-0040 | Backend on Render | proposed |
 
 Totals: 26 accepted.
 

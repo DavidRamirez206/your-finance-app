@@ -6,7 +6,7 @@
 ## 1. Overview
 
 Users find each other by name or username, see a public profile without financial data, become
-friends, block and report. Friendship is the condition to chat and to share.
+friends, block and report. Friendship is the condition to share.
 
 Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
 
@@ -171,16 +171,16 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given Ana and Luis are friends and members of the joint account "House"
   When Ana removes Luis as a friend
   Then both are still members of "House" and either can leave it
-- **AC-SOC-005-02 — Chat read-only and no invitations (BR-SOC-004)**
-  Given Ana and Luis had a chat with a streak of 5
+- **AC-SOC-005-02 — No invitations (BR-SOC-004)**
+  Given Ana and Luis are friends
   When the friendship ends
-  Then the chat shows its messages but nobody can write, the streak is over, and neither can invite the other
+  Then neither can invite the other
 
 **Traceability:** FR-SOC-005 · BR-SOC-004 · DEC-108
 
 ### FR-SOC-006 — Block or unblock a user
 
-**Actor:** user · **Trigger:** "block" on a profile or a chat
+**Actor:** user · **Trigger:** "block" on a profile
 
 **Main flow**
 1. After confirming, the block applies at once (BR-SOC-005).
@@ -191,11 +191,11 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
 - **AC-SOC-006-01 — Blocking ends contact (BR-SOC-005)**
   Given Ana and Luis are friends with a pending invitation from Ana to "Party"
   When Ana blocks Luis
-  Then they are not friends, the invitation is cancelled, and neither can find, request or write to the other one to one
-- **AC-SOC-006-02 — Group chats unchanged (BR-SOC-005)**
-  Given Ana and Luis are in the group chat "Trip" and the joint account "House"
+  Then they are not friends, the invitation is cancelled, and neither can find the other or send a request
+- **AC-SOC-006-02 — Shared things unchanged (BR-SOC-005)**
+  Given Ana and Luis are members of the joint account "House"
   When Ana blocks Luis
-  Then both still see each other's messages in both chats and stay members of "House"
+  Then both stay members of "House" and see its activity
 - **AC-SOC-006-03 — Unblocking (BR-SOC-005)**
   Given Ana blocked Luis
   When she unblocks him
@@ -203,9 +203,9 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
 
 **Traceability:** FR-SOC-006 · BR-SOC-005 · DEC-109
 
-### FR-SOC-007 — Report a user or a message
+### FR-SOC-007 — Report a user
 
-**Actor:** user · **Trigger:** "report" on a profile or a message
+**Actor:** user · **Trigger:** "report" on a profile
 
 **Main flow**
 1. The user chooses a reason and may add a text; the report is stored (BR-SOC-006).
@@ -217,10 +217,7 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given Ana reports Luis
   When she looks at the reasons
   Then she sees spam, harassment or bullying, sexual or violent content, impersonation, and other
-- **AC-SOC-007-02 — Reported version kept (BR-SOC-006)**
-  Given Luis's message "You owe me" reported by Ana as harassment
-  When Luis edits it to "Hi" within 15 minutes
-  Then the report keeps "You owe me"
+- **Withdrawn: AC-SOC-007-02** — Reported version kept (DEC-217)
 - **AC-SOC-007-03 — Text limit (BR-SOC-006)**
   Given a report with a text of 501 characters
   When it is sent
@@ -229,29 +226,10 @@ Depends on: AUT (profile, photo), STK (personal streak), XCT (search rule).
   Given Ana reports Luis
   When the report is stored
   Then Luis receives nothing
-- **AC-SOC-007-05 — Group chats too (BR-SOC-006)**
-  Given Ana and Pedro, who are not friends, are in the group chat "Trip"
-  When Ana reports Pedro's message as spam
-  Then the report is stored, although blocking does not change that chat
+- **Withdrawn: AC-SOC-007-05** — Group chats too (DEC-217)
 
 **Traceability:** FR-SOC-007 · BR-SOC-006 · DEC-109, DEC-118
 
 ### FR-SOC-008 — Accept the terms of use
 
-**Actor:** user · **Trigger:** first opening of the chat
-
-**Main flow**
-1. The terms are shown in the app's language with "accept"; the chat opens only after accepting (BR-SOC-007).
-
-**Acceptance criteria**
-
-- **AC-SOC-008-01 — Cannot be skipped (BR-SOC-007)**
-  Given Ana never accepted the terms
-  When she opens the chat and leaves without accepting
-  Then she cannot see or send messages
-- **AC-SOC-008-02 — New version (BR-SOC-007)**
-  Given Ana accepted version 1
-  When version 2 is published
-  Then she must accept version 2 before using the chat again
-
-**Traceability:** FR-SOC-008 · BR-SOC-007 · DEC-109, DEC-127 · Q-SET-003 (final text)
+Withdrawn (DEC-217): the app has no chat. Its acceptance criteria are not reused.

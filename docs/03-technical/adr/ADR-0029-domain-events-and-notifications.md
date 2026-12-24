@@ -47,3 +47,7 @@ Option 1, accepted on 2026-12-08 as asked by the product owner (DEC-115), with t
 - **Positive:** other people's changes arrive in seconds; jobs shrink.
 - **Negative / trade-offs:** at-most-once announcements, repaired by the safety sync.
 - **Follow-up work:** ADR-0002 and ADR-0012 get notes pointing here.
+
+## Amendment
+
+- **2026-12-23 (DEC-217):** without a chat there is no live chat delivery nor chat pushes; the rest stays the same.

@@ -6,7 +6,7 @@
 ## Scope
 
 A "Social" section where users find each other, become friends, see each other's public profile,
-block and report. Friendship is the condition to chat (CHT) and to share (SHR). Blocking, reporting
+block and report. Friendship is the condition to share (SHR). Blocking, reporting
 and accepting terms of use are required by the Google Play policy on user-generated content.
 
 ## Functional requirements
@@ -53,10 +53,10 @@ and accepting terms of use are required by the Google Play policy on user-genera
 - **Status:** confirmed
 - **Rules:** BR-SOC-005
 
-### FR-SOC-007 — Report a user or a message
+### FR-SOC-007 — Report a user
 
-- **Statement:** The user can report another user or a message, choosing a reason.
-- **Source:** DEC-109
+- **Statement:** The user can report another user, choosing a reason.
+- **Source:** DEC-109, DEC-217
 - **Status:** confirmed
 - **Rules:** BR-SOC-006
 
@@ -64,7 +64,8 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 - **Statement:** The user can use the chat only after accepting the terms of use.
 - **Source:** DEC-109, DEC-127
-- **Status:** confirmed
+- **Status:** withdrawn
+- **Reason:** DEC-217: the app has no chat; the terms of use apply to everyone.
 - **Rules:** BR-SOC-007
 - **Note:** The text is a draft until the client approves it (Q-SET-003).
 
@@ -96,7 +97,7 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 ### BR-SOC-004 — Ending a friendship
 
-- **Rule:** Removing a friend ends the friendship for both. What they already share goes on and each can leave it. Their one-to-one chat becomes read-only and its streak ends; new invitations between them are refused.
+- **Rule:** Removing a friend ends the friendship for both. What they already share goes on and each can leave it. New invitations between them are refused.
 - **On violation:** —
 - **Source:** DEC-108
 - **Status:** confirmed
@@ -104,7 +105,7 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 ### BR-SOC-005 — Blocking
 
-- **Rule:** Blocking ends the friendship (BR-SOC-004), cancels pending friend requests and invitations between both, and from then on neither can find the other in search, see their profile, send them a request or write to them one to one. Group chats and shared things both take part in are not affected: both still see each other's messages there. Unblocking does not restore the friendship.
+- **Rule:** Blocking ends the friendship (BR-SOC-004), cancels pending friend requests and invitations between both, and from then on neither can find the other in search, see their profile or send them a request. Shared things both take part in are not affected. Unblocking does not restore the friendship.
 - **On violation:** —
 - **Source:** DEC-109
 - **Status:** confirmed
@@ -112,7 +113,7 @@ and accepting terms of use are required by the Google Play policy on user-genera
 
 ### BR-SOC-006 — Reports
 
-- **Rule:** A report names a user or a message, of any chat (one-to-one, free group or membership), and one reason: spam; harassment or bullying; sexual or violent content; impersonation; other. A text of up to 500 characters is optional, also for "other". A report of a message keeps the message's text as it was when reported, even if it is edited or deleted later. Reports are stored for review by the product owner; the reported user is not told.
+- **Rule:** A report names a user and one reason: spam; harassment or bullying; sexual or violent content; impersonation; other. A text of up to 500 characters is optional, also for "other". Reports are stored for review by the product owner; the reported user is not told.
 - **On violation:** The report is not saved.
 - **Source:** DEC-109, DEC-118
 - **Status:** confirmed
@@ -123,7 +124,8 @@ and accepting terms of use are required by the Google Play policy on user-genera
 - **Rule:** The first time the user opens the chat, the terms of use are shown in the app's language and must be accepted; the chat stays unavailable until they are. The acceptance and the version of the terms are stored with the user. A new version of the terms asks again.
 - **On violation:** The chat is not available.
 - **Source:** DEC-109, DEC-127
-- **Status:** confirmed
+- **Status:** withdrawn
+- **Reason:** DEC-217: the app has no chat; the terms of use apply to everyone.
 - **Note:** The text is a draft until the client approves it (Q-SET-003).
 - **Applies to:** FR-SOC-008
 

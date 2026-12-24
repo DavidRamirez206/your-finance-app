@@ -10,7 +10,7 @@ owner and members, invites only friends, holds at most 10 people, passes to its 
 member and survives the deletion of any of its people. Outflows of a joint account are recorded
 directly by any member (DEC-117); nothing is voted.
 
-Depends on: SOC (friends), ACC, NOT, CHT (membership chat), SET (deletion).
+Depends on: SOC (friends), ACC, NOT, SET (deletion).
 
 ## 2. Entities
 
@@ -246,12 +246,36 @@ criteria keep their numbers and no longer apply:
   When Ana deletes all her data
   Then both invitations are cancelled. Had "Party" no member but Ana, it would be deleted together with its pending invitations, and Luis answering would be told the invitation is no longer available (DEC-129)
 - **AC-SHR-006-09 — Social data only with the profile (BR-SHR-006)**
-  Given Ana has friends, chats and streaks
+  Given Ana has friends and a streak
   When she deletes all her data
-  Then her friends, chats and streaks remain; when she later deletes her profile, they are deleted and her messages show "Deleted user" to the others
+  Then her friends and her streak remain; when she later deletes her profile, they are deleted and her entries in the activity of shared things show "Deleted user" to the others
 - **AC-SHR-006-10 — All or nothing (BR-SHR-006)**
   Given a deletion that fails halfway
   When it is checked
   Then nothing was deleted or handed over
 
 **Traceability:** FR-SHR-006 · BR-SHR-006, BR-SHR-004, BR-ACC-024 · DEC-106
+
+### FR-SHR-007 — Activity of a shared thing
+
+**Actor:** member · **Trigger:** looking at the activity of a shared thing
+
+**Main flow**
+1. The system shows the entries, the newest first, each with the person, what they did, the amount of an outflow and the time (BR-SHR-010).
+
+**Acceptance criteria**
+
+- **AC-SHR-007-01 — Joining, spending and leaving (BR-SHR-010)**
+  Given Luis joined the joint account "House" of Ana and Marta, spent 40,000.00 from it and left
+  When Ana looks at its activity
+  Then she sees that Luis left, that Luis spent 40,000.00 and that Luis joined, in that order
+- **AC-SHR-007-02 — Only members (BR-SHR-010)**
+  Given Marta is not a member of "House"
+  When her device downloads changes
+  Then nothing of the activity of "House" reaches it
+- **AC-SHR-007-03 — Deleted user (BR-SHR-010)**
+  Given Luis spent 40,000.00 from "House" and then deleted his profile
+  When Ana looks at its activity
+  Then the entry shows "Deleted user" and 40,000.00
+
+**Traceability:** FR-SHR-007 · BR-SHR-010 · DEC-110, DEC-217
