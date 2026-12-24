@@ -23,7 +23,7 @@ extra["testcontainers.version"] = "1.21.4"
 dependencies {
     implementation(project(":rules"))
     implementation("org.springframework.boot:spring-boot-starter-web")
-    // ADR-0028: the chat socket.
+    // ADR-0039: the live socket of change notices.
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")

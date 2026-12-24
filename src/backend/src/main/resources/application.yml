@@ -55,7 +55,7 @@ yfa:
     # Web API key of the Firebase project, to ask Firebase to send recovery emails (ADR-0026).
     web-api-key: ${FIREBASE_WEB_API_KEY:}
   photos:
-    # supabase: profile photos in Supabase Storage (ADR-0020). fake: tests only.
+    # supabase: profile photos in Supabase Storage (ADR-0020). local: a folder, only with the profile local. fake: tests only.
     mode: ${YFA_PHOTOS_MODE:supabase}
     supabase-url: ${YFA_SUPABASE_URL:}
     # Secret API key (sb_secret_…), sent only in the apikey header; never a JWT.
