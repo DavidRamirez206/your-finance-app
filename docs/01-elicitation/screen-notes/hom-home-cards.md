@@ -66,3 +66,10 @@
 - **Detail:** "My money", 4 × 2: available money in large, income and expenses of the month side by side, and three buttons: expense, income, transfer. "Record", 3 × 1: only the three buttons. Both can be resized, use the colors of the theme in use and open the app when touched outside a button. In Settings, one card for each asks the phone to add it; where the phone cannot, a text explains how to do it by hand.
 - **Source:** DEC-239
 - **Related:** FR-HOM-015
+
+### UI-HOM-010 — First steps
+
+- **Where:** Home, above the net worth card.
+- **Detail:** A card with the four steps, each with its reason in one line; the ones done carry a check and lose the reason. A step opens its form; before there is an account, all of them open the account form. A cross hides the card, and a link opens the lessons.
+- **Source:** DEC-240
+- **Related:** FR-HOM-016

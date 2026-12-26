@@ -702,3 +702,25 @@ The queue and its contents belong to the device and user that made the changes.
   Then the device syncs
 
 **Traceability:** FR-XCT-012 · BR-NOT-008 · DEC-115
+
+### FR-XCT-013 — Lessons about money
+
+**Description:** Short explanations of the ideas behind the app.
+
+**Actor:** user · **Trigger:** opening the lessons
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user chooses a lesson and reads its explanation and its example.
+2. The user can go to the part of the app that uses it.
+
+**Acceptance criteria**
+
+- **AC-XCT-013-01 — Read and go**
+  Given the lessons
+  When the user chooses each one
+  Then its explanation and example are shown in the language of the app, one lesson at a time, with a way to the part of the app that uses it
+
+**Traceability:** FR-XCT-013 · DEC-240

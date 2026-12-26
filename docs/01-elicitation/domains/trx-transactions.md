@@ -17,7 +17,7 @@ upload in XCT.
 - **Statement:** The user can record an income with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009 and FR-TRX-012. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
 - **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-027, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-027, BR-TRX-029, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 - **Notes:** Transactions have no status field (DEC-030).
 
@@ -26,7 +26,7 @@ upload in XCT.
 - **Statement:** The user can record an expense with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
 - **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-TRX-027, BR-ACC-004, BR-ACC-005, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-TRX-027, BR-TRX-029, BR-ACC-004, BR-ACC-005, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 
 ### FR-TRX-003 — Record a transfer
@@ -470,6 +470,14 @@ upload in XCT.
 - **Source:** DEC-235
 - **Status:** confirmed
 - **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
+
+### BR-TRX-029 — Usual account and payment method
+
+- **Rule:** A new income or expense that is not started from an account begins with the account of the last one of its type that the user recorded by hand, while that account can still be used for it. From that same account, an expense or income begins with the payment method of that last one, unless the account suggests its debit card (BR-TRX-028). The user can change both.
+- **On violation:** —
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002
 
 ## NFR candidates
 

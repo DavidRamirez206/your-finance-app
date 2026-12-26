@@ -2080,3 +2080,27 @@
 - **Answers:** —
 - **Decision:** Users asked for widgets to record transactions and see their finances without looking for them in the app. There are two: one with the available money, the income and expenses of the current month, and access to record; and a small one only with the access to record. Recording always happens inside the app, with its validations and confirmation. The figures are hidden when the user hides amounts or protects the app with a lock, because anyone who holds the phone sees the widget; without a session there are no figures. They follow the language and the theme of the app.
 - **Changes:** FR-HOM-015, BR-HOM-007, UI-HOM-009, AC-HOM-015-01 to AC-HOM-015-05 (new); glossary: widget; ADR-0041 (proposed).
+
+### DEC-240 — Plainer words, a guide and lessons
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); words, steps, lessons and the usual account decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users found the app formal and hard to understand, and asked for one that is more intuitive and that teaches.
+  1. The app says in plain words what these documents name with financial terms. The terms of the glossary stay in the documentation:
+
+     | Term of the glossary | English text | Spanish text |
+     |---|---|---|
+     | nature | Importance | Importancia |
+     | payer / payee | Who pays you / Who you pay | Quién te paga / A quién le pagas |
+     | cash flow | Money in and out | Entradas y salidas |
+     | outlook | What is ahead | Lo que viene |
+     | assets / liabilities | What you own / What you owe | Lo que tienes / Lo que debes |
+     | principal of an installment | Lowers your debt | Baja tu deuda |
+     | credit utilization | Card limit used | Cupo usado de tus tarjetas |
+     | records (menu option) | Transactions | Movimientos |
+
+  2. A new user sees four first steps on the home (account, transaction, planned payment, budget) until they take them or hide them.
+  3. A section explains, with short texts and examples, the ideas behind the app, and leads to where each is used.
+  4. A new income or expense starts with the account and payment method of the last one, so recording takes fewer steps.
+- **Changes:** FR-HOM-016, UI-HOM-010, FR-XCT-013, UI-XCT-011, BR-TRX-029, AC-HOM-016-01, AC-HOM-016-02, AC-XCT-013-01, AC-TRX-002-13 (new); FR-TRX-001 and FR-TRX-002 (rules).

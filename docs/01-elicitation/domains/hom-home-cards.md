@@ -134,6 +134,13 @@ BUD, GOL); the image rendering is in XCT.
 - **Rules:** BR-HOM-007
 - **Screen notes:** UI-HOM-009
 
+### FR-HOM-016 — First steps
+
+- **Statement:** The system shall guide a new user through four first steps on the home: adding an account, recording a transaction, planning a payment and creating a budget. Each is marked as done once the user has one; the guide ends when all four are done or the user hides it on that device.
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Screen notes:** UI-HOM-010
+
 ## Business rules
 
 ### BR-HOM-001 — Accounts on the accounts card

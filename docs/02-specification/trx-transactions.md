@@ -226,7 +226,7 @@ a group (later release) are read-only for other members.
 |---|---|---|---|---|---|
 | amount | money | yes | 0.01–999,999,999.99; balance bound | — | BR-TRX-001, BR-ACC-004 |
 | currency of the amount | currency code | yes | user's currencies | the account's | BR-TRX-027 |
-| account | reference | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | — | BR-TRX-003 |
+| account | reference | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | the last one used | BR-TRX-003, BR-TRX-029 |
 | category | reference | yes | expense category or subcategory | — | BR-TRX-002 |
 | paymentMethod | enum | yes | the ones of the account (FR-TRX-008) | its debit card, when it has one | BR-TRX-005, BR-TRX-026, BR-TRX-028 |
 
@@ -280,6 +280,10 @@ a group (later release) are read-only for other members.
   Given "Dollars" with 10.00 USD and a rate of the day of 1 USD = 4,100.00 COP
   When an expense of 50,000.00 COP (12.20 USD) from "Dollars" is attempted
   Then it is rejected and the available 10.00 USD is shown
+- **AC-TRX-002-13 — Usual account (BR-TRX-029)**
+  Given a last expense from "Savings" paid by bank transfer
+  When the user starts a new expense
+  Then it already has "Savings" and bank transfer, and only the amount and the category are missing; started from "Wallet", it keeps "Wallet"
 
 **Edge cases**
 - Offline expense accepted on the device but rejected later because another device spent the money first → Failed (BR-XCT-008).

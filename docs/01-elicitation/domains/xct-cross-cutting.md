@@ -99,6 +99,13 @@ handling.
 - **Status:** confirmed
 - **Rules:** BR-NOT-008
 
+### FR-XCT-013 — Lessons about money
+
+- **Statement:** The user can read short lessons about the ideas behind the app: available money, transfers, importance of expenses, budgets, planned payments, an emergency cushion, saving, credit cards, interest, borrowing and net worth. Each has an explanation, an example with amounts and a way to the part of the app that uses it.
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Screen notes:** UI-XCT-011
+
 ## Business rules
 
 ### BR-XCT-001 — Evaluating amount expressions

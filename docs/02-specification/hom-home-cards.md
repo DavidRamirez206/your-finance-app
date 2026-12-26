@@ -673,3 +673,38 @@ Private to the owner.
 - An unknown type of transaction opens the app and nothing else.
 
 **Traceability:** FR-HOM-015 · BR-HOM-007, BR-SET-002, BR-SET-005 · DEC-239
+
+### FR-HOM-016 — First steps
+
+**Description:** A short guide for who has just started.
+
+**Actor:** user, system · **Trigger:** opening the home
+
+**Preconditions**
+- At least one of the four steps is not done, and the guide was not hidden on this device.
+
+**Main flow**
+1. The system shows the four steps, in order, and marks the ones done.
+2. The user follows one; without an account, every step starts by adding one.
+
+**Alternative and error flows**
+- **A1 — Hidden**: the guide does not come back on that device.
+
+**Postconditions**
+- With the four steps done, the guide is no longer shown.
+
+**Acceptance criteria**
+
+- **AC-HOM-016-01 — Steps**
+  Given a user without anything
+  When they add an account, record an expense, plan a payment and create a budget
+  Then each step is marked as done in turn, and after the last one there is no guide
+- **AC-HOM-016-02 — Hidden**
+  Given a user with steps to take
+  When they hide the guide
+  Then it is not shown again on that device
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-HOM-016 · DEC-240
