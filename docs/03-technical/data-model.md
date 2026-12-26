@@ -56,7 +56,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `app_user` | id, firebase_uid, first_name VARCHAR(50), last_name VARCHAR(50), email VARCHAR(254), email_key, username VARCHAR(30), username_key, country CHAR(2), local_currency CHAR(3), profile_icon, profile_photo_version INT (null = no photo; the file is always `profile-photos/{id}.webp`), language, theme, dark_mode, hide_amounts, number_format, month_start_day SMALLINT, email_opt_out, time_zone, version | unique firebase_uid, email_key, username_key; month_start_day 1–31; username matches `^[a-z0-9._]{3,30}$` |
+| `app_user` | id, firebase_uid, first_name VARCHAR(50), last_name VARCHAR(50), email VARCHAR(254), email_key, username VARCHAR(30), username_key, country CHAR(2), local_currency CHAR(3), profile_icon, profile_photo_version INT (null = no photo; the file is always `profile-photos/{id}.webp`), language, theme, dark_mode, hide_amounts, number_format, month_start_day SMALLINT, email_opt_out, small_expense_minor and small_expense_currency (both null = the suggested limit, DEC-237), time_zone, version | unique firebase_uid, email_key, username_key; month_start_day 1–31; username matches `^[a-z0-9._]{3,30}$` |
 | `device` | id, user_id, push_token, clock_offset_ms, last_seen_at | — |
 | `user_currency` | user_id, code CHAR(3), symbol, added_at, version | PK (user_id, code) |
 | `exchange_rate` | rate_date DATE, currency CHAR(3), units_per_usd NUMERIC(24,12), source | PK (rate_date, currency); shared, not per user |

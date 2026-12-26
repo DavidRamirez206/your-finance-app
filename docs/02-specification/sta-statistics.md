@@ -56,7 +56,7 @@ planned payments. Each statistics card has:
 
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
-| kind | Which statistic | enum | yes | one per FR-STA-004 to FR-STA-022 and FR-STA-024 | — | system |
+| kind | Which statistic | enum | yes | one per FR-STA-004 to FR-STA-022, FR-STA-024 and FR-STA-026 | — | system |
 | period | Period shown | enum + dates | yes | BR-STA-004 | this month (outlook: next 30 days) | user |
 | view | Internal choice of some cards | enum | no | categories/tags; categories/payers/tags; cash flow/expenses/income; nature; simple/detailed cash flow | first option | user |
 
@@ -1163,3 +1163,71 @@ Private to the owner.
 - A deleted transaction is in no line and in no balance.
 
 **Traceability:** FR-STA-025 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-016 · DEC-234
+
+### FR-STA-026 — Small expenses
+
+**Description:** What the small everyday expenses of the period add up to, and where they go.
+
+**Actor:** system, user · **Trigger:** opening the card; choosing the limit
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system takes the limit chosen by the user or, without one, the suggested limit (BR-STA-017).
+2. The system shows the total of the small expenses of the period, how many they are, their part of everything spent in percent with one decimal, how much of them went to categories of nature want, and what they would come to in a year at the same pace (BR-STA-017).
+3. The system shows the amount and the number of small expenses of each category chosen in them, largest first.
+4. The user can choose another limit, starting from the one in force; the system keeps it on every device of the user and computes the card again.
+
+**Alternative and error flows**
+- **A1 — The suggested limit again**: with a limit of their own, the user can go back to the suggested one.
+- **A2 — No small expenses in the period**: the card says so, with the limit.
+- **A3 — No expense recorded yet**: there is no limit to suggest; the card says what it will show.
+- **E1 — Limit outside its bounds**: rejected (BR-STA-017).
+
+**Postconditions**
+- The chosen limit is kept with its currency.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| limit | amount | no | 0.01 to 999,999,999.99, in local currency | suggested limit | BR-STA-017 |
+| period | enum | yes | BR-STA-004 | this month | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-026-01 — What they add up to**
+  Given today 2026-03-31, 20 expenses of 3,500.00 in Public transport (need), 10 of 4,000.00 in Bar, cafe (want) and one of 290,000.00 in Groceries, all of March, and a limit of 5,000.00
+  When the card of this month is shown
+  Then the small expenses are 110,000.00 in 30 expenses, 27.5% of everything spent, 40,000.00 of them in want; in a year they would come to 1,295,161.29; Public transport has 70,000.00 in 20 and Bar, cafe 40,000.00 in 10, in that order
+- **AC-STA-026-02 — What counts (BR-STA-017)**
+  Given a limit of 5,000.00, an expense of 5,000.00, another of 1.25 USD at 4,000.00, one of 4,000.00 with a credit card, one of 5,000.01, and, below the limit, a confirmed planned payment, the interest of an installment, a debt, a transfer that pays the card, an income, a deleted expense, one of an account excluded from statistics and one of February
+  When the card of March is shown
+  Then only the first three are small expenses
+- **AC-STA-026-03 — Suggested limit (BR-STA-017)**
+  Given expenses recorded by hand of 2,500.00, 3,500.00, 3,500.00, 45,000.00 and 120,000.00 in the last 90 days, and no chosen limit
+  When the limit is suggested
+  Then it is 5,000.00; with a single expense of 12,700.00 it is 20,000.00; expenses of 91 days ago or more count only when there are no later ones
+- **AC-STA-026-04 — Chosen limit (BR-STA-017)**
+  Given a suggested limit of 5,000.00
+  When the user chooses 80,000.00
+  Then the card uses it, on every device of the user; 0 and 1,000,000,000.00 are rejected; after changing the local currency the suggested limit is used; and going back to the suggested limit forgets the chosen one
+- **AC-STA-026-05 — A year at this pace (BR-STA-017)**
+  Given one small expense of 7,000.00 on 2026-03-01
+  When the card of this month is shown on 2026-03-06 and on 2026-03-07
+  Then there is no yearly figure the first day, and it is 365,000.00 the second; for a user whose first transaction is of 2026-03-22, on 2026-03-31 it counts 10 days
+- **AC-STA-026-06 — Without small expenses (A2, A3)**
+  Given a period without small expenses, and a user without any expense
+  When the card is shown
+  Then the first one is told that there are none up to the limit, and the second what the card will show
+- **AC-STA-026-07 — Hidden amounts (BR-SET-002)**
+  Given hidden amounts
+  When the card is shown
+  Then its categories and how many expenses each has are there, and no amount can be read, the limit included
+
+**Edge cases**
+- An expense without category counts as "without category".
+- An expense in a subcategory counts under the subcategory, the most specific one chosen.
+
+**Traceability:** FR-STA-026 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-017 · DEC-236, DEC-237

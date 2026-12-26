@@ -190,6 +190,14 @@ home is in HOM; sharing images in XCT.
 - **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-016
 - **Screen notes:** UI-STA-001
 
+### FR-STA-026 — Small expenses
+
+- **Statement:** The user can view, for the chosen period, what their small expenses add up to: the total, how many they are, their part of everything spent, how much of them went to categories of nature want, what they would come to in a year at the same pace, and the amount and number of each category. The user can choose up to which amount an expense is small, and go back to the suggested limit.
+- **Source:** DEC-237
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-017
+- **Screen notes:** UI-STA-001
+
 ## Business rules
 
 ### BR-STA-001 — What statistics include
@@ -331,6 +339,14 @@ home is in HOM; sharing images in XCT.
 - **Source:** DEC-234
 - **Status:** confirmed
 - **Applies to:** FR-STA-025
+
+### BR-STA-017 — What a small expense is
+
+- **Rule:** A small expense is an expense included in statistics, recorded by hand and not from a planned payment, an installment or a debt, whose amount in local currency does not exceed the limit. The limit is an amount from 0.01 to 999,999,999.99 that the user chooses; it is kept with the currency it was chosen in and is used while that is the local currency. Without a chosen limit, the suggested one is used: the lower median of the expenses recorded by hand in the last 90 days, today included, or of all of them when there are none in those days, rounded up to 1, 2 or 5 followed by zeros. The yearly figure is the total × 365 ÷ the days of the period gone by, counted from the later of its first day and the day of the first transaction of the user, and exists only from 7 days on.
+- **On violation:** A limit outside its bounds is rejected.
+- **Source:** DEC-237
+- **Status:** confirmed
+- **Applies to:** FR-STA-026
 
 ## NFR candidates
 

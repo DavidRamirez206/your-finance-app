@@ -385,6 +385,15 @@ alter table app.app_user add column if not exists white_text boolean not null de
 alter table app.app_user add column if not exists sounds_enabled boolean not null default true;
 -- DEC-161: the colors of the feminine icons in dark mode, chosen in settings.
 alter table app.app_user add column if not exists dark_icon_colors app.dark_icon_colors not null default 'orchid_lavender';
+-- DEC-237: up to how much an expense is small for the user, in the currency they chose it in; null, the suggested limit.
+alter table app.app_user add column if not exists small_expense_minor app.amount_minor;
+alter table app.app_user add column if not exists small_expense_currency app.currency_code references app.currency (code);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'app_user_small_expense' and conrelid = 'app.app_user'::regclass) then
+    alter table app.app_user add constraint app_user_small_expense check ((small_expense_minor is null) = (small_expense_currency is null));
+  end if;
+end $$;
 comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (
@@ -4211,7 +4220,8 @@ insert into app.card_kind (code, has_period, position) values
   ('money_flow', true, 19),
   ('income_expense_ledger', true, 20),
   ('assets', true, 21),
-  ('income_by_source', true, 22)  -- DEC-233
+  ('income_by_source', true, 22),  -- DEC-233
+  ('small_expenses', true, 23)  -- DEC-237
 on conflict (code) do update set has_period = excluded.has_period, position = excluded.position;
 
 -- 259 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).

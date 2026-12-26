@@ -14,6 +14,7 @@
   - Cash flow trend — grouped bars (green income, red expenses) combined with a black net-balance line that may be curved, not only straight segments.
   - Period comparison — area chart with lines for the current period, the previous one and the same period last year; curved lines allowed.
   - Spending by category or tag — pie chart, trend bars and top 5.
+  - Small expenses — the total in large, one line for each other figure, one bar for each of the five largest categories with how many it has, and the others together; below, up to how much an expense is small, which opens its choice with where the suggested one comes from. On the home the limit is only told. Without small expenses it says so with the limit; without any expense, what the card is for (DEC-237).
   - Nature of spending — trend bars and bars of main categories.
   - Credit utilization — pie chart with the percentage, and credit balance and total limit beside it.
   - Utilization by card — one bar per card, from empty to its whole limit, with what is owed of the limit and, below, the average and highest use of the period (DEC-231).
@@ -22,5 +23,5 @@
   - Money flow table — columns: Quick summary | Income | Expenses; rows: Count, Average (day), Average (record), Total.
   - Income and expense ledger — income with its total and lines below; expenses with their total and main categories below, each with its value.
   - The amount in the center of a circular chart always fits inside the ring; its whole amount is written beside the chart (BR-XCT-022).
-- **Source:** SRC L195-225; DEC-226, DEC-231, DEC-233, DEC-234
-- **Related:** FR-STA-001 to FR-STA-020, FR-STA-024, FR-STA-025, FR-STA-002, FR-XCT-008
+- **Source:** SRC L195-225; DEC-226, DEC-231, DEC-233, DEC-234, DEC-237
+- **Related:** FR-STA-001 to FR-STA-020, FR-STA-024, FR-STA-025, FR-STA-026, FR-STA-002, FR-XCT-008

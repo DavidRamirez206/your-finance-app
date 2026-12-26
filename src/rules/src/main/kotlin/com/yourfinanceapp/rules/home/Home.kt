@@ -40,6 +40,7 @@ enum class CardKind(val code: String, val periods: CardPeriods, val defaultPerio
     INCOME_EXPENSE_LEDGER("income_expense_ledger", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     ASSETS("assets", CardPeriods.HISTORY, PeriodOption.LAST_1_YEAR),
     INCOME_BY_SOURCE("income_by_source", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
+    SMALL_EXPENSES("small_expenses", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     ;
 
     companion object {
