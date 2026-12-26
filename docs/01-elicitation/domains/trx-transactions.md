@@ -31,7 +31,7 @@ upload in XCT.
 
 ### FR-TRX-003 — Record a transfer
 
-- **Statement:** The user can record a transfer of an amount from one account to another, plus the optional note, tags and payment method. The system asks for confirmation before saving.
+- **Statement:** The user can record a transfer of an amount from one account to another, with its payment method, plus the optional note and tags. The system asks for confirmation before saving.
 - **Source:** SRC L99, L109; DEC-030
 - **Status:** confirmed
 - **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-004, BR-TRX-007, BR-TRX-008, BR-TRX-024, BR-ACC-004, BR-ACC-005, BR-XCT-010
@@ -72,10 +72,10 @@ upload in XCT.
 
 ### FR-TRX-008 — Payment method
 
-- **Statement:** The user must set the payment method of every transaction, from the methods allowed for its type.
-- **Source:** SRC L117; DEC-042, DEC-049
+- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it.
+- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235
 - **Status:** confirmed
-- **Rules:** BR-TRX-005, BR-TRX-026
+- **Rules:** BR-TRX-005, BR-TRX-026, BR-TRX-028
 
 ### FR-TRX-009 — Warranty period
 
@@ -273,9 +273,9 @@ upload in XCT.
 
 ### BR-TRX-005 — Payment methods per transaction type
 
-- **Rule:** Income and transfer accept cash and bank transfer. Expense accepts cash, bank transfer, debit card, credit card, mobile payment and web payment.
+- **Rule:** Income and transfer accept cash and bank transfer. Expense accepts cash, bank transfer, debit card, credit card, mobile payment and web payment. Of those, the account of an income or an expense decides which ones are offered: a cash account, cash; a checking account, bank transfer; a credit card account, credit card (BR-TRX-026); any other account, cash and bank transfer. An account with a debit card offers it too for an expense (BR-TRX-028). A transaction being edited can keep the method it has while it stays in its account.
 - **On violation:** Disallowed methods are not offered.
-- **Source:** SRC L117; DEC-042
+- **Source:** SRC L117; DEC-042, DEC-178, DEC-235
 - **Status:** confirmed
 - **Applies to:** FR-TRX-008, FR-PLN-001
 
@@ -462,6 +462,14 @@ upload in XCT.
 - **Source:** DEC-173, DEC-179, DEC-227
 - **Status:** confirmed
 - **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-025, FR-PLN-005, FR-DBT-001, FR-DBT-002, FR-DBT-004
+
+### BR-TRX-028 — Debit card payment method
+
+- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered on the ones that have a debit card (BR-ACC-027), and what was recorded with it stays valid when the card is removed.
+- **On violation:** The transaction is not saved and the user is told which accounts pay by debit card.
+- **Source:** DEC-235
+- **Status:** confirmed
+- **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
 
 ## NFR candidates
 

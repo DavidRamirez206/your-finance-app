@@ -26,6 +26,8 @@ data class AccountDefinition(
     val maxAlertThresholdMinor: Long? = null,
     /** DEC-173: the rate of a credit card's cash advances, 1 to 100 %, of the card's rate type. */
     val cashAdvanceRate: BigDecimal? = null,
+    /** DEC-235: the name of the account's debit card; null without one. */
+    val debitCard: String? = null,
 )
 
 /** Validation of account data. */
@@ -58,9 +60,9 @@ object Accounts {
 
     /**
      * Checks every field (BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-ACC-006, BR-ACC-007, BR-ACC-010,
-     * BR-ACC-011) and returns the definition as it is stored: texts trimmed, the color in uppercase, the
-     * minimum threshold defaulted, and no credit data on types that do not use it. Uniqueness of the
-     * name needs the user's other accounts and is checked by the caller.
+     * BR-ACC-011, BR-ACC-027) and returns the definition as it is stored: texts trimmed, the color in uppercase,
+     * the minimum threshold defaulted, and no credit data nor debit card on types that do not use them.
+     * Uniqueness of the name needs the user's other accounts and is checked by the caller.
      */
     fun check(definition: AccountDefinition): RuleResult<AccountDefinition> {
         val name = TextLimits.checkRequired(definition.name, TextLimits.NAME, "BR-ACC-001")
@@ -95,6 +97,10 @@ object Accounts {
             if (term !in 1..MAX_TERM_MONTHS) return RuleResult.rejected("BR-ACC-011", "term must be between 1 and $MAX_TERM_MONTHS months")
         }
 
+        // BR-ACC-027: only a savings or checking account has a debit card, and it has a name.
+        val debitCard = definition.debitCard?.takeIf { type.acceptsDebitCard }?.let { TextLimits.checkRequired(it, TextLimits.NAME, "BR-ACC-027") }
+        if (debitCard is RuleResult.Rejected) return debitCard
+
         val initial = checkInitialBalance(type, definition.initialBalanceMinor, creditLimit)
         if (initial is RuleResult.Rejected) return initial
 
@@ -121,6 +127,7 @@ object Accounts {
                 creditLimitMinor = creditLimit,
                 interestRate = rate,
                 cashAdvanceRate = definition.cashAdvanceRate.takeIf { type == AccountType.CREDIT_CARD },
+                debitCard = (debitCard as? RuleResult.Ok)?.value,
                 rateType = rateType,
                 termMonths = term,
                 minAlertThresholdMinor = minThreshold,

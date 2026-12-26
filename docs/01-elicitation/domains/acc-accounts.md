@@ -22,8 +22,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-002 — Account types
 
-- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage.
-- **Source:** SRC L47
+- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. The system shall say what each type is for. A debit card is not a type of account (FR-ACC-022).
+- **Source:** SRC L47; DEC-235
 - **Status:** confirmed
 - **Rules:** BR-TRX-003
 
@@ -172,6 +172,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-104, DEC-123
 - **Status:** confirmed
 - **Rules:** BR-SHR-001, BR-SHR-004, BR-ACC-009
+
+### FR-ACC-022 — Debit card of an account
+
+- **Statement:** The user can register the debit card of each of their savings and checking accounts, with its name, rename it and remove it, after confirming, also when the account has transactions.
+- **Source:** SRC L117; DEC-235
+- **Status:** confirmed
+- **Rules:** BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010
+- **Screen notes:** UI-ACC-002, UI-TRX-004
 
 ## Business rules
 
@@ -394,6 +402,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-137, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-ACC-021, FR-SHR-003
+
+### BR-ACC-027 — Debit card
+
+- **Rule:** Only a savings or checking account has a debit card, at most one, with a name of 1 to 30 characters, spaces counted. It has no balance: what is paid with it leaves its account. Removing it changes no transaction. An account that changes to another type loses it. The card of a disabled account does not change (DEC-195).
+- **On violation:** The card is not saved and the user is told why.
+- **Source:** DEC-235
+- **Status:** confirmed
+- **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-022
 
 ## NFR candidates
 

@@ -913,6 +913,10 @@ end $$;
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
+-- DEC-235, BR-ACC-027: the debit card of a savings or checking account, by its name; it has no balance of its own.
+alter table app.account add column if not exists debit_card app.name_30;
+alter table app.account drop constraint if exists account_debit_card;
+alter table app.account add constraint account_debit_card check (debit_card is null or type in ('savings', 'checking'));
 
 -- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
 -- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
@@ -3149,6 +3153,9 @@ begin
     end if;
     if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
       raise exception 'credit card payment method only and always on credit card expenses (BR-TRX-026)' using errcode = 'check_violation';
+    end if;
+    if new.payment_method = 'debit_card' and v_account.code not in ('savings', 'checking') then
+      raise exception 'a debit card pays from a savings or checking account (BR-TRX-028)' using errcode = 'check_violation';
     end if;
     -- BR-CAT-011: a category for both types has the type of the record it is in.
     select case when c.both_types then new.type else c.type end into v_category_type from app.category c where c.id = new.category_id;

@@ -12,6 +12,7 @@
 | cash advance | avance | Transfer from a credit card account to another account; it can be repaid in installments. | SRC L192; DEC-044 | defined |
 | payment method | tipo de pago | How a transaction was paid: cash, bank transfer, debit card, credit card, mobile payment or web payment. | SRC L117; DEC-042 | defined |
 | bank transfer | transferencia bancaria | A payment method. Never shortened to "transfer", which is a transaction type. | SRC L117 | defined |
+| debit card | tarjeta débito | Card of a savings or checking account: it has no balance of its own, and it is a payment method of the expenses of that account. | SRC L117; DEC-235 | defined |
 | latest transaction (of an account) | último registro (de una cuenta) | The non-deleted transaction of an account with no newer transaction on that account. Only it can be fully edited or deleted. | SRC L125-128; DEC-002 | defined |
 | soft delete | softdelete | Deletion that hides a record from balances, lists and statistics while keeping it stored. | DEC-003 | defined |
 | unsynced transaction | registro no confirmado | Transaction recorded offline and not yet uploaded. | SRC L178; DEC-013 | defined |

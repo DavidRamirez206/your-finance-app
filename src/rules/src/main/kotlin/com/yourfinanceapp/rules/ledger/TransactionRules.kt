@@ -106,7 +106,7 @@ enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
 
 data class AccountEffect(val role: AccountRole, val deltaMinor: Long)
 
-/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026, BR-TRX-027). */
+/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 to BR-TRX-028). */
 object Transactions {
     const val MAX_TAGS = 3
     const val MAX_INSTALLMENTS = 48
@@ -115,18 +115,24 @@ object Transactions {
      * BR-TRX-005, BR-TRX-026 and DEC-178: the methods offered for a transaction of [type] on an account (the
      * source account of a transfer) of [accountType]. A cash account pays in cash, a checking account by
      * bank transfer, a credit card expense by credit card; on any other account the user chooses cash or
-     * bank transfer.
+     * bank transfer. An expense on an account with a [debitCard] can be paid with it too (BR-TRX-028).
      */
-    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> =
-        forcedMethod(type, accountType)?.let(::listOf) ?: listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER).filter { it.allowedFor(type) }
+    fun paymentMethods(type: TransactionType, accountType: AccountType?, debitCard: Boolean = false): List<PaymentMethod> {
+        forcedMethod(type, accountType, debitCard)?.let { return listOf(it) }
+        val transferOnly = accountType == AccountType.CHECKING
+        return listOfNotNull(PaymentMethod.CASH.takeUnless { transferOnly }, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD.takeIf { debitCard && paysWithDebitCard(type, accountType) })
+    }
 
     /** DEC-178: the method an account sets by itself, or null when the user chooses it. */
-    fun forcedMethod(type: TransactionType, accountType: AccountType?): PaymentMethod? = when {
+    fun forcedMethod(type: TransactionType, accountType: AccountType?, debitCard: Boolean = false): PaymentMethod? = when {
         accountType == AccountType.CASH -> PaymentMethod.CASH
-        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER
+        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER.takeUnless { debitCard && paysWithDebitCard(type, accountType) }
         type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> PaymentMethod.CREDIT_CARD
         else -> null
     }
+
+    /** BR-TRX-028: whether a transaction of [type] on an account of [accountType] may be paid by debit card. */
+    fun paysWithDebitCard(type: TransactionType, accountType: AccountType?): Boolean = type == TransactionType.EXPENSE && accountType?.acceptsDebitCard == true
 
     /** BR-TRX-003: whether an account of this type can be chosen for an income or an expense. */
     fun accepts(accountType: AccountType, type: TransactionType): Boolean = when (type) {
@@ -178,8 +184,8 @@ object Transactions {
         val type = draft.type
         Money.checkAmount(draft.amountMinor).let { if (it is RuleResult.Rejected) return it }
 
-        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too).
-        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType)
+        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too), unless it was paid by debit card.
+        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType, debitCard = draft.paymentMethod == PaymentMethod.DEBIT_CARD)
             ?.takeIf { it != PaymentMethod.CREDIT_CARD } ?: draft.paymentMethod
         if (type == TransactionType.TRANSFER) {
             if (draft.sourceType == null || draft.destinationType == null) return RuleResult.rejected("BR-TRX-002", "source and destination accounts are required")
@@ -196,6 +202,9 @@ object Transactions {
             if (onCard && method == null) method = PaymentMethod.CREDIT_CARD
             if (method != null && onCard != (method == PaymentMethod.CREDIT_CARD)) {
                 return RuleResult.rejected("BR-TRX-026", "credit card method only and always on credit card accounts")
+            }
+            if (method == PaymentMethod.DEBIT_CARD && type == TransactionType.EXPENSE && !account.acceptsDebitCard) {
+                return RuleResult.rejected("BR-TRX-028", "a debit card pays from a savings or checking account")
             }
         }
         if (method == null) return RuleResult.rejected("BR-TRX-002", "the payment method is required")

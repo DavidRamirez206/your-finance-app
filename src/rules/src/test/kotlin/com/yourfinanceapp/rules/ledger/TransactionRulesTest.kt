@@ -180,6 +180,35 @@ class TransactionRulesTest {
     }
 
     @Test
+    fun `AC-TRX-008-05 an account with a debit card pays expenses with it too`() {
+        val expense = TransactionType.EXPENSE
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD), Transactions.paymentMethods(expense, AccountType.SAVINGS, debitCard = true))
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD), Transactions.paymentMethods(expense, AccountType.CHECKING, debitCard = true))
+        assertNull(Transactions.forcedMethod(expense, AccountType.CHECKING, debitCard = true))
+        // The card pays: it does not receive an income nor makes a transfer.
+        for (type in listOf(TransactionType.INCOME, TransactionType.TRANSFER)) {
+            assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(type, AccountType.CHECKING, debitCard = true))
+            assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(type, AccountType.SAVINGS, debitCard = true))
+        }
+        // Any other account has none.
+        for (other in AccountType.entries.filterNot { it.acceptsDebitCard }) assertFalse(PaymentMethod.DEBIT_CARD in Transactions.paymentMethods(expense, other, debitCard = true), other.code)
+    }
+
+    @Test
+    fun `BR-TRX-028 only an expense of a savings or checking account is paid by debit card`() {
+        for (type in listOf(AccountType.SAVINGS, AccountType.CHECKING)) {
+            assertEquals(PaymentMethod.DEBIT_CARD, Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD)).getOrThrow().paymentMethod)
+        }
+        for (type in listOf(AccountType.GENERAL, AccountType.BONUS, AccountType.INVESTMENT)) {
+            assertEquals("BR-TRX-028", rule(Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD))))
+        }
+        // A cash account keeps paying in cash, and a credit card with credit.
+        assertEquals(PaymentMethod.CASH, Transactions.check(expense(account = AccountType.CASH, method = PaymentMethod.DEBIT_CARD)).getOrThrow().paymentMethod)
+        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.CREDIT_CARD, method = PaymentMethod.DEBIT_CARD))))
+        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.DEBIT_CARD))))
+    }
+
+    @Test
     fun `AC-TRX-008-03 fixed on credit card accounts`() {
         assertEquals(listOf(PaymentMethod.CREDIT_CARD), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CREDIT_CARD))
         // The system sets it…

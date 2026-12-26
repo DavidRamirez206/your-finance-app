@@ -26,7 +26,7 @@ Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (
 | account | Account | reference | yes | type allowed (BR-TRX-003) | — | user |
 | amount | Amount | money | yes | BR-TRX-001 | — | user |
 | currency | Currency | currency code | yes | user's currencies | account currency | user |
-| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026 | — | user |
+| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
 | counterparty | Payer / payee | reference | no | — | none | user |
 | tags | Tags | references | no | 0–3 | none | user |
 | frequency | one-time or recurring | enum | yes | — | one-time | user |

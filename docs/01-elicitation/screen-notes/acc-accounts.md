@@ -6,16 +6,16 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo and account type. Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
-- **Source:** SRC L18-20
+- **Detail:** A horizontal container with name, logo, account type and, when it has one, the name of its debit card (DEC-235). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Source:** SRC L18-20; DEC-235
 - **Related:** FR-ACC-008, BR-ACC-017
 
 ### UI-ACC-002 — New account form
 
 - **Where:** New account screen.
-- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). Every item of every section has a short description of what it represents.
-- **Source:** SRC L22-26, L49-58
-- **Related:** FR-ACC-001, FR-XCT-008
+- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). Every item of every section has a short description of what it represents; under the types, what the chosen one is for. A savings or checking account has a section for its debit card: a switch and its name. In a new account, "Debit card" is beside the types and opens a sheet that explains what it is and asks for its name and for its account: one of the user's, or a new one that opens in this form with the card in it (DEC-235).
+- **Source:** SRC L22-26, L49-58; DEC-235
+- **Related:** FR-ACC-001, FR-ACC-022, FR-XCT-008
 
 ### UI-ACC-003 — Custom color picker
 
@@ -28,6 +28,6 @@
 ### UI-ACC-004 — Account list and selection
 
 - **Where:** Accounts list reached from the accounts card or the navigation.
-- **Detail:** Lists every account with its icon, with a search option; from the accounts card, it allows choosing the accounts shown on the home.
-- **Source:** SRC L13, L80, L185
+- **Detail:** Lists every account with its icon, its type and the name of its debit card, with a search option that also finds the card; from the accounts card, it allows choosing the accounts shown on the home.
+- **Source:** SRC L13, L80, L185; DEC-235
 - **Related:** FR-ACC-007, FR-HOM-008

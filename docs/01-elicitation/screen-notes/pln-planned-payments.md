@@ -6,8 +6,8 @@
 ### UI-PLN-001 — Planned payment form and recurrence dialog
 
 - **Where:** New planned payment.
-- **Detail:** Divided into containers; the first is a horizontal selector with rounded corners: Income, Expenses. The recurrence opens in a pop-up. Daily: "Every _ day(s)". Weekly: "Every _ week" (singular for 1, plural for 2 or more) and circles SUN, MON, TUE, WED, THU, FRI, SAT that can be selected or deselected. Monthly: "Every _ month(s)" and a checkbox choice between "Every day _" (with the warning about months without that day) and "Every first/second/third/fourth <weekday> of the month". Yearly: "Every _ year(s)". End: forever, until a date (calendar), number of events.
-- **Source:** SRC L229-257
+- **Detail:** Divided into containers; the first is a horizontal selector with rounded corners: Income, Expenses. The payment method follows the account as in a new transaction, with its debit card (DEC-235). The recurrence opens in a pop-up. Daily: "Every _ day(s)". Weekly: "Every _ week" (singular for 1, plural for 2 or more) and circles SUN, MON, TUE, WED, THU, FRI, SAT that can be selected or deselected. Monthly: "Every _ month(s)" and a checkbox choice between "Every day _" (with the warning about months without that day) and "Every first/second/third/fourth <weekday> of the month". Yearly: "Every _ year(s)". End: forever, until a date (calendar), number of events.
+- **Source:** SRC L229-257; DEC-235
 - **Related:** FR-PLN-001, FR-PLN-007, BR-PLN-004, BR-PLN-005
 
 ### UI-PLN-002 — Confirming a date

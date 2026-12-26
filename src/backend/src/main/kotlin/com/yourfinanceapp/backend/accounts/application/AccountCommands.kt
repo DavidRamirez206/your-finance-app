@@ -46,6 +46,8 @@ data class AccountPayload(
     val rateType: String? = null,
     val termMonths: Int? = null,
     val cashAdvanceRate: BigDecimal? = null,
+    /** DEC-235: the name of the debit card of a savings or checking account. */
+    val debitCard: String? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -66,7 +68,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
             throw MalformedPayload(e)
         }
 
-    /** Field checks of the `rules` module (BR-ACC-001 to BR-ACC-003, BR-ACC-006, BR-ACC-007, BR-ACC-010, BR-ACC-011). */
+    /** Field checks of the `rules` module (BR-ACC-001 to BR-ACC-003, BR-ACC-006, BR-ACC-007, BR-ACC-010, BR-ACC-011, BR-ACC-027). */
     /**
      * FR-ACC-015: a loan or mortgage account with a debt has a fixed-installment plan from its rate and
      * term (BR-ACC-014), with the first installment one month after [start].
@@ -102,6 +104,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
                 maxAlertEnabled = payload.maxAlertEnabled,
                 maxAlertThresholdMinor = payload.maxAlertThresholdMinor,
                 cashAdvanceRate = payload.cashAdvanceRate,
+                debitCard = payload.debitCard,
             ),
         ).orReject()
     }
@@ -168,14 +171,14 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, debit_card)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
-            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate,
+            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.debitCard,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
@@ -192,22 +195,25 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
     /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
     override fun sharedThings(request: CommandRequest) = support.idIn(request)
 
-    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?)
+    private data class Current(
+        val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?,
+        val color: String, val debitCard: String?, val disabled: Boolean,
+    )
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AccountPayload::class.java)
         val db = context.db
-        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor from app.account where id = ? for update")
+        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor, color, debit_card, disabled from app.account where id = ? for update")
             .param(payload.id)
-            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?) }
+            .query { rs, _ ->
+                Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?, rs.getString(7), rs.getString(8), rs.getBoolean(9))
+            }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
         if (!current.owned) throw CommandRejected("BR-SHR-001", "not_owner")
         // DEC-195: while disabled only the name and the description change.
-        val disabled = db.sql("select disabled from app.account where id = ?").param(payload.id).query(Boolean::class.java).single()
-        if (disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
-                !payload.color.equals(db.sql("select color from app.account where id = ?").param(payload.id).query(String::class.java).single(), ignoreCase = true) ||
-                payload.creditLimitMinor != current.limitMinor)) throw CommandRejected("BR-ACC-026", "disabled")
+        if (current.disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
+                !payload.color.equals(current.color, ignoreCase = true) || payload.creditLimitMinor != current.limitMinor || payload.debitCard != current.debitCard)) throw CommandRejected("BR-ACC-026", "disabled")
         // BR-ACC-008: any transaction, even a deleted one, locks currency, type and initial balance.
         val hasTransactions = db.sql("select exists (select 1 from app.account_entry where account_id = ?)")
             .param(payload.id).query(Boolean::class.java).single()
@@ -234,14 +240,14 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
               balance_minor = ?, excluded_from_statistics = ?, min_alert_enabled = ?, min_alert_threshold_minor = ?,
               max_alert_enabled = ?, max_alert_threshold_minor = ?, credit_limit_minor = ?, interest_rate = ?, rate_type = ?,
-              term_months = ?, cash_advance_rate = ?
+              term_months = ?, cash_advance_rate = ?, debit_card = ?
             where id = ?
             """,
         ).params(
             account.name, account.description, account.type.code, payload.currency, account.color, account.initialBalanceMinor,
             balance, payload.excludedFromStatistics, account.minAlertEnabled, account.minAlertThresholdMinor,
             account.maxAlertEnabled, account.maxAlertThresholdMinor, account.creditLimitMinor, account.interestRate,
-            account.rateType?.code, account.termMonths, account.cashAdvanceRate, payload.id,
+            account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.debitCard, payload.id,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)

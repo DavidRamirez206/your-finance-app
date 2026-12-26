@@ -40,7 +40,7 @@ Monetary amounts in examples use "1,234.56" notation.
 | note | Free text | text | no | ≤ 500 characters (BR-XCT-004) | empty | user |
 | tags | Tags | references | no | 0–3, distinct (BR-TRX-006) | none | user |
 | counterparty | Payer (income) or payee (expense) | reference | no | — | none | user |
-| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026 | credit card on credit card accounts | user / system |
+| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
 | warrantyMonths | Warranty | integer | no | expense only; none or 1–120 (BR-WAR-001) | none | user |
 | grossAmount | Gross amount of an income | money | no | income only; ≥ amount, ≤ 999,999,999.99 (BR-TRX-023) | none | user |
 | installments | Number of installments | integer | card expense, cash advance | 1–48 (BR-TRX-022) | 1 | user |
@@ -104,6 +104,7 @@ When online, Pending → Active happens immediately and the user does not see th
 - BR-TRX-010 — Full edits and deletions only on a transaction that is the latest of every account it affects.
 - BR-TRX-013 — Deleted transactions are kept but have no effect anywhere.
 - BR-TRX-026 — Payment method "credit card" ⇔ expense on a credit card account.
+- BR-TRX-028 — Payment method "debit card" ⇒ expense on a savings or checking account.
 - BR-TRX-027 — originalAmount and originalCurrency are both present or both absent, and originalCurrency is never the account's.
 - Each account's balance equals its initial balance plus the effects of its non-deleted transactions.
 
@@ -227,7 +228,7 @@ a group (later release) are read-only for other members.
 | currency of the amount | currency code | yes | user's currencies | the account's | BR-TRX-027 |
 | account | reference | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | — | BR-TRX-003 |
 | category | reference | yes | expense category or subcategory | — | BR-TRX-002 |
-| paymentMethod | enum | yes | cash, bank transfer, debit card, credit card, mobile payment, web payment | — | BR-TRX-005, BR-TRX-026 |
+| paymentMethod | enum | yes | the ones of the account (FR-TRX-008) | its debit card, when it has one | BR-TRX-005, BR-TRX-026, BR-TRX-028 |
 
 **Acceptance criteria**
 
@@ -538,7 +539,7 @@ a group (later release) are read-only for other members.
 
 ### FR-TRX-008 — Payment method
 
-**Description:** Every transaction has a payment method from those allowed for its type; on credit card accounts it is always "credit card".
+**Description:** Every transaction has a payment method from those its type and its account allow; on credit card accounts it is always "credit card", and an account with a debit card suggests it for its expenses.
 
 **Actor:** user / system · **Trigger:** recording a transaction
 
@@ -546,12 +547,14 @@ a group (later release) are read-only for other members.
 - None.
 
 **Main flow**
-1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026).
-2. On a credit card expense, the system sets "credit card" and does not allow changing it.
-3. The user picks a method in every other case.
+1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026, BR-TRX-028).
+2. When there is only one, the system sets it and does not allow changing it.
+3. On an expense of an account with a debit card, the system suggests the card.
+4. The user picks a method in every other case, or another one than the suggested.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
+- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of the user's own savings or checking account they can register it without leaving what they are recording (FR-ACC-022).
 
 **Postconditions**
 - The method is stored.
@@ -560,16 +563,16 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| paymentMethod | enum | yes | income/transfer: cash, bank transfer; expense: cash, bank transfer, debit card, credit card, mobile payment, web payment | credit card on credit card accounts | BR-TRX-005, BR-TRX-026 |
+| paymentMethod | enum | yes | income/transfer: cash, bank transfer; expense: cash, bank transfer, debit card, credit card, mobile payment, web payment; offered per account | the only one of the account, or its debit card for an expense | BR-TRX-005, BR-TRX-026, BR-TRX-028 |
 
 **Acceptance criteria**
 
 - **AC-TRX-008-01 — Methods follow the account (BR-TRX-005, DEC-178)**
   Given a user recording an income or an expense
-  When the account is a cash account, a checking account or, for an expense, a credit card
-  Then the payment method is set to cash, bank transfer or credit card and cannot be changed; on any other account only cash and bank transfer are offered
+  When the account is a cash account, a checking account without a debit card or, for an expense, a credit card
+  Then the payment method is set to cash, bank transfer or credit card and cannot be changed; on any other account without a debit card only cash and bank transfer are offered
 - **AC-TRX-008-02 — Methods for expense (BR-TRX-005, DEC-178)**
-  Given a user recording an expense on a savings account
+  Given a user recording an expense on a savings account without a debit card
   When they choose the payment method
   Then cash and bank transfer are offered, and credit card is not (BR-TRX-026)
 - **AC-TRX-008-03 — Fixed on credit card accounts (BR-TRX-026)**
@@ -580,11 +583,19 @@ a group (later release) are read-only for other members.
   Given a user recording any transaction
   When they choose the payment method
   Then "promise of payment" is not offered
+- **AC-TRX-008-05 — The debit card of the account (BR-TRX-028)**
+  Given the savings account "Bank", first without a debit card and then with "Visa debit"
+  When the user records an expense on "Bank"
+  Then without the card they can register it there, and with it "debit card" is offered and already chosen; the user can still pick cash or bank transfer, and an income or a transfer does not offer it
+- **AC-TRX-008-06 — The method of what is edited (BR-TRX-005)**
+  Given an expense of "Bank" paid by debit card, and "Bank" no longer with a card
+  When the user edits the expense
+  Then its method is still debit card and can stay; moving it to another account offers only the methods of that account
 
 **Edge cases**
-- Changing the account of a draft expense from "Visa" to "Wallet" clears the method so the user picks again.
+- Changing the account of a draft expense from "Visa" to "Bank" clears the method the first one set, so the user picks again; a method the user picked stays while the new account offers it.
 
-**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026 · DEC-042, DEC-049 · SRC L117
+**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235 · SRC L117
 
 ### FR-TRX-009 — Warranty period
 

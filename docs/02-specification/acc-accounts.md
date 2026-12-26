@@ -40,6 +40,7 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0.00 to 100.00, two decimals | — | user |
 | rateType | How the rate is expressed | enum | those types | EA, MV, NAMV | — | user |
 | termMonths | Term (loan, mortgage) | integer | those types | 1 to 480 | — | user |
+| debitCard | Name of its debit card (savings, checking) | text | no | 1–30 characters, spaces counted (BR-ACC-027) | none | user |
 | createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
 
 Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 on credit cards);
@@ -128,6 +129,7 @@ transactions are newer on the same account (BR-TRX-010).
 - BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
 - BR-ACC-009 — An account referenced by anything cannot be deleted.
 - BR-ACC-015 — An installment plan's rate never changes after creation.
+- BR-ACC-027 — Only savings and checking accounts have a debit card, at most one, without a balance of its own.
 - balance = initialBalance + Σ effects of non-deleted transactions, at all times.
 
 ## 5. Events and notifications
@@ -284,6 +286,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a credit card account "Visa" and a cash account "Wallet"
   When the user records an income
   Then "Wallet" is offered as account and "Visa" is not
+- **AC-ACC-002-03 — Each type says what it is for (DEC-235)**
+  Given a user creating an account
+  When they choose each of the types in turn
+  Then each one says what it is for in its own words; the credit card, that the bank lends the money and what is bought is a debt
 
 **Edge cases**
 - None beyond BR-TRX-003.
@@ -1209,3 +1215,63 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then she leaves, and "Rent" passes to Luis (AC-PLN-009-12)
 
 **Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137, DEC-148
+
+### FR-ACC-022 — Debit card of an account
+
+**Description:** The user registers the debit card of a savings or checking account, renames it or removes it. The card has no balance: what is paid with it leaves the account.
+
+**Actor:** user · **Trigger:** creating or editing an account; adding a card while creating an account; adding it from an expense or a planned payment of the account
+
+**Preconditions**
+- The account is a savings or checking account of the user, or a joint one they own (BR-SHR-001), and it is not disabled.
+
+**Main flow**
+1. The system explains that the card has no money of its own and asks which account it belongs to.
+2. The user chooses one of their savings or checking accounts without a card and enters the name of the card.
+3. The system validates the name (BR-ACC-027) and asks the user to confirm (BR-XCT-010).
+4. The user confirms; the account keeps the card and nothing else of it changes.
+
+**Alternative and error flows**
+- **A1 — The account does not exist yet:** at step 2 the user asks for a new savings or checking account; the account is created with the card in it (FR-ACC-001).
+- **A2 — From an expense:** the account is the one of the expense, and the payment method becomes "debit card" once the card is saved.
+- **A3 — Without a name or too long** (BR-ACC-027): the card is not saved.
+- **A4 — Cancel** (BR-XCT-010): nothing is saved and what was typed stays.
+
+**Postconditions**
+- The account offers "debit card" for its expenses (BR-TRX-028). After removing the card, the transactions paid with it stay as recorded.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | yes | own savings or checking account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
+| debitCard | text | yes | 1–30 characters | — | BR-ACC-027 |
+
+**Acceptance criteria**
+
+- **AC-ACC-022-01 — Registered, renamed and removed (BR-ACC-027)**
+  Given the savings account "Bank" with 500,000.00 and an expense of 20,000.00
+  When the user registers its debit card "Visa debit", renames it "Mastercard debit" and removes it, confirming each time
+  Then each change reaches their other devices, the balance stays at 480,000.00 and the expense keeps its payment method
+- **AC-ACC-022-02 — Only savings and checking accounts (BR-ACC-027)**
+  Given a user with an account of each type
+  When they look for the debit card of each one
+  Then only the savings and the checking accounts have it, and an account that changes to another type loses it
+- **AC-ACC-022-03 — Name bounds (BR-ACC-027)**
+  Given a user registering the debit card of "Bank"
+  When its name is empty, only spaces or 31 characters long
+  Then the card is not saved; with 1 to 30 characters it is, without the spaces around it
+- **AC-ACC-022-04 — Without its account (BR-ACC-027)**
+  Given a user without savings or checking accounts who adds the debit card "Visa debit"
+  When they ask for a new savings account, complete "Bank" and confirm
+  Then "Bank" exists with its debit card "Visa debit"
+- **AC-ACC-022-05 — The card is recognized (FR-ACC-007)**
+  Given "Bank" with the debit card "Visa debit"
+  When the user looks at their accounts, at "Bank" or searches "visa"
+  Then the name of the card is with the account, and the search finds "Bank"
+
+**Edge cases**
+- The debit card of a joint account is registered by its owner; every member pays with it.
+- Two accounts can have cards with the same name: the card is always seen with its account.
+
+**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010 · DEC-195, DEC-235 · SRC L117

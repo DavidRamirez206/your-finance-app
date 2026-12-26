@@ -15,6 +15,9 @@ enum class AccountType(val code: String, val acceptsIncome: Boolean, val accepts
     LOAN("loan", true, true, true),
     MORTGAGE("mortgage", true, true, true);
 
+    /** BR-ACC-027: a debit card takes its money from a savings or checking account. */
+    val acceptsDebitCard: Boolean get() = this == SAVINGS || this == CHECKING
+
     companion object {
         fun fromCode(code: String): AccountType = entries.first { it.code == code }
     }
