@@ -1,9 +1,9 @@
 # ADR-0040 — Backend on Render
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-23
-- **Deciders:** product owner (pending)
-- **Supersedes, once accepted:** the hosting part of ADR-0009 (Cloud Run)
+- **Deciders:** product owner (accepted on 2026-12-26)
+- **Supersedes:** the hosting part of ADR-0009 (Cloud Run)
 
 ## Context
 
@@ -29,9 +29,11 @@ ADR-0009 chose Cloud Run. The backend that the published app uses runs on Render
 
 ## Decision outcome
 
-Proposed: option 1. Render hosts the backend; Supabase keeps the database and the photos.
+Chosen: option 1. Render hosts the backend; Supabase keeps the database and the photos.
 
 ## Consequences
 
-- ADR-0009, the architecture overview and the project setup name Render once this record is accepted.
+- ADR-0009, the architecture overview and the project setup name Render.
+- The published app keeps using it. New versions are developed and tested with everything on the developer's
+  computer (`scripts/local-server.sh`), and nothing is deployed until the product owner says so.
 - The code does not depend on the host: moving again only needs the container and its environment variables.

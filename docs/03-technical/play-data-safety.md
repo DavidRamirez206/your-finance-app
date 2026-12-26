@@ -22,13 +22,16 @@ again whenever a feature collects something new. The privacy policy says the sam
 | Personal info | Email address | Required | Account management | Sign-in (Firebase Authentication) |
 | Personal info | User IDs | Required | Account management, app functionality | Username, account id |
 | Personal info | Other info | Optional | App functionality | Country, local currency, profile icon |
-| Financial info | Other financial info | Required | App functionality | Accounts, balances, transactions, debts, budgets, goals (no card or bank account numbers are asked for) |
+| Financial info | Other financial info | Required | App functionality | Accounts, balances, transactions, debts, installments, budgets, goals, the name given to a debit card (no card or bank account numbers are asked for) |
 | Photos and videos | Photos | Optional | App functionality | Profile photo (one per user) |
 | App activity | Other user-generated content | Optional | App functionality | Notes, tags, shopping lists, names of shared things, reports of other users |
 | App activity | App interactions | Required | App functionality | Days the app was opened, for the streak (DEC-158) |
 | App info and performance | Crash logs | Required | Analytics (stability) | Firebase Crashlytics, scrubbed: no ids, emails, amounts or user text (ADR-0019) |
 | App info and performance | Diagnostics | Required | Analytics (stability) | Device model, Android version, app version in crash reports |
 | Device or other IDs | Device or other IDs | Required | App functionality, analytics | Push token and installation id (ADR-0012); Crashlytics installation id |
+
+Processed only on the phone, so not declared: the advice about the user's finances (DEC-238) and the figures of the
+widgets (BR-HOM-007). Neither is sent to anyone.
 
 Not collected: precise or approximate location (only the time zone, which Play does not list), contacts,
 calendar, health, audio, files, web browsing, purchase history of the store.

@@ -22,7 +22,7 @@ specification in `../02-specification/`.
 
 Android only, Kotlin + Jetpack Compose (Room, WorkManager); Kotlin + Spring Boot backend; a shared
 pure-Kotlin rules module; PostgreSQL; offline-first sync through an outbox and a change feed; Firebase
-Authentication and Cloud Messaging; Frankfurter exchange rates; Cloud Run + Supabase Free (database and
+Authentication and Cloud Messaging; Frankfurter exchange rates; Render (ADR-0040) + Supabase Free (database and
 profile photos) for the beta; icons bundled in the app; two repositories, backend and Android app.
 
 Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (sharing, chat, events) and ADR-0031 (code coverage) were accepted on 2026-12-08.
@@ -70,10 +70,10 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0037 | Sounds in silent and vibrate mode | accepted |
 | ADR-0038 | Exchange rates fetched by the backend every 8 hours | accepted |
 | ADR-0039 | Change notices over a live socket while the app is open | accepted |
-| ADR-0040 | Backend on Render | proposed |
-| ADR-0041 | Widgets of the phone's home screen | proposed |
+| ADR-0040 | Backend on Render | accepted |
+| ADR-0041 | Widgets of the phone's home screen | accepted |
 
-Totals: 26 accepted.
+Totals: 40 accepted.
 
 ## Code coverage pending until the real services exist
 

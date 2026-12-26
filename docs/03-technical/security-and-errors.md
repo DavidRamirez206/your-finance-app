@@ -21,7 +21,7 @@ ADR-0011, ADR-0022, ADR-0023.
 | Retry | A failure the caller cannot fix (database unreachable, deadlock, timeout, identity provider down) answers `503` with `Retry-After`; only a broken constraint rejects a command, so a device never stops its queue for a server problem | `ErrorHandling`, `CommandProcessor`, `AuthenticationFilter` | `SecurityIT` |
 | Jobs | Each user, or row, of a job runs on its own: a failure is logged and skipped, the others go on, the next run tries it again | `common.jobs.isolated` | `SecurityIT` |
 | Logs | Exception class and frames, rule ids, counts and ids; never messages, amounts, names, notes, emails, tokens or SQL rows (PostgreSQL quotes the row in its messages) | everywhere | `SecurityIT` |
-| Secrets | From the environment only (`.env` locally, secrets on Cloud Run); `.env`, keys and service-account files are ignored by git | `.gitignore`, `.env.example` | review |
+| Secrets | From the environment only (`.env` locally, environment variables on Render); `.env`, keys and service-account files are ignored by git | `.gitignore`, `.env.example` | review |
 
 ## App
 

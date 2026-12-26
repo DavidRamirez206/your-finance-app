@@ -1,8 +1,8 @@
 # ADR-0041 — Widgets of the phone's home screen
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-26
-- **Deciders:** product owner (pending)
+- **Deciders:** product owner (accepted on 2026-12-26)
 
 ## Context
 
@@ -29,7 +29,7 @@ drawn by the phone's launcher, outside the app's process, from a description the
 
 ## Decision outcome
 
-Proposed: option 1. `MoneyWidgets` computes with the same use cases as the home and draws both widgets.
+Chosen: option 1. `MoneyWidgets` computes with the same use cases as the home and draws both widgets.
 They are drawn again when the user leaves the app and, by the system, every 4 hours; nothing runs when
 there is no widget. Their buttons open the app's only activity with the type of transaction to record,
 which waits until the app is unlocked and signed in. Nothing is recorded from the widget itself.
