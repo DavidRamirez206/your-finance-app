@@ -54,7 +54,7 @@ data class TransactionDraft(
 )
 
 /** One operating cost of an income (DEC-190): a concept and its amount. */
-data class OperatingCost(val concept: String, val amountMinor: Long)
+data class OperatingCost(val concept: String, val amountMinor: Long) : java.io.Serializable
 
 /** DEC-190: gross income = net amount + operating costs. */
 object OperatingCosts {

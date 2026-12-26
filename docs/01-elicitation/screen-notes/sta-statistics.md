@@ -19,5 +19,6 @@
   - Recurring debts — bars.
   - Money flow table — columns: Quick summary | Income | Expenses; rows: Count, Average (day), Average (record), Total.
   - Income and expense ledger — income with its total and lines below; expenses with their total and main categories below, each with its value.
-- **Source:** SRC L195-225
+  - The amount in the center of a circular chart always fits inside the ring; its whole amount is written beside the chart (BR-XCT-022).
+- **Source:** SRC L195-225; DEC-226
 - **Related:** FR-STA-001 to FR-STA-020, FR-STA-002, FR-XCT-008

@@ -90,6 +90,10 @@ Each user's tags are private.
   Given tags "Travel" in palette color `#F7DD7D` and "Work" in palette color `#4449C6`
   When the tags are shown on a transaction
   Then "Travel" is written in black and "Work" in white
+- **AC-TAG-001-06 — Created where it is used (DEC-225)**
+  Given a budget being created and no tag "Trip"
+  When the user creates "Trip" from the budget's tags and confirms
+  Then "Trip" exists, is chosen in the budget, and the rest of the form is as it was
 
 **Edge cases**
 - Created while tagging a transaction: once confirmed, it is attached to that transaction.

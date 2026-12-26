@@ -29,22 +29,22 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CAT | Categories & subcategories | built | 9 | 10 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | built | 13 | 14 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| DBT | Debts | built | 13 | 15 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 11 | 17 | 1 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
-| BUD | Budgets | built | 7 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
+| BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 8 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 23 | 15 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
 | NOT | Notifications | built | 7 | 8 | 2 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
-| SHP | Shopping lists | built | 9 | 5 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
-| WAR | Warranties | built | 5 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
+| SHP | Shopping lists | built | 9 | 6 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
+| WAR | Warranties | built | 4 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | built | 7 | 5 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 12 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 12 | 21 | 8 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
-| SOC | Social: search, friends and safety | specified | 7 | 6 | 0 | 0 (0) | [soc-social.md](domains/soc-social.md) |
+| XCT | Cross-cutting | specified | 12 | 22 | 10 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| SOC | Social: search, friends and safety | specified | 7 | 6 | 1 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
-| SHR | Sharing: membership and invitations | built | 7 | 10 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **239** | **233** | **49** | **1 (0)** | |
+| SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
+| | **Total** | | **236** | **232** | **53** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

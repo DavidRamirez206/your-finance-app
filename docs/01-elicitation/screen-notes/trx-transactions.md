@@ -20,22 +20,22 @@
 ### UI-TRX-003 — Filter panel
 
 - **Where:** Bottom of the transaction history.
-- **Detail:** A fixed container with rounded corners. Collapsed, it scrolls horizontally between three bars: (1) segments 7D, 30D, 12W, 6M, 1Y; (2) "<" and ">" arrows around a center selector with Today, This week, This month, This year; (3) two date fields opening a calendar pop-up, separated by a dash. Dragged up, it no longer scrolls horizontally and shows two filters: by account (opens a screen with "All" and the account list with icons and search) and the other filter (single choice). Changes apply instantly without closing the panel.
+- **Detail:** A fixed container with rounded corners. Collapsed, it scrolls horizontally between three bars: (1) segments 7D, 30D, 12W, 6M, 1Y (12S and 1A in Spanish); (2) "<" and ">" arrows around a center selector with Today, This week, This month, This year; (3) two date fields opening a calendar pop-up, separated by a dash. Dragged up, it no longer scrolls horizontally and shows two filters: by account (opens a screen with "All" and the account list with icons and search) and the other filter (single choice). Changes apply instantly without closing the panel.
 - **Source:** SRC L68-84
 - **Related:** FR-TRX-017, FR-TRX-018, FR-TRX-019, FR-TRX-020, FR-TRX-021, FR-TRX-022
 
 ### UI-TRX-004 — New transaction screen
 
 - **Where:** New transaction.
-- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits. Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search.
-- **Source:** SRC L95-109
+- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits. Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search. What is optional follows in the same form (UI-TRX-005).
+- **Source:** SRC L95-109; DEC-224
 - **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-011
 
-### UI-TRX-005 — Calculator keypad and details tab
+### UI-TRX-005 — Calculator keypad and details
 
-- **Where:** New transaction, fourth container.
-- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). On the right edge, centered, a small tab with a short "<" arrow opens the details: note, tags, payer/payee, payment method, warranty months.
-- **Source:** SRC L111-118
+- **Where:** New transaction, below the containers of UI-TRX-004.
+- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). It shows while an amount is typed and leaves when anything else is touched; then a save button takes its place. Below account and category, in the same form, what is optional: installments on a credit card, note, tags, payer/payee, payment method, warranty, and the gross amount of an income. The side tab of the source was dropped after the users' feedback (DEC-224).
+- **Source:** SRC L111-118; DEC-224
 - **Related:** FR-TRX-004, FR-TRX-005, FR-TRX-006, FR-TRX-007, FR-TRX-008, FR-TRX-009, FR-XCT-001
 
 ### UI-TRX-006 — Transaction details dialog

@@ -104,6 +104,10 @@ Private to the owner.
   Given light mode chosen
   When the phone switches to dark mode
   Then the app stays light
+- **AC-SET-001-06 — Turning the device keeps data (BR-SET-001)**
+  Given an existing goal being edited, with its name changed and not saved
+  When the device turns
+  Then the form keeps the changed name, and leaving still asks before discarding it
 
 **Edge cases**
 - None.
@@ -359,6 +363,10 @@ Private to the owner.
   Given a locked app whose user remembers neither the PIN nor the password
   When they log out from the lock and confirm, a second time if changes would be lost
   Then the session and its data leave the device, the lock is off and the sign-in shows
+- **AC-SET-006-09 — The lock covers a form without emptying it (BR-SET-001)**
+  Given an expense with the amount 3,500 typed, and the app left for more than a minute
+  When the user returns and enters the PIN
+  Then the expense is still there with 3,500
 
 **Edge cases**
 - None.

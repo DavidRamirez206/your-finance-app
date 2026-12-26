@@ -1944,3 +1944,35 @@
 - **Answers:** —
 - **Decision:** After "delete all data", as after "delete profile", the session on that device ends and everything it kept there goes, as when logging out (DEC-159); the user is told at the sign-in. Signing in again brings what the deletion keeps: the profile and the settings (BR-SET-007). The other devices stay signed in and lose the deleted data at their next sync. What is left on the device after logging out or after a deletion is the language the app was in, which is not data of the account, so the sign-in shows in the language the user reads.
 - **Changes:** BR-SET-007, FR-SET-009, DEC-159 (the language stays); AC-SET-009-03 (new), AC-AUT-006-03 (rewritten).
+
+### DEC-223 — Nothing typed is lost while a form is open
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** What the user typed in a form stays when the device turns, when the app lock covers it and when the system closes the app in the background, as it already did when switching the appearance or the language. Leaving the form still asks before discarding it (BR-XCT-010).
+- **Changes:** BR-SET-001 (extended); AC-SET-001-06 and AC-SET-006-09 (new).
+
+### DEC-224 — A transaction is one single form
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The details of a transaction (note, tags, payer or payee, payment method, warranty, installments and gross amount) are in the same form as its amount, account and category, below them, instead of behind a side tab. The calculator keypad shows while an amount is typed and leaves when anything else is filled in; saving is always at hand. Editing the latest transaction opens the same form.
+- **Changes:** UI-TRX-004, UI-TRX-005 (the tab of SRC L111 goes).
+
+### DEC-225 — Tags are created wherever they are used
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Every place that takes tags works the same way: a transaction, an older transaction being reclassified, a planned payment and a budget show the chosen tags in their color, open the same list and create a new tag there, which stays chosen without leaving the form. Up to three tags as before (BR-TRX-006); a budget takes as many as the user wants.
+- **Changes:** FR-TAG-001, UI-TAG-001; AC-TAG-001-06 (new).
+
+### DEC-226 — Amounts always fit where they are written
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An amount never goes past the place it is written in. Inside a circular chart it is written smaller and, when that is not enough, without decimals or in millions with one decimal ("12.3 M", in either language); the whole amount is always written beside the chart.
+- **Changes:** BR-XCT-022 (new), UI-STA-001.

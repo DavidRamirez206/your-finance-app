@@ -51,6 +51,15 @@ class MoneyRulesTest {
     }
 
     @Test
+    fun `BR-XCT-022 an amount has ever shorter forms, in millions only from a million on`() {
+        assertEquals(listOf("12,345,678.90", "12,345,679", "12.3 M"), NumberFormat.COMMA_DOT.shorter(1_234_567_890))
+        assertEquals(listOf("9.999.999.999,99", "10.000.000.000", "10.000,0 M"), NumberFormat.DOT_COMMA.shorter(999_999_999_999))
+        assertEquals(listOf("999.999,99", "1.000.000"), NumberFormat.DOT_COMMA.shorter(99_999_999))
+        assertEquals(listOf("-1.500.000,50", "-1.500.001", "-1,5 M"), NumberFormat.DOT_COMMA.shorter(-150_000_050))
+        assertEquals(listOf("0.00", "0"), NumberFormat.COMMA_DOT.shorter(0))
+    }
+
+    @Test
     fun `AC-XCT-001-06 unbalanced parentheses`() {
         assertEquals("BR-XCT-001", rejectedRule(eval("(2 + 3")))
         assertEquals("BR-XCT-001", rejectedRule(eval("2 +")))

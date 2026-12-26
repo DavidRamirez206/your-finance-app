@@ -275,6 +275,14 @@ handling.
 - **Status:** confirmed
 - **Applies to:** FR-XCT-005, FR-XCT-006
 
+### BR-XCT-022 — Amounts always fit
+
+- **Rule:** An amount never goes past the place it is written in. Where there is little room (the middle of a circular chart) it is written in the longest of these forms that can be read: whole, rounded to units, and from 1,000,000 on in millions with one decimal ("12.3 M"), rounded half away from zero. The whole amount is written beside it.
+- **On violation:** —
+- **Source:** DEC-226
+- **Status:** confirmed
+- **Applies to:** FR-STA-013, FR-STA-015, FR-STA-017, FR-HOM-009
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |

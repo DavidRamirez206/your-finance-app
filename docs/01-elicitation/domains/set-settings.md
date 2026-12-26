@@ -96,11 +96,11 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-001 — Switching appearance preferences
 
-- **Rule:** Changing the appearance mode (or the device's mode while on automatic), theme, hide amounts or language takes effect immediately without losing data being entered or the current position in the app, and is stored as BR-AUT-010 describes.
+- **Rule:** Changing the appearance mode (or the device's mode while on automatic), theme, hide amounts or language takes effect immediately without losing data being entered or the current position in the app, and is stored as BR-AUT-010 describes. Turning the device, the app lock covering the app and the system closing it in the background do not lose data being entered either.
 - **On violation:** —
-- **Source:** SRC L267-269, L448; DEC-009
+- **Source:** SRC L267-269, L448; DEC-009, DEC-223
 - **Status:** confirmed
-- **Applies to:** FR-SET-001, FR-SET-002, FR-SET-003, FR-AUT-011
+- **Applies to:** FR-SET-001, FR-SET-002, FR-SET-003, FR-SET-006, FR-AUT-011
 
 ### BR-SET-002 — Scope of hide amounts
 
