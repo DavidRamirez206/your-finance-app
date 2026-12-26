@@ -170,6 +170,7 @@ class PlannedEdgesTest {
         assertIs<RuleResult.Rejected>(PlannedConfirmation.amount(true, 5_000, 0))
         assertEquals("BR-PLN-010" to "the converted amount is required", reason(PlannedConfirmation.amount(false, 5_000, null)))
         assertIs<RuleResult.Rejected>(PlannedConfirmation.amount(false, 5_000, -1))
+        assertIs<RuleResult.Rejected>(PlannedConfirmation.amount(false, 0, 5_000))
         val converted = assertIs<RuleResult.Ok<ConfirmedAmount>>(PlannedConfirmation.amount(false, 10_000, 40_000_00)).value
         assertEquals(40_000_00, converted.paidMinor)
         assertEquals(0, converted.effectiveRate!!.compareTo(java.math.BigDecimal("0.0025")))

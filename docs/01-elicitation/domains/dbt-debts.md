@@ -141,9 +141,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-003 — Debt currency
 
-- **Rule:** A debt has a currency, by default the currency of the account chosen at creation. Every record is expressed in that currency; if the account's currency differs, the amount is converted as in cross-currency transfers (FR-CUR-005).
+- **Rule:** A debt has a currency, by default the currency of the account chosen at creation. Every record is expressed in that currency; if the account's currency differs, the amount in the account is computed as in cross-currency transfers (FR-CUR-005), not typed, and its transaction keeps the amount of the debt (BR-TRX-027).
 - **On violation:** —
-- **Source:** SRC L188; DEC-036
+- **Source:** SRC L188; DEC-036, DEC-227
 - **Status:** confirmed
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004
 

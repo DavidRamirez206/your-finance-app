@@ -8,6 +8,7 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.backend.common.commands.orReject
@@ -16,7 +17,6 @@ import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.goal.GoalAccount
 import com.yourfinanceapp.rules.goal.Goals
@@ -53,7 +53,7 @@ data class GoalIdPayload(val id: UUID)
  * balances at the latest rate, or the amount the user typed when none is linked (BR-GOL-003).
  */
 @Component
-class GoalWatcher(private val ledger: TransactionLedger, private val events: ApplicationEventPublisher) : CommandObserver {
+class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
     override val types = setOf(
         "RecordTransaction", "EditTransaction", "DeleteTransaction", "ConfirmOccurrence", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "CreateGoal", "UpdateGoal", "UpdateAccount",
@@ -70,7 +70,7 @@ class GoalWatcher(private val ledger: TransactionLedger, private val events: App
             val linked = db.sql("select a.balance_minor, a.currency from app.goal_account g join app.account a on a.id = g.account_id where g.goal_id = ?")
                 .param(goal.id).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
                 // An account without a known rate to the goal's currency adds nothing yet.
-                .mapNotNull { (balance, currency) -> ledger.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
+                .mapNotNull { (balance, currency) -> rates.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
             val outcome = Goals.evaluateReached(goal.target, Goals.savedMinor(linked, goal.manual), reachedNotified = false)
             if (outcome.notify) {
                 // BR-GOL-006: reaching a shared goal tells every member of its account; only the first time (FR-GOL-006).

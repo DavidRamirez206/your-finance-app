@@ -14,19 +14,19 @@ upload in XCT.
 
 ### FR-TRX-001 — Record an income
 
-- **Statement:** The user can record an income with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009 and FR-TRX-012. The system asks for confirmation before saving.
-- **Source:** SRC L95-119; DEC-030
+- **Statement:** The user can record an income with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009 and FR-TRX-012. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
+- **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-027, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 - **Notes:** Transactions have no status field (DEC-030).
 
 ### FR-TRX-002 — Record an expense
 
-- **Statement:** The user can record an expense with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009. The system asks for confirmation before saving.
-- **Source:** SRC L95-119; DEC-030
+- **Statement:** The user can record an expense with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
+- **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-ACC-004, BR-ACC-005, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-TRX-027, BR-ACC-004, BR-ACC-005, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 
 ### FR-TRX-003 — Record a transfer
@@ -454,6 +454,14 @@ upload in XCT.
 - **Source:** SRC L117, L192; DEC-049
 - **Status:** confirmed
 - **Applies to:** FR-TRX-008, FR-TRX-028, FR-PLN-001
+
+### BR-TRX-027 — Amount typed in another currency
+
+- **Rule:** The amount of an income or an expense can be typed in any of the user's currencies. The transaction is recorded in the account's currency, with the amount computed from the rate stored for the day (BR-CUR-005) and within the bounds of the account, and it keeps the amount typed and its currency, both bound by BR-TRX-001. Nothing more is kept when what was typed is already in the account's currency. A transfer has no typed currency of its own (FR-CUR-005), and an income with a gross amount is typed in the account's currency.
+- **On violation:** Without a stored rate between the two currencies the transaction cannot be saved, and the user is told which rate is missing.
+- **Source:** DEC-173, DEC-179, DEC-227
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-025, FR-PLN-005, FR-DBT-001, FR-DBT-002, FR-DBT-004
 
 ## NFR candidates
 

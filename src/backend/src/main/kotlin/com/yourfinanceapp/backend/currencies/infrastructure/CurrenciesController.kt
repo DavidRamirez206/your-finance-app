@@ -60,7 +60,7 @@ class CurrenciesController(private val userTransaction: UserTransaction, private
             OfferedCurrency(rs.getString(1).trim(), rs.getString(2).ifBlank { rs.getString(1).trim() }, rs.getString(3), rs.getString(4), rs.getBoolean(5))
         }.list()
         val wanted = (owned + local).filter { it != "USD" }.distinct()
-        val since = ratesSince ?: LocalDate.now(clock).minusDays(DEFAULT_DAYS)
+        val since = ratesSince ?: LocalDate.now(clock).minusDays(RatesJob.HISTORY_DAYS)
         val rates = if (wanted.isEmpty()) {
             emptyList()
         } else {
@@ -74,9 +74,5 @@ class CurrenciesController(private val userTransaction: UserTransaction, private
             }.list()
         }
         CurrenciesResponse(local, owned, offered, rates)
-    }
-
-    private companion object {
-        const val DEFAULT_DAYS = 400L
     }
 }

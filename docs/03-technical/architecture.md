@@ -154,7 +154,14 @@ Transaction commands:
   by debts, planned payments or installments are changed through the commands of those features and are
   rejected here with `BR-XCT-008` (`derived`).
 - `local_rate` is the rate to the local currency of the latest stored date not after the transaction's
-  date, or null while no rate is stored; the daily job fills it later (section 4.4).
+  date, or null while the rates of that date are not known; the daily job fills it later (section 4.4). An
+  amount typed in the local currency (`original_amount_minor`, `original_currency`) keeps instead the rate
+  that gives back exactly what was typed (BR-CUR-002, BR-TRX-027).
+- What is recorded in the account is computed by the device with its stored rate and sent with what was
+  typed: the user confirmed that amount, so the server checks its bounds and never replaces it.
+- `UpdatePreferences` with another `localCurrency`, one of the user's, gives every transaction its rate to
+  the new currency in the same transaction; the ones whose rates are not stored are asked to the provider
+  right after the commit, and by the daily job if that fails (FR-CUR-007).
 
 Amounts are integer minor units (ADR-0003); codes are those of the database catalogs (`savings`,
 `credit_card`, `namv`…).
@@ -269,7 +276,8 @@ instance stopped right after the commit is repaired by the next opening or the 1
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
 under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the
-provider for the rates in force on their date when that date has none stored, and sets `local_rate`
+provider for the rates in force on their date when that date has none stored (up to 5 days one by one,
+more in one question for the whole time between them), and sets `local_rate`
 to the rate of that date (BR-CUR-002). Filling a rate changes the transaction's version, so devices
 download it. A transaction whose date the provider cannot answer stays waiting for the next run.
 

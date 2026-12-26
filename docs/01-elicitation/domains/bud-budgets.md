@@ -111,9 +111,9 @@ Spending budgets: definition, scope, periods, progress and alerts. Their place o
 
 ### BR-BUD-005 — Currency
 
-- **Rule:** Expenses in another currency are converted to the budget's currency with the rate of each transaction's date.
+- **Rule:** Expenses in another currency are converted to the budget's currency with the rate of each transaction's date. An expense typed in the budget's currency (BR-TRX-027) counts exactly as typed.
 - **On violation:** —
-- **Source:** DEC-038
+- **Source:** DEC-038, DEC-227
 - **Status:** confirmed
 - **Applies to:** FR-BUD-003
 

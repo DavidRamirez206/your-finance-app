@@ -104,7 +104,8 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         val authors = lookup.one("select i::text, app.joint_author_name(i) from unnest(:ids::uuid[]) i", joint.map { it.id })
         val categories = lookup.one("select c.id::text, to_jsonb(c)::text from app.shared_category c where c.id = any(:ids::uuid[])", transactions.mapNotNull { it.textOrNull("category_id") })
         for (row in transactions) {
-            listOf("counterparty_id", "warranty_months", "warranty_product").forEach(row::putNull)
+            // The rate kept with it is to the author's local currency, not the reader's (BR-CUR-002).
+            listOf("counterparty_id", "warranty_months", "warranty_product", "local_rate").forEach(row::putNull)
             if (row.textOrNull("group_id")?.let(groups::get) != TRUE) row.putNull("group_id")
             if (accountsOf(row).none { seen[it] == TRUE }) row.putNull("note")
             row.putArray("tag_ids")

@@ -88,7 +88,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
               destination_account_id = ?, destination_amount_minor = ?, effective_rate = ?, category_id = ?, note = ?,
               counterparty_id = ?, payment_method = ?, warranty_months = ?, warranty_product = ?, gross_amount_minor = ?,
-              installments = ?, local_rate = ?
+              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?
             where id = ?
             """,
         ).params(
@@ -96,7 +96,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             if (transfer) payload.sourceAccountId else null, if (transfer) payload.destinationAccountId else null,
             draft.destinationAmountMinor, ledger.effectiveRate(prepared), payload.categoryId, draft.note, payload.counterpartyId,
             draft.paymentMethod!!.code, draft.warrantyMonths, prepared.warrantyProduct, draft.grossAmountMinor, draft.installments,
-            ledger.localRate(db, context.userId, prepared.currency, stored.recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()),
+            draft.original?.amountMinor, draft.original?.currency, ledger.localRate(db, context.userId, prepared, stored.recordedAt),
             payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)

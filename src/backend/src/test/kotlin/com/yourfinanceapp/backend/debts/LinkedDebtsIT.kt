@@ -154,7 +154,7 @@ class LinkedDebtsIT : IntegrationTest() {
         for (missing in listOf("debtId", "transactionId", "accountId")) {
             assertEquals("rejected", run(luis, "AnswerLinkedDebt", answer - missing).outcome)
         }
-        // 100.00 USD at 4,100.00, the rate Luis changed.
+        // 100.00 USD at 4,100.00, the rate of the day.
         ok(run(luis, "AnswerLinkedDebt", answer + ("accountAmountMinor" to 41_000_000)))
         assertEquals(41_000_000, balance(bank))
         assertEquals(1L, TestDatabase.queryAsOwner("select count(*) from app.user_currency where user_id = '${luis.id}' and code = 'USD'").toLong())

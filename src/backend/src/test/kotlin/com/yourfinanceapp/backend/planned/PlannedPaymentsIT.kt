@@ -260,8 +260,29 @@ class PlannedPaymentsIT : IntegrationTest() {
         assertEquals(60_000_000L, balance(user, checking))
         // 100.00 USD for 400,000.00 COP.
         assertEquals(0, BigDecimal("0.00025").compareTo(occurrences(user, hosting).single().rate))
+        // The expense keeps what was planned (BR-TRX-027).
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'planned_payment'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(10_000L to "USD", kept)
         // A currency the user does not have is rejected.
         assertEquals("FR-CUR-002", planned(user, checking, "2026-03-10", "2026-03-20", "Gift", 10_000, currency = "JPY").ruleId)
+    }
+
+    @Test
+    fun `AC-PLN-005-12 planned amount adjusted in its own currency`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 100_000_000)
+        val hosting = UUID.randomUUID()
+        created(planned(user, checking, "2026-03-10", "2026-03-20", "Hosting", 10_000, currency = "USD", id = hosting))
+        val occurrence = occurrences(user, hosting).single()
+        fun adjusted(original: Long) = command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence.id, "transactionId" to UUID.randomUUID(), "amountMinor" to 44_000_000, "originalAmountMinor" to original),
+            recordedAt = at("2026-03-20"))
+        assertEquals("BR-TRX-001", adjusted(0).ruleId)
+        // The bill came for 110.00 USD: 440,000.00 COP leave the account and the expense keeps the 110.00 USD.
+        created(adjusted(11_000))
+        assertEquals(56_000_000L, balance(user, checking))
+        assertEquals(0, BigDecimal("0.00025").compareTo(occurrences(user, hosting).single().rate))
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'planned_payment'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(11_000L to "USD", kept)
     }
 
     @Test

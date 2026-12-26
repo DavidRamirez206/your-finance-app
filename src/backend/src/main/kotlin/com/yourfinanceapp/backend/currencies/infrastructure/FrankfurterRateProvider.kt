@@ -25,33 +25,36 @@ class FrankfurterRateProvider(builder: RestClient.Builder, @Value("\${yfa.rates.
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Row(val date: LocalDate? = null, val quote: String? = null, val rate: BigDecimal? = null)
 
-    override fun latest(currencies: Collection<String>): List<ProviderRate> = groups(currencies).flatMap { (provider, quotes) -> fetch(quotes, provider, null) }
+    override fun latest(currencies: Collection<String>): List<ProviderRate> = groups(currencies).flatMap { (provider, quotes) -> fetch(quotes, provider) }
 
     override fun on(date: LocalDate, currencies: Collection<String>): List<ProviderRate> =
         groups(currencies).flatMap { (provider, quotes) ->
             // A day without rates is answered with the latest earlier day; if nothing comes, ask for the days before.
-            (0..MAX_DAYS_BACK).asSequence().map { fetch(quotes, provider, date.minusDays(it.toLong())) }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            (0..MAX_DAYS_BACK).asSequence().map { fetch(quotes, provider, "date" to date.minusDays(it.toLong())) }.firstOrNull { it.isNotEmpty() }.orEmpty()
         }
+
+    override fun between(from: LocalDate, to: LocalDate, currencies: Collection<String>): List<ProviderRate> =
+        groups(currencies).flatMap { (provider, quotes) -> fetch(quotes, provider, "from" to from, "to" to to) }
 
     /** Currencies by the provider they are asked from; null is Frankfurter's default. */
     private fun groups(currencies: Collection<String>): Map<String?, List<String>> =
         currencies.filter { it != BASE }.distinct().sorted().groupBy { OFFICIAL_PROVIDERS[it] }
 
-    private fun fetch(quotes: List<String>, provider: String?, date: LocalDate?): List<ProviderRate> {
+    private fun fetch(quotes: List<String>, provider: String?, vararg days: Pair<String, LocalDate>): List<ProviderRate> {
         val query = StringBuilder("/rates?base={base}&quotes={quotes}")
         val values = mutableListOf<Any>(BASE, quotes.joinToString(","))
         if (provider != null) {
             query.append("&providers={providers}")
             values += provider
         }
-        if (date != null) {
-            query.append("&date={date}")
-            values += date.toString()
+        for ((name, day) in days) {
+            query.append("&$name={$name}")
+            values += day.toString()
         }
         val rows = try {
             client.get().uri(query.toString(), *values.toTypedArray()).retrieve().body(Array<Row>::class.java).orEmpty()
         } catch (e: RestClientException) {
-            log.warn("rate provider did not answer provider={} date={} error={}", provider ?: "default", date, e.javaClass.simpleName)
+            log.warn("rate provider did not answer provider={} days={} error={}", provider ?: "default", days.map { it.second }, e.javaClass.simpleName)
             return emptyList()
         }
         val source = if (provider == null) SOURCE else "$SOURCE:$provider"

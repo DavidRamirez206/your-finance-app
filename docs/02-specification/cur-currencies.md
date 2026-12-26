@@ -8,6 +8,8 @@
 This domain keeps the user's local currency, the currencies available to them, the exchange rates
 obtained from an external provider, and every conversion: cross-currency transfers, flows in statistics
 (rate of the transaction's date) and balances (rate of the day shown). Every currency uses two decimals.
+An account has one currency; an amount can be typed in any of the user's, and the system computes what the
+account records (BR-TRX-027). Nobody types a rate nor a converted amount.
 
 Depends on: AUT (local currency chosen at registration), XCT (offline operation). Used by: ACC, TRX,
 DBT, PLN, BUD, GOL, STA, SHP.
@@ -50,14 +52,14 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Effects |
 |---|---|---|---|---|
 | — | Provisional | offline recording of a transaction in a non-local currency | — | statistics use the stored rate meanwhile |
-| Provisional | Final | upload accepted | not a user-set effective rate | provider rate of that date replaces it (BR-CUR-005) |
+| Provisional | Final | upload accepted | not the effective rate of a transfer, nor the rate of an amount typed in the local currency | provider rate of that date replaces it (BR-CUR-005) |
 
 ## 4. Domain invariants
 
 - BR-CUR-001 — Every amount has exactly two decimals, in every currency.
 - BR-CUR-002 — Rates used by transactions never change after they are final.
 - BR-CUR-004 — A currency in use cannot be removed from the user's currencies.
-- Exactly one local currency per user.
+- Exactly one local currency per user, and it is one of their currencies.
 
 ## 5. Events and notifications
 
@@ -115,7 +117,7 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 
 ### FR-CUR-002 — Available currencies
 
-**Description:** The user's currencies start with the local currency and USD; more can be added.
+**Description:** The user's currencies start with the local currency and USD; more can be added, also where a currency is picked.
 
 **Actor:** user · **Trigger:** registration; adding a currency
 
@@ -124,7 +126,7 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 
 **Main flow**
 1. At registration the system adds the local currency and USD (one entry if the local currency is USD).
-2. The user can add any other currency offered by the provider (FR-CUR-003).
+2. The user can add any other currency offered by the provider (FR-CUR-003), from the list of their currencies or from any amount whose currency is picked; what was already typed stays.
 3. The user can remove a currency that is not in use (BR-CUR-004).
 
 **Alternative and error flows**
@@ -158,11 +160,15 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
   Given EUR added and used by nothing
   When the user removes EUR
   Then EUR is no longer offered
+- **AC-CUR-002-05 — Currency added where it is picked**
+  Given an expense with the amount 25.00 typed and EUR not among the user's currencies
+  When the user picks EUR as the currency of that amount and confirms adding it
+  Then EUR is among their currencies and the amount is 25.00 EUR
 
 **Edge cases**
 - Adding a currency requires connectivity to load its data (FR-CUR-003); offline, only stored currencies are offered.
 
-**Traceability:** FR-CUR-002 · BR-CUR-004 · DEC-048 · SRC L34
+**Traceability:** FR-CUR-002 · BR-CUR-004, BR-CUR-007 · DEC-048, DEC-227 · SRC L34
 
 ### FR-CUR-003 — Currency data on addition
 
@@ -252,7 +258,7 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 
 ### FR-CUR-005 — Transfers between accounts in different currencies
 
-**Description:** The destination amount is proposed with the current rate and can be adjusted; the effective rate is kept.
+**Description:** The destination amount is computed with the rate stored for the day and shown before confirming; the effective rate is kept.
 
 **Actor:** user / system · **Trigger:** a transfer between accounts of different currencies (FR-TRX-003)
 
@@ -260,12 +266,13 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 - Both currencies have a stored rate.
 
 **Main flow**
-1. The system proposes destinationAmount = amount × current rate, rounded to two decimals (BR-CUR-001).
-2. The user accepts or changes it.
-3. The system stores effectiveRate = destinationAmount ÷ amount with the transfer (BR-CUR-002).
+1. The system computes destinationAmount = amount × rate, rounded to two decimals (BR-CUR-001), and shows it with the rate and its date (BR-CUR-007).
+2. The user confirms.
+3. The system stores the effective rate with the transfer (BR-CUR-002).
 
 **Alternative and error flows**
-- **A1 — Destination amount out of bounds** (BR-TRX-001): rejected.
+- **A1 — Destination amount out of bounds** (BR-TRX-001), or below 0.01: rejected.
+- **A2 — No stored rate between the two currencies**: rejected, telling the user which data is missing (BR-TRX-027).
 
 **Postconditions**
 - The effective rate is final and never replaced (BR-CUR-005).
@@ -274,29 +281,34 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| destinationAmount | money | yes | 0.01–999,999,999.99, two decimals | amount × rate | BR-CUR-001 |
+| destinationAmount | money | computed | 0.01–999,999,999.99, two decimals | amount × rate | BR-CUR-001 |
 
 **Acceptance criteria**
 
-- **AC-CUR-005-01 — Proposed amount (BR-CUR-001)**
-  Given a current rate 1 USD = 3,987.456 COP
+- **AC-CUR-005-01 — Computed amount (BR-CUR-001)**
+  Given a rate of the day of 1 USD = 3,987.456 COP
   When the user transfers 10.00 USD to a COP account
-  Then the proposed destination amount is 39,874.56
+  Then the destination amount is 39,874.56
 - **AC-CUR-005-02 — Effective rate kept (BR-CUR-002)**
-  Given the transfer of AC-CUR-005-01 adjusted by the user to 39,500.00
+  Given the transfer of AC-CUR-005-01
   When the provider rate later changes
-  Then the transfer keeps effective rate 3,950.00 and 39,500.00 credited
+  Then the transfer keeps effective rate 3,987.456 and 39,874.56 credited
+- **AC-CUR-005-03 — How the rate is written (BR-CUR-007)**
+  Given 1 USD = 4,100.00 COP
+  When the user moves COP to a USD account, or USD to a COP account
+  Then in both cases the rate reads "1 USD = 4,100.00 COP"
 
 **Edge cases**
-- Two foreign currencies (USD to EUR): the proposed rate is derived through the provider's cross rate.
+- Two foreign currencies (USD to EUR): the rate is derived through the provider's cross rate.
+- Below 100 a rate shows up to four decimals: "1 USD = 0.8512 EUR" is written "1 EUR = 1.1748 USD".
 
-**Traceability:** FR-CUR-005 · BR-CUR-001, BR-CUR-002 · DEC-005 · SRC L109
+**Traceability:** FR-CUR-005 · BR-CUR-001, BR-CUR-002, BR-CUR-007 · DEC-005, DEC-179, DEC-227 · SRC L109
 
 ### FR-CUR-006 — Conversion to local currency
 
-**Description:** Flows convert at their date's rate; balances at the rate of the day they refer to.
+**Description:** Flows convert at their date's rate; balances at the rate of the day they refer to. What is in another currency also says what it is worth in the local one.
 
-**Actor:** system · **Trigger:** any total or statistic in local currency
+**Actor:** system · **Trigger:** any total or statistic in local currency; showing a balance or a transaction in another currency
 
 **Preconditions**
 - None.
@@ -304,9 +316,10 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 **Main flow**
 1. For income, expenses and other flows, the system uses the rate stored with each transaction (BR-CUR-002).
 2. For balances, it uses the latest rate for current values and each day's rate for historical points (BR-CUR-006).
+3. Beside each balance and each transaction in another currency it shows the value in the local currency, computed the same way.
 
 **Alternative and error flows**
-- None.
+- **A1 — No stored rate**: the amount shows in its own currency only.
 
 **Postconditions**
 - Historical flows never change with later rates.
@@ -331,11 +344,16 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
   Given that account held 100.00 USD on 2026-01-31 when 1 USD = 4,100.00
   When the balance trend shows 2026-01-31
   Then the USD account contributes 410,000.00 COP to that point
+- **AC-CUR-006-04 — Local value beside the amount (BR-CUR-002, BR-CUR-006)**
+  Given local currency COP, a USD account with 100.00 and today 1 USD = 4,100.00 COP
+  When the user looks at the account
+  Then 100.00 USD shows with its value of 410,000.00 COP
 
 **Edge cases**
 - Transactions in the local currency need no rate.
+- A transaction another member recorded in a joint account keeps a rate to that member's local currency; for the user it is worth what the rate of its date says.
 
-**Traceability:** FR-CUR-006 · BR-CUR-002, BR-CUR-006 · DEC-006, DEC-047 · SRC L88, L199
+**Traceability:** FR-CUR-006 · BR-CUR-002, BR-CUR-006, BR-CUR-007 · DEC-006, DEC-047, DEC-227 · SRC L88, L199
 
 ### FR-CUR-007 — Change the local currency
 
@@ -347,11 +365,13 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 - Connectivity, to obtain rates to the new currency.
 
 **Main flow**
-1. The user picks a new local currency and confirms (BR-XCT-010).
-2. The system obtains the rates needed (historical ones for stored transaction dates) and shows every total and statistic in the new currency, using stored rates where they exist (BR-CUR-002).
+1. The user picks another of their currencies as the local one and confirms (BR-XCT-010).
+2. The system obtains the rates needed (historical ones for stored transaction dates), gives each transaction the rate of its own date to the new currency (BR-CUR-002) and shows every total and statistic in it.
 
 **Alternative and error flows**
-- **A1 — Rates unavailable**: the change is not applied.
+- **A1 — Rates unavailable**: the change is not applied and the user is told.
+- **A2 — A currency that is not the user's yet**: it is added first (FR-CUR-002).
+- **A3 — No connectivity**: the change is not applied and the user is told.
 
 **Postconditions**
 - Accounts and transactions are unchanged; the old local currency stays among the user's currencies.
@@ -360,7 +380,7 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| localCurrency | currency code | yes | offered by the provider | current | BR-CUR-002 |
+| localCurrency | currency code | yes | one of the user's currencies | current | BR-CUR-002 |
 
 **Acceptance criteria**
 
@@ -372,11 +392,17 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
   Given that expense recorded on 2026-01-10 when 1 USD = 4,000.00 COP
   When January expenses are shown after the change
   Then it counts as 10.00 USD
+- **AC-CUR-007-03 — The old local currency stays (BR-CUR-004)**
+  Given local currency COP and the currencies COP and USD
+  When the user changes the local currency to USD and confirms
+  Then USD is the local currency and COP is still among their currencies
+- **AC-CUR-007-04 — No rates of the new currency (BR-CUR-005)**
+  Given EUR among the user's currencies without any rate that can be obtained
+  When the user changes the local currency to EUR
+  Then the change is not applied, COP is still the local currency and the user is told why
 
 **Edge cases**
 - Budgets and goals keep their own currencies.
+- An amount typed in the new local currency counts exactly as typed (BR-CUR-002).
 
-**Assumptions**
-- The effect of the change is a team proposal (the source only allows the change).
-
-**Traceability:** FR-CUR-007 · BR-CUR-002 · SRC L88
+**Traceability:** FR-CUR-007 · BR-CUR-002, BR-CUR-005 · DEC-179, DEC-227 · SRC L88

@@ -12,12 +12,12 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.web.Outcome
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.backend.sharing.application.Memberships
 import com.yourfinanceapp.backend.sharing.application.Thing
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.goal.ChallengeEntry
 import com.yourfinanceapp.rules.goal.Challenges
@@ -55,7 +55,7 @@ private fun <T> RuleResult<T>.orRefuse(): T = when (this) {
 
 /** BR-GOL-003, BR-GOL-008: what a goal has saved and the percentage reached, as its owner sees it. */
 @Component
-class GoalSavings(private val ledger: TransactionLedger) {
+class GoalSavings(private val rates: StoredRates) {
     data class Saved(val targetMinor: Long, val savedMinor: Long) {
         val reached get() = savedMinor >= targetMinor
         val percent get() = Challenges.percent(savedMinor, targetMinor)
@@ -68,7 +68,7 @@ class GoalSavings(private val ledger: TransactionLedger) {
         val linked = db.sql("select a.balance_minor, a.currency from app.goal_account g join app.account a on a.id = g.account_id where g.goal_id = ?")
             .param(goalId).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
             // An account without a known rate to the goal's currency adds nothing yet (as GoalWatcher).
-            .mapNotNull { (balance, currency) -> ledger.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
+            .mapNotNull { (balance, currency) -> rates.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
         return Saved(goal.target, Goals.savedMinor(linked, goal.manual))
     }
 }

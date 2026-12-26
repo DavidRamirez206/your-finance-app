@@ -1824,6 +1824,18 @@ create table if not exists app.share_payment (
 comment on table app.share_payment is 'A member''s confirmed share of an occurrence of a shared fixed expense, with its amount at that time (BR-PLN-015, BR-PLN-017).';
 create index if not exists share_payment_transaction_idx on app.share_payment (transaction_id);
 
+-- DEC-227, BR-TRX-027: what the user typed, when it was in another currency than the account's.
+alter table app.transaction add column if not exists original_amount_minor app.amount_minor;
+alter table app.transaction add column if not exists original_currency app.currency_code references app.currency (code);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_original' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_original check (
+      (original_amount_minor is null) = (original_currency is null)
+      and (original_currency is null or (type <> 'transfer' and original_currency <> currency)));
+  end if;
+end $$;
+
 -- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
 alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
 do $$

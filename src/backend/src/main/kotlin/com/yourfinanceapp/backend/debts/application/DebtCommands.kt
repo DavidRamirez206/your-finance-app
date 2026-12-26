@@ -4,6 +4,7 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.transactions.application.LedgerAccount
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.RuleResult
@@ -17,6 +18,7 @@ import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.rules.debt.LinkedDebts
 import com.yourfinanceapp.rules.debt.DueDates
 import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.money.Money
 import com.yourfinanceapp.rules.text.TextLimits
 import java.time.Instant
@@ -80,7 +82,7 @@ class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val out
  * account (BR-DBT-006).
  */
 @Component
-class DebtMovements(private val ledger: TransactionLedger) {
+class DebtMovements(private val ledger: TransactionLedger, private val rates: StoredRates) {
     fun lockDebt(db: JdbcClient, id: UUID): StoredDebt =
         db.sql("select kind, currency, outstanding_minor, status, due_date, origin_transaction_id from app.debt where id = ? for update")
             .param(id)
@@ -94,7 +96,11 @@ class DebtMovements(private val ledger: TransactionLedger) {
     fun lockAccount(db: JdbcClient, id: UUID): LedgerAccount =
         ledger.lockAccounts(db, listOf(id))[id] ?: throw CommandRejected("BR-XCT-008", "not_found")
 
-    /** BR-DBT-003: the amount in the account; the device converts with the rate and the user can adjust it. */
+    /** BR-TRX-027: what moved in the debt's currency, kept by the movement of an account in another one. */
+    fun original(debtCurrency: String, account: LedgerAccount, amountMinor: Long): OriginalAmount? =
+        if (debtCurrency == account.currency) null else OriginalAmount(amountMinor, debtCurrency)
+
+    /** BR-DBT-003: the amount in the account, converted by the device with the rate of the day. */
     fun accountAmount(debtCurrency: String, account: LedgerAccount, amountMinor: Long, accountAmountMinor: Long?): Long =
         if (debtCurrency == account.currency) {
             amountMinor
@@ -113,6 +119,8 @@ class DebtMovements(private val ledger: TransactionLedger) {
         counterpartyId: UUID?,
         note: String?,
         tagIds: List<UUID>,
+        /** BR-TRX-027: the debt's own amount, when the account is in another currency. */
+        original: OriginalAmount? = null,
     ): Map<UUID, Long> {
         val db = context.db
         val recordedAt = context.request.recordedAt
@@ -122,13 +130,14 @@ class DebtMovements(private val ledger: TransactionLedger) {
         db.sql(
             """
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, note, counterparty_id, payment_method,
-              recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
-            values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, 'debt', ?)
+              original_amount_minor, original_currency, recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
+            values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, 'debt', ?)
             """,
         ).params(
             transactionId, context.userId, if (delta < 0) "expense" else "income", kotlin.math.abs(delta), account.currency, account.id,
-            cleanNote, counterpartyId, recordedAt.atOffset(ZoneOffset.UTC), context.request.recordedZone, context.receivedAt.atOffset(ZoneOffset.UTC),
-            ledger.localRate(db, context.userId, account.currency, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), debtId,
+            cleanNote, counterpartyId, original?.amountMinor, original?.currency,
+            recordedAt.atOffset(ZoneOffset.UTC), context.request.recordedZone, context.receivedAt.atOffset(ZoneOffset.UTC),
+            rates.toLocal(db, context.userId, kotlin.math.abs(delta), account.currency, original, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), debtId,
         ).update()
         val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, mapOf(account.id to account), emptyMap(), mapOf(account.id to delta))
         ledger.replaceTags(db, context.userId, transactionId, tagIds.map(UUID::toString))
@@ -191,7 +200,8 @@ class CreateDebtHandler(
         if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
         val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
 
-        val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds)
+        val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds,
+            movements.original(currency, account, payload.amountMinor))
         val opened = Debts.open(payload.amountMinor)
         db.sql(
             """
@@ -248,7 +258,8 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
         val delta = Debts.accountDelta(debt.kind, movement, accountAmount)
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debt.id).query(UUID::class.java).list().firstOrNull()
 
-        val balances = movements.record(context, payload.transactionId, debt.id, account, delta, counterparty, payload.note, payload.tagIds)
+        val balances = movements.record(context, payload.transactionId, debt.id, account, delta, counterparty, payload.note, payload.tagIds,
+            movements.original(debt.currency, account, payload.amountMinor))
         db.sql(
             """
             insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id)

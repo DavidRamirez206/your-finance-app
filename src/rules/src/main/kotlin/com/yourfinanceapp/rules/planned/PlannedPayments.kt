@@ -225,8 +225,9 @@ data class ConfirmedAmount(val paidMinor: Long, val effectiveRate: BigDecimal?)
 object PlannedConfirmation {
     /**
      * The amount recorded in the account. In the planned currency it is the planned amount unless the
-     * user adjusts it (BR-PLN-007). In another currency it is the converted amount the user accepted or
-     * adjusted, which is required, and the rate it implies is kept (BR-PLN-010).
+     * user adjusts it (BR-PLN-007). In another currency [plannedMinor] is what was planned or what the user
+     * adjusted it to, and [givenMinor], which is required, what it was converted to; the rate it implies is
+     * kept (BR-PLN-010).
      */
     fun amount(sameCurrency: Boolean, plannedMinor: Long, givenMinor: Long?): RuleResult<ConfirmedAmount> {
         if (sameCurrency) {
@@ -239,6 +240,7 @@ object PlannedConfirmation {
             }
         }
         if (givenMinor == null) return RuleResult.rejected("BR-PLN-010", "the converted amount is required")
+        Money.checkAmount(plannedMinor).let { if (it is RuleResult.Rejected) return it }
         return when (val result = Money.checkAmount(givenMinor)) {
             is RuleResult.Rejected -> result
             is RuleResult.Ok -> RuleResult.ok(ConfirmedAmount(givenMinor, Conversion.effectiveRate(givenMinor, plannedMinor)))

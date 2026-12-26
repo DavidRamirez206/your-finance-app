@@ -298,6 +298,8 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("Market", row.path("category").path("name").asText())
         assertEquals("cat_food_groceries", row.path("category").path("icon").asText())
         assertEquals(0, row.path("tag_ids").size())
+        // The rate it keeps is to the author's local currency: it says nothing to the reader (BR-CUR-002).
+        assertTrue(row.path("local_rate").isNull, row.toString())
         assertTrue(row.path("counterparty_id").isNull)
         // Ana still sees her own tag.
         assertEquals(listOf(weekly.toString()), rows(ana, "transaction").single { it.path("id").asText() == id.toString() }.path("tag_ids").map { it.asText() })

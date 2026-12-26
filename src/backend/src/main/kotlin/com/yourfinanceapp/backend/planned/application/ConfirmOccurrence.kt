@@ -21,14 +21,15 @@ import org.springframework.stereotype.Component
 
 /**
  * The occurrence to confirm. For a planned payment: the id of the transaction and, optionally, the amount
- * in the account's currency; required when it differs from the planned currency (BR-PLN-010). For an
- * installment: the account that pays, the ids of the two transactions and, when the paying account has
+ * in the account's currency; required when it differs from the planned currency (BR-PLN-010), with the
+ * amount in that one in [originalAmountMinor] when the user adjusted it. For an installment: the account that pays, the ids of the two transactions and, when the paying account has
  * another currency, the amounts taken from it for the principal and for the interest.
  */
 data class ConfirmOccurrencePayload(
     val occurrenceId: UUID,
     val transactionId: UUID? = null,
     val amountMinor: Long? = null,
+    val originalAmountMinor: Long? = null,
     val payingAccountId: UUID? = null,
     val transferId: UUID? = null,
     val interestId: UUID? = null,
@@ -76,13 +77,16 @@ class ConfirmOccurrenceHandler(
         com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payment.accountId))
         val accounts = ledger.lockAccounts(db, listOf(payment.accountId), context.online)
         joint.requireAccount(context, accounts.keys)
-        val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, payment.amountMinor, payload.amountMinor).orReject()
+        val planned = payload.originalAmountMinor ?: payment.amountMinor
+        val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, planned, payload.amountMinor).orReject()
         val prepared = ledger.prepare(
             db,
             TransactionPayload(
                 id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = payment.accountId,
                 categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
                 tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payment.paymentMethod,
+                // BR-PLN-010, BR-TRX-027: paid in the account's currency, it keeps the amount in the planned one.
+                originalAmountMinor = planned, originalCurrency = payment.currency,
             ),
             accounts,
         )
@@ -178,7 +182,8 @@ class ConfirmOccurrenceHandler(
         joint.requireAccount(context, accounts.keys)
         val paying = accounts.getValue(payingAccountId)
         // BR-PLN-010: in another currency the device sends the converted amounts, as in a transfer between currencies.
-        val sameCurrency = paying.currency == accounts.getValue(occurrence.debtAccountId).currency
+        val debtCurrency = accounts.getValue(occurrence.debtAccountId).currency
+        val sameCurrency = paying.currency == debtCurrency
         val paid = InstallmentPayment.amounts(sameCurrency, occurrence.principalMinor, occurrence.interestMinor, payload.paidPrincipalMinor, payload.paidInterestMinor).orReject()
 
         val transfer = ledger.prepare(
@@ -207,6 +212,7 @@ class ConfirmOccurrenceHandler(
                 TransactionPayload(
                     id = interestId, type = TransactionType.EXPENSE.code, amountMinor = paid.interestMinor,
                     accountId = payingAccountId, categoryId = category, paymentMethod = method.code,
+                    originalAmountMinor = occurrence.interestMinor, originalCurrency = debtCurrency,
                 ),
                 accounts,
             )

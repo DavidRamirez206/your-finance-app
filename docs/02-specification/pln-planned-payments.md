@@ -120,6 +120,7 @@ Private to the owner.
 |---|---|---|---|---|---|
 | name | text | yes | 1–30 | — | BR-PLN-001 |
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-PLN-001 |
+| currency | currency code | yes | user's currencies; the account's when split among its members (BR-PLN-015) | the account's | BR-PLN-010 |
 | account, category, paymentMethod | references / enum | yes | by type | — | BR-PLN-003 |
 | paymentDate | date | yes | ≥ today | — | BR-PLN-002 |
 | reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | none | BR-PLN-006 |
@@ -159,6 +160,10 @@ Private to the owner.
   Given a planned payment filled in
   When the user declines the confirmation
   Then nothing is created
+- **AC-PLN-001-09 — Planned in another currency (BR-PLN-010)**
+  Given "Checking" in COP and a rate of the day of 1 USD = 4,000.00 COP
+  When the user plans "Hosting" at 100.00 USD from "Checking"
+  Then 400,000.00 COP is shown as what it would be today, and the planned payment is 100.00 USD
 
 **Edge cases**
 - Monthly by ordinal: "second Tuesday" from 2026-03-10 gives 2026-03-10, 2026-04-14, 2026-05-12.
@@ -167,7 +172,7 @@ Private to the owner.
 **Assumptions**
 - Optional fields and lengths (BR-PLN-001) are team proposals.
 
-**Traceability:** FR-PLN-001 · BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-XCT-010 · SRC L229-258
+**Traceability:** FR-PLN-001 · BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-PLN-010, BR-XCT-010 · DEC-227 · SRC L229-258
 
 ### FR-PLN-002 — List and search planned payments
 
@@ -314,15 +319,18 @@ Private to the owner.
 - The occurrence is pending.
 
 **Main flow**
-1. The system proposes the planned data; the user may adjust the amount (not for installments) and, for installments, picks the paying account (BR-ACC-016).
-2. The system validates as a new transaction (BR-PLN-007), converting currency if needed (BR-PLN-010).
-3. On confirmation it records the transaction (origin planned payment, BR-TRX-015) and marks the occurrence confirmed.
+1. The system proposes the planned data; the user may adjust the amount, in the currency it was planned in (not for installments), and, for installments, picks the paying account (BR-ACC-016).
+2. When the account is in another currency, the system computes what is recorded in it with the rate of the day and shows it with that rate; for an installment, the principal and the interest separately (BR-PLN-010).
+3. The system validates as a new transaction (BR-PLN-007).
+4. On confirmation it records the transaction (origin planned payment, BR-TRX-015) and marks the occurrence confirmed.
 
 **Alternative and error flows**
 - **A1 — Insufficient balance** (BR-PLN-007): rejected; the occurrence stays pending.
+- **A2 — No stored rate, or less than 0.01 in the account's currency** (BR-TRX-027): rejected; the occurrence stays pending.
+- **A3 — No account that can pay an installment**: the user is told that they need one.
 
 **Postconditions**
-- The transaction is the latest of its account and follows every transaction rule.
+- The transaction is the latest of its account and follows every transaction rule. In an account of another currency it keeps the confirmed amount and its currency (BR-TRX-027).
 
 **Data and validations**
 
@@ -372,11 +380,15 @@ Private to the owner.
 - **AC-PLN-005-10 — Installment paid from an account in another currency (BR-PLN-010)**
   Given the first installment of AC-ACC-014-01 (principal 400,000.00 COP, interest 24,000.00 COP), the account "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
   When the user confirms it from "Dollars"
-  Then 100.00 USD and 6.00 USD are proposed and can be adjusted; accepting them leaves "Dollars" with 894.00 USD and lowers the debt of the card by 400,000.00 COP
+  Then 106.00 USD (100.00 of principal and 6.00 of interest) is shown before confirming, "Dollars" has 894.00 USD and the debt of the card goes down by 400,000.00 COP
 - **AC-PLN-005-11 — Planned amount in another currency (BR-PLN-010)**
   Given "Hosting" planned at 100.00 USD from "Checking" in COP with 1,000,000.00 and a rate of 4,000 COP per USD
   When the user confirms it
-  Then 400,000.00 COP is proposed and can be adjusted; accepting it leaves "Checking" with 600,000.00 and keeps the rate used
+  Then 400,000.00 COP is shown before confirming, "Checking" has 600,000.00 and the transaction keeps 100.00 USD
+- **AC-PLN-005-12 — Adjusted in its own currency (BR-PLN-010, BR-TRX-027)**
+  Given the "Hosting" of AC-PLN-005-11
+  When the user confirms it at 110.00 USD
+  Then an expense of 440,000.00 COP that keeps 110.00 USD is recorded and "Checking" has 560,000.00
 
 **Edge cases**
 - Deleting the created transaction returns the occurrence to pending.
@@ -385,7 +397,7 @@ Private to the owner.
 **Assumptions**
 - Adjusting the amount at confirmation is a team proposal.
 
-**Traceability:** FR-PLN-005 · BR-PLN-007, BR-ACC-016, BR-TRX-015 · DEC-021, DEC-046
+**Traceability:** FR-PLN-005 · BR-PLN-007, BR-PLN-010, BR-ACC-016, BR-TRX-015, BR-TRX-027 · DEC-021, DEC-046, DEC-227
 
 ### FR-PLN-006 — Reminders
 

@@ -51,7 +51,27 @@ data class TransactionDraft(
     val installments: Int = 1,
     /** DEC-190: the operating costs between the gross and the net amount of an income. */
     val operatingCosts: List<OperatingCost> = emptyList(),
+    /** The account's currency, in which the amount is recorded. */
+    val currency: String? = null,
+    /** BR-TRX-027: what the user typed, when it was in another currency. */
+    val original: OriginalAmount? = null,
 )
+
+/** BR-TRX-027: the amount as it was typed, in another currency than the account's. */
+data class OriginalAmount(val amountMinor: Long, val currency: String) {
+    companion object {
+        /** Both or none; an amount without its currency, or the other way round, says nothing. */
+        fun of(amountMinor: Long?, currency: String?): OriginalAmount? =
+            if (amountMinor != null && currency != null) OriginalAmount(amountMinor, currency.trim().uppercase()) else null
+
+        /**
+         * BR-CUR-002: the rate to [target] of a transaction of [amountMinor] that was typed in [target] itself: the one that
+         * gives back exactly what was typed. Null for any other, which uses the rate of its date.
+         */
+        fun exactRate(amountMinor: Long, original: OriginalAmount?, target: String): java.math.BigDecimal? =
+            original?.takeIf { it.currency == target }?.let { com.yourfinanceapp.rules.currency.Conversion.effectiveRate(amountMinor, it.amountMinor) }
+    }
+}
 
 /** One operating cost of an income (DEC-190): a concept and its amount. */
 data class OperatingCost(val concept: String, val amountMinor: Long) : java.io.Serializable
@@ -86,7 +106,7 @@ enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
 
 data class AccountEffect(val role: AccountRole, val deltaMinor: Long)
 
-/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026). */
+/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026, BR-TRX-027). */
 object Transactions {
     const val MAX_TAGS = 3
     const val MAX_INSTALLMENTS = 48
@@ -135,6 +155,20 @@ object Transactions {
     /** BR-TRX-022: 1 to 48. */
     fun checkInstallments(installments: Int): RuleResult<Int> =
         if (installments in 1..MAX_INSTALLMENTS) RuleResult.ok(installments) else RuleResult.rejected("BR-TRX-022", "1 to $MAX_INSTALLMENTS installments")
+
+    /**
+     * BR-TRX-027: an income or an expense keeps the amount typed in another currency; one typed in the account's own
+     * keeps nothing more. A gross amount and its costs are always in the account's currency.
+     */
+    private fun checkOriginal(draft: TransactionDraft): RuleResult<OriginalAmount?> {
+        val original = draft.original?.takeIf { it.currency != draft.currency } ?: return RuleResult.ok(null)
+        if (draft.type == TransactionType.TRANSFER) return RuleResult.rejected("BR-TRX-027", "a transfer has no other currency than its accounts'")
+        if (draft.grossAmountMinor != null) return RuleResult.rejected("BR-TRX-027", "a gross amount is in the account's currency")
+        return when (val amount = Money.checkAmount(original.amountMinor)) {
+            is RuleResult.Rejected -> amount
+            is RuleResult.Ok -> RuleResult.ok(original)
+        }
+    }
 
     /**
      * Checks a whole transaction and returns it as it is stored: note trimmed, tags distinct, the
@@ -196,7 +230,12 @@ object Transactions {
             return RuleResult.rejected("BR-TRX-022", "installments only on credit card expenses and cash advances")
         }
 
-        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount))
+        val original = when (val result = checkOriginal(draft)) {
+            is RuleResult.Rejected -> return result
+            is RuleResult.Ok -> result.value
+        }
+
+        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount, original = original))
     }
 
     /** What a checked transaction does to the balance of each account it affects. */

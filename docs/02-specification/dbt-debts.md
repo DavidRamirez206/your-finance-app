@@ -41,7 +41,7 @@ Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-
 | action | repay or increase | enum | yes | — | — | user |
 | account | Account money leaves or enters | reference | yes | — | — | user |
 | amount | Amount in the debt currency | money | yes | BR-TRX-001; repay ≤ outstanding (BR-DBT-004) | — | user |
-| accountAmount | Amount in the account's currency | money | if currencies differ | as FR-CUR-005 | converted | user |
+| accountAmount | Amount in the account's currency | money | if currencies differ | as FR-CUR-005 | converted | system |
 | transaction | The transaction recorded | reference | yes | origin = debt | — | system |
 
 **Direction of money:** lent creation and lent increase take money out of the account; lent repayment
@@ -94,11 +94,13 @@ Debts are private to their owner. Debts created by group splits (later release) 
 **Main flow**
 1. The user picks or registers the counterparty (BR-DBT-007), the account, the amount (FR-XCT-001), the currency and the due date.
 2. The system validates (BR-DBT-009, BR-DBT-005) and checks the account (BR-DBT-006).
-3. The system asks to confirm (BR-XCT-010); on confirmation it records the origin transaction (BR-DBT-001), converting if needed (BR-DBT-003), and creates the active debt.
+3. When the debt is in another currency than the account's, the system computes what moves in the account and shows it with the rate (BR-DBT-003).
+4. The system asks to confirm (BR-XCT-010); on confirmation it records the origin transaction (BR-DBT-001), which keeps the amount of the debt when the currencies differ (BR-TRX-027), and creates the active debt.
 
 **Alternative and error flows**
 - **A1 — Insufficient balance** (BR-DBT-006): rejected.
 - **A2 — Missing data** (BR-DBT-009) or **past due date** (BR-DBT-005): rejected.
+- **A3 — No stored rate between the two currencies** (BR-TRX-027): rejected.
 
 **Postconditions**
 - The debt is active with outstanding = principal; the account decreased.
@@ -147,6 +149,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the loan of AC-DBT-001-01
   When it is recorded
   Then its transaction has no category and no payment method
+- **AC-DBT-001-09 — Its transaction keeps the amount of the debt (BR-DBT-003, BR-TRX-027)**
+  Given the loan of AC-DBT-001-04
+  When it is recorded
+  Then its transaction is 200,000.00 COP in "Wallet" and keeps 50.00 USD
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -154,7 +160,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 **Assumptions**
 - Due date bounds and the use of the registry are team proposals.
 
-**Traceability:** FR-DBT-001 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-XCT-010 · DEC-036 · SRC L190-191
+**Traceability:** FR-DBT-001 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-TRX-027, BR-XCT-010 · DEC-036, DEC-227 · SRC L190-191
 
 ### FR-DBT-002 — Record money borrowed from a person
 
@@ -275,7 +281,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 
 **Main flow**
 1. The user picks repay or increase, the account and the amount in the debt currency.
-2. The system validates (BR-DBT-004 for repayments), checks the account when money leaves it (BR-DBT-006), converts if needed (BR-DBT-003).
+2. The system validates (BR-DBT-004 for repayments), computes and shows what moves in an account of another currency (BR-DBT-003) and checks the account when money leaves it (BR-DBT-006).
 3. The system asks to confirm and records the transaction (BR-DBT-001); outstanding is updated; at 0 the debt closes (FR-DBT-009).
 
 **Alternative and error flows**
@@ -594,7 +600,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then Ana keeps a lent debt of 200,000.00 with counterparty "Luis" unlinked, "Wallet" does not change, and Ana is told
 - **AC-DBT-011-04 — Another currency (BR-DBT-012)**
   Given Ana's linked debt of 100.00 USD to Luis, who has only COP
-  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,000.00, changed to 4,100.00
+  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,100.00
   Then USD is among his currencies, his debt is 100.00 USD and "Bank" gained 410,000.00 COP
 
 **Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-124

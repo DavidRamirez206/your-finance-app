@@ -148,6 +148,19 @@ class BudgetsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-BUD-003-05 an expense typed in the budget's currency counts exactly as typed`() {
+        val user = registerUser()
+        val dollars = account(user, "Dollars", 100_000, "USD")
+        ok(run(user, "CreateBudget", budget(UUID.randomUUID(), "amountMinor" to 1_300_000)))
+        // 13,000.00 COP paid with 3.17 USD, whatever the rate of the day says: the budget is reached, not exceeded.
+        expense(user, dollars, 317, extra = arrayOf("originalAmountMinor" to 1_300_000, "originalCurrency" to "COP"))
+        assertEquals(emptyList(), notices(user))
+        // One peso more, and it is.
+        expense(user, dollars, 1, extra = arrayOf("originalAmountMinor" to 100, "originalCurrency" to "COP"))
+        assertEquals(1, notices(user).size)
+    }
+
+    @Test
     fun `AC-BUD-007-01 spending equal to the amount is not exceeded, and the alert fires again after dropping back`() {
         val user = registerUser()
         val wallet = account(user, "Wallet")

@@ -7,11 +7,11 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.currency.Conversion
-import com.yourfinanceapp.rules.currency.RateTable
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
@@ -20,6 +20,7 @@ import com.yourfinanceapp.rules.ledger.AccountRole
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.LatestTransaction
 import com.yourfinanceapp.rules.ledger.LedgerEntry
+import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionDraft
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
@@ -56,6 +57,9 @@ data class TransactionPayload(
     val installments: Int = 1,
     /** DEC-190: the operating costs of an income with a gross amount. */
     val operatingCosts: List<OperatingCostPayload> = emptyList(),
+    /** BR-TRX-027: what the user typed, when it was in another currency than the account's; both or none. */
+    val originalAmountMinor: Long? = null,
+    val originalCurrency: String? = null,
 )
 
 data class OperatingCostPayload(val concept: String, val amountMinor: Long)
@@ -111,6 +115,7 @@ class TransactionLedger(
     private val plans: InstallmentPlans,
     private val alerts: AlertWatcher,
     private val events: ApplicationEventPublisher,
+    private val rates: StoredRates,
 ) {
 
     fun <T> payload(context: CommandContext, type: Class<T>): T =
@@ -214,6 +219,11 @@ class TransactionLedger(
             if (known == 0L) throw CommandRejected("BR-XCT-008", "not_found")
         }
         requireTags(db, payload.tagIds)
+        val original = OriginalAmount.of(payload.originalAmountMinor, payload.originalCurrency)
+        if (original == null && (payload.originalAmountMinor != null || payload.originalCurrency != null)) throw CommandRejected("BR-TRX-027", "incomplete")
+        if (original != null && !db.sql("select exists (select 1 from app.currency where code = ?)").param(original.currency).query(Boolean::class.java).single()) {
+            throw CommandRejected("FR-CUR-002", "not_offered")
+        }
 
         val draft = Transactions.check(
             TransactionDraft(
@@ -234,6 +244,8 @@ class TransactionLedger(
                 grossAmountMinor = payload.grossAmountMinor,
                 installments = payload.installments,
                 operatingCosts = payload.operatingCosts.map { com.yourfinanceapp.rules.ledger.OperatingCost(it.concept, it.amountMinor) },
+                currency = (account ?: source)?.currency,
+                original = original,
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
@@ -383,30 +395,9 @@ class TransactionLedger(
         }
     }
 
-    /**
-     * BR-CUR-002: units of the local currency per unit of [currency] on [date]. Null while the rates of that
-     * date are not known yet (no stored rates of that day or later): the daily job fills it in, so a rate
-     * of an earlier day is never kept as final (BR-CUR-005).
-     */
-    fun localRate(db: JdbcClient, userId: UUID, currency: String, date: LocalDate): BigDecimal? {
-        val local = db.sql("select local_currency from app.app_user where id = ?").param(userId).query(String::class.java).single().trim()
-        return rate(db, currency, local, date)
-    }
-
-    /** D06: the rate from [currency] to [target] of [date], the latest stored on or before it; null when none is. */
-    fun rate(db: JdbcClient, currency: String, target: String, date: LocalDate): BigDecimal? {
-        val local = target
-        if (local == currency) return BigDecimal.ONE
-        val known = db.sql("select exists (select 1 from app.exchange_rate where rate_date >= ?)").param(date).query(Boolean::class.java).single()
-        if (!known) return null
-        val units = db.sql(
-            """
-            select currency, units_per_usd from app.exchange_rate
-            where currency in (?, ?) and rate_date = (select max(rate_date) from app.exchange_rate where rate_date <= ?)
-            """,
-        ).params(currency, local, date).query { rs, _ -> rs.getString(1).trim() to rs.getBigDecimal(2) }.list().toMap()
-        return RateTable(units).rate(currency, local)?.setScale(STORED_RATE_SCALE, java.math.RoundingMode.HALF_UP)
-    }
+    /** BR-CUR-002: the rate to the local currency the transaction keeps, null while the rates of its date are not known. */
+    fun localRate(db: JdbcClient, userId: UUID, prepared: PreparedTransaction, recordedAt: Instant): BigDecimal? =
+        rates.toLocal(db, userId, prepared.draft.amountMinor, prepared.currency, prepared.draft.original, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate())
 
     fun effectiveRate(prepared: PreparedTransaction): BigDecimal? =
         prepared.draft.destinationAmountMinor?.let { Conversion.effectiveRate(prepared.draft.amountMinor, it) }
@@ -462,23 +453,22 @@ class TransactionLedger(
             """
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, source_account_id, destination_account_id,
               destination_amount_minor, effective_rate, category_id, note, counterparty_id, payment_method, warranty_months,
-              warranty_product, gross_amount_minor, installments, recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              warranty_product, gross_amount_minor, installments, original_amount_minor, original_currency, recorded_at, recorded_zone,
+              received_at, local_rate, origin, origin_ref)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, userId, draft.type.code, draft.amountMinor, prepared.currency,
             if (transfer) null else payload.accountId, if (transfer) payload.sourceAccountId else null,
             if (transfer) payload.destinationAccountId else null, draft.destinationAmountMinor, effectiveRate(prepared),
             payload.categoryId, draft.note, payload.counterpartyId, draft.paymentMethod!!.code, draft.warrantyMonths,
-            prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, recordedAt.atOffset(ZoneOffset.UTC), zone,
-            receivedAt.atOffset(ZoneOffset.UTC),
-            localRate(db, userId, prepared.currency, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), origin.code, originRef,
+            prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, draft.original?.amountMinor, draft.original?.currency,
+            recordedAt.atOffset(ZoneOffset.UTC), zone, receivedAt.atOffset(ZoneOffset.UTC),
+            localRate(db, userId, prepared, recordedAt), origin.code, originRef,
         ).update()
     }
 
     companion object {
-        const val STORED_RATE_SCALE = 12
-
         /** The plan of a transaction has an id derived from it, so a device can know it before uploading. */
         fun planId(transactionId: UUID): UUID = InstallmentPlans.planId(transactionId)
     }

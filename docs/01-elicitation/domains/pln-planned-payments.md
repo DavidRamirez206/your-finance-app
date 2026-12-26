@@ -42,11 +42,12 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-005 — Confirm an occurrence
 
-- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation.
-- **Source:** DEC-021
+- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation, in the currency it was planned in; the installment of a card, an advance or a loan is paid from the account the user chooses.
+- **Source:** DEC-021, DEC-046, DEC-227
 - **Status:** assumed
 - **Assumption:** Confirmation is decided; adjusting the amount at confirmation is a team proposal (real bills often differ from the planned amount).
-- **Rules:** BR-PLN-007, BR-ACC-016, BR-TRX-015
+- **Rules:** BR-PLN-007, BR-PLN-010, BR-ACC-016, BR-TRX-015, BR-TRX-027
+- **Screen notes:** UI-PLN-002
 
 ### FR-PLN-006 — Reminders
 
@@ -172,11 +173,10 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-010 — Currency different from the account
 
-- **Rule:** If the planned payment's currency differs from the account's, the amount is converted at confirmation as in cross-currency transfers (FR-CUR-005).
+- **Rule:** The currency of a planned payment is any of the user's, by default the account's. When they differ, the amount is converted at confirmation as in cross-currency transfers (FR-CUR-005), and the transaction keeps the planned amount and its currency (BR-TRX-027).
 - **On violation:** —
-- **Source:** SRC L235
-- **Status:** assumed
-- **Assumption:** The source asks for a currency separate from the account without explaining why.
+- **Source:** SRC L235; DEC-227
+- **Status:** confirmed
 - **Applies to:** FR-PLN-005
 
 ### BR-PLN-011 — Installment planned payments

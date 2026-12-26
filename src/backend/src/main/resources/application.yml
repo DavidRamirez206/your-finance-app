@@ -25,6 +25,11 @@ spring:
         logServerErrorDetail: false
   jackson:
     default-property-inclusion: non_null
+  http:
+    client:
+      # The exchange-rate provider: a request never waits for it without end.
+      connect-timeout: 5s
+      read-timeout: 10s
 
 server:
   port: ${PORT:8080}

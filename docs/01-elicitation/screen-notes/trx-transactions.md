@@ -13,8 +13,8 @@
 ### UI-TRX-002 — History item
 
 - **Where:** Transaction history list (scrollable container).
-- **Detail:** Each transaction is a small horizontal container in three parts: left, the category logo; middle, the category, below it the account, and a note; right, the amount, below it the running balance (if enabled) and below that the date.
-- **Source:** SRC L66
+- **Detail:** Each transaction is a small horizontal container in three parts: left, the category logo; middle, the category, below it the account, and a note; right, the amount, below it the running balance (if enabled) and below that the date. Under the amount, smaller: the amount as it was typed when it was in another currency, or what arrived in a transfer between currencies, and "≈" with the value in the local currency when it is not local.
+- **Source:** SRC L66; DEC-227
 - **Related:** FR-TRX-013, FR-TRX-015
 
 ### UI-TRX-003 — Filter panel
@@ -27,8 +27,8 @@
 ### UI-TRX-004 — New transaction screen
 
 - **Where:** New transaction.
-- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits. Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search. What is optional follows in the same form (UI-TRX-005).
-- **Source:** SRC L95-109; DEC-224
+- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits; at its right, the currency, which can be changed (UI-CUR-001). Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search. What is optional follows in the same form (UI-TRX-005).
+- **Source:** SRC L95-109; DEC-224, DEC-227
 - **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-011
 
 ### UI-TRX-005 — Calculator keypad and details

@@ -125,6 +125,9 @@ class DebtsIT : IntegrationTest() {
         val debt = debt(user, "lent", wallet, 5_000, person(user, "Luis", "Gómez"), currency = "USD", accountAmount = 20_000_000)
         assertEquals(10_000_000L, balance(user, wallet))
         assertEquals(listOf<Any>(5_000L, "USD"), read(user, debt)!!.let { listOf(it.outstanding, it.currency) })
+        // The movement of the wallet keeps the amount of the debt (BR-TRX-027).
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'debt'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(5_000L to "USD", kept)
         // Without the amount in the account's currency it cannot be recorded.
         assertEquals("BR-DBT-003", create(user, "lent", wallet, 5_000, person(user, "Ana", "Pérez"), currency = "USD").second.ruleId)
     }

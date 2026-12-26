@@ -28,8 +28,8 @@ enum class NumberFormat(val code: String, val thousands: Char, val decimal: Char
         )
     }
 
-    /** [value] with the separators of this format, with the decimals it has. */
-    private fun plain(value: BigDecimal): String {
+    /** [value] with the separators of this format and the decimals it has: an exchange rate, for example. */
+    fun plain(value: BigDecimal): String {
         val parts = value.abs().toPlainString().split('.')
         val grouped = parts[0].reversed().chunked(3).joinToString(thousands.toString()).reversed()
         return (if (value.signum() < 0) "-" else "") + grouped + if (parts.size > 1) decimal + parts[1] else ""

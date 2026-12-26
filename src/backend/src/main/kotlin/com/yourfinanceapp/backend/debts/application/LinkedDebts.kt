@@ -138,7 +138,7 @@ class AnswerLinkedDebtHandler(private val ledger: TransactionLedger, private val
         val account = movements.lockAccount(db, accountId)
         val accountAmount = movements.accountAmount(link.currency, account, link.amountMinor, payload.accountAmountMinor)
         val delta = Debts.accountDelta(DebtKind.BORROWED, DebtMovement.CREATE, accountAmount)
-        val balances = movements.record(context, transactionId, debtId, account, delta, counterparty, payload.note, emptyList())
+        val balances = movements.record(context, transactionId, debtId, account, delta, counterparty, payload.note, emptyList(), movements.original(link.currency, account, link.amountMinor))
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id)
@@ -174,7 +174,7 @@ class AnswerLinkedRepaymentHandler(private val ledger: TransactionLedger, privat
             val accountAmount = movements.accountAmount(link.currency, account, event.amount, payload.accountAmountMinor)
             val delta = Debts.accountDelta(DebtKind.LENT, DebtMovement.REPAY, accountAmount)
             val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(link.lenderDebtId).query(UUID::class.java).single()
-            val balances = movements.record(context, transactionId, link.lenderDebtId, account, delta, counterparty, null, emptyList())
+            val balances = movements.record(context, transactionId, link.lenderDebtId, account, delta, counterparty, null, emptyList(), movements.original(link.currency, account, event.amount))
             // The pending balance already counted it when the borrower recorded it.
             db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, ?, ?)")
                 .params(recordId, context.userId, link.lenderDebtId, account.id, event.amount, accountAmount.takeIf { link.currency != account.currency }, transactionId).update()

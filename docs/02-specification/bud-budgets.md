@@ -187,7 +187,7 @@ Private to the owner (group budgets come with the later group sharing release).
 - None.
 
 **Main flow**
-1. The system adds the matching expenses of the current period (BR-BUD-004), converted to the budget currency with each transaction date's rate (BR-BUD-005).
+1. The system adds the matching expenses of the current period (BR-BUD-004), converted to the budget currency with each transaction date's rate; one typed in the budget's currency counts exactly as typed (BR-BUD-005).
 2. It shows spent, left (amount − spent, negative when over) and percentage.
 
 **Alternative and error flows**
@@ -220,6 +220,10 @@ Private to the owner (group budgets come with the later group sharing release).
   Given an expense from an account excluded from statistics
   When an unscoped budget's progress is computed
   Then it does not count
+- **AC-BUD-003-05 — Typed in the budget's currency (BR-BUD-005, BR-TRX-027)**
+  Given a COP budget of 13,000.00 and an expense of 13,000.00 COP from a USD account, recorded there as 3.17 USD
+  When progress is computed
+  Then it adds 13,000.00 COP: the budget is reached and not exceeded
 
 **Edge cases**
 - Deleted expenses stop counting immediately.
@@ -227,7 +231,7 @@ Private to the owner (group budgets come with the later group sharing release).
 **Assumptions**
 - What is shown, and excluding accounts excluded from statistics, are team proposals.
 
-**Traceability:** FR-BUD-003 · BR-BUD-004, BR-BUD-005 · DEC-035, DEC-038
+**Traceability:** FR-BUD-003 · BR-BUD-004, BR-BUD-005, BR-TRX-027 · DEC-035, DEC-038, DEC-227
 
 ### FR-BUD-004 — Edit a budget
 

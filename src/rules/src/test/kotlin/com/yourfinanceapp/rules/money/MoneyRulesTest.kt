@@ -81,7 +81,7 @@ class MoneyRulesTest {
     }
 
     @Test
-    fun `AC-CUR-005-01 proposed converted amount rounds to cents`() {
+    fun `AC-CUR-005-01 the converted amount rounds to cents`() {
         val proposed = Money.toMinor(java.math.BigDecimal("10.00").multiply(java.math.BigDecimal("3987.456")))
         assertEquals(3_987_456L, proposed)
     }

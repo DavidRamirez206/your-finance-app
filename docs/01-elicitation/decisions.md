@@ -1976,3 +1976,11 @@
 - **Answers:** —
 - **Decision:** An amount never goes past the place it is written in. Inside a circular chart it is written smaller and, when that is not enough, without decimals or in millions with one decimal ("12.3 M", in either language); the whole amount is always written beside the chart.
 - **Changes:** BR-XCT-022 (new), UI-STA-001.
+
+### DEC-227 — Each account in its currency, each amount in the one the user chooses
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An account has one currency and its balance is in it. The amount of an income, an expense, a debt, a debt record or a planned payment can be typed in any of the user's currencies, and a currency not added yet is added there, without leaving the form. What is recorded in the account is always in the account's currency: the app computes it with the rate stored for the day and shows it, with the rate and its date, before confirming; nobody types it (DEC-179, now also for debts, their records, linked debts and planned payments, which adjusts DEC-143). The transaction keeps what was typed and shows both amounts. What is in another currency than the local one also shows what it is worth in the local currency. An amount typed in the local currency counts in totals exactly as typed. The local currency can be changed in the settings and every total follows it. A rate is always written with the currency worth more as its unit, as in "1 USD = 4,100.00 COP".
+- **Changes:** FR-CUR-002, FR-CUR-005, FR-CUR-007, BR-CUR-002, BR-CUR-005, BR-PLN-010, BR-DBT-003, BR-BUD-005 (amended); BR-CUR-007, BR-TRX-027 (new); UI-CUR-001, UI-TRX-002, UI-TRX-004 (amended), UI-CUR-002, UI-PLN-002 (new); AC-CUR-005-01, AC-CUR-005-02, AC-TRX-003-04, AC-DBT-011-04, AC-PLN-005-10, AC-PLN-005-11 (rewritten); AC-CUR-002-05, AC-CUR-005-03, AC-CUR-006-04, AC-CUR-007-03, AC-CUR-007-04, AC-TRX-001-07, AC-TRX-002-11, AC-TRX-002-12, AC-TRX-013-05, AC-TRX-013-06, AC-TRX-025-08, AC-BUD-003-05, AC-DBT-001-09, AC-PLN-001-09, AC-PLN-005-12 (new).

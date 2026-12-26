@@ -3,6 +3,8 @@ package com.yourfinanceapp.backend.settings.application
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.currencies.application.LocalCurrencyChanged
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.common.commands.orReject
@@ -11,6 +13,7 @@ import com.yourfinanceapp.rules.settings.AppearanceMode
 import com.yourfinanceapp.rules.settings.DarkIconColors
 import com.yourfinanceapp.rules.settings.MonthStart
 import com.yourfinanceapp.rules.settings.Theme
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 
 /** Preferences to change; a field left out keeps its value (BR-AUT-010). */
@@ -38,7 +41,12 @@ data class PreferencesPayload(
  * device of the user gets them through the change feed (BR-AUT-010).
  */
 @Component
-class UpdatePreferencesHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+class UpdatePreferencesHandler(
+    private val ledger: TransactionLedger,
+    private val plans: InstallmentPlans,
+    private val rates: StoredRates,
+    private val events: ApplicationEventPublisher,
+) : CommandHandler {
     override val type = "UpdatePreferences"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -49,11 +57,16 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
             db.sql("update app.app_user set language = ? where id = ?").params(language, context.userId).update()
             plans.refreshNames(db)
         }
-        // FR-CUR-007: the local currency is one of the user's currencies; no record changes.
+        // FR-CUR-007: the local currency is one of the user's currencies. No record changes, only what each transaction
+        // is worth in the local currency (BR-CUR-002).
         payload.localCurrency?.let { code ->
             val owned = db.sql("select count(*) from app.user_currency where code = ?").param(code).query(Long::class.java).single()
             if (owned == 0L) throw CommandRejected("FR-CUR-002", "not_a_user_currency")
-            db.sql("update app.app_user set local_currency = ? where id = ?").params(code, context.userId).update()
+            if (rates.local(db, context.userId) != code) {
+                db.sql("update app.app_user set local_currency = ? where id = ?").params(code, context.userId).update()
+                rates.refill(db, context.userId, code)
+                events.publishEvent(LocalCurrencyChanged(context.userId))
+            }
         }
         fun set(column: String, value: Any, cast: String = "") =
             db.sql("update app.app_user set $column = ?$cast where id = ?").params(value, context.userId).update()
