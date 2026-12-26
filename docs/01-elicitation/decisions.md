@@ -2016,3 +2016,11 @@
 - **Answers:** —
 - **Decision:** The use of each credit card is drawn from nothing to its whole limit, never against the other cards: a card at 5 % looks almost empty even when it is the most used. Each card says what is owed on it now, of which limit, in its own currency, and below it the average and the highest use of the period.
 - **Changes:** FR-STA-016, BR-STA-009 (amended), UI-STA-001; AC-STA-016-04 (new).
+
+### DEC-232 — A category for expenses, for income or for both, created where it is needed
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The user says what each category they create serves for: expenses, income or both. One for both is a single category: in each record it has the type of that record, and its name is free in both types. What it serves for can be changed later, and its subcategories follow it; a type that some record of the category or of its subcategories has is never left out. The categories of the default catalog keep their type (DEC-176). Where a category is chosen, a missing one is created without leaving the form, with the name already typed, and stays chosen: for an income, the user writes in their own words what it is from. The nature is not asked there for a category only for income, because only the spending statistics use it.
+- **Changes:** FR-CAT-002, FR-CAT-003, FR-CAT-004, FR-CAT-007, FR-CAT-008, BR-CAT-003, BR-CAT-005, BR-CAT-008 (amended); BR-CAT-011 (new); UI-CAT-001, UI-CAT-002 (amended); AC-CAT-002-05, AC-CAT-002-06, AC-CAT-004-06, AC-CAT-004-07, AC-CAT-007-05, AC-CAT-008-03 (new).

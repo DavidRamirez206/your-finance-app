@@ -438,6 +438,15 @@ begin
     alter table app.category add constraint category_default_unnamed check (default_key is null or name is null);
   end if;
 end $$;
+-- DEC-232, BR-CAT-011: a category the user created serves for income and expense at once; type is then the one it was
+-- created for. A default category keeps the type of the catalog (BR-CAT-007).
+alter table app.category add column if not exists both_types boolean not null default false;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'category_default_one_type' and conrelid = 'app.category'::regclass) then
+    alter table app.category add constraint category_default_one_type check (default_key is null or not both_types);
+  end if;
+end $$;
 comment on table app.category is 'Categories and subcategories of a user (CAT). A default entry has no name: it comes from app.default_category in the user''s language, and its type and nature are those of the catalog (BR-CAT-007); only its icon changes, for this user alone (BR-CAT-009).';
 comment on column app.category.icon is 'Key of an icon bundled in the app (ADR-0021).';
 
@@ -3082,30 +3091,37 @@ end $$;
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------
--- BR-CAT-002, BR-CAT-008: a subcategory's parent is a top-level category of the same type.
+-- BR-CAT-002, BR-CAT-008, BR-CAT-011: a subcategory's parent is a top-level category that serves for the same.
 create or replace function app.tg_check_category_parent()
 returns trigger language plpgsql set search_path = ''
 as $$
 declare v_parent record;
 begin
+  -- What a category serves for is taken along by its subcategories (tg_category_family).
   if new.parent_id is null then
-    if tg_op = 'UPDATE' and old.parent_id is null and new.type <> old.type
-       and exists (select 1 from app.category c where c.parent_id = new.id) then
-      raise exception 'a category with subcategories keeps its type' using errcode = 'check_violation';
-    end if;
     return new;
   end if;
-  select c.parent_id, c.type into v_parent from app.category c where c.id = new.parent_id;
+  select c.parent_id, c.type, c.both_types into v_parent from app.category c where c.id = new.parent_id;
   if v_parent.parent_id is not null then
     raise exception 'subcategories cannot have subcategories (BR-CAT-002)' using errcode = 'check_violation';
   end if;
-  if v_parent.type <> new.type then
+  if v_parent.type <> new.type or v_parent.both_types <> new.both_types then
     raise exception 'a subcategory takes its parent''s type' using errcode = 'check_violation';
   end if;
   if exists (select 1 from app.category c where c.parent_id = new.id) then
     raise exception 'a category with subcategories cannot become a subcategory' using errcode = 'check_violation';
   end if;
   return new;
+end $$;
+
+-- BR-CAT-011: the subcategories of a category serve for the same it does.
+create or replace function app.tg_category_family()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  update app.category c set type = new.type, both_types = new.both_types
+  where c.parent_id = new.id and (c.type <> new.type or c.both_types <> new.both_types);
+  return null;
 end $$;
 
 -- BR-TRX-003, BR-TRX-005, BR-TRX-026, BR-CAT-008: types, payment methods and categories fit together.
@@ -3134,7 +3150,8 @@ begin
     if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
       raise exception 'credit card payment method only and always on credit card expenses (BR-TRX-026)' using errcode = 'check_violation';
     end if;
-    select c.type into v_category_type from app.category c where c.id = new.category_id;
+    -- BR-CAT-011: a category for both types has the type of the record it is in.
+    select case when c.both_types then new.type else c.type end into v_category_type from app.category c where c.id = new.category_id;
     if new.origin <> 'debt' and v_category_type <> new.type then
       raise exception 'category type must match the transaction type (BR-CAT-008)' using errcode = 'check_violation';
     end if;
@@ -3574,8 +3591,10 @@ create or replace trigger check_invitation before insert or update on app.invita
 create or replace trigger record_tombstone after delete on app.invitation
   for each row execute function app.tg_record_pair_tombstone('inviter_id', 'invitee_id');
 
-create or replace trigger check_parent before insert or update of parent_id, type on app.category
+create or replace trigger check_parent before insert or update of parent_id, type, both_types on app.category
   for each row execute function app.tg_check_category_parent();
+create or replace trigger take_family after update of type, both_types on app.category
+  for each row when (new.parent_id is null) execute function app.tg_category_family();
 
 -- BR-CAT-007: a default category keeps the type and nature of the catalog, and stays that default entry.
 create or replace function app.tg_check_category_default()

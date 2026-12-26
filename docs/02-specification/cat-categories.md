@@ -22,7 +22,8 @@ Used by: TRX, PLN, BUD, STA, HOM.
 | owner | User | reference | yes | — | — | system |
 | parent | Parent category; empty for a category | reference | no | parent must have no parent (BR-CAT-002) | empty | user |
 | type | income or expense | enum | yes | a subcategory takes its parent's type | — | user / system |
-| name | Name | text | custom entries | 1–30 characters; unique among siblings of the same type ignoring case and accents (BR-CAT-003); a default entry has no stored name: it comes from the catalog in the user's language (BR-CAT-007) | — | user |
+| serves for both | it serves for income and expenses at once; type is then the one it was created for | boolean | yes | BR-CAT-011; never on a default entry; a subcategory takes its parent's | false | user / system |
+| name | Name | text | custom entries | 1–30 characters; unique among siblings that serve for the same type ignoring case and accents (BR-CAT-003); a default entry has no stored name: it comes from the catalog in the user's language (BR-CAT-007) | — | user |
 | defaultKey | Identifier of a default entry | text | no | set only for default categories | — | system |
 | nature | none, must, need, want | enum | yes | BR-CAT-001 | none (custom) or catalog value | user |
 | icon | Icon identifier | text | yes | from the app's icon set | catalog icon | user |
@@ -126,7 +127,7 @@ Each user's categories are private.
 - None.
 
 **Main flow**
-1. The user enters name, type, nature (default none) and icon.
+1. The user enters name, what it serves for (income, expense or both), nature (default none) and icon.
 2. The system validates (BR-CAT-003, BR-CAT-001), asks to confirm (BR-XCT-010) and saves.
 
 **Alternative and error flows**
@@ -134,14 +135,14 @@ Each user's categories are private.
 - **A2 — Cancel** (BR-XCT-010): nothing is saved.
 
 **Postconditions**
-- The category is visible and offered for records of its type.
+- The category is visible and offered for records of the types it serves for (BR-CAT-011).
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| name | text | yes | 1–30, unique among top-level categories of the type | — | BR-CAT-003 |
-| type | enum | yes | income, expense | — | BR-CAT-008 |
+| name | text | yes | 1–30, unique among top-level categories that serve for the same type | — | BR-CAT-003 |
+| serves for | enum | yes | income, expense, both | the type being recorded or looked at | BR-CAT-008, BR-CAT-011 |
 | nature | enum | yes | none, must, need, want | none | BR-CAT-001 |
 | icon | text | yes | app icon set | — | — |
 
@@ -163,11 +164,19 @@ Each user's categories are private.
   Given a category being created
   When the user cancels and confirms
   Then nothing is created
+- **AC-CAT-002-05 — One for both types (BR-CAT-011)**
+  Given a user creating "Side job" for income and expenses
+  When they confirm
+  Then "Side job" is offered and accepted when they record an income and when they record an expense
+- **AC-CAT-002-06 — A name for both types is free in both (BR-CAT-003)**
+  Given an income category "Tutoring"
+  When the user creates "TUTORING" for both types
+  Then it is rejected
 
 **Edge cases**
 - Name of 30 characters accepted; 31 rejected.
 
-**Traceability:** FR-CAT-002 · BR-CAT-001, BR-CAT-003, BR-XCT-010 · DEC-015
+**Traceability:** FR-CAT-002 · BR-CAT-001, BR-CAT-003, BR-CAT-011, BR-XCT-010 · DEC-015, DEC-232
 
 ### FR-CAT-003 — Create a subcategory
 
@@ -227,11 +236,11 @@ Each user's categories are private.
 **Edge cases**
 - Creating a subcategory under a hidden category creates it hidden.
 
-**Traceability:** FR-CAT-003 · BR-CAT-001, BR-CAT-002, BR-CAT-003, BR-XCT-010 · DEC-015
+**Traceability:** FR-CAT-003 · BR-CAT-001, BR-CAT-002, BR-CAT-003, BR-CAT-011, BR-XCT-010 · DEC-015, DEC-232
 
 ### FR-CAT-004 — Edit a category or subcategory
 
-**Description:** Name, nature and icon can change for a category the user created; on a default one only the icon can (BR-CAT-007). Only the user's own copy changes (BR-CAT-009).
+**Description:** Name, nature, icon and what it serves for can change for a category the user created; a default one is not edited (DEC-176). Only the user's own copy changes (BR-CAT-009).
 
 **Actor:** user · **Trigger:** editing
 
@@ -239,12 +248,13 @@ Each user's categories are private.
 - None.
 
 **Main flow**
-1. The user changes name, nature or icon of a category they created, or the icon of a default one.
-2. The system validates (BR-CAT-003, BR-CAT-007), asks to confirm and saves.
+1. The user changes name, nature, icon or what it serves for of a category they created; on a subcategory, name, nature or icon.
+2. The system validates (BR-CAT-003, BR-CAT-007, BR-CAT-011), asks to confirm and saves; the subcategories of a category serve for the same as it.
 
 **Alternative and error flows**
 - **A1 — Duplicate** (BR-CAT-003): rejected.
-- **A2 — Name or nature of a default entry** (BR-CAT-007): rejected.
+- **A2 — Name, nature or icon of a default entry** (BR-CAT-007, DEC-176): rejected.
+- **A3 — A type some record has is left out** (BR-CAT-011): rejected; keeping it for both is suggested.
 
 **Postconditions**
 - Existing records show the new name; nature statistics use the new nature for every period.
@@ -256,6 +266,7 @@ Each user's categories are private.
 | name | text | custom entries | 1–30, unique among siblings; not editable on default entries | current | BR-CAT-003, BR-CAT-007 |
 | nature | enum | yes | none, must, need, want; not editable on default entries | current | BR-CAT-007 |
 | icon | text | yes | app icon set | current | — |
+| serves for | enum | yes | income, expense, both; not editable on default entries nor subcategories | current | BR-CAT-011 |
 
 **Acceptance criteria**
 
@@ -279,14 +290,22 @@ Each user's categories are private.
   Given the default "Taxi" with nature need
   When the user tries to rename it to "Ride apps", or to change its nature to want
   Then it is rejected, and "Taxi" keeps its name in the user's language and its nature
+- **AC-CAT-004-06 — Widen what a category serves for (BR-CAT-011)**
+  Given the category "Side job" for expenses, with the subcategory "Tips" and expenses in it
+  When the user makes "Side job" serve for both and confirms
+  Then "Side job" and "Tips" are offered for income too, and their expenses stay as they were
+- **AC-CAT-004-07 — A type in use is not left out (BR-CAT-011)**
+  Given "Side job" for both types, with an income and an expense in "Tips"
+  When the user leaves it only for expenses, or only for income
+  Then it is rejected and nothing changes; the same happens to a category with income planned payments that is left only for expenses, and to one in a budget that is left only for income
 
 **Edge cases**
-- Type cannot be edited (it would break BR-CAT-008 on existing records).
+- What an unused category serves for can be changed freely; its subcategories change with it.
 
 **Assumptions**
 - Type being fixed after creation is a team proposal.
 
-**Traceability:** FR-CAT-004 · BR-CAT-003, BR-CAT-007, BR-CAT-009, BR-XCT-010 · SRC L279, L283-291; DEC-062, DEC-082
+**Traceability:** FR-CAT-004 · BR-CAT-003, BR-CAT-007, BR-CAT-009, BR-CAT-011, BR-XCT-010 · SRC L279, L283-291; DEC-062, DEC-082, DEC-176, DEC-232
 
 ### FR-CAT-005 — Show or hide a category
 
@@ -397,12 +416,13 @@ Each user's categories are private.
 **Main flow**
 1. The system shows up to 5 most frequent visible categories/subcategories of the matching type (BR-CAT-005, BR-CAT-008), then all visible ones.
 2. The user searches (BR-XCT-012) or browses; on a category, the user picks the category itself or a subcategory.
+3. If it is missing, the user creates it there (FR-CAT-002, or FR-CAT-003 inside a category), starting from the name already typed; once confirmed, it is the one chosen.
 
 **Alternative and error flows**
 - **A1 — New user**: the most frequent list is empty and not shown.
 
 **Postconditions**
-- The chosen category is set on the record.
+- The chosen category is set on the record, and nothing else that was being filled changes.
 
 **Data and validations**
 
@@ -428,6 +448,10 @@ Each user's categories are private.
   Given expense subcategories "TV, streaming" and "Books, audio, subscriptions"
   When the user searches "audio, sub"
   Then only "Books, audio, subscriptions" is listed
+- **AC-CAT-007-05 — A missing one is created there (DEC-232)**
+  Given a user recording an income of 250,000.00, who searches "Tutoring" and finds nothing
+  When they create it with that name and confirm
+  Then "Tutoring" exists, is the category of the income, and the amount is still 250,000.00; the same happens in a planned payment, and in a budget it is added to the chosen ones
 
 **Edge cases**
 - Ties in frequency are ordered by most recent use.
@@ -435,7 +459,7 @@ Each user's categories are private.
 **Assumptions**
 - Size and window of the most frequent list (BR-CAT-005) are team proposals.
 
-**Traceability:** FR-CAT-007 · BR-CAT-005, BR-CAT-006, BR-CAT-008, BR-XCT-012 · SRC L103-107
+**Traceability:** FR-CAT-007 · BR-CAT-005, BR-CAT-006, BR-CAT-008, BR-CAT-011, BR-XCT-012 · SRC L103-107 · DEC-232
 
 ### FR-CAT-008 — Income and expense categories
 
@@ -447,20 +471,20 @@ Each user's categories are private.
 - None.
 
 **Main flow**
-1. The system offers only categories whose type matches the record (BR-CAT-008).
+1. The system offers only categories that serve for the type of the record (BR-CAT-008, BR-CAT-011).
 2. Server-side, a mismatching category is rejected.
 
 **Alternative and error flows**
 - **A1 — Mismatch** (BR-CAT-008): rejected.
 
 **Postconditions**
-- Every income has an income category and every expense an expense category.
+- Every income has a category that serves for income and every expense one that serves for expenses.
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| category | reference | yes | type matches | — | BR-CAT-008 |
+| category | reference | yes | serves for the type | — | BR-CAT-008, BR-CAT-011 |
 
 **Acceptance criteria**
 
@@ -472,11 +496,15 @@ Each user's categories are private.
   Given the defaults
   When the user records an income
   Then "Lottery, gambling" under "Income" is offered, and the expense one under "Life & entertainment" is not
+- **AC-CAT-008-03 — One for both stays when the type changes (BR-CAT-011)**
+  Given an expense being recorded with "Side job", which serves for both types
+  When the user changes it to an income
+  Then "Side job" is still its category
 
 **Edge cases**
-- Changing a transaction from expense to income requires choosing a new category.
+- Changing a transaction from expense to income requires choosing a new category, unless the one it has serves for both.
 
-**Traceability:** FR-CAT-008 · BR-CAT-008 · DEC-015 · SRC L399
+**Traceability:** FR-CAT-008 · BR-CAT-008, BR-CAT-011 · DEC-015, DEC-232 · SRC L399
 
 ### FR-CAT-009 — Choose a category icon
 

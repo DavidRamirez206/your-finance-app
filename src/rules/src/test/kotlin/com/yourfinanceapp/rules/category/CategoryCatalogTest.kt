@@ -61,6 +61,27 @@ class CategoryCatalogTest {
     }
 
     @Test
+    fun `AC-CAT-002-05 a category for both types is offered for either`() {
+        for (type in listOf("income", "expense")) {
+            assertEquals(true, Categories.offered(type, visible = true, parentVisible = null, categoryType = "expense", both = true))
+            // BR-CAT-011: in each record it has the type of the record.
+            assertEquals(type, Categories.typeIn(type, "expense", both = true))
+        }
+        assertEquals("expense", Categories.typeIn("income", "expense", both = false))
+        assertEquals(false, Categories.offered("income", visible = false, parentVisible = null, categoryType = "income", both = true))
+        assertEquals(false, Categories.offered("income", visible = true, parentVisible = false, categoryType = "income", both = true))
+    }
+
+    @Test
+    fun `AC-CAT-004-07 a type in use is not left out`() {
+        assertIs<RuleResult.Ok<Unit>>(Categories.checkServes("expense", both = false, usedIn = emptySet()))
+        assertIs<RuleResult.Ok<Unit>>(Categories.checkServes("income", both = true, usedIn = setOf("income", "expense")))
+        assertIs<RuleResult.Ok<Unit>>(Categories.checkServes("income", both = false, usedIn = setOf("income")))
+        val refused = assertIs<RuleResult.Rejected>(Categories.checkServes("income", both = false, usedIn = setOf("income", "expense"))).violation
+        assertEquals("BR-CAT-011" to "used_in_other_type", refused.ruleId to refused.detail)
+    }
+
+    @Test
     fun `AC-CAT-009-01 catalog by theme`() {
         assertTrue(IconCatalog.categoryIcons.size >= 120)
         assertTrue(IconCatalog.categoryThemes.size >= 10)

@@ -78,7 +78,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `category` | id, user_id, parent_id, type, name VARCHAR(30), name_key, default_key, nature, icon, visible, version | unique (user_id, type, COALESCE(parent_id, zero-uuid), name_key); parent must have no parent; a default entry has no name and keeps the type and nature of the catalog (BR-CAT-007) |
+| `category` | id, user_id, parent_id, type, both_types, name VARCHAR(30), name_key, default_key, nature, icon, visible, version | unique (user_id, type, COALESCE(parent_id, zero-uuid), name_key); parent must have no parent; `both_types` serves for income and expenses (BR-CAT-011), never on a default entry, and the subcategories follow their parent (trigger `take_family`); a default entry has no name and keeps the type and nature of the catalog (BR-CAT-007) |
 | `tag` | id, user_id, name VARCHAR(30), name_key, color CHAR(7), version | unique (user_id, name_key) |
 | `counterparty` | id, user_id, first_name VARCHAR(50), last_name VARCHAR(50), name_key, linked_user_id, version | linked_user_id ≠ user_id |
 

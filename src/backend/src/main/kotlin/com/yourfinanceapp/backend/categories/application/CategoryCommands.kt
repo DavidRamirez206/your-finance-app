@@ -13,28 +13,33 @@ import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
-/** The category as the user left it; a default one is sent without a name. */
-data class CategoryPayload(val id: UUID, val name: String? = null, val nature: String, val icon: String)
+/**
+ * The category as the user left it; a default one is sent without a name. [type] and [bothTypes] are what it serves
+ * for (BR-CAT-011); without a type it stays as it was.
+ */
+data class CategoryPayload(val id: UUID, val name: String? = null, val nature: String, val icon: String, val type: String? = null, val bothTypes: Boolean = false)
 
-/** A new category, or a subcategory when [parentId] is set; its type is that of the parent. */
-data class NewCategoryPayload(val id: UUID, val parentId: UUID? = null, val type: String? = null, val name: String, val nature: String = "none", val icon: String)
+/** A new category, for income and expense when [bothTypes], or a subcategory when [parentId] is set, which serves for the same as its category. */
+data class NewCategoryPayload(
+    val id: UUID, val parentId: UUID? = null, val type: String? = null, val name: String, val nature: String = "none", val icon: String, val bothTypes: Boolean = false,
+)
 
 /** Reading what the category rules need. */
 object CategoryReads {
     /**
-     * BR-CAT-003: names of the siblings of an entry with [type] under [parentId], except [exceptId]: own
-     * names as written, default ones in English and in Spanish.
+     * BR-CAT-003: names of the siblings of an entry with [type], or for [both], under [parentId], except
+     * [exceptId]: own names as written, default ones in English and in Spanish.
      */
-    fun siblingKeys(db: JdbcClient, type: String, parentId: UUID?, exceptId: UUID?): Set<String> {
+    fun siblingKeys(db: JdbcClient, type: String, both: Boolean, parentId: UUID?, exceptId: UUID?): Set<String> {
         val own = mutableListOf<String>()
         val defaults = mutableListOf<String>()
         db.sql(
             """
             select c.name, dc.name_en, dc.name_es
             from app.category c left join app.default_category dc on dc.key = c.default_key
-            where c.id is distinct from ? and c.type = ?::app.category_type and c.parent_id is not distinct from ?
+            where c.id is distinct from ? and (? or c.both_types or c.type = ?::app.category_type) and c.parent_id is not distinct from ?
             """,
-        ).params(exceptId, type, parentId).query { rs, _ ->
+        ).params(exceptId, both, type, parentId).query { rs, _ ->
             rs.getString(1)?.let(own::add)
             rs.getString(2)?.let(defaults::add)
             rs.getString(3)?.let(defaults::add)
@@ -54,58 +59,82 @@ object CategoryReads {
 class CreateCategoryHandler(private val ledger: TransactionLedger) : CommandHandler {
     override val type = "CreateCategory"
 
-    private class Parent(val parentId: UUID?, val type: String, val visible: Boolean)
+    private class Parent(val parentId: UUID?, val type: String, val visible: Boolean, val both: Boolean)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, NewCategoryPayload::class.java)
         val db = context.db
         val parent = payload.parentId?.let { id ->
-            db.sql("select parent_id, type, visible from app.category where id = ?").param(id)
-                .query { rs, _ -> Parent(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getBoolean(3)) }
+            db.sql("select parent_id, type, visible, both_types from app.category where id = ?").param(id)
+                .query { rs, _ -> Parent(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getBoolean(3), rs.getBoolean(4)) }
                 .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         }
         val type = parent?.type ?: payload.type?.takeIf { it == "income" || it == "expense" } ?: throw CommandRejected("BR-CAT-008")
+        val both = parent?.both ?: payload.bothTypes
         val created = Categories.checkCreate(
             payload.name, payload.nature, payload.icon,
-            CategoryReads.siblingKeys(db, type, payload.parentId, null),
+            CategoryReads.siblingKeys(db, type, both, payload.parentId, null),
             parentIsTopLevel = parent == null || parent.parentId == null,
             parentHasSameType = payload.type == null || payload.type == type,
         ).orReject()
         CategoryReads.requireIcon(db, created.icon)
         db.sql(
-            "insert into app.category (id, user_id, parent_id, type, name, nature, icon, visible) values (?, ?, ?, ?::app.category_type, ?, ?, ?, ?)",
-        ).params(payload.id, context.userId, payload.parentId, type, created.name, created.nature, created.icon, parent?.visible ?: true).update()
+            "insert into app.category (id, user_id, parent_id, type, both_types, name, nature, icon, visible) values (?, ?, ?, ?::app.category_type, ?, ?, ?, ?, ?)",
+        ).params(payload.id, context.userId, payload.parentId, type, both, created.name, created.nature, created.icon, parent?.visible ?: true).update()
         return mapOf("version" to db.sql("select version from app.category where id = ?").param(payload.id).query(Long::class.java).single())
     }
 }
 
 /**
- * FR-CAT-004: name, nature and icon of a category the user created; only the icon of a default one
- * (BR-CAT-007). The change is the user's alone (BR-CAT-009).
+ * FR-CAT-004: name, nature and icon of a category the user created, and what it serves for (BR-CAT-011); only the
+ * icon of a default one (BR-CAT-007). The change is the user's alone (BR-CAT-009).
  */
 @Component
 class UpdateCategoryHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
     override val type = "UpdateCategory"
 
-    private class Current(val parentId: UUID?, val type: String, val isDefault: Boolean, val nature: String)
+    private class Current(val parentId: UUID?, val type: String, val isDefault: Boolean, val nature: String, val both: Boolean)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, CategoryPayload::class.java)
         val db = context.db
-        val current = db.sql("select parent_id, type, default_key is not null, nature from app.category where id = ? for update")
+        val current = db.sql("select parent_id, type, default_key is not null, nature, both_types from app.category where id = ? for update")
             .param(payload.id)
-            .query { rs, _ -> Current(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getBoolean(3), rs.getString(4)) }
+            .query { rs, _ -> Current(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getBoolean(3), rs.getString(4), rs.getBoolean(5)) }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
-        val siblings = CategoryReads.siblingKeys(db, current.type, current.parentId, payload.id)
+        val type = payload.type ?: current.type
+        val both = if (payload.type == null) current.both else payload.bothTypes
+        val moves = type != current.type || both != current.both
+        if (type != "income" && type != "expense") throw CommandRejected("BR-CAT-008", "income or expense")
+        if (moves && current.parentId != null) throw CommandRejected("BR-CAT-008", "a subcategory has the type of its category")
+        val siblings = CategoryReads.siblingKeys(db, type, both, current.parentId, payload.id)
         val change = Categories.checkEdit(current.isDefault, current.nature, payload.name, payload.nature, payload.icon, siblings).orReject()
         CategoryReads.requireIcon(db, change.icon)
 
-        db.sql("update app.category set name = ?, nature = ?, icon = ? where id = ?").params(change.name, change.nature, change.icon, payload.id).update()
+        if (moves) Categories.checkServes(type, both, usedIn(db, payload.id)).orReject()
+
+        // Its subcategories serve for the same: the database takes them along.
+        db.sql("update app.category set name = ?, nature = ?, icon = ?, type = ?::app.category_type, both_types = ? where id = ?")
+            .params(change.name, change.nature, change.icon, type, both, payload.id).update()
         // BR-PLN-014: automatic names made of this category follow it.
         plans.refreshNames(db)
         return mapOf("version" to db.sql("select version from app.category where id = ?").param(payload.id).query(Long::class.java).single())
     }
 }
+
+/**
+ * BR-CAT-011: the types of the records that have the category [id] or one of its subcategories: deleted transactions
+ * too (BR-CAT-004), and the expenses a member pays of a shared plan with it (BR-PLN-015).
+ */
+private fun usedIn(db: JdbcClient, id: UUID): Set<String> = db.sql(
+    """
+    with family as (select c.id from app.category c where c.id = :id or c.parent_id = :id)
+    select t.type from app.transaction t where t.category_id in (select id from family)
+    union select p.type from app.planned_payment p where p.category_id in (select id from family)
+    union select 'expense' from app.budget_category b where b.category_id in (select id from family)
+    union select 'expense' from app.plan_member m where m.category_id in (select id from family)
+    """,
+).param("id", id).query(String::class.java).list().toSet()
 
 data class CategoryVisibilityPayload(val id: UUID, val visible: Boolean)
 

@@ -11,6 +11,7 @@ import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.account.JointAccounts
+import com.yourfinanceapp.rules.category.Categories
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.RateType
@@ -193,9 +194,11 @@ class TransactionLedger(
             }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
     }
 
-    fun categoryType(db: JdbcClient, categoryId: UUID?): TransactionType? =
+    /** The type the category has in a record of [type]: that one when it serves for both (BR-CAT-011). */
+    fun categoryType(db: JdbcClient, categoryId: UUID?, type: TransactionType): TransactionType? =
         categoryId?.let { id ->
-            db.sql("select type from app.category where id = ?").param(id).query(String::class.java).list().firstOrNull()
+            db.sql("select type, both_types from app.category where id = ?").param(id)
+                .query { rs, _ -> Categories.typeIn(type.code, rs.getString(1), rs.getBoolean(2)) }.list().firstOrNull()
                 ?.let(TransactionType::fromCode) ?: throw CommandRejected("BR-XCT-008", "not_found")
         }
 
@@ -230,7 +233,7 @@ class TransactionLedger(
                 type = type,
                 amountMinor = payload.amountMinor,
                 accountType = account?.type,
-                categoryType = categoryType(db, payload.categoryId),
+                categoryType = categoryType(db, payload.categoryId, type),
                 sourceType = source?.type,
                 destinationType = destination?.type,
                 sameAccount = source != null && source.id == destination?.id,

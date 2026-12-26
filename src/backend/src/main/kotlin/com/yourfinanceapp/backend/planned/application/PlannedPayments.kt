@@ -155,7 +155,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
         return PlannedPayments.check(
             PlannedDraft(
                 type = type, name = payload.name, description = payload.description, amountMinor = payload.amountMinor,
-                accountType = accountType, categoryType = ledger.categoryType(db, payload.categoryId),
+                accountType = accountType, categoryType = ledger.categoryType(db, payload.categoryId, type),
                 paymentMethod = payload.paymentMethod?.let { PaymentMethod.fromCode(it) ?: throw CommandRejected("BR-TRX-005") },
                 tagIds = payload.tagIds.map(UUID::toString), hasCounterparty = payload.counterpartyId != null,
                 paymentDate = payload.paymentDate, reminder = payload.reminder, recurrence = payload.recurrence?.spec(), reminders = payload.reminders,
@@ -221,7 +221,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
         }
         ledger.requireTags(db, payload.tagIds)
         val (name, description) = PlannedPayments.checkInstallmentEdit(
-            payload.name, payload.description, ledger.categoryType(db, payload.categoryId), payload.reminder, payload.tagIds.map(UUID::toString),
+            payload.name, payload.description, ledger.categoryType(db, payload.categoryId, TransactionType.EXPENSE), payload.reminder, payload.tagIds.map(UUID::toString),
         ).orReject()
         db.sql(
             """
