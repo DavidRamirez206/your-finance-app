@@ -264,11 +264,19 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the loan of AC-DBT-003-01
   When the month's income is computed
   Then the 10,000,000.00 is not included
+- **AC-DBT-003-04 — What is owed on the cards (BR-DBT-011, DEC-230)**
+  Given "Visa" with balance −300,000.00 and "Master" with balance 0.00
+  When the user looks at their debts
+  Then they see that they owe 300,000.00 on "Visa", from which they reach its account, and nothing about "Master"; looking only at what others owe them, neither is shown
+- **AC-DBT-003-05 — A card created in the flow goes on (FR-DBT-003, DEC-230)**
+  Given a user without credit cards who chooses a cash advance
+  When they create "Visa" there
+  Then the cash advance from "Visa" opens; and leaving the creation without an account, an account that appears later opens nothing
 
 **Edge cases**
 - Cancelling the account creation returns to the debt flow without an account.
 
-**Traceability:** FR-DBT-003 · BR-DBT-001, BR-DBT-006, BR-ACC-004 · DEC-037, DEC-046 · SRC L192
+**Traceability:** FR-DBT-003 · BR-DBT-001, BR-DBT-006, BR-DBT-011, BR-ACC-004 · DEC-037, DEC-046, DEC-230 · SRC L192
 
 ### FR-DBT-004 — Add a debt record
 

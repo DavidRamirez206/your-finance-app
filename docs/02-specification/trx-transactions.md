@@ -1557,8 +1557,8 @@ a group (later release) are read-only for other members.
 - The source account is a credit card with rate data.
 
 **Main flow**
-1. The system asks for the number of installments (default 1, BR-TRX-022).
-2. The system checks the card's available credit (BR-ACC-004) and records the transfer.
+1. The system asks for the number of installments (default 1, BR-TRX-022) and, with more than one, shows the first, the last and the interest in total, or that the card has no rate.
+2. The system checks the card's available credit (BR-ACC-004) and records the transfer with its automatic description (DEC-174).
 3. With more than one installment, the system generates the plan (FR-ACC-014).
 
 **Alternative and error flows**
@@ -1584,8 +1584,16 @@ a group (later release) are read-only for other members.
   Given "Visa" with balance −1,800,000.00 and credit limit 2,000,000.00
   When the user tries a cash advance of 200,000.01
   Then it is rejected
+- **AC-TRX-029-03 — What it will cost, before recording it (BR-ACC-013, DEC-230)**
+  Given "Visa" at monthly 3% for cash advances, on December 10, 2026
+  When the user fills in a cash advance of 500,000.00 in 2 installments
+  Then, before confirming, they see that the card lends the money, a first installment of 265,000.00 on January 10, 2027, a last one of 257,500.00 on February 10, 2027 and 22,500.00 of interest in total
+- **AC-TRX-029-04 — Its description (DEC-174)**
+  Given the note "For the trip" in a cash advance of 500,000.00 from "Visa"
+  When it is recorded
+  Then its note is the automatic description of the advance, and "For the trip" on the next line
 
 **Edge cases**
 - A transfer from a credit card to another credit card is also a cash advance.
 
-**Traceability:** FR-TRX-029 · BR-TRX-022, BR-ACC-004 · DEC-044, DEC-046 · SRC L192
+**Traceability:** FR-TRX-029 · BR-TRX-022, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230 · SRC L192

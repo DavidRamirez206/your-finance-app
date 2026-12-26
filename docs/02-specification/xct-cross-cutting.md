@@ -176,7 +176,7 @@ The queue and its contents belong to the device and user that made the changes.
   When the user cancels and confirms the cancellation
   Then the account keeps all its previous values
 - **AC-XCT-002-03 — Settings applied at once (BR-XCT-010, DEC-166)**
-  Given the notification settings, the advanced settings, the language choice and the side menu
+  Given the notification settings, the advanced settings, the language choice, the appearance and the feminine theme
   When the user turns a notification type off, chooses another number format or language, or switches dark mode, the feminine theme or hide amounts
   Then the change is saved at once, without a confirmation
 - **AC-XCT-002-04 — Any other setting asks to confirm (BR-XCT-010, DEC-166)**

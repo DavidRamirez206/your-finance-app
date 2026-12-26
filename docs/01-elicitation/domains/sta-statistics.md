@@ -120,8 +120,8 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-016 — Utilization by credit card
 
-- **Statement:** The system shall show, per credit card, its average and maximum utilization over the chosen period, answering "which cards do I use most?".
-- **Source:** SRC L213
+- **Statement:** The system shall show, per credit card, what is owed on it now of its limit, and its average and maximum utilization over the chosen period, answering "which cards do I use most?".
+- **Source:** SRC L213; DEC-231
 - **Status:** confirmed
 - **Rules:** BR-STA-009
 
@@ -244,9 +244,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-009 — Utilization by credit card
 
-- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period. The limit of a day is the one in force at the end of that day: the latest recorded limit change at or before that moment; for days before the first record, the current limit (DEC-164).
+- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period. The limit of a day is the one in force at the end of that day: the latest recorded limit change at or before that moment; for days before the first record, the current limit (DEC-164). Its utilization now is what it owes now ÷ its current limit × 100. Each card is measured against its own limit (DEC-231).
 - **On violation:** —
-- **Source:** SRC L213; DEC-164
+- **Source:** SRC L213; DEC-164, DEC-231
 - **Status:** assumed
 - **Assumption:** The source asks for average and maximum without defining them.
 - **Applies to:** FR-STA-016

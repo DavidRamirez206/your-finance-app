@@ -27,16 +27,16 @@
 ### UI-TRX-004 — New transaction screen
 
 - **Where:** New transaction.
-- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits; at its right, the currency, which can be changed (UI-CUR-001). Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search. What is optional follows in the same form (UI-TRX-005).
-- **Source:** SRC L95-109; DEC-224, DEC-227
-- **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-011
+- **Detail:** Divided into containers. First: a horizontal selector INCOME, EXPENSES, TRANSFER. Second: the amount, large, with "+" for income, "−" for expense or arrows in opposite directions for transfer; the number shrinks as it grows so it always fits; at its right, the currency, which can be changed (UI-CUR-001). Third: "Account" and "Category" for income and expense, or "From account" → "To account" for transfer, each opening its selection screen with search, with what the account holds or, for a credit card, its available credit; then the payment method, and the installments of a credit card with what they will be (DEC-230). What is optional follows in the same form (UI-TRX-005).
+- **Source:** SRC L95-109; DEC-224, DEC-227, DEC-230
+- **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-008, FR-TRX-011, FR-TRX-028, FR-TRX-029
 
 ### UI-TRX-005 — Calculator keypad and details
 
 - **Where:** New transaction, below the containers of UI-TRX-004.
-- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). It shows while an amount is typed and leaves when anything else is touched; then a save button takes its place. Below account and category, in the same form, what is optional: installments on a credit card, note, tags, payer/payee, payment method, warranty, and the gross amount of an income. The side tab of the source was dropped after the users' feedback (DEC-224).
+- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). It shows while an amount is typed and leaves when anything else is touched; then a save button takes its place. Below what is required, in the same form, what is optional: note, tags, payer/payee, warranty, and the gross amount of an income. The side tab of the source was dropped after the users' feedback (DEC-224).
 - **Source:** SRC L111-118; DEC-224
-- **Related:** FR-TRX-004, FR-TRX-005, FR-TRX-006, FR-TRX-007, FR-TRX-008, FR-TRX-009, FR-XCT-001
+- **Related:** FR-TRX-004, FR-TRX-005, FR-TRX-006, FR-TRX-007, FR-TRX-009, FR-XCT-001
 
 ### UI-TRX-006 — Transaction details dialog
 

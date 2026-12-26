@@ -230,8 +230,8 @@ upload in XCT.
 
 ### FR-TRX-029 — Cash advance with installments
 
-- **Statement:** The user can record a cash advance as a transfer from a credit card account to another account, setting the number of installments; with more than one, the system generates the installment plan.
-- **Source:** SRC L192; DEC-044, DEC-046
+- **Statement:** The user can record a cash advance as a transfer from a credit card account to another account, setting the number of installments; with more than one, the system generates the installment plan and shows it before the user confirms.
+- **Source:** SRC L192; DEC-044, DEC-046, DEC-174, DEC-230
 - **Status:** confirmed
 - **Rules:** BR-TRX-022, BR-ACC-004
 - **Depends on:** FR-ACC-014

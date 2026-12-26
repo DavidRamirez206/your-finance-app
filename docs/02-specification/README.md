@@ -13,17 +13,17 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | Code | Domain | Status | FR specified | Acceptance criteria | Business rules still assumed | File |
 |---|---|---|---|---|---|---|
 | ACC | Accounts | specified | 21 / 21 | 94 | 10 | [acc-accounts.md](acc-accounts.md) |
-| TRX | Transactions | specified | 29 / 29 | 108 | 9 | [trx-transactions.md](trx-transactions.md) |
+| TRX | Transactions | specified | 29 / 29 | 110 | 9 | [trx-transactions.md](trx-transactions.md) |
 | CUR | Currencies & exchange rates | specified | 7 / 7 | 22 | 2 | [cur-currencies.md](cur-currencies.md) |
 | XCT | Cross-cutting | specified | 12 / 12 | 56 | 4 | [xct-cross-cutting.md](xct-cross-cutting.md) |
 | CAT | Categories & subcategories | specified | 9 / 9 | 35 | 5 | [cat-categories.md](cat-categories.md) |
 | TAG | Tags | specified | 5 / 5 | 16 | 1 | [tag-tags.md](tag-tags.md) |
 | CPT | Counterparties | specified | 5 / 5 | 14 | 1 | [cpt-counterparties.md](cpt-counterparties.md) |
-| DBT | Debts | specified | 13 / 13 | 52 | 4 | [dbt-debts.md](dbt-debts.md) |
+| DBT | Debts | specified | 13 / 13 | 54 | 4 | [dbt-debts.md](dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 11 / 11 | 58 | 7 | [pln-planned-payments.md](pln-planned-payments.md) |
 | BUD | Budgets | specified | 8 / 8 | 25 | 4 | [bud-budgets.md](bud-budgets.md) |
 | GOL | Goals | specified | 12 / 12 | 31 | 4 | [gol-goals.md](gol-goals.md) |
-| STA | Statistics & reports | specified | 23 / 23 | 50 | 5 | [sta-statistics.md](sta-statistics.md) |
+| STA | Statistics & reports | specified | 23 / 23 | 51 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 14 / 14 | 26 | 4 | [hom-home-cards.md](hom-home-cards.md) |
 | NOT | Notifications | specified | 7 / 7 | 19 | 3 | [not-notifications.md](not-notifications.md) |
 | AUT | Authentication & user profile | specified | 15 / 15 | 58 | 3 | [aut-authentication.md](aut-authentication.md) |
@@ -35,7 +35,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | CHT | Chat | withdrawn (DEC-217) | 0 / 0 | 0 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 1 / 1 | 8 | 0 | [stk-streaks.md](stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 / 6 | 29 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **236** | **824** | **70** | |
+| | **Total** | | **236** | **829** | **70** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

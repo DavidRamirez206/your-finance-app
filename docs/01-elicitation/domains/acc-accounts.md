@@ -92,8 +92,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-011 — Credit card data
 
-- **Statement:** A credit card account also records its credit limit, interest rate and rate type. The user is told to check the rate and rate type with their bank if unsure.
-- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-044
+- **Statement:** A credit card account also records its credit limit, interest rate and rate type and, when it is another one, the rate of its cash advances. The user is told to check the rate and rate type with their bank if unsure.
+- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-044, DEC-173, DEC-230
 - **Status:** confirmed
 - **Rules:** BR-ACC-010, BR-ACC-012
 - **Depends on:** FR-XCT-008

@@ -15,10 +15,11 @@
   - Spending by category or tag — pie chart, trend bars and top 5.
   - Nature of spending — trend bars and bars of main categories.
   - Credit utilization — pie chart with the percentage, and credit balance and total limit beside it.
+  - Utilization by card — one bar per card, from empty to its whole limit, with what is owed of the limit and, below, the average and highest use of the period (DEC-231).
   - Debt-to-income — pie chart with the percentage in the center, total debts and total income beside it.
   - Recurring debts — bars.
   - Money flow table — columns: Quick summary | Income | Expenses; rows: Count, Average (day), Average (record), Total.
   - Income and expense ledger — income with its total and lines below; expenses with their total and main categories below, each with its value.
   - The amount in the center of a circular chart always fits inside the ring; its whole amount is written beside the chart (BR-XCT-022).
-- **Source:** SRC L195-225; DEC-226
+- **Source:** SRC L195-225; DEC-226, DEC-231
 - **Related:** FR-STA-001 to FR-STA-020, FR-STA-002, FR-XCT-008

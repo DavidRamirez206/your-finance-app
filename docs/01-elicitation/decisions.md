@@ -1984,3 +1984,35 @@
 - **Answers:** —
 - **Decision:** An account has one currency and its balance is in it. The amount of an income, an expense, a debt, a debt record or a planned payment can be typed in any of the user's currencies, and a currency not added yet is added there, without leaving the form. What is recorded in the account is always in the account's currency: the app computes it with the rate stored for the day and shows it, with the rate and its date, before confirming; nobody types it (DEC-179, now also for debts, their records, linked debts and planned payments, which adjusts DEC-143). The transaction keeps what was typed and shows both amounts. What is in another currency than the local one also shows what it is worth in the local currency. An amount typed in the local currency counts in totals exactly as typed. The local currency can be changed in the settings and every total follows it. A rate is always written with the currency worth more as its unit, as in "1 USD = 4,100.00 COP".
 - **Changes:** FR-CUR-002, FR-CUR-005, FR-CUR-007, BR-CUR-002, BR-CUR-005, BR-PLN-010, BR-DBT-003, BR-BUD-005 (amended); BR-CUR-007, BR-TRX-027 (new); UI-CUR-001, UI-TRX-002, UI-TRX-004 (amended), UI-CUR-002, UI-PLN-002 (new); AC-CUR-005-01, AC-CUR-005-02, AC-TRX-003-04, AC-DBT-011-04, AC-PLN-005-10, AC-PLN-005-11 (rewritten); AC-CUR-002-05, AC-CUR-005-03, AC-CUR-006-04, AC-CUR-007-03, AC-CUR-007-04, AC-TRX-001-07, AC-TRX-002-11, AC-TRX-002-12, AC-TRX-013-05, AC-TRX-013-06, AC-TRX-025-08, AC-BUD-003-05, AC-DBT-001-09, AC-PLN-001-09, AC-PLN-005-12 (new).
+
+### DEC-228 — The languages at sight before signing in
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Before signing in, and in every step of the registration, the languages the app speaks are always at sight, each by its own name ("English", "Español") and with the current one marked. Choosing another applies at once and keeps what was typed (BR-SET-001). There is no list to open and no symbol to recognize first.
+- **Changes:** UI-AUT-001.
+
+### DEC-229 — The feminine theme is chosen in the profile
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The feminine or neutral theme, with its variant and its text color, is chosen in the user's profile and no longer in the side menu, which keeps the dark mode and hiding the amounts. It still applies at once.
+- **Changes:** BR-XCT-010 (the list of exceptions names what applies at once, not where it is), UI-XCT-003, UI-SET-001, UI-SET-003.
+
+### DEC-230 — A cash advance explains itself
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cash advance works as before and is easier to follow. A user without credit cards is told so and creates one there; the advance of the new card opens right after. The form says that it is money the card lends, how much of the limit is still available and, before anything is confirmed, what its installments will be: the first, the last, the interest in total and why each one is lower. A purchase with a credit card shows its installments the same way. Without the card's interest rate, the form says where to add it. The rate of a bank is chosen by the words and the letters of its statements, with what it is each month beside it; the rate of the cash advances may be left out, and the advances then use the interest rate of the card (which adjusts DEC-173). The payment method, which is required, is asked beside the account and not among the optional details; for an advance it is proposed from the account that receives the money, cash into a cash account and bank transfer into any other, and the user can change it. The advance keeps its automatic description (DEC-174). Once recorded, the user returns to the debts, where what is owed on each credit card is shown, one step away from its account.
+- **Changes:** FR-TRX-029, FR-DBT-003, FR-ACC-011, BR-DBT-011 (amended); UI-TRX-004, UI-TRX-005, UI-DBT-001 (amended); AC-TRX-029-03, AC-TRX-029-04, AC-DBT-003-04, AC-DBT-003-05 (new).
+
+### DEC-231 — The use of a card is measured against its own limit
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The use of each credit card is drawn from nothing to its whole limit, never against the other cards: a card at 5 % looks almost empty even when it is the most used. Each card says what is owed on it now, of which limit, in its own currency, and below it the average and the highest use of the period.
+- **Changes:** FR-STA-016, BR-STA-009 (amended), UI-STA-001; AC-STA-016-04 (new).

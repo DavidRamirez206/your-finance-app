@@ -683,7 +683,7 @@ Private to the owner.
 
 ### FR-STA-016 — Utilization by credit card
 
-**Description:** Average and maximum utilization per card over the period.
+**Description:** What is owed now on each card of its limit, and its average and maximum utilization over the period.
 
 **Actor:** system · **Trigger:** opening the card
 
@@ -691,7 +691,7 @@ Private to the owner.
 - At least one included credit card.
 
 **Main flow**
-1. For each card the system computes daily end-of-day utilization and its average and maximum (BR-STA-009).
+1. For each card the system computes its utilization now, and the daily end-of-day one with its average and maximum (BR-STA-009).
 
 **Alternative and error flows**
 - None.
@@ -719,11 +719,15 @@ Private to the owner.
   Given "Visa" with a current limit of 2,000,000.00 and no limit change recorded before the period
   When a day of the period before the first record is computed
   Then that day uses 2,000,000.00
+- **AC-STA-016-04 — Each card against its own limit (BR-STA-009, DEC-231)**
+  Given "Visa" owing 100,000.00 of a limit of 2,000,000.00 and "Master" owing nothing of the same limit
+  When the user looks at the use of their cards
+  Then "Visa" is filled to 5% and "Master" is empty, each with what is owed of its limit and its average and highest use of the period
 
 **Edge cases**
 - A limit change mid-period uses each day's limit; a change made offline counts from the time the user made it, not from its upload.
 
-**Traceability:** FR-STA-016 · BR-STA-009 · DEC-164 · SRC L213
+**Traceability:** FR-STA-016 · BR-STA-009 · DEC-164, DEC-231 · SRC L213
 
 ### FR-STA-017 — Debt-to-income ratio
 

@@ -20,9 +20,9 @@
 ### UI-XCT-003 — Side menu
 
 - **Where:** Side menu (slide bar).
-- **Detail:** First, a container with the profile icon and the user's name in large type. Below, each option with its icon: Home, Accounts, Debts, Records, Statistics (expandable with Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets), Planned payments, Budgets, Goals, Shopping lists, Warranties, Group sharing, Dark mode (switch), Feminine/neutral theme (switch), Hide amounts (switch), Settings.
-- **Source:** SRC L180-185, L194-195, L229, L262-270
-- **Related:** FR-AUT-010, FR-STA-001, FR-SET-001, FR-SET-002, FR-SET-003
+- **Detail:** First, a container with the profile icon and the user's name in large type. Below, each option with its icon: Home, Accounts, Debts, Records, Statistics (expandable with Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets), Planned payments, Budgets, Goals, Shopping lists, Warranties, Group sharing, Dark mode (switch), Hide amounts (switch), Settings. The feminine theme of the source moved to the profile (DEC-229).
+- **Source:** SRC L180-185, L194-195, L229, L262-270; DEC-229
+- **Related:** FR-AUT-010, FR-STA-001, FR-SET-001, FR-SET-003
 
 ### UI-XCT-004 — Animations
 
