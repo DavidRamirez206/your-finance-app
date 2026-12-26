@@ -32,7 +32,8 @@ enum class Nature(val code: String) {
  * is the rate of that date to the local currency, 1 when equal (BR-STA-003). [categoryId] is the
  * category or subcategory chosen, [topCategoryId] its top-level category and [nature] the nature
  * resolved with [Nature.resolve]. [accountExcluded] tells whether its account is excluded from
- * statistics, and [onCredit] whether it is a credit card, loan or mortgage account.
+ * statistics, and [onCredit] whether it is a credit card, loan or mortgage account. [inInstallments] is a
+ * credit card purchase in more than one installment: its installments are planned payments.
  */
 data class StatTransaction(
     val id: String,
@@ -50,6 +51,7 @@ data class StatTransaction(
     val tagIds: Set<String> = emptySet(),
     val counterpartyId: String? = null,
     val onCredit: Boolean = false,
+    val inInstallments: Boolean = false,
 ) {
     internal val local: BigDecimal get() = Conversion.convertExact(amountMinor, rateToLocal)
 }
@@ -221,7 +223,8 @@ object Flows {
     /**
      * Average monthly income or expenses over [months]; null when there is no complete month. With
      * [excludePlanned], transactions that came from planned payments or installments are left out
-     * (expected amounts of BR-STA-005).
+     * (expected amounts of BR-STA-005), and so are the purchases in installments: those are planned
+     * payments already, and the same expense counts once (DEC-236).
      */
     fun averageMonthly(
         transactions: Collection<StatTransaction>,
@@ -233,7 +236,7 @@ object Flows {
         require(type != TransactionType.TRANSFER) { "transfers are neither income nor expense" }
         val exact = transactions
             .filter { counts(it, type) && months.any { month -> it.date in month } }
-            .filter { !excludePlanned || it.origin == TransactionOrigin.MANUAL }
+            .filter { !excludePlanned || (it.origin == TransactionOrigin.MANUAL && !it.inInstallments) }
             .fold(BigDecimal.ZERO) { sum, it -> sum + it.local }
         return Money.toMinor(exact.divide(BigDecimal.valueOf(months.size.toLong()), MathContext.DECIMAL128))
     }

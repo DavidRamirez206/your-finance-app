@@ -227,9 +227,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-005 — Balance forecast
 
-- **Rule:** Final balance = initial balance (current overall balance) − planned expenses + planned income − expected expenses + expected income, for the next period. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30.
+- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking and savings accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
 - **On violation:** With less than one complete month of history, expected amounts are 0 and the card says the estimate is not yet available.
-- **Source:** SRC L203; DEC-054
+- **Source:** SRC L203; DEC-054, DEC-236
 - **Status:** confirmed
 - **Applies to:** FR-STA-009
 

@@ -1275,3 +1275,63 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - Two accounts can have cards with the same name: the card is always seen with its account.
 
 **Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010 · DEC-195, DEC-235 · SRC L117
+
+### FR-ACC-023 — What a credit card owes and its payment
+
+**Description:** Each credit card says what it owes, how much of it goes by installments, and what is left to pay. The rest is paid by a transfer to the card with the amount and the account proposed.
+
+**Actor:** user · **Trigger:** consulting a credit card account; asking to pay it
+
+**Preconditions**
+- The account is a credit card that owes something.
+
+**Main flow**
+1. The system shows what the card owes and, when it has pending installments, their principal and the rest apart (BR-ACC-028).
+2. The user asks to pay the rest.
+3. The system proposes a transfer to the card for that amount, from the account that paid it last (BR-ACC-028), and says that it is not a new expense.
+4. The user changes what they need and confirms; the transfer is recorded (FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Everything in installments:** there is nothing else to pay; the installments are paid from the planned payments (FR-PLN-005).
+- **A2 — The account that paid last is in another currency:** it is proposed without an amount.
+- **A3 — Without an account to propose:** the user chooses or creates it (FR-TRX-003).
+- **A4 — Not enough balance** (BR-ACC-004): the transfer is not recorded.
+
+**Postconditions**
+- The card owes less; income, expenses and budgets do not change (BR-STA-002).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | yes | an enabled account that is not a debt account | the one of BR-ACC-028 | BR-TRX-003 |
+| amount | money | yes | 0.01–999,999,999.00 | what is owed outside installments | BR-TRX-001 |
+
+**Acceptance criteria**
+
+- **AC-ACC-023-01 — What it owes (BR-ACC-028)**
+  Given "Visa" with a purchase of 400,000.00 in 4 installments and another of 200,000.00 in one
+  When the user looks at "Visa"
+  Then it owes 600,000.00: 400,000.00 in installments and 200,000.00 to pay
+- **AC-ACC-023-02 — Paying is not an expense (BR-STA-002)**
+  Given "Checking" with 1,000,000.00 and a purchase of 600,000.00 with "Visa" this month
+  When the user pays "Visa" with what is proposed
+  Then "Checking" has 400,000.00, "Visa" owes nothing and the expenses of the month are still 600,000.00
+- **AC-ACC-023-03 — The account that paid it last (BR-ACC-028)**
+  Given "Checking" with 5,000,000.00, "Savings" with 300,000.00 and "Visa", which was last paid from "Savings"
+  When the user pays "Visa", or confirms one of its installments
+  Then "Savings" is proposed while it has enough, and "Checking" when it does not
+- **AC-ACC-023-04 — The first time and other currencies (BR-ACC-028)**
+  Given a card in COP that was never paid
+  When the user pays it
+  Then the first account in COP that has enough is proposed; and once it was paid from an account in USD, that one is proposed, without an amount
+- **AC-ACC-023-05 — Nothing to pay (A1)**
+  Given "Visa" with a single purchase, in 4 installments, and "MasterCard" without purchases
+  When the user looks at them
+  Then "Visa" offers its installments and no other payment, and "MasterCard" owes nothing
+
+**Edge cases**
+- A card paid ahead of its installments owes less than their principal: nothing else is left to pay. Its installments stay pending (Q-ACC-005).
+- A card created with a debt from before: that debt has no installments, so all of it is to pay.
+
+**Traceability:** FR-ACC-023 · BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003 · DEC-236 · SRC L192-193

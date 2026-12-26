@@ -80,8 +80,10 @@ object Outlook {
     }
 
     /**
-     * BR-STA-005: expected income and expenses are the monthly averages × [days] ÷ 30. With a null
-     * average (less than one complete month of history) they are 0 and the estimate is not available.
+     * BR-STA-005: the initial balance is the liquid one: what cards and loans owe is not in it, so it counts
+     * once, in the installments that pay it (DEC-236). Expected income and expenses are the monthly averages ×
+     * [days] ÷ 30. With a null average (less than one complete month of history) they are 0 and the estimate
+     * is not available.
      */
     fun forecast(
         initialBalanceMinor: Long,

@@ -181,6 +181,15 @@ that move balances are in TRX; currencies in CUR.
 - **Rules:** BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010
 - **Screen notes:** UI-ACC-002, UI-TRX-004
 
+### FR-ACC-023 — What a credit card owes and its payment
+
+- **Statement:** The user can see what each of their credit cards owes, separating what is paid by installments from the rest, and pay the rest from another account with the amount and the account already proposed. Paying a card is a transfer: it is never an expense, because what was bought with the card already is.
+- **Source:** SRC L192-193; DEC-236
+- **Status:** confirmed
+- **Rules:** BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003
+- **Depends on:** FR-TRX-003, FR-PLN-005
+- **Screen notes:** UI-ACC-001, UI-TRX-004
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -410,6 +419,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-235
 - **Status:** confirmed
 - **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-022
+
+### BR-ACC-028 — What a card owes and who pays it
+
+- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer. The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. The amount is proposed only when the account is in the currency of the card. The user can change both.
+- **On violation:** —
+- **Source:** DEC-236
+- **Status:** confirmed
+- **Applies to:** FR-ACC-023, FR-PLN-005
 
 ## NFR candidates
 

@@ -412,19 +412,23 @@ Private to the owner.
 **Acceptance criteria**
 
 - **AC-STA-009-01 — Forecast (BR-STA-005)**
-  Given overall balance 2,300,000.00; next 30 days planned expenses 2,804,487.89 and planned income 5,000,000.00; non-planned monthly averages of the last 3 complete months: expenses 1,300,000.00 and income 1,000,000.00
+  Given liquid balance 11,200,000.00; next 30 days planned expenses 2,804,487.89 and planned income 5,000,000.00; non-planned monthly averages of the last 3 complete months: expenses 1,300,000.00 and income 1,000,000.00
   When the forecast for the next 30 days is shown
-  Then the final balance is 4,195,512.11
+  Then the final balance is 13,095,512.11
 - **AC-STA-009-02 — No history (BR-STA-005)**
   Given a user registered 20 days ago
   When the forecast is shown
   Then expected income and expenses are 0 and the card says the estimate is not yet available
+- **AC-STA-009-03 — A purchase in installments counts once (BR-STA-005)**
+  Given one complete month in which the user bought a television of 1,200,000.00 with "Visa" in 12 installments, a dinner of 50,000.00 with "Visa" in one, and groceries of 300,000.00 from "Checking"; the next installment, of 124,000.00, is due within the next 30 days
+  When the forecast for the next 30 days is shown
+  Then the expected expenses are 350,000.00 and the planned ones 124,000.00
 
 **Edge cases**
 - Period "next 7 days" scales the averages by 7 ÷ 30.
 - With one or two complete months of history, the averages use those months (DEC-071).
 
-**Traceability:** FR-STA-009 · BR-STA-005 · DEC-054 · SRC L203
+**Traceability:** FR-STA-009 · BR-STA-005 · DEC-054, DEC-236 · SRC L203
 
 ### FR-STA-010 — Cash flow
 

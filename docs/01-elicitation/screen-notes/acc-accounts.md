@@ -6,9 +6,9 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo, account type and, when it has one, the name of its debit card (DEC-235). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
-- **Source:** SRC L18-20; DEC-235
-- **Related:** FR-ACC-008, BR-ACC-017
+- **Detail:** A horizontal container with name, logo, account type and, when it has one, the name of its debit card (DEC-235). A credit card that owes something has next a container with what it owes and, when part of it goes by installments, both parts; a button to pay the rest, another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Source:** SRC L18-20; DEC-235, DEC-236
+- **Related:** FR-ACC-008, FR-ACC-023, BR-ACC-017
 
 ### UI-ACC-002 — New account form
 
