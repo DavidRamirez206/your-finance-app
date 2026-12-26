@@ -1928,3 +1928,19 @@
 - **Answers:** —
 - **Decision:** The owner of a shared fixed expense skips one of its occurrences with a connection, like every other change of it (DEC-147), and the owner of a joint account disables or deletes it with a connection. Queued on the device, the change could arrive after another member paid that occurrence or moved money in the account; the server would refuse it and the owner's later changes would wait behind it.
 - **Changes:** FR-PLN-008, BR-PLN-012, BR-ACC-020; AC-PLN-008-03 (new).
+
+### DEC-221 — PIN of 4 digits, and how to get in without it
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A new PIN has exactly 4 digits. A PIN of 5 or 6 digits set before keeps opening the app until the user changes it. The lock itself offers the way in to who forgot the PIN or whose PIN the device lost: signing in again with the same account (the password, or the Google account for who has no password), which turns the lock off, touches no data and offers to choose a new PIN right away; or logging out, for who does not remember the password either. After 5 wrong PINs in a row the next one waits 30 seconds, and from the tenth on 5 minutes each; the count survives closing the app, a clock moved back does not shorten it, and the right PIN, the fingerprint or signing in again start it over.
+- **Changes:** BR-SET-005 (amended), BR-SET-012 (new); AC-SET-006-01 (rewritten), AC-SET-006-06 to AC-SET-006-08 (new).
+
+### DEC-222 — A deletion ends the session on the device
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** After "delete all data", as after "delete profile", the session on that device ends and everything it kept there goes, as when logging out (DEC-159); the user is told at the sign-in. Signing in again brings what the deletion keeps: the profile and the settings (BR-SET-007). The other devices stay signed in and lose the deleted data at their next sync. What is left on the device after logging out or after a deletion is the language the app was in, which is not data of the account, so the sign-in shows in the language the user reads.
+- **Changes:** BR-SET-007, FR-SET-009, DEC-159 (the language stays); AC-SET-009-03 (new), AC-AUT-006-03 (rewritten).

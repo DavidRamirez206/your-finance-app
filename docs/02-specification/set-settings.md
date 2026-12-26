@@ -311,7 +311,9 @@ Private to the owner.
 2. At start and after 1 minute in background, the app asks for PIN or fingerprint.
 
 **Alternative and error flows**
-- **A1 — Forgotten PIN** (BR-SET-005): the user logs in again with email and password, which disables the lock.
+- **A1 — Forgotten PIN** (BR-SET-005): the user signs in again with the same account, with the password or with Google, which disables the lock and offers to set a new PIN; or logs out.
+- **A2 — Wrong PINs in a row** (BR-SET-012): after the fifth the next one waits 30 seconds; from the tenth on, 5 minutes.
+- **A3 — PIN lost by the device** (BR-SET-011): as A1.
 
 **Postconditions**
 - The lock is per device.
@@ -320,7 +322,7 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| pin | digits | yes | 4–6, entered twice | — | BR-SET-005 |
+| pin | digits | yes | 4, entered twice | — | BR-SET-005 |
 | biometrics | boolean | no | device support | false | BR-SET-005 |
 
 **Acceptance criteria**
@@ -328,7 +330,7 @@ Private to the owner.
 - **AC-SET-006-01 — PIN length (BR-SET-005)**
   Given a user enabling the lock
   When they enter "123"
-  Then it is rejected; "1234" and "123456" are accepted
+  Then it is rejected, and so is "12345"; "1234" is accepted, and a PIN of 6 digits set before DEC-221 still opens the app
 - **AC-SET-006-02 — Background timeout (BR-SET-005, DEC-170)**
   Given the lock on with the default time of 1 minute
   When the app stays 61 seconds in background and is reopened
@@ -344,15 +346,27 @@ Private to the owner.
 - **AC-SET-006-04 — Lock that can no longer be read (BR-SET-011)**
   Given the lock on and its stored PIN no longer readable on this device
   When the app starts
-  Then it does not close, stays locked and asks the user to sign in again; after signing in the lock is off and the user is told to set it again
+  Then it does not close, stays locked and asks the user to sign in again; after signing in the lock is off and the user is offered to set it again
+- **AC-SET-006-06 — Forgotten PIN (BR-SET-005, DEC-221)**
+  Given Ana, who set the PIN 1234 and no fingerprint, and forgot it
+  When she signs in again from the lock with her password, or with her Google account when she has no password
+  Then the lock is off, her data is untouched and she is offered a new PIN; with a wrong password, another Google account or no connection the app stays locked and says why
+- **AC-SET-006-07 — Wrong PINs in a row (BR-SET-012)**
+  Given the lock on
+  When 5 wrong PINs are given in a row
+  Then for 30 seconds not even the right PIN opens the app, also after closing and opening it, and the time left is told; from the tenth wrong one the wait is 5 minutes
+- **AC-SET-006-08 — Logging out from the lock (DEC-221)**
+  Given a locked app whose user remembers neither the PIN nor the password
+  When they log out from the lock and confirm, a second time if changes would be lost
+  Then the session and its data leave the device, the lock is off and the sign-in shows
 
 **Edge cases**
 - None.
 
 **Assumptions**
-- Lock details are team proposals.
+- None.
 
-**Traceability:** FR-SET-006 · BR-SET-005, BR-SET-011 · SRC L425 · DEC-135
+**Traceability:** FR-SET-006 · BR-SET-005, BR-SET-011, BR-SET-012 · SRC L425 · DEC-135, DEC-170, DEC-221
 
 ### FR-SET-007 — Legal documents
 
@@ -442,12 +456,13 @@ Private to the owner.
 **Main flow**
 1. The system explains what will be deleted and that it cannot be undone, asks for the password and confirmation (BR-SET-008).
 2. It deletes per BR-SET-007, restores the default categories and discards pending changes.
+3. The session on this device ends and the sign-in says that the data was deleted (DEC-222).
 
 **Alternative and error flows**
 - **A1 — Wrong password** (BR-SET-008): nothing is deleted.
 
 **Postconditions**
-- The user is signed in with an empty account and default categories.
+- The account is empty, with the default categories, the profile and the settings; signing in again brings them.
 
 **Data and validations**
 
@@ -465,11 +480,15 @@ Private to the owner.
   Given the deletion request
   When she enters a wrong password
   Then nothing is deleted
+- **AC-SET-009-03 — The session ends (DEC-222)**
+  Given Ana, reading the app in Spanish, with a PIN and 2 changes waiting to be uploaded
+  When she deletes all data and the server has deleted it
+  Then nothing of her account stays on the phone but the language, the lock is off, and the sign-in shows in Spanish saying that her data was deleted
 
 **Edge cases**
 - Shopping lists she owns are deleted for their members; lists she joined are left.
 
-**Traceability:** FR-SET-009 · BR-SET-007, BR-SET-008 · DEC-017 · SRC L438-440
+**Traceability:** FR-SET-009 · BR-SET-007, BR-SET-008 · DEC-017, DEC-222 · SRC L438-440
 
 ### FR-SET-010 — Delete profile and all data
 

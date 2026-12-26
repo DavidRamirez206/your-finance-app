@@ -3,6 +3,7 @@ package com.yourfinanceapp.rules.settings
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.icon.IconCatalog
 import com.yourfinanceapp.rules.money.NumberFormat
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,8 +83,7 @@ class SettingsTest {
     fun `AC-SET-006-01 PIN length`() {
         assertIs<RuleResult.Rejected>(AppLock.checkPin("123", "123"))
         assertIs<RuleResult.Ok<*>>(AppLock.checkPin("1234", "1234"))
-        assertIs<RuleResult.Ok<*>>(AppLock.checkPin("123456", "123456"))
-        assertIs<RuleResult.Rejected>(AppLock.checkPin("1234567", "1234567"))
+        assertIs<RuleResult.Rejected>(AppLock.checkPin("12345", "12345"))
         assertIs<RuleResult.Rejected>(AppLock.checkPin("12a4", "12a4"))
         assertEquals("mismatch", (AppLock.checkPin("1234", "1235") as RuleResult.Rejected).violation.detail)
     }
@@ -95,6 +95,19 @@ class SettingsTest {
         // At start, always; with the lock off, never.
         assertTrue(AppLock.isRequired(true, null, now))
         assertFalse(AppLock.isRequired(false, null, now))
+    }
+
+    @Test
+    fun `AC-SET-006-07 wrong PINs make the next one wait`() {
+        assertEquals(Duration.ZERO, AppLock.waitAfter(4))
+        assertEquals(Duration.ofSeconds(30), AppLock.waitAfter(5))
+        assertEquals(Duration.ofSeconds(30), AppLock.waitAfter(9))
+        assertEquals(Duration.ofMinutes(5), AppLock.waitAfter(10))
+        assertEquals(Duration.ofSeconds(20), AppLock.waitLeft(5, now.minusSeconds(10), now))
+        assertEquals(Duration.ZERO, AppLock.waitLeft(5, now.minusSeconds(31), now))
+        // The clock of the phone moved back does not shorten the wait.
+        assertEquals(Duration.ofSeconds(30), AppLock.waitLeft(5, now.plusSeconds(3600), now))
+        assertEquals(Duration.ofSeconds(30), AppLock.waitLeft(5, null, now))
     }
 
     @Test
