@@ -126,6 +126,14 @@ BUD, GOL); the image rendering is in XCT.
 - **Screen notes:** UI-HOM-007
 - **Depends on:** FR-STA-022
 
+### FR-HOM-015 — Widgets
+
+- **Statement:** The user can place widgets on the home screen of their phone that show the available money and the income and expenses of the current month, and that start recording an expense, an income or a transfer.
+- **Source:** DEC-239
+- **Status:** confirmed
+- **Rules:** BR-HOM-007
+- **Screen notes:** UI-HOM-009
+
 ## Business rules
 
 ### BR-HOM-001 — Accounts on the accounts card
@@ -179,6 +187,14 @@ BUD, GOL); the image rendering is in XCT.
 - **Status:** assumed
 - **Assumption:** The source requires the order to be kept; storing it in the profile follows the multi-device decision.
 - **Applies to:** FR-HOM-006, FR-HOM-008, FR-HOM-012
+
+### BR-HOM-007 — What a widget may show
+
+- **Rule:** A widget shows no figure while amounts are hidden (BR-SET-002), while the app lock is on (BR-SET-005) or without a signed-in user. Recording from a widget waits until the app is unlocked and the user signed in, and follows the same validations and confirmation as inside the app.
+- **On violation:** —
+- **Source:** DEC-239
+- **Status:** confirmed
+- **Applies to:** FR-HOM-015
 
 ## NFR candidates
 

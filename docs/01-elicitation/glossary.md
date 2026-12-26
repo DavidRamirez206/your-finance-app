@@ -55,6 +55,7 @@
 | payables | dinero por pagar | Money the user owes. | DEC-032 | defined |
 | planned payment | pago planificado | Expected income or expense, one-time or recurring, that becomes a transaction when confirmed. | SRC L229-260; DEC-021 | defined |
 | occurrence | ocurrencia | One due date of a planned payment; pending, confirmed or skipped. | DEC-021, DEC-050 | defined |
+| widget | widget | A piece of the app that the user places on the home screen of their phone. | DEC-239 | defined |
 | advice | consejo | What the user's own figures suggest changing or keeping, with its reason. | DEC-238 | defined |
 | small expense | gasto hormiga | Everyday expense recorded by hand whose amount does not exceed the limit of the user. | DEC-237 | defined |
 | liquid balance | dinero disponible | Balances of cash, checking and savings accounts. | DEC-053 | defined |

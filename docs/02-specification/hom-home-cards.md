@@ -624,3 +624,52 @@ Private to the owner.
 - The gauge-to-section mapping for receivables and payables is a team proposal.
 
 **Traceability:** FR-HOM-014 · BR-STA-014 · DEC-012, DEC-032, DEC-053 · SRC L123
+
+### FR-HOM-015 — Widgets
+
+**Description:** The user's money at a glance, and a short way to record, on the home screen of the phone.
+
+**Actor:** user · **Trigger:** placing a widget; using it
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user places a widget, from the app or from the phone.
+2. The system shows the available money and the income and expenses of the current month in local currency (BR-HOM-007).
+3. The user chooses to record an expense, an income or a transfer; the app opens on a new transaction of that type (FR-TRX-001, FR-TRX-002, FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Locked app or no session**: the new transaction appears after unlocking or signing in.
+- **A2 — Something was being typed in the app**: it stays under the new transaction.
+
+**Postconditions**
+- The widgets show the latest figures when the user leaves the app.
+
+**Acceptance criteria**
+
+- **AC-HOM-015-01 — Figures**
+  Given available money of 700,000.00 after an income of 500,000.00 and an expense of 800,000.00 in the month
+  When the widget is shown
+  Then it shows the three figures with the number format, the language and the theme of the app
+- **AC-HOM-015-02 — Private figures (BR-HOM-007)**
+  Given hidden amounts, or the app lock on
+  When the widget is shown
+  Then no figure can be read
+- **AC-HOM-015-03 — No session**
+  Given no signed-in user
+  When the widget is shown
+  Then it asks to sign in, without figures nor ways to record
+- **AC-HOM-015-04 — Record**
+  Given a widget
+  When the user chooses expense, income or transfer
+  Then the app opens once on a new transaction of that type, also after unlocking; turning the phone or coming back to the app later does not open it again
+- **AC-HOM-015-05 — Place it from the app**
+  Given the settings
+  When the user chooses a widget
+  Then the phone is asked to place it; a phone that does not allow it shows how to do it by hand
+
+**Edge cases**
+- An unknown type of transaction opens the app and nothing else.
+
+**Traceability:** FR-HOM-015 · BR-HOM-007, BR-SET-002, BR-SET-005 · DEC-239

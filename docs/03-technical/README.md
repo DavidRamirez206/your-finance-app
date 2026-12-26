@@ -71,6 +71,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0038 | Exchange rates fetched by the backend every 8 hours | accepted |
 | ADR-0039 | Change notices over a live socket while the app is open | accepted |
 | ADR-0040 | Backend on Render | proposed |
+| ADR-0041 | Widgets of the phone's home screen | proposed |
 
 Totals: 26 accepted.
 

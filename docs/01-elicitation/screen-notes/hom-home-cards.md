@@ -59,3 +59,10 @@
 - **Detail:** A floating button opens the new transaction screen.
 - **Source:** SRC L95
 - **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003
+
+### UI-HOM-009 — Widgets
+
+- **Where:** Home screen of the phone; Settings, section "On your phone's home screen".
+- **Detail:** "My money", 4 × 2: available money in large, income and expenses of the month side by side, and three buttons: expense, income, transfer. "Record", 3 × 1: only the three buttons. Both can be resized, use the colors of the theme in use and open the app when touched outside a button. In Settings, one card for each asks the phone to add it; where the phone cannot, a text explains how to do it by hand.
+- **Source:** DEC-239
+- **Related:** FR-HOM-015
