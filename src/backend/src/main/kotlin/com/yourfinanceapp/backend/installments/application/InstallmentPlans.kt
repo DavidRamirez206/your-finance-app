@@ -4,6 +4,7 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
 import com.yourfinanceapp.rules.interest.PlanNames
+import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.planned.OccurrenceIds
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -121,6 +122,58 @@ class InstallmentPlans {
     /** The plan of the debt a loan or mortgage account was created with. */
     fun deleteForAccount(db: JdbcClient, accountId: UUID) {
         db.sql("delete from app.installment_plan where account_id = ? and origin_transaction_id is null").param(accountId).update()
+    }
+
+    /** The installments of a planned payment still to be paid, by date. */
+    fun pending(db: JdbcClient, paymentId: UUID): List<Installment> =
+        db.sql("select due_date, principal_minor, interest_minor from app.occurrence where planned_payment_id = ? and state = 'pending' order by due_date for update")
+            .param(paymentId).query { rs, row -> Installment(row + 1, rs.getObject(1, LocalDate::class.java), rs.getLong(2), rs.getLong(3)) }.list()
+
+    /**
+     * BR-ACC-029: what is pending becomes [installments]: those on a date that stays change, the rest go or
+     * appear. The plan ends when none is left, and is active again when they return.
+     */
+    fun replacePending(db: JdbcClient, userId: UUID, planId: UUID, amountMinor: Long, installments: List<Installment>) {
+        val paymentId = plannedPaymentId(planId)
+        val before = pending(db, paymentId).map { it.dueDate }
+        val firstNumber = db.sql("select coalesce(max(number), 0) from app.installment i where plan_id = ? and not exists (select 1 from app.occurrence o where o.id = i.occurrence_id and o.state = 'pending')")
+            .param(planId).query(Int::class.java).single()
+        val dates = installments.map { it.dueDate }.toSet()
+        db.sql("delete from app.installment i using app.occurrence o where i.plan_id = ? and o.id = i.occurrence_id and o.state = 'pending'").param(planId).update()
+        for (date in before - dates) {
+            db.sql("delete from app.occurrence where planned_payment_id = ? and due_date = ? and state = 'pending'").params(paymentId, date).update()
+        }
+        installments.forEachIndexed { i, installment ->
+            val occurrenceId = UUID.fromString(OccurrenceIds.of(paymentId.toString(), installment.dueDate))
+            db.sql(
+                """
+                insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor) values (?, ?, ?, ?, ?, ?)
+                on conflict (id) do update set state = 'pending', transaction_id = null, effective_rate = null,
+                  principal_minor = excluded.principal_minor, interest_minor = excluded.interest_minor
+                """,
+            ).params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor).update()
+            // One skipped after a payment ahead comes back when that payment is deleted.
+            db.sql("delete from app.installment where plan_id = ? and due_date = ?").params(planId, installment.dueDate).update()
+            db.sql("insert into app.installment (user_id, plan_id, number, due_date, principal_minor, interest_minor, occurrence_id) values (?, ?, ?, ?, ?, ?, ?)")
+                .params(userId, planId, firstNumber + i + 1, installment.dueDate, installment.principalMinor, installment.interestMinor, occurrenceId).update()
+        }
+        db.sql("update app.planned_payment set amount_minor = ? where id = ?").params(amountMinor, paymentId).update()
+        db.sql("update app.installment_plan set status = ? where id = ?").params(if (installments.isEmpty()) "completed" else "active", planId).update()
+        // BR-DBT-015: a bank loan is due with its last installment, unless the user chose another date.
+        val last = installments.lastOrNull()?.dueDate
+        if (last != null && before.isNotEmpty()) {
+            db.sql("update app.debt set due_date = ? where id = (select debt_id from app.installment_plan where id = ?) and due_date = ?").params(last, planId, before.last()).update()
+        }
+    }
+
+    /** BR-ACC-029: the payment ahead [transactionId] is deleted, so its plan is again as it was before it. */
+    fun restorePrepaid(db: JdbcClient, userId: UUID, transactionId: UUID) {
+        val prepaid = PrepaidPlan.decode(
+            db.sql("select prepaid_plan from app.transaction where id = ?").param(transactionId).query { rs, _ -> rs.getString(1).orEmpty() }.single(),
+        ) ?: return
+        val planId = db.sql("select installment_plan_id from app.planned_payment where id = ?").param(UUID.fromString(prepaid.paymentId))
+            .query(UUID::class.java).list().firstOrNull() ?: return
+        replacePending(db, userId, planId, prepaid.amountMinor, prepaid.installments)
     }
 
     companion object {

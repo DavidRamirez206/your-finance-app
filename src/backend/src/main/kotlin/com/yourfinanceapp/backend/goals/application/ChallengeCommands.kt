@@ -207,7 +207,7 @@ class JoinChallengeHandler(private val support: ChallengeSupport, private val me
 @Component
 class ChallengeProgress(private val savings: GoalSavings) : CommandObserver {
     override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "ConfirmOccurrence", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
+        "RecordTransaction", "EditTransaction", "DeleteTransaction", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "UpdateGoal", "UpdateAccount",
     )
 

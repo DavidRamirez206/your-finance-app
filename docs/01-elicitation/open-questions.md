@@ -31,7 +31,7 @@
 | Q-PLN-002 | Remainder of an equal split of a shared fixed expense | minor | client | answered | BR-PLN-015 |
 | Q-PLN-003 | Who records the payment of a shared fixed expense | important | client | answered | BR-PLN-016 |
 | Q-TEC-001 | Telling users when the backend is down or under maintenance | important | team | deferred | NFR-AVAIL-001 |
-| Q-ACC-005 | Paying a card or a loan ahead of its installments | important | client | open | — |
+| Q-ACC-005 | Paying a card or a loan ahead of its installments | important | client | answered | FR-ACC-024, BR-ACC-029 |
 
 All questions were answered on 2026-12-07 by accepting their recommended defaults (DEC-047 to DEC-059), except Q-SET-002, deferred to user tests once the app is built.
 Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting for the client's review). The questions raised by the sharing decisions were answered on 2026-12-08 (DEC-121 to DEC-126).
@@ -341,7 +341,7 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
 
 - **Priority:** important
 - **Audience:** client
-- **Status:** open
+- **Status:** answered
 - **Source:** DEC-236; BR-ACC-013, BR-ACC-014, BR-ACC-016
 - **Context:** Installments are created with the purchase or the loan and paid one by one. Someone can also transfer more to the card or the loan than what has no installments: its debt goes down, but the installments still pending do not change, so confirming them all would pay more than what is owed.
 - **Impact:** upcoming planned payments, the balance forecast and the debt-to-income ratio of whoever pays ahead.
@@ -350,6 +350,8 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
   2. Paying ahead keeps the number of installments and lowers each one, with the interest calculated again.
   3. The user chooses between both each time, as banks offer.
 - **Recommended default:** Option 3, with option 1 proposed because it saves more interest.
+- **Affects:** FR-ACC-024, BR-ACC-029
+- **Answer:** DEC-241 — option 3.
 - **Affects:** FR-ACC-014, FR-ACC-015, FR-ACC-023, BR-ACC-016
 - **Answer:** —
 

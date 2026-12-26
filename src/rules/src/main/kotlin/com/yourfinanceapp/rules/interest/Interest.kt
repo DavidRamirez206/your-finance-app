@@ -37,6 +37,16 @@ data class Installment(val number: Int, val dueDate: LocalDate, val principalMin
 object Amortization {
     private fun round(value: BigDecimal): Long = Money.toMinor(value)
 
+    /** BR-ACC-014: what each fixed installment of [principalMinor] pays over [months], principal and interest. */
+    internal fun fixedPayment(principalMinor: Long, months: Int, monthlyRate: BigDecimal): Long {
+        val principal = Money.fromMinor(principalMinor)
+        if (monthlyRate.signum() == 0) return round(principal.divide(BigDecimal(months), MathContext.DECIMAL128))
+        val factor = BigDecimal.ONE.subtract(
+            BigDecimal.ONE.divide(BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128), MathContext.DECIMAL128),
+        )
+        return round(principal.multiply(monthlyRate).divide(factor, MathContext.DECIMAL128))
+    }
+
     /**
      * Credit card purchases and cash advances (BR-ACC-013): installment k repays P ÷ n plus interest on
      * the outstanding principal before it. With n = 1 there is no plan and no interest. The last
@@ -65,15 +75,7 @@ object Amortization {
     fun fixedInstallment(principalMinor: Long, months: Int, monthlyRate: BigDecimal, start: LocalDate): List<Installment> {
         require(principalMinor > 0) { "principal must be positive" }
         require(months in 1..480) { "term is 1–480 months" }
-        val principal = Money.fromMinor(principalMinor)
-        val payment = if (monthlyRate.signum() == 0) {
-            round(principal.divide(BigDecimal(months), MathContext.DECIMAL128))
-        } else {
-            val factor = BigDecimal.ONE.subtract(
-                BigDecimal.ONE.divide(BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128), MathContext.DECIMAL128),
-            )
-            round(principal.multiply(monthlyRate).divide(factor, MathContext.DECIMAL128))
-        }
+        val payment = fixedPayment(principalMinor, months, monthlyRate)
         var outstanding = principalMinor
         return (1..months).map { k ->
             val interest = round(Money.fromMinor(outstanding).multiply(monthlyRate))

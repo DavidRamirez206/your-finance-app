@@ -300,7 +300,11 @@ class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private va
  * records left.
  */
 @Component
-class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+class DeleteDebtMovementHandler(
+    private val ledger: TransactionLedger,
+    private val movements: DebtMovements,
+    private val plans: com.yourfinanceapp.backend.installments.application.InstallmentPlans,
+) : CommandHandler {
     override val type = "DeleteDebtMovement"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -329,6 +333,8 @@ class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private v
         if (record != null) {
             db.sql("delete from app.debt_record where id = ?").param(record.first).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
+            // BR-ACC-029: one that paid installments of a bank loan ahead gives them back.
+            plans.restorePrepaid(db, context.userId, transactionId)
         } else {
             db.sql("delete from app.debt where id = ?").param(debt.id).update()
         }

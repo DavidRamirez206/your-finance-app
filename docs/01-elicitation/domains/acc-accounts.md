@@ -190,6 +190,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-TRX-003, FR-PLN-005
 - **Screen notes:** UI-ACC-001, UI-TRX-004
 
+### FR-ACC-024 — Paying installments ahead
+
+- **Statement:** The user can pay ahead part or all of the pending installments of a credit card purchase, a loan, a mortgage or a bank loan, choosing whether fewer installments are left or each one is lower, after seeing how many are left, the next one and the interest saved with each choice.
+- **Source:** DEC-241
+- **Status:** confirmed
+- **Rules:** BR-ACC-029, BR-ACC-004, BR-ACC-016, BR-DBT-015, BR-STA-002
+- **Depends on:** FR-PLN-005
+- **Screen notes:** UI-PLN-003
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -427,6 +436,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-236
 - **Status:** confirmed
 - **Applies to:** FR-ACC-023, FR-PLN-005
+
+### BR-ACC-029 — Installments paid ahead
+
+- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts.
+- **On violation:** Nothing is recorded, and the user is told whether nothing is pending, there are overdue installments, or the amount is above what is pending.
+- **Source:** DEC-241
+- **Status:** confirmed
+- **Applies to:** FR-ACC-024
 
 ## NFR candidates
 

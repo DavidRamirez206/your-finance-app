@@ -528,4 +528,143 @@ class InstallmentPlansIT : IntegrationTest() {
         val method = asUser(user) { it.sql("select payment_method from app.transaction where id = ?").param(interest).query(String::class.java).single() }
         assertEquals("credit_card", method)
     }
+
+    // ---- paying ahead (FR-ACC-024) ----
+
+    private fun paymentOf(user: TestUser, accountId: UUID): UUID =
+        asUser(user) { it.sql("select id from app.planned_payment where account_id = ? and installment_plan_id is not null").param(accountId).query(UUID::class.java).single() }
+
+    private fun prepay(user: TestUser, debtAccount: UUID, paying: UUID, amount: Long, mode: String = "fewer", id: UUID = UUID.randomUUID(), extra: Map<String, Any?> = emptyMap(), at: Instant = tick()): CommandAnswer =
+        command(user, "PrepayOccurrences", mapOf("plannedPaymentId" to paymentOf(user, debtAccount), "transactionId" to id, "payingAccountId" to paying, "amountMinor" to amount, "mode" to mode) + extra, recordedAt = at)
+
+    private fun delete(user: TestUser, id: UUID): CommandAnswer = command(user, "DeleteTransaction", mapOf("id" to id), recordedAt = tick())
+
+    /** What the plan has written of its installments, by number: it always matches the occurrences. */
+    private fun numbered(user: TestUser, accountId: UUID): List<Triple<Int, String, Long>> = asUser(user) { db ->
+        db.sql("select i.number, i.due_date::text, i.principal_minor from app.installment i join app.installment_plan p on p.id = i.plan_id where p.account_id = ? order by i.number")
+            .param(accountId).query { rs, _ -> Triple(rs.getInt(1), rs.getString(2), rs.getLong(3)) }.list()
+    }
+
+    @Test
+    fun `AC-ACC-024-01 paying a card purchase ahead moves money to its debt and leaves fewer installments`() {
+        val user = registerUser()
+        val card = visa(user)
+        val checking = account(user, "Checking", balance = 200_000_000)
+        purchase(user, card)
+        val answer = prepay(user, card, checking, 40_000_000)
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        assertEquals(160_000_000L to -80_000_000L, balance(user, checking) to balance(user, card))
+        // 800,000.00 left at 2 %: two installments of 400,000.00 with 16,000.00 and 8,000.00 of interest.
+        val left = occurrences(user, card)
+        assertEquals(listOf("2026-02-15", "2026-03-15"), left.map { it.due.toString() })
+        assertEquals(listOf(40_000_000L to 1_600_000L, 40_000_000L to 800_000L), left.map { it.principal to it.interest })
+        assertEquals(listOf(Triple(1, "2026-02-15", 40_000_000L), Triple(2, "2026-03-15", 40_000_000L)), numbered(user, card))
+        // It is one transfer and no expense: the purchase already was.
+        assertEquals(1L, asUser(user) { it.sql("select count(*) from app.transaction where origin = 'installment' and type = 'transfer' and prepaid_plan is not null").query(Long::class.java).single() })
+        // The next installment is confirmed as any other.
+        assertEquals("accepted", confirm(user, left.first().id, checking).outcome)
+        assertEquals(-40_000_000L, balance(user, card))
+    }
+
+    @Test
+    fun `AC-ACC-024-06 deleting a payment ahead leaves the installments as they were`() {
+        val user = registerUser()
+        val loan = loan(user, "1.00")
+        val checking = account(user, "Checking", balance = 2_000_000_000)
+        assertEquals("accepted", confirm(user, occurrences(user, loan).first().id, checking).outcome)
+        fun state() = occurrences(user, loan).map { listOf(it.id, it.due, it.principal, it.interest, it.state) } to
+            asUser(user) { it.sql("select amount_minor from app.planned_payment where id = ?").param(paymentOf(user, loan)).query(Long::class.java).single() }
+        val before = state()
+        val rows = numbered(user, loan)
+        val owed = balance(user, loan)
+
+        val lower = UUID.randomUUID()
+        assertEquals("accepted", prepay(user, loan, checking, 300_000_000, "lower", lower).outcome)
+        assertEquals(12, occurrences(user, loan).size)
+        assertEquals(-owed - 300_000_000, occurrences(user, loan).filter { it.state == "pending" }.sumOf { it.principal })
+        // Then everything that is left: the plan ends.
+        val all = UUID.randomUUID()
+        assertEquals("accepted", prepay(user, loan, checking, -balance(user, loan), "fewer", all).outcome)
+        assertEquals(0L to "completed", balance(user, loan) to planStatus(user, loan))
+        assertEquals(1, occurrences(user, loan).size)
+        assertEquals("BR-ACC-029", prepay(user, loan, checking, 100).ruleId)
+
+        // The one before is no longer the latest; undone in order, everything returns.
+        assertEquals("rejected", delete(user, lower).outcome)
+        assertEquals("accepted", delete(user, all).outcome)
+        assertEquals("active", planStatus(user, loan))
+        assertEquals("accepted", delete(user, lower).outcome)
+        assertEquals(before, state())
+        assertEquals(rows, numbered(user, loan))
+        assertEquals(owed, balance(user, loan))
+    }
+
+    @Test
+    fun `BR-ACC-029 an installment skipped after paying ahead returns with the payment deleted`() {
+        val user = registerUser()
+        val card = visa(user)
+        val checking = account(user, "Checking", balance = 200_000_000)
+        purchase(user, card)
+        val before = occurrences(user, card).map { it.due to it.principal }
+        val id = UUID.randomUUID()
+        assertEquals("accepted", prepay(user, card, checking, 60_000_000, "lower", id).outcome)
+        assertEquals("accepted", command(user, "SkipOccurrence", mapOf("occurrenceId" to occurrences(user, card).first().id), recordedAt = tick()).outcome)
+        assertEquals("accepted", delete(user, id).outcome)
+        assertEquals(before, occurrences(user, card).map { it.due to it.principal })
+        assertTrue(occurrences(user, card).all { it.state == "pending" })
+        assertEquals(3, numbered(user, card).size)
+    }
+
+    @Test
+    fun `AC-ACC-024-05 what cannot be paid ahead changes nothing`() {
+        val user = registerUser()
+        val card = visa(user)
+        val checking = account(user, "Checking", balance = 50_000_000)
+        purchase(user, card)
+        val before = occurrences(user, card).map { it.principal }
+        assertEquals("BR-ACC-029", prepay(user, card, checking, 120_000_001).ruleId)
+        assertEquals("BR-ACC-029", prepay(user, card, checking, 1_000, "other").ruleId)
+        assertEquals("BR-ACC-004", prepay(user, card, checking, 60_000_000).ruleId)
+        assertEquals("rejected", prepay(user, card, card, 1_000).outcome)
+        val rent = UUID.randomUUID()
+        val planned = command(user, "CreatePlannedPayment", mapOf("id" to rent, "type" to "expense", "name" to "Rent", "categoryId" to category(user, "food_drinks_restaurant"), "accountId" to checking,
+            "amountMinor" to 100_00, "currency" to "COP", "paymentMethod" to "bank_transfer", "paymentDate" to "2026-03-01", "tagIds" to emptyList<UUID>()), recordedAt = tick())
+        assertEquals("accepted", planned.outcome, planned.body.toString())
+        assertEquals("BR-ACC-029", command(user, "PrepayOccurrences", mapOf("plannedPaymentId" to rent, "transactionId" to UUID.randomUUID(), "payingAccountId" to checking, "amountMinor" to 100, "mode" to "fewer"), recordedAt = tick()).ruleId)
+        // After the first due date that installment goes first.
+        assertEquals("BR-ACC-029", prepay(user, card, checking, 1_000, at = Instant.parse("2026-02-20T12:00:00Z")).ruleId)
+        assertEquals(before, occurrences(user, card).map { it.principal })
+        assertEquals(50_000_000L, balance(user, checking))
+    }
+
+    @Test
+    fun `AC-ACC-024-07 paid ahead from an account in another currency`() {
+        val user = registerUser()
+        val card = visa(user)
+        val dollars = UUID.randomUUID()
+        val created = command(user, "CreateAccount", mapOf("id" to dollars, "name" to "Dollars", "description" to "Dollars", "type" to "savings", "currency" to "USD", "color" to "#2E7D32", "initialBalanceMinor" to 500_00), recordedAt = tick())
+        assertEquals("accepted", created.outcome, created.body.toString())
+        purchase(user, card, at = tick())
+        assertEquals("BR-PLN-010", prepay(user, card, dollars, 40_000_000).ruleId)
+        val answer = prepay(user, card, dollars, 40_000_000, extra = mapOf("paidMinor" to 100_00))
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        assertEquals(400_00L to -80_000_000L, balance(user, dollars) to balance(user, card))
+    }
+
+    @Test
+    fun `BR-ACC-029 the device receives the rate and the method of a plan, and what a payment ahead replaced`() {
+        val user = registerUser()
+        val card = visa(user)
+        val checking = account(user, "Checking", balance = 200_000_000)
+        purchase(user, card)
+        val id = UUID.randomUUID()
+        prepay(user, card, checking, 40_000_000, id = id)
+        val body = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/changes?since=0&limit=1000")
+            .header(com.yourfinanceapp.backend.common.security.FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.contentAsString
+        val rows = com.fasterxml.jackson.databind.ObjectMapper().readTree(body)["changes"]
+        val plan = rows.first { it["table"].asText() == "planned_payment" }["row"]
+        assertEquals("0.020000000000" to "constant_principal", plan["plan_rate"].asText() to plan["plan_method"].asText())
+        val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText())!!
+        assertEquals(paymentOf(user, card).toString() to listOf(40_000_000L, 40_000_000L, 40_000_000L), replaced.paymentId to replaced.installments.map { it.principalMinor })
+    }
 }

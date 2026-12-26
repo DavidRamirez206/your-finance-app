@@ -1858,6 +1858,16 @@ begin
   end if;
 end $$;
 
+-- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan).
+alter table app.transaction add column if not exists prepaid_plan text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_prepaid_plan check (
+      prepaid_plan is null or (origin in ('installment', 'debt') and length(prepaid_plan) between 1 and 40000));
+  end if;
+end $$;
+
 -- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
 alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
 do $$

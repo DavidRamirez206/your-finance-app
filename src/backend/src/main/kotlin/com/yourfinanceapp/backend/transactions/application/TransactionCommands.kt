@@ -147,7 +147,10 @@ class DeleteTransactionHandler(
         val id = ledger.payload(context, TransactionIdPayload::class.java).id
         val db = context.db
         val stored = ledger.lockTransaction(db, id)
-        if (stored.origin == TransactionOrigin.INSTALLMENT.code) return deleteInstallment(context, id)
+        if (stored.origin == TransactionOrigin.INSTALLMENT.code) {
+            val prepaid = db.sql("select prepaid_plan is not null from app.transaction where id = ?").param(id).query(Boolean::class.java).single()
+            return if (prepaid) deletePrepayment(context, id, stored.recordedAt) else deleteInstallment(context, id)
+        }
         requireManual(stored)
         val old = ledger.currentDeltas(db, id)
         val accounts = ledger.lockAccounts(db, old.keys, context.online)
@@ -166,6 +169,19 @@ class DeleteTransactionHandler(
             db.sql("select app.reopen_shared_occurrence(?)").param(id).query { _, _ -> 0 }.list()
             db.sql("delete from app.share_payment where transaction_id = ?").param(id).update()
         }
+        return result(db, id, balances)
+    }
+
+    /** BR-ACC-029: deleting a payment ahead, while it is the latest of both accounts, returns the installments it replaced. */
+    private fun deletePrepayment(context: CommandContext, id: UUID, recordedAt: java.time.Instant): Map<String, Any?> {
+        val db = context.db
+        val old = ledger.currentDeltas(db, id)
+        val accounts = ledger.lockAccounts(db, old.keys, context.online)
+        joint.requireAccount(context, old.keys)
+        ledger.requireLatest(db, id, old.keys)
+        val balances = ledger.replaceEffects(db, context.userId, id, recordedAt, accounts, old, emptyMap())
+        db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?").params(context.receivedAt.atOffset(ZoneOffset.UTC), id).update()
+        plans.restorePrepaid(db, context.userId, id)
         return result(db, id, balances)
     }
 

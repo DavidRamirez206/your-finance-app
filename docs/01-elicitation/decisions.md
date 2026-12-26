@@ -2079,7 +2079,7 @@
 - **Decided by:** user (product owner); contents and privacy decided by the team as recommended
 - **Answers:** —
 - **Decision:** Users asked for widgets to record transactions and see their finances without looking for them in the app. There are two: one with the available money, the income and expenses of the current month, and access to record; and a small one only with the access to record. Recording always happens inside the app, with its validations and confirmation. The figures are hidden when the user hides amounts or protects the app with a lock, because anyone who holds the phone sees the widget; without a session there are no figures. They follow the language and the theme of the app.
-- **Changes:** FR-HOM-015, BR-HOM-007, UI-HOM-009, AC-HOM-015-01 to AC-HOM-015-05 (new); glossary: widget; ADR-0041 (proposed).
+- **Changes:** FR-HOM-015, BR-HOM-007, UI-HOM-009, AC-HOM-015-01 to AC-HOM-015-05 (new); glossary: widget; ADR-0041.
 
 ### DEC-240 — Plainer words, a guide and lessons
 
@@ -2104,3 +2104,16 @@
   3. A section explains, with short texts and examples, the ideas behind the app, and leads to where each is used.
   4. A new income or expense starts with the account and payment method of the last one, so recording takes fewer steps.
 - **Changes:** FR-HOM-016, UI-HOM-010, FR-XCT-013, UI-XCT-011, BR-TRX-029, AC-HOM-016-01, AC-HOM-016-02, AC-XCT-013-01, AC-TRX-002-13 (new); FR-TRX-001 and FR-TRX-002 (rules).
+
+### DEC-241 — Paying installments ahead
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): the user chooses each time between fewer installments and lower ones; details decided by the team as recommended
+- **Answers:** Q-ACC-005
+- **Decision:** Pending installments of a card purchase, a loan, a mortgage or a bank loan can be paid ahead with any amount up to their pending principal.
+  1. The amount goes whole to the debt. The user chooses to finish sooner (proposed, because it saves more interest) or to pay less in each installment, seeing what each choice leaves and saves. Paying everything needs no choice.
+  2. The interest of the next installment is calculated on what is left; the days since the last one are not charged. Banks may charge them, and the app says that its figures can differ.
+  3. Overdue installments are paid first.
+  4. The payment is a transfer, or a repayment of the bank loan: never an expense. It is deleted only while it is the latest transaction of its accounts, and the installments return as they were.
+  5. A bank loan with pending installments is paid from them, so its debt and its installments always match. A transfer to a card or loan beyond what is outside installments does not change them, and the app says so.
+- **Changes:** FR-ACC-024, BR-ACC-029, UI-PLN-003, AC-ACC-024-01 to AC-ACC-024-09 (new); Q-ACC-005 (answered); BR-DBT-015 and BR-PLN-011 (amended).

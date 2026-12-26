@@ -1331,7 +1331,88 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then "Visa" offers its installments and no other payment, and "MasterCard" owes nothing
 
 **Edge cases**
-- A card paid ahead of its installments owes less than their principal: nothing else is left to pay. Its installments stay pending (Q-ACC-005).
+- A card paid ahead of its installments owes less than their principal: nothing else is left to pay. A transfer does not change its installments; paying them ahead does (FR-ACC-024).
 - A card created with a debt from before: that debt has no installments, so all of it is to pay.
 
 **Traceability:** FR-ACC-023 · BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003 · DEC-236 · SRC L192-193
+
+### FR-ACC-024 — Paying installments ahead
+
+**Description:** Part or all of the pending installments of a card purchase, a loan, a mortgage or a bank loan is paid before its dates. The user chooses to finish sooner or to pay less in each installment, after seeing what each choice leaves.
+
+**Actor:** user · **Trigger:** asking to pay ahead the installments of a planned payment
+
+**Preconditions**
+- The plan has pending installments and none of them is overdue.
+
+**Main flow**
+1. The system shows the pending principal and how many installments are left.
+2. The user gives an amount. For each choice the system shows the installments left, the next one and the interest saved (BR-ACC-029); "fewer installments" is chosen at first.
+3. The system proposes the account that pays (BR-ACC-028) and, when it is in another currency, shows what leaves it (BR-PLN-010).
+4. The user changes what they need and confirms.
+5. The system records the transfer to the debt, or the repayment of the bank loan, and replaces the pending installments.
+
+**Alternative and error flows**
+- **A1 — Everything pending:** no installments are left, so there is nothing to choose; the system shows the interest saved.
+- **A2 — A single installment pending:** both choices leave the same, so there is nothing to choose.
+- **A3 — An overdue installment** (BR-ACC-029): nothing is recorded; it is paid first (FR-PLN-005).
+- **A4 — More than what is pending** (BR-ACC-029): nothing is recorded.
+- **A5 — Not enough balance** (BR-ACC-004): nothing is recorded.
+- **A6 — Deleting it:** while it is the latest transaction of its accounts (BR-TRX-010), the installments it replaced return.
+- **A7 — Without a connection:** it is recorded on the device and uploaded later (BR-XCT-008); when an account is a joint one, it needs a connection.
+
+**Postconditions**
+- The debt is lower by the whole amount, the pending installments add up to what the plan still owes, and income, expenses and budgets do not change (BR-STA-002).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money, in the currency of the debt | yes | 0.01–pending principal | — | BR-ACC-029 |
+| choice | fewer or lower installments | yes | — | fewer | BR-ACC-029 |
+| account that pays | reference | yes | an enabled account that is not a debt account; for a bank loan, in its currency | the one of BR-ACC-028 | BR-ACC-016, BR-DBT-003 |
+
+**Acceptance criteria**
+
+- **AC-ACC-024-01 — Finishing sooner (BR-ACC-029)**
+  Given a purchase of 1,200,000.00 with "Visa" in 12 installments at 2 % a month, none paid
+  When the user pays 400,000.00 ahead with fewer installments
+  Then 8 installments of 100,000.00 of principal are left on their first dates, the next one with 16,000.00 of interest; 84,000.00 of interest are saved, and the debt is 800,000.00
+- **AC-ACC-024-02 — Paying less in each (BR-ACC-029)**
+  Given the same purchase
+  When the user pays 600,000.00 ahead with lower installments
+  Then 12 installments of 50,000.00 of principal are left, the next one with 12,000.00 of interest, and 78,000.00 are saved
+- **AC-ACC-024-03 — A loan (BR-ACC-029)**
+  Given a loan of 10,000,000.00 in 12 months at 1 % a month, with installments of 888,487.89
+  When the user pays 3,000,000.00 ahead
+  Then with fewer installments 9 are left, of 888,487.89 but the last one, which is not higher; with lower ones 12 are left, those of a loan of 7,000,000.00; and the first choice saves more interest
+- **AC-ACC-024-04 — Everything (A1)**
+  Given the purchase of AC-ACC-024-01
+  When the user pays 1,200,000.00 ahead
+  Then no installments are left and all their interest, 156,000.00, is saved
+- **AC-ACC-024-05 — What cannot be paid ahead (A3, A4, A5)**
+  Given a plan
+  When the user pays ahead with an overdue installment, with none pending, more than what is pending, or more than the account has
+  Then nothing is recorded and the installments do not change
+- **AC-ACC-024-06 — Deleting it (A6)**
+  Given a payment ahead that is the latest transaction of its accounts
+  When the user deletes it
+  Then both accounts, the installments and their amounts are as before it
+- **AC-ACC-024-07 — From another currency (BR-PLN-010)**
+  Given "Visa" in COP and "Dollars" in USD
+  When the user pays installments of "Visa" ahead from "Dollars"
+  Then the converted amount leaves "Dollars" and the debt goes down by the amount in COP
+- **AC-ACC-024-08 — A bank loan (BR-DBT-015)**
+  Given a bank loan with 12 pending installments
+  When the user asks to pay it from their debts
+  Then its installments are offered; and paying half of it ahead with fewer installments leaves half of the debt, due with its last installment, until that payment is deleted
+- **AC-ACC-024-09 — Seeing before choosing (A1, A4)**
+  Given a plan with pending installments
+  When the user gives an amount
+  Then what each choice leaves is shown; with everything pending no choice is asked, and an amount above it is said before confirming
+
+**Edge cases**
+- A transfer to the card or loan made without this flow lowers the debt and does not change the installments; the system says so before recording it.
+- A plan recorded before this requirement needs a connection once, to receive its rate.
+
+**Traceability:** FR-ACC-024 · BR-ACC-004, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-DBT-015, BR-PLN-010, BR-STA-002, BR-TRX-010 · DEC-241 · Q-ACC-005

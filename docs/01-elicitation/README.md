@@ -23,14 +23,14 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 |---|---|---|---|---|---|---|---|
 | AUT | Authentication & user profile | built | 15 | 16 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
-| ACC | Accounts | specified | 23 | 28 | 4 | 1 (0) | [acc-accounts.md](domains/acc-accounts.md) |
+| ACC | Accounts | specified | 24 | 29 | 4 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 7 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
 | TRX | Transactions | built | 29 | 29 | 6 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
 | DBT | Debts | built | 13 | 15 | 1 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
-| PLN | Planned payments & recurrence | specified | 11 | 17 | 2 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
+| PLN | Planned payments & recurrence | specified | 11 | 17 | 3 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 8 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 27 | 18 | 2 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **245** | **243** | **59** | **2 (0)** | |
+| | **Total** | | **246** | **244** | **60** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

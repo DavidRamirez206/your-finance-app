@@ -263,7 +263,7 @@ None found in the source for this domain.
 
 ### BR-DBT-015 — Terms of a bank loan
 
-- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense.
+- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
 - **On violation:** The loan is not recorded.
 - **Source:** DEC-172, D44, D46
 - **Status:** confirmed

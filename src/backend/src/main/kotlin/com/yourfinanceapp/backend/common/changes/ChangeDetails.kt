@@ -24,6 +24,7 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         of("app_user").filter { it.id == userId.toString() }.forEach { profile(db, userId, it) }
         transactionsOfOthers(lookup, userId, of("transaction").filter { it.isOfAnother(userId) })
         accountsOfOthers(lookup, userId, of("account").filter { it.isOfAnother(userId) })
+        planTerms(lookup, of("planned_payment"))
         // FR-PLN-009: the shared fixed expense of another owner comes read only, without the owner's category,
         // payee or tags; the reader pays it with a category of their own (DEC-145).
         of("planned_payment").filter { it.isOfAnother(userId) }.forEach { row ->
@@ -61,6 +62,16 @@ class ChangeDetails(private val mapper: ObjectMapper) {
             val owners = rows[set.table].orEmpty()
             val found = lookup.many(set.sql, owners.map { it.id })
             owners.forEach { row -> row.putArray(set.field).apply { found[row.id].orEmpty().forEach(::add) } }
+        }
+    }
+
+    /** BR-ACC-029: the installments of a plan are calculated again on the device, with the rate and method they were made with. */
+    private fun planTerms(lookup: Lookup, payments: List<ObjectNode>) {
+        val planned = payments.filter { it.textOrNull("installment_plan_id") != null }
+        val terms = lookup.one("select id::text, monthly_rate::text || ' ' || method from app.installment_plan where id = any(:ids::uuid[])", planned.mapNotNull { it.textOrNull("installment_plan_id") })
+        planned.forEach { row ->
+            val (rate, method) = terms[row.textOrNull("installment_plan_id")]?.split(' ') ?: return@forEach
+            row.put("plan_rate", rate).put("plan_method", method)
         }
     }
 
@@ -105,7 +116,7 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         val categories = lookup.one("select c.id::text, to_jsonb(c)::text from app.shared_category c where c.id = any(:ids::uuid[])", transactions.mapNotNull { it.textOrNull("category_id") })
         for (row in transactions) {
             // The rate kept with it is to the author's local currency, not the reader's (BR-CUR-002).
-            listOf("counterparty_id", "warranty_months", "warranty_product", "local_rate").forEach(row::putNull)
+            listOf("counterparty_id", "warranty_months", "warranty_product", "local_rate", "prepaid_plan").forEach(row::putNull)
             if (row.textOrNull("group_id")?.let(groups::get) != TRUE) row.putNull("group_id")
             if (accountsOf(row).none { seen[it] == TRUE }) row.putNull("note")
             row.putArray("tag_ids")
