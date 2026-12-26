@@ -33,7 +33,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | PLN | Planned payments & recurrence | specified | 11 | 17 | 2 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 8 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
-| STA | Statistics & reports | specified | 26 | 17 | 1 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
+| STA | Statistics & reports | specified | 27 | 18 | 2 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
 | NOT | Notifications | built | 7 | 8 | 2 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
 | SHP | Shopping lists | built | 9 | 6 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | built | 4 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **241** | **240** | **55** | **2 (0)** | |
+| | **Total** | | **242** | **241** | **56** | **2 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

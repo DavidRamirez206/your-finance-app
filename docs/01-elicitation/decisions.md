@@ -2064,3 +2064,11 @@
 - **Answers:** —
 - **Decision:** Users asked for a place for the small expenses of each day, such as the bus, a soda or sweets, which go unnoticed one by one. A statistics card adds up the small expenses of the period: how much, how many, which part of everything spent, how much of it went to categories marked as want, what they would come to in a year at that pace, and the categories where they go. An expense is small up to an amount that the user can change; until then it is suggested from their own expenses, so it fits any country and any pocket. The limit is a preference of the user, the same on every device. Only what the user records by hand counts: a planned payment or an installment was decided beforehand. A purchase with a credit card counts on its day, like any other (DEC-236). Recording expenses by reading written sentences or bank messages was discarded by the user, with or without artificial intelligence; linking a bank account is left for a later version.
 - **Changes:** FR-STA-026, BR-STA-017 (new); UI-STA-001 (amended); AC-STA-026-01 to AC-STA-026-07 (new); glossary: small expense.
+
+### DEC-238 — Advice from the user's own figures
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); pieces of advice, thresholds and texts decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users asked for recommendations based on their behavior, such as to stop borrowing when their money is not enough. The system compares the user's own figures with fixed rules, without artificial intelligence and without sending anything: each piece of advice says what happens, the figures that explain it, and leads to where something can be done. The thresholds are those of the gauges (DEC-053) where one exists. The most pressing advice is on the home and all of it is in the statistics area. The user can hide a piece of advice for 30 days on that device. Whoever spends more than they earn, or whose debts take too much of their income, is also warned when about to borrow; the warning never prevents it. It is presented as a guide, not as professional financial advice.
+- **Changes:** FR-STA-027, BR-STA-018, UI-STA-002 (new); UI-HOM-007 (complemented by UI-STA-002); AC-STA-027-01 to AC-STA-027-10 (new); glossary: advice.

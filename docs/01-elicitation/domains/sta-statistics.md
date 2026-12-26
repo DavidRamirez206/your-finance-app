@@ -198,6 +198,14 @@ home is in HOM; sharing images in XCT.
 - **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-017
 - **Screen notes:** UI-STA-001
 
+### FR-STA-027 — Advice from the user's behavior
+
+- **Statement:** The system shall advise the user from what they recorded: what their figures suggest changing or keeping, why, and where to do it, the most pressing first. The user can hide a piece of advice for 30 days and bring back the hidden ones. Before the user records borrowed money, the system shall warn them when their money is not enough or their debts already take too much of their income, without preventing it.
+- **Source:** DEC-238
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-014, BR-STA-018
+- **Screen notes:** UI-STA-002
+
 ## Business rules
 
 ### BR-STA-001 — What statistics include
@@ -347,6 +355,27 @@ home is in HOM; sharing images in XCT.
 - **Source:** DEC-237
 - **Status:** confirmed
 - **Applies to:** FR-STA-026
+
+### BR-STA-018 — When each piece of advice applies
+
+- **Rule:** The period is the last 90 days, today included, or since the first transaction when it is later. What compares income and expenses waits until the period has 30 days. In this order:
+  1. Borrowing to cover expenses: expenses exceed income and the user borrowed from people, banks or credit cards in the period; mortgages do not count.
+  2. Payments not covered: the planned payments pending up to 30 days from today, overdue ones included, exceed the liquid balance plus the planned income pending up to then.
+  3. Spending more than earned: expenses exceed an income greater than 0, without borrowing.
+  4. Debts that weigh: debt-to-income ratio above 43% (BR-STA-006).
+  5. High credit use: credit utilization above 50% (BR-STA-008).
+  6. Budget exceeded: only the one with the highest percentage used.
+  7. Budget that will be exceeded: at risk (BR-BUD-006), not exceeded and with days left; only the one with the highest percentage used, with what is left ÷ the days after today.
+  8. No cushion: the liquid balance is below the average monthly expenses; the days it covers are liquid balance × 30 ÷ that average, rounded down.
+  9. Income not recorded: there are expenses and no income in the period.
+  10. Many wants: expenses in categories of nature want above 30% of the income, unless 20% or more of the income was kept.
+  11. Small expenses that add up: in the last 30 days they are at least 10% of everything spent (BR-STA-017), unless 20% or more of the income was kept.
+  12. Saving well: 20% or more of the income was kept and none of 1 to 4 applies.
+  Advice hidden on a day returns 30 days later if it still applies. Before borrowing, the first of 1, 3 and 4 that applies is shown, hidden or not.
+- **On violation:** —
+- **Source:** DEC-238, DEC-053
+- **Status:** confirmed
+- **Applies to:** FR-STA-027
 
 ## NFR candidates
 

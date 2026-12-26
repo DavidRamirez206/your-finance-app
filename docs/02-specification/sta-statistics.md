@@ -1231,3 +1231,72 @@ Private to the owner.
 - An expense in a subcategory counts under the subcategory, the most specific one chosen.
 
 **Traceability:** FR-STA-026 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-017 · DEC-236, DEC-237
+
+### FR-STA-027 — Advice from the user's behavior
+
+**Description:** What the user's own figures suggest changing or keeping, and why.
+
+**Actor:** system, user · **Trigger:** opening the home or the advice; recording borrowed money
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The system computes on the device which advice applies (BR-STA-018) and presents it in order, each with its reason, its figures and the way to act on it.
+2. The user follows one, or hides it for 30 days.
+
+**Alternative and error flows**
+- **A1 — Nothing applies**: the system says that there is nothing to correct or, in the first 30 days, when there will be advice.
+- **A2 — Hidden advice**: the user can bring back all of it at once.
+- **A3 — About to borrow**: the system warns when BR-STA-018 says so; the user can go on.
+
+**Postconditions**
+- Hiding changes only this device.
+
+**Acceptance criteria**
+
+- **AC-STA-027-01 — Borrowing without enough money**
+  Given 90 days with expenses of 2,700,000.00, income of 2,400,000.00 and 200,000.00 borrowed
+  When the advice is shown
+  Then the first piece says that the user borrows to cover their expenses, with the three figures; without the borrowed money, that they spend 300,000.00 more than they earn; without income recorded, it asks to record it; with 29 days, nothing; and choosing to borrow warns and lets the user go on
+- **AC-STA-027-02 — Payments that are not covered**
+  Given a liquid balance of 1,800,000.00, planned income of 50,000.00 and pending payments of 2,000,000.00 up to 30 days from today, one of them overdue
+  When the advice is shown
+  Then 150,000.00 are missing
+- **AC-STA-027-03 — Debts and cards**
+  Given a debt-to-income ratio of 43.1% and a credit utilization of 55%
+  When the advice is shown
+  Then there is one piece for each; with exactly 43% and 50% there is none
+- **AC-STA-027-04 — Budgets**
+  Given monthly budgets of 1,000.00 with 1,200.00, 1,500.00 and 600.00 spent on day 11 of 31
+  When the advice is shown
+  Then the second one is exceeded by 500.00, and the third has 400.00 left for 20 days, 20.00 a day
+- **AC-STA-027-05 — No cushion**
+  Given average monthly expenses of 900,000.00
+  When the liquid balance is 300,000.00
+  Then it covers 10 days; with 900,000.00 there is no advice
+- **AC-STA-027-06 — Wants and small expenses**
+  Given an income of 3,000,000.00, of which 10% was kept
+  When more than 900,000.00 went to categories of nature want, or small expenses were 10% of what was spent in the last 30 days
+  Then there is a piece of advice for each
+- **AC-STA-027-07 — Saving well**
+  Given 20% of the income kept
+  When the advice is shown
+  Then it says so and does not mention wants nor small expenses; with a debt-to-income ratio of 60% only the debts are mentioned
+- **AC-STA-027-08 — Order, reasons and ways**
+  Given several pieces that apply
+  When they are shown
+  Then they follow the order of BR-STA-018, each with its figures and leading to where something can be done; the home shows the first one and how many there are
+- **AC-STA-027-09 — Hidden**
+  Given a piece hidden on 2026-04-15
+  When the advice is shown on 2026-05-14 and on 2026-05-15
+  Then it is absent the first day and back the second; bringing the hidden ones back shows it at once
+- **AC-STA-027-10 — Hidden amounts (BR-SET-002)**
+  Given hidden amounts
+  When the advice is shown
+  Then no amount can be read
+
+**Edge cases**
+- A budget in another currency shows its own currency.
+
+**Traceability:** FR-STA-027 · BR-STA-006, BR-STA-008, BR-STA-014, BR-STA-017, BR-STA-018, BR-BUD-006 · DEC-053, DEC-238

@@ -25,3 +25,10 @@
   - The amount in the center of a circular chart always fits inside the ring; its whole amount is written beside the chart (BR-XCT-022).
 - **Source:** SRC L195-225; DEC-226, DEC-231, DEC-233, DEC-234, DEC-237
 - **Related:** FR-STA-001 to FR-STA-020, FR-STA-024, FR-STA-025, FR-STA-026, FR-STA-002, FR-XCT-008
+
+### UI-STA-002 — Advice
+
+- **Where:** Home, above the gauges; Statistics, section "Advice"; choice of who lends the money.
+- **Detail:** A card for each piece of advice: icon of the area it is about, in red when it presses, green when it is good news; a title in plain words; the reason with its figures; a link to where something can be done, and a cross that hides it for 30 days. The home shows only the first one, with a link to all of them and how many they are; without advice, no card. The section starts by saying where the advice comes from and that it is a guide, and ends with a link that brings the hidden ones back; without advice it says so, or that it needs 30 days. When borrowing, the card goes above the choices and cannot be hidden.
+- **Source:** DEC-238
+- **Related:** FR-STA-027
