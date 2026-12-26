@@ -10,6 +10,7 @@ enum class PeriodOption(val code: String, val calendarUnit: CalendarUnit? = null
     TODAY("today", CalendarUnit.DAY),
     THIS_WEEK("this_week", CalendarUnit.WEEK),
     THIS_MONTH("this_month", CalendarUnit.MONTH),
+    LAST_MONTH("last_month", CalendarUnit.MONTH),
     THIS_YEAR("this_year", CalendarUnit.YEAR),
     LAST_7_DAYS("last_7_days"),
     LAST_30_DAYS("last_30_days"),
@@ -25,6 +26,7 @@ enum class PeriodOption(val code: String, val calendarUnit: CalendarUnit? = null
     /** The dates this option covers on [today]. */
     fun resolve(today: LocalDate, calculator: PeriodCalculator): Period = when (this) {
         TODAY, THIS_WEEK, THIS_MONTH, THIS_YEAR -> calculator.current(calendarUnit!!, today)
+        LAST_MONTH -> calculator.previous(CalendarUnit.MONTH, calculator.current(CalendarUnit.MONTH, today))
         LAST_7_DAYS -> calculator.lastDays(7, today)
         LAST_30_DAYS -> calculator.lastDays(30, today)
         LAST_12_WEEKS -> calculator.lastWeeks(12, today)

@@ -226,10 +226,18 @@ class StatisticsRulesTest {
     @Test
     fun `AC-STA-010-03 period options`() {
         assertEquals(
-            listOf("today", "this_week", "this_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
+            listOf("today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
             PeriodOption.history.map { it.code },
         )
         assertEquals(march, PeriodOption.THIS_MONTH.resolve(today, calc))
+    }
+
+    @Test
+    fun `AC-HOM-012-03 last month is the whole month before, from the month start day`() {
+        assertEquals(march, PeriodOption.LAST_MONTH.resolve(d("2026-04-01"), calc))
+        assertEquals(Period(d("2026-02-15"), d("2026-03-14")), PeriodOption.LAST_MONTH.resolve(today, PeriodCalculator(15)))
+        // It is compared with the month before it.
+        assertEquals(Period(d("2026-02-01"), d("2026-02-28")), Comparison.periods(PeriodOption.LAST_MONTH, d("2026-04-01"), calc).previous)
     }
 
     @Test

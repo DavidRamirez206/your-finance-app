@@ -56,9 +56,9 @@ planned payments. Each statistics card has:
 
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
-| kind | Which statistic | enum | yes | one per FR-STA-004 to FR-STA-022 | — | system |
+| kind | Which statistic | enum | yes | one per FR-STA-004 to FR-STA-022 and FR-STA-024 | — | system |
 | period | Period shown | enum + dates | yes | BR-STA-004 | this month (outlook: next 30 days) | user |
-| view | Internal choice of some cards | enum | no | categories/tags; cash flow/expenses/income; nature | first option | user |
+| view | Internal choice of some cards | enum | no | categories/tags; categories/payers/tags; cash flow/expenses/income; nature; simple/detailed cash flow | first option | user |
 
 The chosen period and view of each card are kept per user.
 
@@ -94,7 +94,7 @@ Private to the owner.
 
 **Main flow**
 1. The system opens the area on the requested section (balance by default).
-2. Each section lists its cards: balance (FR-STA-004 to 006), outlook (007 to 009), cash flow (010 to 012), spending (013, 014), credit (015 to 018), reports (019, 020), assets (021).
+2. Each section lists its cards: balance (FR-STA-004 to 006), outlook (007 to 009), cash flow (010 to 012, 024, 025), spending (013, 014), credit (015 to 018), reports (019, 020), assets (021).
 
 **Alternative and error flows**
 - **A1 — No data yet**: cards show an empty state explaining what will appear.
@@ -463,7 +463,7 @@ Private to the owner.
 - **AC-STA-010-03 — Period options (BR-STA-004)**
   Given the cash flow card
   When the user chooses the period
-  Then today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years are offered
+  Then today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years are offered
 
 **Edge cases**
 - A period without data shows 0.00 for both.
@@ -1037,3 +1037,125 @@ Private to the owner.
 - Options and keeping the choice (BR-STA-004) are team proposals.
 
 **Traceability:** FR-STA-023 · BR-STA-004 · SRC L195
+
+### FR-STA-024 — Where the income comes from
+
+**Description:** The income of the period by source: by category, by payer or by tag.
+
+**Actor:** system · **Trigger:** opening the card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user picks categories, payers or tags.
+2. The system groups the income of the period (BR-STA-001, BR-STA-002, BR-STA-003) by the category chosen in each one, by its payer or by its tags, and shows each source with its amount, largest first, and the total.
+
+**Alternative and error flows**
+- **A1 — No income in the period**: the card says that recording an income with its category shows its source here.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| view | enum | yes | categories, payers, tags | categories | — |
+| period | enum | yes | BR-STA-004 | this month | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-024-01 — By category (BR-STA-001, BR-STA-002)**
+  Given data set S1
+  When the categories view of this month is shown
+  Then it is Salary, invoices 5,000,000.00 and Sale 1,000,000.00, in that order, with a total of 6,000,000.00
+- **AC-STA-024-02 — In the user's own words (DEC-232, BR-STA-003)**
+  Given data set S1, an income of 200,000.00 and another of 100.00 USD at 4,000.00, both in "Logo design", a category the user created, and one of 10,000.00 without category
+  When the categories view is shown
+  Then "Logo design" is a source of 600,000.00, and the income without category goes last with 10,000.00
+- **AC-STA-024-03 — By payer and by tag**
+  Given data set S1, with the salary paid by Acme and tagged Fixed
+  When the payers and the tags views are shown
+  Then Acme is 5,000,000.00 and income without payer 1,000,000.00; Fixed is 5,000,000.00 and untagged income 1,000,000.00
+- **AC-STA-024-04 — What is not income (BR-STA-002)**
+  Given a transfer between accounts, a loan received from Ana, an income of February and an expense
+  When the card of March is shown
+  Then none of them is a source
+- **AC-STA-024-05 — The month that ended (BR-HOM-002)**
+  Given data set S1 and today 2026-04-01
+  When the period is this month and then last month
+  Then there is no income first, and 6,000,000.00 then
+- **AC-STA-024-06 — Without income (A1)**
+  Given a period without income
+  When the card is shown
+  Then it says how to see where the income comes from
+
+**Edge cases**
+- An income with two tags counts in both; the total of the tags view can exceed the income of the period.
+
+**Traceability:** FR-STA-024 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004 · DEC-233
+
+### FR-STA-025 — Detailed cash flow
+
+**Description:** The period as a company reports its cash flow: start, activities and end of the everyday money.
+
+**Actor:** user · **Trigger:** activating the detailed cash flow on the cash flow card
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user activates the detailed cash flow.
+2. The system shows the everyday money at the start of the period, what each activity added or took with its lines, and the everyday money at the end (BR-STA-016), in local currency.
+3. The choice stays on the device until the user goes back to the simple cash flow.
+
+**Alternative and error flows**
+- **A1 — An activity without transactions**: it is shown with 0.00 and no lines.
+
+**Postconditions**
+- None.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| view | enum | yes | simple, detailed | simple | — |
+| period | enum | yes | BR-STA-004 | this month | BR-STA-004 |
+
+**Acceptance criteria**
+
+- **AC-STA-025-01 — March as a company would report it (BR-STA-016)**
+  Given data set S1, with the restaurant paid with the Visa, everything else from everyday accounts, and 1 USD = 3,900.00 on 2026-02-28
+  When the detailed cash flow of this month is shown
+  Then the start is 8,274,000.00; operating 3,576,000.00 (income 6,000,000.00, expenses 2,424,000.00, by category); investing −300,000.00 (lent to Luis); financing −400,000.00 (paid to the Visa); change in the value of other currencies 50,000.00; end 11,200,000.00
+- **AC-STA-025-02 — Bought with credit (BR-STA-016)**
+  Given the same data
+  When the detailed cash flow is shown
+  Then it says that 400,000.00 were bought with credit, which with the 2,424,000.00 are the expenses of the simple cash flow; without purchases of that kind it says nothing
+- **AC-STA-025-03 — Everything adds up (BR-STA-016)**
+  Given an account created in the period with 30,000.00, 40,000.00 spent by another member of a joint account, and transfers to and from an investment account and an account excluded from statistics
+  When the detailed cash flow is shown
+  Then the first two have their own line, the transfers are investing activities, and the start plus every line is the end
+- **AC-STA-025-04 — Activated and kept**
+  Given the simple cash flow, the one shown until the user chooses
+  When the user activates the detailed one, leaves and returns
+  Then the detailed one is shown until they go back to the simple one; the home always shows the simple one
+- **AC-STA-025-05 — Hidden amounts (BR-SET-002)**
+  Given hidden amounts
+  When the detailed cash flow is shown
+  Then its lines are there and no amount can be read
+- **AC-STA-025-06 — A period already over**
+  Given today 2026-04-02 and an expense of that day
+  When the detailed cash flow of last month and of this month are shown
+  Then the first one ends on 2026-03-31 without that expense, and the second starts with that same amount and ends today
+- **AC-STA-025-07 — Currencies (BR-STA-016)**
+  Given 400,000.00 COP transferred to an account in USD as 95.00 USD at 4,000.00, and an account in EUR without a rate
+  When the detailed cash flow is shown
+  Then there is no activity, the change in the value of other currencies is −20,000.00, and the account in EUR is not counted at the start nor at the end
+
+**Edge cases**
+- An income or an expense recorded in an investment or insurance account moves no everyday money.
+- A deleted transaction is in no line and in no balance.
+
+**Traceability:** FR-STA-025 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-016 · DEC-234

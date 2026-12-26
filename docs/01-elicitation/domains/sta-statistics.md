@@ -77,8 +77,8 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-010 — Cash flow
 
-- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?".
-- **Source:** SRC L205
+- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?". The user can also ask for the detailed cash flow (FR-STA-025).
+- **Source:** SRC L205; DEC-234
 - **Status:** confirmed
 - **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
 
@@ -173,6 +173,22 @@ home is in HOM; sharing images in XCT.
 - **Source:** SRC L195
 - **Status:** confirmed
 - **Rules:** BR-STA-004
+
+### FR-STA-024 — Where the income comes from
+
+- **Statement:** The system shall show the income of the chosen period by source: each source with its part and the total, grouped by category, by payer or by tag as the user chooses.
+- **Source:** DEC-233
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
+- **Screen notes:** UI-STA-001
+
+### FR-STA-025 — Detailed cash flow
+
+- **Statement:** The user can activate a detailed cash flow for the chosen period: the everyday money at its start, everything that moved it, grouped in operating, investing and financing activities, and the everyday money at its end. It stays active until the user turns it off.
+- **Source:** DEC-234
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-016
+- **Screen notes:** UI-STA-001
 
 ## Business rules
 
@@ -307,6 +323,14 @@ home is in HOM; sharing images in XCT.
 - **Source:** DEC-016, DEC-052, DEC-165
 - **Status:** confirmed
 - **Applies to:** FR-STA-021
+
+### BR-STA-016 — Detailed cash flow
+
+- **Rule:** Everyday money is the balance of the accounts included in statistics that are neither insurance, investment, credit card, loan nor mortgage accounts. Each transaction of the user counts by what it added to that money or took from it: income and expenses, by category, are operating activities; lending, being paid back and transfers to or from any other account that is not everyday money are investing activities; borrowing, paying back and transfers to or from credit card, loan and mortgage accounts are financing activities. A transfer between everyday accounts is no activity. Three more lines appear when they are not 0: the balance with which accounts were created in the period, what other members recorded in joint accounts, and the change in the value of other currencies, which is what is left to explain. Start + activities + those lines = end. The start is the balance at the end of the day before the period and the end that of its last day, or of today when the period is still running, each at the rate of its day (BR-CUR-006). Expenses recorded in credit card, loan and mortgage accounts are not part of it and their total is told apart.
+- **On violation:** An account without a rate for those days is left out whole.
+- **Source:** DEC-234
+- **Status:** confirmed
+- **Applies to:** FR-STA-025
 
 ## NFR candidates
 

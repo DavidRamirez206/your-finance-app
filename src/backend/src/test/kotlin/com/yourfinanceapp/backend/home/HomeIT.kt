@@ -5,6 +5,7 @@ import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
+import com.yourfinanceapp.rules.home.CardKind
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
@@ -104,6 +105,21 @@ class HomeIT : IntegrationTest() {
         assertEquals("BR-HOM-002", refused(run(user, "SetCardPeriod", mapOf("card" to "planned_timeline", "period" to "this_month"))))
         assertEquals("BR-HOM-002", refused(run(user, "SetCardPeriod", mapOf("card" to "cash_flow", "period" to "forever"))))
         assertEquals("BR-HOM-004", refused(run(user, "SetCardPeriod", mapOf("card" to "weather", "period" to "this_month"))))
+    }
+
+    @Test
+    fun `BR-HOM-004 BR-HOM-002 every card and every period of the shared rules can be kept`() {
+        val user = registerUser()
+        ok(run(user, "SetHomeCards", mapOf("cards" to CardKind.entries.map { it.code })))
+        assertEquals(CardKind.entries.map { it.code }, cards(user))
+        for (kind in listOf(CardKind.INCOME_BY_SOURCE, CardKind.BALANCE_FORECAST)) {
+            for (option in kind.periods.options) {
+                ok(run(user, "SetCardPeriod", mapOf("card" to kind.code, "period" to option.code)))
+                assertEquals(option.code, profile(user).path("card_periods").path(kind.code).asText())
+            }
+        }
+        // The upcoming planned payments look forward: they have no month already over.
+        assertEquals("BR-HOM-002", refused(run(user, "SetCardPeriod", mapOf("card" to "upcoming_planned_payments", "period" to "last_month"))))
     }
 
     @Test

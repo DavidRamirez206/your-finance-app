@@ -124,7 +124,7 @@ begin
   perform app.ensure_domain('recurrence_end',   'text', $c$value in ('never', 'until_date', 'after_count')$c$);
   perform app.ensure_domain('occurrence_state', 'text', $c$value in ('pending', 'confirmed', 'skipped')$c$);
   perform app.ensure_domain('budget_period',    'text', $c$value in ('weekly', 'monthly', 'yearly', 'one_time')$c$);
-  perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
+  perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'last_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
   perform app.ensure_domain('share_kind',       'text', $c$value in ('list', 'group', 'account', 'goal', 'shared_plan', 'challenge')$c$);
   perform app.ensure_domain('invitation_state', 'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('group_role',       'text', $c$value in ('owner', 'member')$c$);
@@ -4203,7 +4203,8 @@ insert into app.card_kind (code, has_period, position) values
   ('recurring_debt_payments', true, 18),
   ('money_flow', true, 19),
   ('income_expense_ledger', true, 20),
-  ('assets', true, 21)
+  ('assets', true, 21),
+  ('income_by_source', true, 22)  -- DEC-233
 on conflict (code) do update set has_period = excluded.has_period, position = excluded.position;
 
 -- 259 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).

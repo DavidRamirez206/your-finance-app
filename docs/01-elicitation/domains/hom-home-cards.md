@@ -139,9 +139,9 @@ BUD, GOL); the image rendering is in XCT.
 
 ### BR-HOM-002 — Card period options
 
-- **Rule:** Card periods are: today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years. Calendar periods follow BR-TRX-020 and the month start day. The default is "this month".
+- **Rule:** Card periods are: today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years. Calendar periods follow BR-TRX-020 and the month start day; last month is the whole month before the current one. The upcoming planned payments card, which looks forward, does not offer last month. The default is "this month".
 - **On violation:** —
-- **Source:** SRC L90, L93
+- **Source:** SRC L90, L93; DEC-233 (last month)
 - **Status:** assumed
 - **Assumption:** The options are listed for the spending breakdown card (SRC L90) and reused for the planned payments card; the default is a team proposal.
 - **Applies to:** FR-HOM-009, FR-HOM-011, FR-HOM-012

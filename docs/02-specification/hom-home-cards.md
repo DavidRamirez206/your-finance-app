@@ -487,6 +487,10 @@ Private to the owner.
   Given today 2026-03-10, period this month, and pending occurrences due 2026-03-15 and 2026-04-01
   When the card is shown
   Then only the 2026-03-15 occurrence is listed
+- **AC-HOM-011-02 — No month already over (BR-HOM-002, DEC-233)**
+  Given the settings of the upcoming planned payments card
+  When the user opens the period
+  Then every option of BR-HOM-002 is offered but last month
 
 **Edge cases**
 - Rolling periods (7 days, 30 days, …) look forward from today for this card.
@@ -519,18 +523,22 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| period | enum | yes | today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year, 5 years | this month | BR-HOM-002 |
+| period | enum | yes | today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year, 5 years | this month | BR-HOM-002 |
 
 **Acceptance criteria**
 
 - **AC-HOM-012-01 — Options (BR-HOM-002)**
   Given the spending breakdown card settings
   When the user opens the period
-  Then the ten options of BR-HOM-002 are offered
+  Then the eleven options of BR-HOM-002 are offered
 - **AC-HOM-012-02 — Stored and cancelled (BR-HOM-006)**
   Given the card at "this month"
   When the user picks "6 months" and cancels, then picks "1 year" and saves
   Then the card shows "1 year", also on another device
+- **AC-HOM-012-03 — Last month (BR-HOM-002, DEC-233)**
+  Given today 2026-04-01 and the month start day 1
+  When the user picks "last month"
+  Then the card covers 2026-03-01 to 2026-03-31; with the month start day 15 and today 2026-03-31, 2026-02-15 to 2026-03-14
 
 **Edge cases**
 - None.

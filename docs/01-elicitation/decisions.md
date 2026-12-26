@@ -2024,3 +2024,19 @@
 - **Answers:** —
 - **Decision:** The user says what each category they create serves for: expenses, income or both. One for both is a single category: in each record it has the type of that record, and its name is free in both types. What it serves for can be changed later, and its subcategories follow it; a type that some record of the category or of its subcategories has is never left out. The categories of the default catalog keep their type (DEC-176). Where a category is chosen, a missing one is created without leaving the form, with the name already typed, and stays chosen: for an income, the user writes in their own words what it is from. The nature is not asked there for a category only for income, because only the spending statistics use it.
 - **Changes:** FR-CAT-002, FR-CAT-003, FR-CAT-004, FR-CAT-007, FR-CAT-008, BR-CAT-003, BR-CAT-005, BR-CAT-008 (amended); BR-CAT-011 (new); UI-CAT-001, UI-CAT-002 (amended); AC-CAT-002-05, AC-CAT-002-06, AC-CAT-004-06, AC-CAT-004-07, AC-CAT-007-05, AC-CAT-008-03 (new).
+
+### DEC-233 — Where the income comes from, and the month that ended
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A statistics card shows where the income of a period came from: each source with its part and the total, by the category the user chose (which can be in their own words, DEC-232), by who paid it or by tag. It is in the cash flow section and can be added to the home like any other statistics card. Without income in the period it says how to have it. The cards about the past also offer the month before the current one, so that a month can be reviewed whole once it ends; the upcoming planned payments, which look forward, do not. The period chosen on a card in the statistics area is kept, the same on the home (it was lost on leaving, against FR-STA-023 and DEC-153).
+- **Changes:** FR-STA-024 (new); BR-HOM-002, FR-HOM-011 (amended); UI-STA-001; AC-STA-010-03, AC-HOM-012-01 (rewritten); AC-HOM-011-02, AC-HOM-012-03, AC-STA-024-01 to AC-STA-024-06 (new); card catalog (`income_by_source`).
+
+### DEC-234 — A detailed cash flow, as companies report theirs
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cash flow card stays as it is, and the user can activate on it a detailed cash flow, which stays active on that device until they turn it off. It explains how the user's everyday money went from what there was at the start of the period to what there is at its end, in the three groups companies use, each with its meaning in plain words: operating (income and expenses, by category), investing (what was lent and came back, what was moved to investments and other accounts and brought back) and financing (what was borrowed and paid back, cash advances and loans received, cards and loans paid). Everyday money is every account included in statistics, save insurance, investments and the accounts of what is owed. As in a company, a purchase with credit counts when it is paid, and the card says how much was bought that way in the period. What moved the money without being an activity of the user has its own line, only when there is some: the balance of the accounts added in the period, what others recorded in joint accounts and the change in the value of other currencies. The start plus every line is always exactly the end.
+- **Changes:** FR-STA-025, BR-STA-016 (new); FR-STA-010 (amended); UI-STA-001; AC-STA-025-01 to AC-STA-025-07 (new).

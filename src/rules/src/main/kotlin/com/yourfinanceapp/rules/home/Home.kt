@@ -11,13 +11,16 @@ enum class CardPeriods(val options: List<PeriodOption>) {
     NONE(emptyList()),
     HISTORY(PeriodOption.history),
     OUTLOOK(PeriodOption.outlook),
+
+    /** The upcoming planned payments look forward: a month already over has none (FR-HOM-011). */
+    UPCOMING(PeriodOption.history - PeriodOption.LAST_MONTH),
 }
 
-/** The dashboard cards of the catalog (FR-HOM-004), with their periods and default period (FR-STA-004 to FR-STA-021). */
+/** The dashboard cards of the catalog (FR-HOM-004), with their periods and default period (FR-STA-004 to FR-STA-021, FR-STA-024). */
 enum class CardKind(val code: String, val periods: CardPeriods, val defaultPeriod: PeriodOption?) {
     SPENDING_BREAKDOWN("spending_breakdown", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     LATEST_TRANSACTIONS("latest_transactions", CardPeriods.NONE, null),
-    UPCOMING_PLANNED_PAYMENTS("upcoming_planned_payments", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
+    UPCOMING_PLANNED_PAYMENTS("upcoming_planned_payments", CardPeriods.UPCOMING, PeriodOption.THIS_MONTH),
     BALANCE_TREND("balance_trend", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     BALANCE_BY_ACCOUNT("balance_by_account", CardPeriods.NONE, null),
     BALANCE_BY_CURRENCY("balance_by_currency", CardPeriods.NONE, null),
@@ -36,6 +39,7 @@ enum class CardKind(val code: String, val periods: CardPeriods, val defaultPerio
     MONEY_FLOW("money_flow", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     INCOME_EXPENSE_LEDGER("income_expense_ledger", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     ASSETS("assets", CardPeriods.HISTORY, PeriodOption.LAST_1_YEAR),
+    INCOME_BY_SOURCE("income_by_source", CardPeriods.HISTORY, PeriodOption.THIS_MONTH),
     ;
 
     companion object {

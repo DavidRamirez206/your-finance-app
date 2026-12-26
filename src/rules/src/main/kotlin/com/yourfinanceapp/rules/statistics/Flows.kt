@@ -32,7 +32,7 @@ enum class Nature(val code: String) {
  * is the rate of that date to the local currency, 1 when equal (BR-STA-003). [categoryId] is the
  * category or subcategory chosen, [topCategoryId] its top-level category and [nature] the nature
  * resolved with [Nature.resolve]. [accountExcluded] tells whether its account is excluded from
- * statistics.
+ * statistics, and [onCredit] whether it is a credit card, loan or mortgage account.
  */
 data class StatTransaction(
     val id: String,
@@ -48,6 +48,8 @@ data class StatTransaction(
     val topCategoryId: String? = categoryId,
     val nature: Nature = Nature.NONE,
     val tagIds: Set<String> = emptySet(),
+    val counterpartyId: String? = null,
+    val onCredit: Boolean = false,
 ) {
     internal val local: BigDecimal get() = Conversion.convertExact(amountMinor, rateToLocal)
 }
@@ -72,6 +74,9 @@ data class IncomeExpenseLedger(
     val expensesMinor: Long,
     val expensesByCategory: List<KeyAmount>,
 )
+
+/** What the income of a period is grouped by (FR-STA-024). */
+enum class IncomeView { CATEGORY, PAYER, TAG }
 
 /** Income for the debt-to-income ratio; [usedGross] tells whether any gross amount was used (BR-STA-006). */
 data class RatioIncome(val amountMinor: Long, val usedGross: Boolean)
@@ -130,14 +135,32 @@ object Flows {
      * FR-STA-013: expenses by tag, largest first; untagged expenses under a null key. An expense with
      * several tags counts in each, so the totals can exceed the period's expenses.
      */
-    fun expensesByTag(transactions: Collection<StatTransaction>, period: Period): List<KeyAmount> {
+    fun expensesByTag(transactions: Collection<StatTransaction>, period: Period): List<KeyAmount> = byTag(expenses(transactions, period))
+
+    private fun byTag(transactions: List<StatTransaction>): List<KeyAmount> {
         val byTag = LinkedHashMap<String?, MutableList<StatTransaction>>()
-        for (expense in expenses(transactions, period)) {
-            val keys: Collection<String?> = if (expense.tagIds.isEmpty()) listOf(null) else expense.tagIds
-            keys.forEach { byTag.getOrPut(it) { mutableListOf() }.add(expense) }
+        for (transaction in transactions) {
+            val keys: Collection<String?> = if (transaction.tagIds.isEmpty()) listOf(null) else transaction.tagIds
+            keys.forEach { byTag.getOrPut(it) { mutableListOf() }.add(transaction) }
         }
         return byTag.map { (tag, list) -> KeyAmount(tag, total(list)) }.sortedByDescending { it.amountMinor }
     }
+
+    /**
+     * FR-STA-024: where the income of the period came from, largest first: by the category the user chose, by who
+     * paid it or by tag, where an income with several tags counts in each. What lacks one goes under a null key.
+     */
+    fun incomeBySource(transactions: Collection<StatTransaction>, period: Period, view: IncomeView): List<KeyAmount> =
+        income(transactions, period).let { incomes ->
+            when (view) {
+                IncomeView.CATEGORY -> grouped(incomes) { it.categoryId }
+                IncomeView.PAYER -> grouped(incomes) { it.counterpartyId }
+                IncomeView.TAG -> byTag(incomes)
+            }
+        }
+
+    /** BR-STA-016: the expenses of the period recorded in a credit card, loan or mortgage account. */
+    fun expensesOnCredit(transactions: Collection<StatTransaction>, period: Period): Long = total(expenses(transactions, period).filter { it.onCredit })
 
     /** BR-STA-013: the largest expense transactions of the period in local currency, keyed by id. */
     fun topExpenses(transactions: Collection<StatTransaction>, period: Period, limit: Int = 5): List<KeyAmount> =
