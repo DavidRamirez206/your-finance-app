@@ -8,6 +8,8 @@ data class Push(
     val body: String,
     val targetType: String?,
     val targetId: String?,
+    /** BR-NOT-009: what the user can answer from the notification itself, as the app reads it; null for nothing. */
+    val answers: String? = null,
 )
 
 /** Sends pushes to devices (ADR-0012). */

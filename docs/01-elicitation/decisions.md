@@ -2309,3 +2309,19 @@
 - **Answers:** —
 - **Decision:** Recording a movement is what the user does most, so it no longer asks to confirm: it is recorded at once and can be taken back for a few seconds. Changing or deleting one still asks. Amends SRC L114 for new transactions only.
 - **Changes:** BR-XCT-010, FR-XCT-002, UI-TRX-005 (amended); AC-XCT-002-05, AC-XCT-002-06 (new).
+
+### DEC-266 — A reminder can be answered from its notification
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The reminder of a planned payment offers "Pay" (or "Received" for an income) and "Skip" on the notification itself. Each one leads to its question in the app, behind the app lock when it is on: nothing is recorded from outside the app.
+- **Changes:** BR-NOT-009, UI-NOT-003, AC-PLN-006-04, AC-PLN-006-05 (new); FR-PLN-006, ADR-0012 (amended).
+
+### DEC-267 — Quantity and recorded purchases in shopping lists
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** An item says how many units are bought, and its price is of one. After recording the purchase of a list as an expense, its items stay marked as recorded for everyone on the list, so the same purchase is not recorded twice.
+- **Changes:** BR-SHP-007, BR-SHP-008, AC-SHP-005-02, AC-SHP-010-03, AC-SHP-010-04 (new); FR-SHP-001, FR-SHP-005, FR-SHP-010 (amended).

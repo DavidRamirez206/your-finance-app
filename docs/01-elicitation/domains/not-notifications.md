@@ -131,6 +131,14 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Status:** confirmed
 - **Applies to:** FR-NOT-001, FR-NOT-002, FR-NOT-006
 
+### BR-NOT-009 — Answering a reminder from the notification
+
+- **Rule:** The push of the reminder of an occurrence that belongs to the user alone can be answered with paying it (receiving it, for an income) or skipping it. The answer opens the app on that occurrence, after the app lock when it is on, and the user confirms there (BR-XCT-010); nothing is recorded or skipped before. An occurrence already answered only shows its planned payment. The share of a shared fixed expense and every other notification have no answers.
+- **On violation:** The user is told that the payment was already answered.
+- **Source:** DEC-266
+- **Status:** confirmed
+- **Applies to:** FR-NOT-004, FR-PLN-006
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |

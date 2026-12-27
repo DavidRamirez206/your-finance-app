@@ -25,23 +25,39 @@ class FcmPushSender : PushSender {
         if (tokens.isEmpty()) return emptySet()
         val message = MulticastMessage.builder()
             .addAllTokens(tokens)
-            .setNotification(Notification.builder().setTitle(push.title).setBody(push.body).build())
-            .setAndroidConfig(
-                AndroidConfig.builder()
-                    .setPriority(AndroidConfig.Priority.NORMAL)
-                    .setNotification(AndroidNotification.builder().setChannelId(CHANNEL).setTag(push.notificationId).build())
-                    .build(),
-            )
+            .also { if (push.answers == null) shownBySystem(it, push) else shownByApp(it) }
             .putAllData(
                 buildMap {
                     put("notificationId", push.notificationId)
                     put("type", push.type)
                     push.targetType?.let { put("targetType", it) }
                     push.targetId?.let { put("targetId", it) }
+                    push.answers?.let {
+                        put("answers", it)
+                        put("title", push.title)
+                        put("body", push.body)
+                    }
                 },
             )
             .build()
         return deliver(tokens, message, push.type)
+    }
+
+    private fun shownBySystem(message: MulticastMessage.Builder, push: Push) {
+        message.setNotification(Notification.builder().setTitle(push.title).setBody(push.body).build()).setAndroidConfig(
+            AndroidConfig.builder()
+                .setPriority(AndroidConfig.Priority.NORMAL)
+                .setNotification(AndroidNotification.builder().setChannelId(CHANNEL).setTag(push.notificationId).build())
+                .build(),
+        )
+    }
+
+    /**
+     * BR-NOT-009: only the app can put its answers on a notification, so it receives the texts as data. High
+     * priority, which the service allows for what is always shown: otherwise a sleeping phone would delay it.
+     */
+    private fun shownByApp(message: MulticastMessage.Builder) {
+        message.setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
     }
 
     override fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String> {

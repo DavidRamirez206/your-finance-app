@@ -109,6 +109,8 @@ class NotificationsIT : IntegrationTest() {
         assertEquals("planned_payments" to "Planned payment", entry.type to entry.title)
         assertEquals("Rent: $ 1.500.000, due on April 1", entry.body)
         assertEquals(listOf("Planned payment"), push.receivedBy("phone-1").map { it.title })
+        // AC-PLN-006-04: it can be answered from the notification.
+        assertEquals(listOf<String?>("pay,skip"), push.receivedBy("phone-1").map { it.answers })
     }
 
     @Test

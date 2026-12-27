@@ -112,7 +112,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `notification` | id, user_id, type, title, body, target_type, target_id, created_at, read, dedupe_key | index (user_id, created_at desc); unique (user_id, dedupe_key) when set: a scheduled notification is written once per type, local date and item (BR-NOT-006) |
 | `notification_preference` | user_id, type, enabled, remind_at TIME | PK (user_id, type); `remind_at` on the hour (BR-NOT-005), and only for scheduled types, checked by a trigger against `notification_type.timing` (BR-NOT-006) |
 | `shopping_list` | id, owner_id, name VARCHAR(30), description VARCHAR(500), currency, version | — |
-| `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, bought, version | price 0–99,999,999,999 |
+| `shopping_item` | id, list_id, name VARCHAR(50), price_minor BIGINT, quantity SMALLINT, bought, recorded, version | price 0–99,999,999,999; quantity 1–999; recorded only while bought |
 | `grp` | id, owner_id, name, color, version | — |
 | `grp_shared_account` | id, group_id, user_id, account_id, version | synced to the group's members; read only for other members (BR-GRP-002); never a joint account (BR-ACC-018); removed when its member leaves the group (BR-GRP-005) |
 | `grp_budget`, `grp_budget_period_state` | as `budget`, per group, with the creator's month_start_day and time_zone fixed at creation (DEC-138) | FR-GRP-005 |

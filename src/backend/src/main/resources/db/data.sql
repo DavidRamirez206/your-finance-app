@@ -1257,6 +1257,10 @@ create table if not exists app.shopping_item (
   version     bigint not null default 0
 );
 
+-- DEC-267: how many of an item (BR-SHP-007), and whether its purchase was recorded as an expense (BR-SHP-008).
+alter table app.shopping_item add column if not exists quantity smallint not null default 1 constraint shopping_item_quantity check (quantity between 1 and 999);
+alter table app.shopping_item add column if not exists recorded boolean not null default false constraint shopping_item_recorded check (bought or not recorded);
+
 -- -----------------------------------------------------------------------------
 -- 14. Group sharing
 -- -----------------------------------------------------------------------------

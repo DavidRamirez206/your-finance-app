@@ -446,6 +446,14 @@ Private to the owner.
   Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
   When 2026-03-29 07:00 arrives
   Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
+- **AC-PLN-006-04 — Paid from the reminder (BR-NOT-009)**
+  Given the reminder of an occurrence of the user alone
+  When the user chooses to pay it on the notification
+  Then the app opens on the confirmation of that occurrence, and it stays pending until they confirm
+- **AC-PLN-006-05 — Skipped from the reminder (BR-NOT-009)**
+  Given that reminder
+  When the user chooses to skip it on the notification
+  Then the app asks first and skips it only when confirmed; if it was answered meanwhile, the user is told and nothing changes
 
 **Edge cases**
 - Reminder "none": nothing is sent.
@@ -454,7 +462,7 @@ Private to the owner.
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009 · DEC-085, DEC-086, DEC-266 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

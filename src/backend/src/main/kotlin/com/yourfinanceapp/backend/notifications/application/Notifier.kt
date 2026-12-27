@@ -25,7 +25,7 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
     /**
      * BR-NOT-002: nothing at all when the type is off. A scheduled notification carries a [dedupeKey] (type,
      * local date, item): when an entry with that key exists, nothing is written or pushed again (BR-NOT-006).
-     * Returns the inbox entry, or null.
+     * [answers] are offered on the push itself (BR-NOT-009). Returns the inbox entry, or null.
      */
     fun notify(
         db: JdbcClient,
@@ -33,6 +33,7 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
         type: NotificationType,
         target: Target?,
         dedupeKey: String? = null,
+        answers: String? = null,
         text: (Reader) -> NotificationText,
     ): UUID? {
         val enabled = db.sql("select enabled from app.notification_preference where type = ?").param(type.code)
@@ -53,7 +54,7 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
         val tokens = db.sql("select push_token from app.device where push_token is not null order by last_seen_at desc")
             .query(String::class.java).list()
         if (tokens.isNotEmpty()) {
-            val push = Push(id.toString(), type.code, content.title, content.body, target?.type, target?.id?.toString())
+            val push = Push(id.toString(), type.code, content.title, content.body, target?.type, target?.id?.toString(), answers)
             afterCommit { deliver(userId, tokens, push) }
         }
         return id

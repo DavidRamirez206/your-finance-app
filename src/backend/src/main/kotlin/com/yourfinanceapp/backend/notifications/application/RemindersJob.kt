@@ -132,7 +132,7 @@ class RemindersJob(
         for (occurrence in due) {
             val symbol = notifier.symbol(db, occurrence.currency)
             val key = "${PLANNED.code}:$today:${occurrence.occurrenceId}"
-            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key) { reader ->
+            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key, answersOf(occurrence.type, occurrence.shared)) { reader ->
                 NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.type)
             }
             if (entry != null) sent++
@@ -141,6 +141,13 @@ class RemindersJob(
             if (!occurrence.shared) db.sql("update app.occurrence set reminder_sent = true where id = ?").param(occurrence.occurrenceId).update()
         }
         return sent + remindShares(db, userId, today)
+    }
+
+    /** BR-NOT-009: an occurrence of the user alone is paid, or received, or skipped; a share is answered in the app. */
+    private fun answersOf(type: TransactionType, shared: Boolean): String? = when {
+        shared -> null
+        type == TransactionType.INCOME -> "receive,skip"
+        else -> "pay,skip"
     }
 
     /** FR-PLN-010, DEC-144: on the payment date, each member's share they have not confirmed yet, to them only. */

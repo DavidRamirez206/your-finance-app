@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
 /** An item as the device sends it: price in minor units of the list's currency. */
-data class ItemPayload(val id: UUID, val name: String = "", val priceMinor: Long = -1, val bought: Boolean = false)
+data class ItemPayload(val id: UUID, val name: String = "", val priceMinor: Long = -1, val bought: Boolean = false, val quantity: Int = 1)
 
 /** A list as the owner left it; items only when it is created (FR-SHP-001). */
 data class ListPayload(
@@ -36,7 +36,10 @@ data class ListPayload(
 data class ListIdPayload(val id: UUID)
 
 /** One item of one list: every item command names its list, whose lock it takes (ADR-0030). */
-data class ListItemPayload(val listId: UUID, val id: UUID, val name: String = "", val priceMinor: Long = -1, val bought: Boolean = false)
+data class ListItemPayload(val listId: UUID, val id: UUID, val name: String = "", val priceMinor: Long = -1, val bought: Boolean = false, /** Absent keeps the one it has (BR-SHP-007). */ val quantity: Int? = null)
+
+/** The items of a list whose purchase was recorded as an expense, or no longer is (BR-SHP-008). */
+data class RecordedItemsPayload(val listId: UUID, val ids: List<UUID> = emptyList(), val recorded: Boolean = true)
 
 /** What the item commands share: reading payloads, the user's role and the events after commit. */
 @Component
@@ -61,11 +64,11 @@ class ShoppingSupport(private val mapper: ObjectMapper, private val events: Appl
         return if (role == "owner") ListRole.OWNER else ListRole.MEMBER
     }
 
-    fun item(payload: ItemPayload): ItemFields = ShoppingLists.checkItem(payload.name, payload.priceMinor).orReject()
+    fun item(payload: ItemPayload): ItemFields = ShoppingLists.checkItem(payload.name, payload.priceMinor, payload.quantity).orReject()
 
     fun insertItem(db: JdbcClient, listId: UUID, userId: UUID, id: UUID, item: ItemFields, bought: Boolean) {
-        db.sql("insert into app.shopping_item (id, list_id, name, price_minor, bought, created_by) values (?, ?, ?, ?, ?, ?)")
-            .params(id, listId, item.name, item.priceMinor, bought, userId).update()
+        db.sql("insert into app.shopping_item (id, list_id, name, price_minor, quantity, bought, created_by) values (?, ?, ?, ?, ?, ?, ?)")
+            .params(id, listId, item.name, item.priceMinor, item.quantity, bought, userId).update()
     }
 
     /** DEC-203: a blank icon is none; any other must be one of the app's icons. */
@@ -162,7 +165,7 @@ class AddShoppingItemHandler(private val support: ShoppingSupport) : CommandHand
         val payload = support.payload(context, ListItemPayload::class.java)
         val db = context.db
         ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
-        val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor))
+        val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor, quantity = payload.quantity ?: 1))
         // BR-SHP-006: a retried command finds its own item already there and is not counted twice.
         val others = db.sql("select count(*) from app.shopping_item where list_id = ? and id <> ?").params(payload.listId, payload.id).query(Int::class.java).single()
         ShoppingLists.checkRoomFor(others).orReject()
@@ -190,8 +193,9 @@ class UpdateShoppingItemHandler(private val support: ShoppingSupport) : CommandH
         val db = context.db
         ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
         lockItem(db, payload.listId, payload.id)
-        val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor))
-        db.sql("update app.shopping_item set name = ?, price_minor = ? where id = ?").params(item.name, item.priceMinor, payload.id).update()
+        val quantity = payload.quantity ?: db.sql("select quantity from app.shopping_item where id = ?").param(payload.id).query(Int::class.java).single()
+        val item = support.item(ItemPayload(payload.id, payload.name, payload.priceMinor, quantity = quantity))
+        db.sql("update app.shopping_item set name = ?, price_minor = ?, quantity = ? where id = ?").params(item.name, item.priceMinor, item.quantity, payload.id).update()
         support.itemsChanged(db, payload.listId, context.userId)
         return support.version(db, "shopping_item", payload.id)
     }
@@ -209,9 +213,30 @@ class CheckShoppingItemHandler(private val support: ShoppingSupport) : CommandHa
         val db = context.db
         ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
         lockItem(db, payload.listId, payload.id)
-        db.sql("update app.shopping_item set bought = ? where id = ?").params(payload.bought, payload.id).update()
+        db.sql("update app.shopping_item set bought = ?, recorded = recorded and ? where id = ?").params(payload.bought, payload.bought, payload.id).update()
         support.itemsChanged(db, payload.listId, context.userId)
         return support.version(db, "shopping_item", payload.id)
+    }
+}
+
+/** FR-SHP-010, BR-SHP-008: the bought items whose expense was recorded, so nobody of the list records them again; or not any more. */
+@Component
+class RecordShoppingItemsHandler(private val support: ShoppingSupport) : CommandHandler {
+    override val type = "RecordShoppingItems"
+
+    override fun sharedThings(request: CommandRequest) = support.idIn(request, "listId")
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = support.payload(context, RecordedItemsPayload::class.java)
+        val db = context.db
+        ShoppingLists.checkEditItems(support.role(db, payload.listId)).orReject()
+        // An item removed or put back to buy meanwhile is left as it is.
+        val changed = payload.ids.distinct().sumOf { id ->
+            db.sql("update app.shopping_item set recorded = ? where id = ? and list_id = ? and bought and recorded <> ?")
+                .params(payload.recorded, id, payload.listId, payload.recorded).update()
+        }
+        if (changed > 0) support.itemsChanged(db, payload.listId, context.userId)
+        return emptyMap()
     }
 }
 

@@ -51,10 +51,10 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-006 — Reminders
 
-- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the planned-payment reminder time of the notification settings.
-- **Source:** SRC L240; DEC-085
+- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the planned-payment reminder time of the notification settings, and let them start paying or skipping it from the reminder.
+- **Source:** SRC L240; DEC-085, DEC-266
 - **Status:** confirmed
-- **Rules:** BR-PLN-006, BR-NOT-005
+- **Rules:** BR-PLN-006, BR-NOT-005, BR-NOT-009
 - **Depends on:** FR-NOT-003
 
 ### FR-PLN-007 — Recurrence

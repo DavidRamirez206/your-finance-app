@@ -12,7 +12,7 @@ transactions.
 
 ### FR-SHP-001 — Create a shopping list
 
-- **Statement:** The user can create a shopping list with a name, a description, a currency and items, each with a name and a price, after confirming.
+- **Statement:** The user can create a shopping list with a name, a description, a currency and items, each with a name, a price and a quantity, after confirming.
 - **Source:** SRC L264
 - **Status:** confirmed
 - **Rules:** BR-SHP-001, BR-SHP-005, BR-XCT-010
@@ -39,7 +39,7 @@ transactions.
 
 ### FR-SHP-005 — List total
 
-- **Statement:** The system shall show the total of the list's prices and the total of the items still to buy.
+- **Statement:** The system shall show what the whole list costs and what the items still to buy cost.
 - **Source:** SRC L264
 - **Status:** assumed
 - **Assumption:** The source gives each item a price but does not mention totals; showing them is a team proposal.
@@ -74,11 +74,11 @@ transactions.
 
 ### FR-SHP-010 — Record the purchase of a list
 
-- **Statement:** The owner or a member of a list can record as an expense of theirs the total of the items bought, starting from a new expense with that amount, the list's currency and its name as the note.
+- **Statement:** The owner or a member of a list can record as an expense of theirs the total of the items bought and not recorded yet, starting from a new expense with that amount, the list's currency and its name as the note.
 - **Source:** DEC-244
 - **Status:** assumed
-- **Assumption:** Whoever paid records it; the list does not remember that it was recorded.
-- **Rules:** BR-SHP-002, BR-SHP-005, BR-TRX-001, BR-XCT-010
+- **Assumption:** Whoever paid records it.
+- **Rules:** BR-SHP-002, BR-SHP-005, BR-SHP-007, BR-SHP-008, BR-TRX-001, BR-XCT-010
 - **Depends on:** FR-SHP-004, FR-TRX-002
 
 ## Business rules
@@ -132,6 +132,23 @@ transactions.
 - **Source:** DEC-198
 - **Status:** confirmed
 - **Applies to:** FR-SHP-001, FR-SHP-003
+
+### BR-SHP-007 — Quantity of an item
+
+- **Rule:** An item has a quantity, a whole number from 1 to 999, 1 by default. Its price is of one unit: the item costs its price by its quantity, in the totals of the list and in what each member contributed.
+- **On violation:** The item is not saved.
+- **Source:** DEC-267
+- **Status:** assumed
+- **Assumption:** The product owner asked for the quantity; whole units and the limit are team proposals.
+- **Applies to:** FR-SHP-001, FR-SHP-003, FR-SHP-005, FR-SHP-010
+
+### BR-SHP-008 — Purchases already recorded
+
+- **Rule:** When a member records the purchase of a list, the items that made it up are marked as recorded for everyone on the list, and the next purchase counts only the bought items without the mark. Taking the expense back right after recording it removes the mark, and so does marking the item as not bought. Deleting the expense later does not.
+- **On violation:** When the list cannot be marked, as a shared one without a connection, the expense stays recorded and the user is told.
+- **Source:** DEC-267
+- **Status:** confirmed
+- **Applies to:** FR-SHP-004, FR-SHP-010
 
 ## NFR candidates
 

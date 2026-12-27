@@ -80,4 +80,20 @@ class ShoppingListsTest {
         assertIs<RuleResult.Ok<Unit>>(ShoppingLists.checkRoomFor(0, 50))
         assertIs<RuleResult.Rejected>(ShoppingLists.checkRoomFor(0, 51))
     }
+
+    @Test
+    fun `AC-SHP-005-02 BR-SHP-007 an item costs its price by how many of it`() {
+        assertEquals(ListTotals(1_350_000, 1_200_000, 150_000), ShoppingLists.totals(listOf(PricedItem(400_000, false, quantity = 3), PricedItem(150_000, true))))
+        assertEquals("BR-SHP-007", rule(ShoppingLists.checkItem("Eggs", 100, 0)))
+        assertEquals("BR-SHP-007", rule(ShoppingLists.checkItem("Eggs", 100, 1_000)))
+        assertEquals(ItemFields("Eggs", 100, 999), (ShoppingLists.checkItem("Eggs", 100, 999) as RuleResult.Ok).value)
+        // The largest list still fits.
+        assertEquals(99_999_999_999 * 999 * 50, ShoppingLists.totals(List(50) { PricedItem(99_999_999_999, false, 999) }).totalMinor)
+    }
+
+    @Test
+    fun `AC-SHP-010-03 BR-SHP-008 what was recorded is not proposed again until it is bought again`() {
+        assertEquals(ListTotals(900_000, 0, 500_000), ShoppingLists.totals(listOf(PricedItem(400_000, true, recorded = true), PricedItem(500_000, true))))
+        assertEquals(listOf(true, false, false), listOf(ShoppingLists.recordedAfter(true, true), ShoppingLists.recordedAfter(true, false), ShoppingLists.recordedAfter(false, true)))
+    }
 }
