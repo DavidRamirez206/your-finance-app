@@ -12,6 +12,7 @@ import com.yourfinanceapp.rules.debt.DebtSource
 import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.rules.group.Groups
 import com.yourfinanceapp.rules.group.SharedExpenses
+import com.yourfinanceapp.rules.ledger.TransactionType
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -21,6 +22,9 @@ import org.springframework.stereotype.Component
 data class PersonPartPayload(val id: UUID, val transactionId: UUID, val counterpartyId: UUID, val amountMinor: Long, val dueDate: LocalDate? = null)
 
 data class PartIdPayload(val id: UUID)
+
+/** What the user spent their part of an expense somebody else paid on (BR-GRP-006). */
+data class ClassifyPartPayload(val id: UUID, val categoryId: UUID)
 
 /** BR-GRP-006: what others owe of an expense, or were asked for and did not answer yet. */
 @Component
@@ -45,10 +49,12 @@ class ShareWithPersonHandler(private val ledger: TransactionLedger, private val 
         val payload = ledger.payload(context, PersonPartPayload::class.java)
         val db = context.db
         data class Expense(val expense: Boolean, val amount: Long, val currency: String, val account: UUID?)
-        val expense = db.sql("select type = 'expense' and origin <> 'debt' and not deleted, amount_minor, currency, account_id from app.transaction where id = ? and user_id = app.current_user_id() for update")
+        val expense = db.sql("select type = 'expense' and origin <> 'debt' and not deleted, amount_minor, currency, (select a.id from app.account a where a.id = account_id and a.user_id = app.current_user_id()) from app.transaction where id = ? and user_id = app.current_user_id() for update")
             .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim(), rs.getObject(4, UUID::class.java)) }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (!expense.expense) throw CommandRejected(Groups.SPLIT_RULE, "not_expense")
+        // The debt is the user's alone, so it needs an account of theirs.
+        if (expense.account == null) throw CommandRejected(Groups.SPLIT_RULE, "joint_account")
         val person = db.sql("select exists (select 1 from app.counterparty where id = ? and user_id = app.current_user_id() and kind = 'person')")
             .param(payload.counterpartyId).query(Boolean::class.java).single()
         val today = debts.today(context.request.recordedAt, context.request.recordedZone)
@@ -85,6 +91,21 @@ class GiveUpPartHandler(private val ledger: TransactionLedger) : CommandHandler 
         val records = db.sql("select count(*) from app.debt_record where debt_id = ?").param(id).query(Int::class.java).single()
         SharedExpenses.checkGiveUp(linked, records).orRejectWithReason()
         db.sql("delete from app.debt where id = ?").param(id).update()
+        return emptyMap()
+    }
+}
+
+/** BR-GRP-006: the category of the user's part of an expense somebody else paid; it changes no money. */
+@Component
+class ClassifyPartHandler(private val ledger: TransactionLedger) : CommandHandler {
+    override val type = "ClassifyPart"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ClassifyPartPayload::class.java)
+        if (ledger.categoryType(context.db, payload.categoryId, TransactionType.EXPENSE) != TransactionType.EXPENSE) throw CommandRejected("BR-CAT-008", "type")
+        val changed = context.db.sql("update app.debt set shared_category_id = ? where id = ? and user_id = app.current_user_id() and kind = 'borrowed' and shared_minor is not null")
+            .params(payload.categoryId, payload.id).update()
+        if (changed == 0) throw CommandRejected("BR-XCT-008", "not_found")
         return emptyMap()
     }
 }

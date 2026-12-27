@@ -9,7 +9,7 @@
 - **Detail:** A horizontally scrollable container of chips: Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets. Each section is a set of cards, each with a share icon. Chart types requested:
   - Balance trend — area chart.
   - Balance forecast — bar chart of initial balance, planned payments, expected expense, expected income, final balance; green for positive, red for negative, blue for forecast.
-  - Cash flow — income and expense bars. Two chips above it, "Simple" and "Detailed" (DEC-234). The detailed one has a bar for the start, each activity and the end; below, in the same order, each total with the dot of its bar and its meaning in plain words, its lines with their amounts, and at the end how much was bought with credit.
+  - Cash flow — income and expense bars. A switch above it, "Detailed cash flow", with one line that says what it shows, also on the home (DEC-234, DEC-249). The detailed one has a bar for the start, each activity and the end; below, in the same order, each total with the dot of its bar and its meaning in plain words, its lines with their amounts, and at the end how much was bought with credit.
   - Where the income comes from — ring of the five largest sources and the rest together, its legend, the total and one bar per source; three chips: by category, by payer and by tag (DEC-233). Without income, how to have it.
   - Cash flow trend — grouped bars (green income, red expenses) combined with a black net-balance line that may be curved, not only straight segments.
   - Period comparison — area chart with lines for the current period, the previous one and the same period last year; curved lines allowed.

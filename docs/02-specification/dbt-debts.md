@@ -621,8 +621,8 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - Connectivity.
 
 **Main flow**
-1. The borrower records a repayment from one of their accounts; it counts for both at once.
-2. The lender confirms it choosing the account where it arrived, or rejects it.
+1. The borrower records a repayment from one of their accounts, or the lender one into theirs; it counts for both at once.
+2. The other person confirms it choosing the account where it arrived, or the one it left, or rejects it.
 
 **Acceptance criteria**
 
@@ -646,8 +646,16 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given Luis's repayment of 50,000.00 from "Bank", followed by an expense of his in "Bank"
   When Ana rejects the repayment
   Then 200,000.00 is pending for both, the 50,000.00 stays in "Bank" as Luis's expense marked "Rejected repayment" without a category, and Luis is told
+- **AC-DBT-012-07 — Recorded by the lender (BR-DBT-014)**
+  Given the accepted linked debt of 200,000.00
+  When Ana records that Luis paid her 50,000.00 into "Wallet", and Luis confirms it from "Bank"
+  Then "Wallet" gained and both see 150,000.00 pending from the first moment, "Bank" loses 50,000.00 when he confirms, and Ana cannot answer it herself
+- **AC-DBT-012-08 — Rejected by the borrower (BR-DBT-014)**
+  Given a repayment of 50,000.00 recorded by Ana
+  When Luis rejects it
+  Then 200,000.00 is pending for both, and Ana's movement is deleted, or stays as her income marked "Rejected repayment" when it is no longer the latest
 
-**Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113
+**Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113, DEC-252
 
 ### FR-DBT-013 — Change a linked debt
 

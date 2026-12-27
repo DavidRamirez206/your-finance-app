@@ -53,10 +53,10 @@ conversations.
 
 ### FR-GRP-006 — Split a shared expense
 
-- **Statement:** A member who records an expense can split it among group members, or among 1 to 9 friends without a group (DEC-209), equally, by amounts or by percentages; when the others accept their share, the system creates the corresponding debts (lent for the payer, borrowed for each of them), which are then repaid as ordinary debts.
-- **Source:** SRC L266; DEC-016, DEC-057, DEC-209
+- **Statement:** A member who records an expense can split it among group members, or among 1 to 9 friends without a group (DEC-209), equally, by amounts or by percentages; when the others accept their share, the system creates the corresponding debts (lent for the payer, borrowed for each of them), which are then repaid as ordinary debts. Accepting, each of them says what category their share is an expense of.
+- **Source:** SRC L266; DEC-016, DEC-057, DEC-209, DEC-250
 - **Status:** confirmed
-- **Rules:** BR-GRP-003
+- **Rules:** BR-GRP-003, BR-GRP-006
 - **Depends on:** FR-DBT-001, FR-DBT-002
 
 ### FR-GRP-007 — Group activity
@@ -65,6 +65,14 @@ conversations.
 - **Source:** DEC-016, DEC-057
 - **Status:** confirmed
 - **Rules:** BR-GRP-002
+
+### FR-GRP-008 — Split with people without the app
+
+- **Statement:** The user can include in a split saved people who do not use the app, whose part becomes at once a debt they have with the user, and can stop expecting that part while nothing of it was paid.
+- **Source:** DEC-251
+- **Status:** confirmed
+- **Rules:** BR-GRP-003, BR-GRP-006, BR-DBT-007
+- **Depends on:** FR-GRP-006, FR-DBT-001
 
 ## Business rules
 
@@ -86,9 +94,9 @@ conversations.
 
 ### BR-GRP-003 — Splits
 
-- **Rule:** The shares of a split add up exactly to the expense amount. A split is among members of one group, or among the payer and 1 to 9 of their friends without a group (DEC-209). A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138). The two debts of an accepted share are one linked debt (DEC-219).
+- **Rule:** The shares of a split add up exactly to the expense amount. A split is among members of one group, or among the payer and 1 to 9 of their friends without a group (DEC-209). A member can decline their share. Debts are created only for accepted shares, in the expense's currency. Accepting, the member chooses their account and the due date; the payer can cancel a split while no other member has accepted (DEC-138). The two debts of an accepted share are one linked debt (DEC-219). People without the app count among the 9 and accept nothing (DEC-251). A movement of a debt, or an expense paid from a joint account of another person, is not split.
 - **On violation:** The split is not saved.
-- **Source:** DEC-016, DEC-057, DEC-138, DEC-209, DEC-219
+- **Source:** DEC-016, DEC-057, DEC-138, DEC-209, DEC-219, DEC-251
 - **Status:** confirmed
 - **Applies to:** FR-GRP-006
 
@@ -107,6 +115,14 @@ conversations.
 - **Source:** DEC-016, DEC-057, DEC-139
 - **Status:** confirmed
 - **Applies to:** FR-GRP-003, FR-GRP-004
+
+### BR-GRP-006 — Each person spends their part
+
+- **Rule:** In statistics and personal budgets, an expense counts for whoever paid it less the parts others owe of it, and never below 0; each accepted part counts for whoever owes it as an expense, on the date of the expense, in the category they chose and, in the cash flow, as bought with credit. In the detailed cash flow the parts others owe were lent. Repayments never count. The parts owed and those still waiting for an answer fit in the expense: it is not lowered below them and does not change its currency or type; it is not deleted while a part is owed. An accepted adjustment of the debt changes the part of both people. A part is given up only without repayments and when nobody accepted it in the app. Group budgets count the whole expense.
+- **On violation:** The change is refused.
+- **Source:** DEC-250, DEC-251
+- **Status:** confirmed
+- **Applies to:** FR-GRP-006, FR-GRP-008
 
 ## NFR candidates
 

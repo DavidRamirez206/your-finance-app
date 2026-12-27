@@ -747,7 +747,7 @@ class GroupsIT : IntegrationTest() {
         val luis = registerUser()
         val home = group(ana)
         join(ana, home, luis)
-        // Ana pays from Marta's joint account, splits the expense and then leaves the account.
+        // Ana paid from Marta's joint account, and the split was proposed before that was refused (DEC-251).
         val house = account(marta, "House", 1_000_000)
         befriend(marta, ana)
         val sent = call(marta, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to house, "userIds" to listOf(ana.id)))
@@ -759,11 +759,19 @@ class GroupsIT : IntegrationTest() {
         )
         assertEquals(200, call(ana, post("/v1/joint-accounts/$house/transactions"), body).status)
         val id = UUID.randomUUID()
-        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        assertEquals("error.br_grp_003.joint_account", refused(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id)))
+        TestDatabase.asOwner(
+            """
+            insert into app.split (id, user_id, group_id, transaction_id, mode) values ('$id', '${ana.id}', '$home', '$paid', 'equal');
+            insert into app.split_share (id, split_id, user_id, amount_minor, state, decided_at) values
+              (gen_random_uuid(), '$id', '${ana.id}', 500, 'accepted', now()), (gen_random_uuid(), '$id', '${luis.id}', 500, 'pending', null);
+            """,
+        )
+        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Bank"))))
         // A joint account's expense attached to a group: its other member, who is not in the group, does not learn of the group.
         ok(run(ana, "AttachExpenseToGroup", mapOf("transactionId" to paid, "groupId" to home)))
         assertTrue(rows(marta, "transaction").single { it.path("id").asText() == paid.toString() }.path("group_id").isNull)
         assertEquals(204, call(ana, delete("/v1/memberships/account/$house")).status)
-        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Bank"))))
+        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Checking"))))
     }
 }

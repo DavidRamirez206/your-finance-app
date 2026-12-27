@@ -370,6 +370,26 @@ Shared data is read-only for others.
   Given Luis accepted his share of Ana's expense
   When Luis repays 10,000.00
   Then the repayment counts for both and waits for Ana, who confirms or rejects it
+- **AC-GRP-006-12 — Each one their part (BR-GRP-006)**
+  Given Ana's dinner of 150,000.00 on 8 March, with 50,000.00 asked of Luis
+  When Luis accepts it in "Groceries"
+  Then the dinner counts 100,000.00 in Ana's statistics and budgets, Luis has an expense of 50,000.00 in "Groceries" on 8 March, no account changes, and repaying it is not another expense
+- **AC-GRP-006-13 — The parts fit in the expense (BR-GRP-006)**
+  Given that dinner with the 50,000.00 of Luis, asked or accepted
+  When Ana lowers it to 49,999.99, turns it into an income or, once accepted, deletes it
+  Then it is refused; lowering it to 50,000.00 is accepted and she spent nothing
+- **AC-GRP-006-14 — An adjustment (BR-GRP-006, DEC-142)**
+  Given the accepted part of 50,000.00
+  When both agree that it is 10,000.00 less, and Luis repays the 40,000.00
+  Then the part of both is 40,000.00 before and after the repayment
+- **AC-GRP-006-15 — It no longer fits (BR-GRP-006)**
+  Given a part asked of Luis that no longer fits in the expense
+  When he accepts it
+  Then it is refused and he is told that the expense changed
+- **AC-GRP-006-16 — Detailed cash flow (BR-GRP-006)**
+  Given Ana's dinner of 150,000.00 of which Marta owes 50,000.00
+  When the detailed cash flow is shown
+  Then 100,000.00 are expenses and 50,000.00 were lent, and the start plus every line is the end
 
 **Edge cases**
 - The payer's own share creates no debt.
@@ -377,7 +397,53 @@ Shared data is read-only for others.
 **Assumptions**
 - Debts from splits move no money at creation (the expense already did); team proposal within the accepted design.
 
-**Traceability:** FR-GRP-006 · BR-GRP-003 · DEC-057, DEC-138 · SRC L266
+**Traceability:** FR-GRP-006 · BR-GRP-003, BR-GRP-006 · DEC-057, DEC-138, DEC-250 · SRC L266
+
+### FR-GRP-008 — Split with people without the app
+
+**Description:** Someone who does not use the app takes part in a split.
+
+**Actor:** user · **Trigger:** splitting an expense
+
+**Preconditions**
+- The user recorded the expense from an account of their own.
+
+**Main flow**
+1. The user chooses saved people, or creates one, together with friends or without them, the mode, and the day they pay by.
+2. The system works out everyone's part together (BR-GRP-003). The friends are asked for theirs as in FR-GRP-006, with the parts of the people without the app inside the payer's.
+3. Each person without the app gets a lent debt with the user, with the expense's account and currency and that due date. No account changes.
+
+**Alternative and error flows**
+- **A1 — The friends cannot be asked:** nothing is created.
+- **A2 — The user stops expecting a part** (BR-GRP-006): the debt is deleted and the expense counts whole again.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| people | list of counterparties | yes | 1–9 with the friends | — | BR-GRP-003 |
+| due date | date | yes | today or later | in 30 days | BR-DBT-005 |
+
+**Acceptance criteria**
+
+- **AC-GRP-008-01 — A debt at once (BR-GRP-006)**
+  Given Ana's dinner of 150,000.00 from "Wallet", without a connection
+  When she splits it in equal parts with Marta, who has no app
+  Then Marta owes her 75,000.00, "Wallet" does not change, and Ana spent 75,000.00
+- **AC-GRP-008-02 — Stop expecting it (BR-GRP-006)**
+  Given Marta's part
+  When Ana stops expecting it
+  Then the debt is gone and Ana spent 150,000.00; with a repayment, or when a friend accepted the part in the app, it is refused
+- **AC-GRP-008-03 — Checks (BR-GRP-003, BR-DBT-005)**
+  Given Ana's dinner
+  When the parts do not add up, there are more than 9 people, a person does not exist, the date is missing or past, or the account belongs to another person
+  Then the split is refused and nothing is created
+- **AC-GRP-008-04 — With friends too (BR-GRP-003)**
+  Given Ana's dinner of 150,000.00
+  When she splits it in equal parts with Luis, a friend, and Marta, who has no app
+  Then Luis is asked for 50,000.00 and sees 100,000.00 for Ana, and Marta owes 50,000.00; without a connection nothing is created
+
+**Traceability:** FR-GRP-008 · BR-GRP-003, BR-GRP-006 · DEC-251
 
 ### FR-GRP-007 — Group activity
 

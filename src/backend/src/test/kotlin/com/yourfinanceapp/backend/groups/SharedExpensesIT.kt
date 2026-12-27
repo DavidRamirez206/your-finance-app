@@ -180,4 +180,34 @@ class SharedExpensesIT : IntegrationTest() {
         TestDatabase.queryAsOwner("with c as (update app.debt set shared_minor = 401 where user_id = '${ana.id}' returning 1) select count(*) from c")
         assertEquals("error.br_grp_003.expense_changed", refused(run(luis, "AnswerSplitShare", answer(share, bank, null))))
     }
+
+    @Test
+    fun `AC-GRP-006-12 the category of the user's part is changed later, and the budgets follow`() {
+        val ana = registerUser(); val luis = registerUser(); befriend(ana, luis)
+        val wallet = account(ana); val bank = account(luis)
+        val food = category(luis)
+        budget(luis, 4_999_999, food)
+        val paid = expense(ana, wallet, 15_000_000)
+        // An older phone accepts without a category.
+        ok(run(luis, "AnswerSplitShare", answer(split(ana, paid, luis, 10_000_000, 5_000_000), bank, null)))
+        assertEquals(0, exceeded(luis))
+        val part = debt(luis, "id")
+        fun classify(user: TestUser, id: Any, category: UUID) = run(user, "ClassifyPart", mapOf("id" to id, "categoryId" to category))
+        assertEquals("error.br_cat_008", refused(classify(luis, part, category(luis, "income_salary"))).substringBefore(".type"))
+        assertEquals("error.br_xct_008.not_found", refused(classify(luis, UUID.randomUUID(), food)))
+        // Ana's side is her expense, which already has its category.
+        assertEquals("error.br_xct_008.not_found", refused(classify(ana, debt(ana, "id"), category(ana))))
+        ok(classify(luis, part, food))
+        assertEquals("$food", debt(luis, "shared_category_id"))
+        assertEquals(1, exceeded(luis))
+    }
+
+    @Test
+    fun `AC-GRP-008-03 money lent is not an expense to split`() {
+        val ana = registerUser(); val luis = registerUser(); befriend(ana, luis)
+        val wallet = account(ana); val marta = person(ana); val lent = UUID.randomUUID()
+        ok(run(ana, "CreateDebt", mapOf("id" to UUID.randomUUID(), "transactionId" to lent, "kind" to "lent", "counterpartyId" to marta, "accountId" to wallet, "amountMinor" to 1_000_000, "dueDate" to due)))
+        assertEquals("error.br_grp_003.not_expense", refused(run(ana, "ShareWithPerson", part(lent, marta, 500_000))))
+        assertEquals("error.br_grp_003.not_expense", refused(run(ana, "ProposeSplit", mapOf("id" to UUID.randomUUID(), "transactionId" to lent, "mode" to "equal", "shares" to listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id))))))
+    }
 }

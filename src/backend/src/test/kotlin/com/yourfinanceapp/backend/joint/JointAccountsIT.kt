@@ -238,6 +238,23 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-GRP-008-03 an expense of a joint account of another person is split only by its owner`() {
+        val (ana, luis, house) = house(50_000_000)
+        fun split(user: TestUser, spent: UUID, other: TestUser) = command(user, "ProposeSplit", mapOf("id" to UUID.randomUUID(), "transactionId" to spent, "mode" to "equal",
+            "shares" to listOf(mapOf("userId" to user.id), mapOf("userId" to other.id))), recordedAt = tick())
+        val hers = UUID.randomUUID(); val his = UUID.randomUUID(); val person = UUID.randomUUID()
+        ok(online(luis, house, "RecordTransaction", expense(luis, house, 1_000_000, his)))
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 1_000_000, hers)))
+        ok(command(luis, "CreateCounterparty", mapOf("id" to person, "firstName" to "Marta", "lastName" to "G"), recordedAt = tick()))
+        val alone = split(luis, his, ana)
+        assertEquals("BR-GRP-003", rule(alone))
+        assertEquals("error.br_grp_003.joint_account", alone.body.path("messageKey").asText())
+        val part = mapOf("id" to UUID.randomUUID(), "transactionId" to his, "counterpartyId" to person, "amountMinor" to 1_000, "dueDate" to java.time.LocalDate.now().plusDays(30).toString())
+        assertEquals("error.br_grp_003.joint_account", command(luis, "ShareWithPerson", part, recordedAt = tick()).also { rule(it) }.body.path("messageKey").asText())
+        ok(split(ana, hers, luis))
+    }
+
+    @Test
     fun `AC-ACC-017-08 an outflow without balance posts nothing`() {
         val (ana, luis, house) = house(10_000_000)
         val bank = account(luis, "Bank")

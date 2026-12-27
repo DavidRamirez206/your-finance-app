@@ -19,7 +19,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | CAT | Categories & subcategories | specified | 9 / 9 | 41 | 5 | [cat-categories.md](cat-categories.md) |
 | TAG | Tags | specified | 5 / 5 | 16 | 1 | [tag-tags.md](tag-tags.md) |
 | CPT | Counterparties | specified | 5 / 5 | 14 | 1 | [cpt-counterparties.md](cpt-counterparties.md) |
-| DBT | Debts | specified | 13 / 13 | 54 | 4 | [dbt-debts.md](dbt-debts.md) |
+| DBT | Debts | specified | 13 / 13 | 56 | 4 | [dbt-debts.md](dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 11 / 11 | 58 | 7 | [pln-planned-payments.md](pln-planned-payments.md) |
 | BUD | Budgets | specified | 8 / 8 | 25 | 4 | [bud-budgets.md](bud-budgets.md) |
 | GOL | Goals | specified | 12 / 12 | 31 | 4 | [gol-goals.md](gol-goals.md) |
@@ -30,12 +30,12 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | SET | Settings, security & privacy | specified | 11 / 11 | 38 | 2 | [set-settings.md](set-settings.md) |
 | SHP | Shopping lists | specified | 10 / 10 | 25 | 2 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 4 / 4 | 8 | 0 | [war-warranties.md](war-warranties.md) |
-| GRP | Group sharing | specified | 7 / 7 | 30 | 0 | [grp-group-sharing.md](grp-group-sharing.md) |
+| GRP | Group sharing | specified | 8 / 8 | 39 | 0 | [grp-group-sharing.md](grp-group-sharing.md) |
 | SOC | Social: search, friends and safety | specified | 7 / 7 | 24 | 0 | [soc-social.md](soc-social.md) |
 | CHT | Chat | withdrawn (DEC-217) | 0 / 0 | 0 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 1 / 1 | 8 | 0 | [stk-streaks.md](stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 / 6 | 29 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **249** | **917** | **70** | |
+| | **Total** | | **250** | **928** | **70** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

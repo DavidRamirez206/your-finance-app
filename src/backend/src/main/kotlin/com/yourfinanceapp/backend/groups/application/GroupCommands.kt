@@ -295,11 +295,13 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
         val payload = support.payload(context, SplitPayload::class.java)
         val db = context.db
         payload.groupId?.let { Groups.checkMember(support.role(db, it)).orReject() }
-        data class Expense(val expense: Boolean, val amount: Long, val currency: String)
-        val expense = db.sql("select type = 'expense' and not deleted, amount_minor, currency from app.transaction where id = ? and user_id = app.current_user_id()")
-            .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim()) }.list().firstOrNull()
+        data class Expense(val expense: Boolean, val amount: Long, val currency: String, val ownAccount: Boolean)
+        val expense = db.sql("select type = 'expense' and origin <> 'debt' and not deleted, amount_minor, currency, exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id()) from app.transaction where id = ? and user_id = app.current_user_id()")
+            .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim(), rs.getBoolean(4)) }.list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (!expense.expense) throw CommandRejected("BR-GRP-003", "not_expense")
+        // The debt of the payer is theirs alone, so it needs an account of theirs.
+        if (!expense.ownAccount) throw CommandRejected("BR-GRP-003", "joint_account")
         val taken = db.sql("select exists (select 1 from app.split where transaction_id = ?) or app.shared_with_others(?) > 0").params(payload.transactionId, payload.transactionId)
             .query(Boolean::class.java).single()
         if (taken) throw CommandRejected("BR-GRP-003", "already_split")

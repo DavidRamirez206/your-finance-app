@@ -1144,7 +1144,7 @@ Private to the owner.
 - **AC-STA-025-04 — Activated and kept**
   Given the simple cash flow, the one shown until the user chooses
   When the user activates the detailed one, leaves and returns
-  Then the detailed one is shown until they go back to the simple one; the home always shows the simple one
+  Then the detailed one is shown until they go back to the simple one, in the statistics and on the home alike (DEC-249)
 - **AC-STA-025-05 — Hidden amounts (BR-SET-002)**
   Given hidden amounts
   When the detailed cash flow is shown

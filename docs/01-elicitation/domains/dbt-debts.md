@@ -97,8 +97,8 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-012 — Repay a linked debt
 
-- **Statement:** The borrower can record a repayment of a linked debt from one of their accounts; the lender confirms it by choosing the account where it arrives, or rejects it.
-- **Source:** DEC-113
+- **Statement:** The borrower can record a repayment of a linked debt from one of their accounts, and the lender can record that they were paid into one of theirs; the other person confirms it by choosing their account, or rejects it.
+- **Source:** DEC-113, DEC-252
 - **Status:** confirmed
 - **Rules:** BR-DBT-014
 
@@ -233,9 +233,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-014 — Repayments of a linked debt
 
-- **Rule:** The borrower records a repayment from their own account; it needs a connection. It counts as a repayment for both from that moment. The lender confirms it by choosing the account where it arrived, which records the lender's movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005). A rejected repayment whose movement is still the latest of the borrower's account is deleted; otherwise it stays as the borrower's ordinary expense marked "Rejected repayment", without a category, and the borrower is told (DEC-141).
+- **Rule:** The borrower records a repayment from their own account, or the lender records one into theirs (DEC-252); it needs a connection. It counts as a repayment for both from that moment. The person who did not record it confirms it by choosing the account where it arrived or the one it left, which records their movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005). A rejected repayment whose movement is still the latest of its account is deleted; otherwise it stays as an ordinary expense of the borrower, or income of the lender, marked "Rejected repayment", without a category, and whoever recorded it is told (DEC-141).
 - **On violation:** The repayment is not recorded.
-- **Source:** DEC-113, DEC-141
+- **Source:** DEC-113, DEC-141, DEC-252
 - **Status:** confirmed
 - **Applies to:** FR-DBT-012
 

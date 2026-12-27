@@ -2093,7 +2093,7 @@
      |---|---|---|
      | nature | Importance | Importancia |
      | payer / payee | Who pays you / Who you pay | Quién te paga / A quién le pagas |
-     | cash flow | Money in and out | Entradas y salidas |
+     | cash flow | Cash flow (DEC-249) | Flujo de caja (DEC-249) |
      | outlook | What is ahead | Lo que viene |
      | assets / liabilities | What you own / What you owe | Lo que tienes / Lo que debes |
      | principal of an installment | Lowers your debt | Baja tu deuda |
@@ -2173,3 +2173,35 @@
 - **Answers:** —
 - **Decision:** A debit or credit card can have a handling fee, which is optional: its amount, the date of its first payment, chosen by the user, and whether it is charged every month, every 3 months or every year. It is never paid by itself. Each charge waits for the user to confirm it, and those that are not paid add up, as banks do with the charges in process of an account without enough money. The user sees how many are owed and how much, and pays them together, one expense for each, the oldest first and as far as the money goes. The fee of a debit card is charged to its account; that of a credit card, to the card, and adds to its debt. It is kept as a planned payment, so it has its reminder, its place in the forecast and in the payments to come, and one charge can be skipped when the bank does not make it. Neither the tax on financial transactions nor interest on what is owed is calculated.
 - **Changes:** FR-ACC-025, FR-ACC-026, BR-ACC-030, BR-ACC-031 (new); AC-ACC-025-01 to AC-ACC-025-04, AC-ACC-026-01 to AC-ACC-026-04 (new); Q-ACC-006 (new).
+
+### DEC-249 — The cash flow is called by its name, with a switch for the detailed one
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The cash flow is called "Cash flow" and "Flujo de caja" again. The detailed cash flow is turned on and off with a switch on its own card, in the statistics and also on the home; the choice is one for both places.
+- **Changes:** amends DEC-234 and DEC-240 (name); FR-STA-025, AC-STA-025-04, UI-STA-001 (amended).
+
+### DEC-250 — Of a shared expense, each person spends only their part
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Until now the whole expense counted as spent by whoever paid it, and nothing by the others. From now on whoever paid counts the expense less the parts others owe, and whoever accepted a part counts it as an expense of theirs, on the date of the expense and in the category they choose when accepting, which can be changed later. It applies to statistics and to personal budgets, also for the splits accepted before. Paying the part back is neither an expense nor an income. In the detailed cash flow the parts of others are money lent. The budgets of a group keep counting the whole expense. An expense others owe a part of, or were asked for, is not lowered below those parts, does not change its currency or type, and is not deleted while somebody owes a part. An adjustment both accept changes the part of both.
+- **Changes:** BR-GRP-006 (new); FR-GRP-006, BR-CAT-004 (amended); AC-GRP-006-12 to AC-GRP-006-16 (new).
+
+### DEC-251 — Splitting with people without the app
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A split can include saved people who do not use the app, together with friends or on their own, up to 9 people besides the user. Their part becomes at once a debt they have with the user, without anyone accepting it and without a connection. The friends see only their own part and the rest. While nothing of it was paid, the user can stop expecting a part: the debt goes and the expense is theirs again. A movement of a debt is not split, and neither is an expense paid from a joint account that belongs to another person, because the debt needs an account of whoever paid.
+- **Changes:** FR-GRP-008, AC-GRP-008-01 to AC-GRP-008-04 (new); BR-GRP-003 (amended).
+
+### DEC-252 — Whoever lent can also record that they were paid
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** In a linked debt either person records a repayment: the borrower, that they paid, or the lender, that they were paid. It counts for both at once and waits for the other person, who confirms it choosing their account or rejects it. Whoever recorded it does not answer it.
+- **Changes:** amends DEC-113 and DEC-141; FR-DBT-012, BR-DBT-014 (amended); AC-DBT-012-07, AC-DBT-012-08 (new).

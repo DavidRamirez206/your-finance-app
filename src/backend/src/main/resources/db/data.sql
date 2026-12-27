@@ -3078,12 +3078,12 @@ begin
 end $$;
 
 -- DEC-138: whether the expense of a share of the current user can still become debts: 'deleted' when the
--- payer deleted it, 'payer_account' when the payer can no longer use its account, 'changed' when the
+-- payer deleted it, 'payer_account' when its account is not the payer's own, 'changed' when the
 -- expense is now lower than the parts asked, otherwise 'ok'.
 create or replace function app.split_expense_state(p_share uuid)
 returns text language sql stable security definer set search_path = ''
 as $$
-  select case when t.deleted then 'deleted' when not app.account_usable(s.user_id, t.account_id) then 'payer_account'
+  select case when t.deleted then 'deleted' when not exists (select 1 from app.account a where a.id = t.account_id and a.user_id = s.user_id) then 'payer_account'
               when sh.amount_minor + app.shared_with_others(t.id) > t.amount_minor then 'changed' else 'ok' end
   from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
   where sh.id = p_share and sh.user_id = app.current_user_id()

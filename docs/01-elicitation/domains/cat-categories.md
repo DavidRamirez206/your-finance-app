@@ -106,9 +106,9 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### BR-CAT-004 — Categories in use cannot be deleted
 
-- **Rule:** A category or subcategory cannot be deleted while a transaction (including soft-deleted ones), planned payment or budget references it. A category with subcategories cannot be deleted until its subcategories are deleted.
+- **Rule:** A category or subcategory cannot be deleted while a transaction (including soft-deleted ones), planned payment, budget or part of a shared expense (DEC-250) references it. A category with subcategories cannot be deleted until its subcategories are deleted.
 - **On violation:** Deletion is refused, naming what references it; hiding is suggested.
-- **Source:** DEC-020
+- **Source:** DEC-020, DEC-250
 - **Status:** confirmed
 - **Applies to:** FR-CAT-006
 
