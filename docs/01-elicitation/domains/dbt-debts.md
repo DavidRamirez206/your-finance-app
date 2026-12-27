@@ -151,6 +151,14 @@ loan and credit card interest is in ACC.
 - **Rules:** BR-DBT-020, BR-DBT-001
 - **Depends on:** FR-DBT-001, FR-DBT-002, FR-DBT-003
 
+### FR-DBT-020 — Monthly insurance of a bank loan
+
+- **Statement:** The user can give what the bank charges each month for the insurance of a loan.
+- **Source:** DEC-272
+- **Status:** confirmed
+- **Rules:** BR-DBT-021
+- **Depends on:** FR-DBT-003, FR-PLN-005
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -292,6 +300,14 @@ loan and credit card interest is in ACC.
 - **Status:** confirmed; the past due date, the first installment and not sharing it are `assumed`
 - **Applies to:** FR-DBT-019
 
+### BR-DBT-021 — Insurance of a bank loan
+
+- **Rule:** Optional, only in a bank loan, from 0.01 to the most a transaction can be (BR-TRX-001), the same every month. It is added to each installment and does not lower what is owed. Paying an installment records it as an expense in "Insurance", with the repayment and the interest: all of them or none, and they are deleted together (BR-PLN-013). Paying ahead (BR-ACC-029) leaves it as it is in each installment that remains.
+- **On violation:** The loan is not recorded.
+- **Source:** DEC-272
+- **Status:** confirmed; that it is the same every month is `assumed`
+- **Applies to:** FR-DBT-020
+
 ## NFR candidates
 
 None found in the source for this domain.
@@ -309,9 +325,9 @@ None found in the source for this domain.
 
 ### BR-DBT-015 — Terms of a bank loan
 
-- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
+- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense, and its insurance as another (BR-DBT-021); deleting them makes the installment pending and its principal owed again. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
 - **On violation:** The loan is not recorded.
-- **Source:** DEC-172, D44, D46
+- **Source:** DEC-172, DEC-272, D44, D46
 - **Status:** confirmed
 - **Applies to:** FR-DBT-003
 

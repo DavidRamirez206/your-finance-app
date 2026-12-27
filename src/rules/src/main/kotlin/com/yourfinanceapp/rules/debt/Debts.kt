@@ -100,13 +100,22 @@ object Debts {
      * DEC-172: the terms of a bank loan: a rate from 0 to 100 %, its type, and a term of 1 to 480 months.
      * Its installments are fixed (D44, D46) and its due date is that of the last one.
      */
-    fun bankLoanPlan(amountMinor: Long, rate: java.math.BigDecimal?, rateType: com.yourfinanceapp.rules.interest.RateType?, termMonths: Int?, start: LocalDate): RuleResult<List<com.yourfinanceapp.rules.interest.Installment>> {
+    fun bankLoanPlan(amountMinor: Long, rate: java.math.BigDecimal?, rateType: com.yourfinanceapp.rules.interest.RateType?, termMonths: Int?, start: LocalDate, insuranceMinor: Long = 0): RuleResult<List<com.yourfinanceapp.rules.interest.Installment>> {
         if (rate == null || rate.signum() < 0 || rate > java.math.BigDecimal(100)) return RuleResult.rejected("BR-DBT-015", "rate")
         if (rateType == null) return RuleResult.rejected("BR-DBT-015", "rate_type")
         if (termMonths == null || termMonths !in 1..480) return RuleResult.rejected("BR-DBT-015", "term")
         if (amountMinor <= 0) return RuleResult.rejected("BR-TRX-001", "amount must be greater than 0")
+        checkInsurance(true, insuranceMinor).let { if (it is RuleResult.Rejected) return it }
         val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(rate, rateType)
-        return RuleResult.ok(com.yourfinanceapp.rules.interest.Amortization.fixedInstallment(amountMinor, termMonths, monthly, start))
+        return RuleResult.ok(com.yourfinanceapp.rules.interest.Amortization.fixedInstallment(amountMinor, termMonths, monthly, start).map { it.copy(insuranceMinor = insuranceMinor) })
+    }
+
+    /** BR-DBT-021: only a bank loan has a monthly insurance; 0 is none. */
+    fun checkInsurance(bankLoan: Boolean, insuranceMinor: Long): RuleResult<Unit> = when {
+        insuranceMinor == 0L -> RuleResult.ok(Unit)
+        !bankLoan -> RuleResult.rejected("BR-DBT-021", "bank_only")
+        insuranceMinor !in 1..com.yourfinanceapp.rules.money.Money.MAX_AMOUNT_MINOR -> RuleResult.rejected("BR-DBT-021", "amount")
+        else -> RuleResult.ok(Unit)
     }
 
     /**

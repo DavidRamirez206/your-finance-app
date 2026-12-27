@@ -4,6 +4,7 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.transactions.application.LedgerAccount
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
@@ -53,6 +54,8 @@ data class CreateDebtPayload(
     val interestRate: java.math.BigDecimal? = null,
     val rateType: String? = null,
     val termMonths: Int? = null,
+    /** BR-DBT-021: what the bank charges each month for the insurance of the loan; 0 without one. */
+    val insuranceMinor: Long = 0,
     /** BR-DBT-018: what each month costs, in percent; null without interest. */
     val monthlyRate: java.math.BigDecimal? = null,
     /** BR-DBT-020: it was owed before the user recorded it: no balance changes and there is no movement. */
@@ -155,6 +158,15 @@ class DebtMovements(private val ledger: TransactionLedger, private val rates: St
         return balances
     }
 
+    /** The repayment or increase that [transactionId] recorded, if any, goes and its debt is as it was before. */
+    fun revertRecordOf(db: JdbcClient, transactionId: UUID) {
+        class Recorded(val id: UUID, val debtId: UUID, val action: DebtAction, val amountMinor: Long)
+        val record = db.sql("select id, debt_id, action, amount_minor from app.debt_record where transaction_id = ?").param(transactionId)
+            .query { rs, _ -> Recorded(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), DebtAction.fromCode(rs.getString(3)), rs.getLong(4)) }.list().firstOrNull() ?: return
+        db.sql("delete from app.debt_record where id = ?").param(record.id).update()
+        save(db, record.debtId, Debts.revertRecord(lockDebt(db, record.debtId).state, record.action, record.amountMinor))
+    }
+
     fun save(db: JdbcClient, debtId: UUID, state: DebtState) {
         db.sql("update app.debt set outstanding_minor = ?, status = ? where id = ?").params(state.outstandingMinor, state.status.code, debtId).update()
     }
@@ -209,7 +221,8 @@ class CreateDebtHandler(
         // BR-DBT-015: a bank loan's installments start one month after today; its due date is the last one.
         val today = movements.today(context.request.recordedAt, context.request.recordedZone)
         val rateType = payload.rateType?.let { code -> com.yourfinanceapp.rules.interest.RateType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-DBT-015", "rate_type") }
-        val schedule = if (bankLoan) Debts.bankLoanPlan(payload.amountMinor, payload.interestRate, rateType, payload.termMonths, today).orReject() else null
+        val schedule = if (bankLoan) Debts.bankLoanPlan(payload.amountMinor, payload.interestRate, rateType, payload.termMonths, today, payload.insuranceMinor).orReject() else null
+        if (!bankLoan) Debts.checkInsurance(false, payload.insuranceMinor).orRejectWithReason()
         if (bankLoan && kind != DebtKind.BORROWED) throw CommandRejected("BR-DBT-009", "money is borrowed from a bank")
         if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
         val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
@@ -393,6 +406,8 @@ class DeleteDebtMovementHandler(
             movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
             // BR-ACC-029: one that paid installments of a bank loan ahead gives them back.
             plans.restorePrepaid(db, context.userId, transactionId)
+            // BR-PLN-013: one that paid an installment, without interest or insurance after it, leaves it pending again.
+            plans.reopen(db, transactionId)
         } else {
             db.sql("delete from app.debt where id = ?").param(debt.id).update()
         }

@@ -30,9 +30,9 @@ object Rates {
     }
 }
 
-/** One installment of a plan: due date and its principal and interest in minor units. */
-data class Installment(val number: Int, val dueDate: LocalDate, val principalMinor: Long, val interestMinor: Long) {
-    val amountMinor: Long get() = principalMinor + interestMinor
+/** One installment of a plan: due date and its principal and interest in minor units, and the insurance paid with it (BR-DBT-021). */
+data class Installment(val number: Int, val dueDate: LocalDate, val principalMinor: Long, val interestMinor: Long, val insuranceMinor: Long = 0) {
+    val amountMinor: Long get() = principalMinor + interestMinor + insuranceMinor
 }
 
 object Amortization {

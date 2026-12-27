@@ -53,12 +53,12 @@ class InstallmentPlans {
               frequency, payment_date, installment_plan_id, name_auto)
             values (?, ?, 'expense', ?, ?, ?, ?, ?, 'bank_transfer', 'one_time', ?, ?, true)
             """,
-        ).params(paymentId, userId, name, category, accountId, first.principalMinor + first.interestMinor, currency, first.dueDate, planId).update()
+        ).params(paymentId, userId, name, category, accountId, first.amountMinor, currency, first.dueDate, planId).update()
 
         for (installment in installments) {
             val occurrenceId = UUID.fromString(OccurrenceIds.of(paymentId.toString(), installment.dueDate))
-            db.sql("insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor) values (?, ?, ?, ?, ?, ?)")
-                .params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor).update()
+            db.sql("insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor, insurance_minor) values (?, ?, ?, ?, ?, ?, ?)")
+                .params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor, installment.insuranceMinor).update()
             db.sql("insert into app.installment (user_id, plan_id, number, due_date, principal_minor, interest_minor, occurrence_id) values (?, ?, ?, ?, ?, ?, ?)")
                 .params(userId, planId, installment.number, installment.dueDate, installment.principalMinor, installment.interestMinor, occurrenceId).update()
         }
@@ -126,8 +126,8 @@ class InstallmentPlans {
 
     /** The installments of a planned payment still to be paid, by date. */
     fun pending(db: JdbcClient, paymentId: UUID): List<Installment> =
-        db.sql("select due_date, principal_minor, interest_minor from app.occurrence where planned_payment_id = ? and state = 'pending' order by due_date for update")
-            .param(paymentId).query { rs, row -> Installment(row + 1, rs.getObject(1, LocalDate::class.java), rs.getLong(2), rs.getLong(3)) }.list()
+        db.sql("select due_date, principal_minor, interest_minor, insurance_minor from app.occurrence where planned_payment_id = ? and state = 'pending' order by due_date for update")
+            .param(paymentId).query { rs, row -> Installment(row + 1, rs.getObject(1, LocalDate::class.java), rs.getLong(2), rs.getLong(3), rs.getLong(4)) }.list()
 
     /**
      * BR-ACC-029: what is pending becomes [installments]: those on a date that stays change, the rest go or
@@ -147,11 +147,11 @@ class InstallmentPlans {
             val occurrenceId = UUID.fromString(OccurrenceIds.of(paymentId.toString(), installment.dueDate))
             db.sql(
                 """
-                insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor) values (?, ?, ?, ?, ?, ?)
+                insert into app.occurrence (id, user_id, planned_payment_id, due_date, principal_minor, interest_minor, insurance_minor) values (?, ?, ?, ?, ?, ?, ?)
                 on conflict (id) do update set state = 'pending', transaction_id = null, effective_rate = null,
-                  principal_minor = excluded.principal_minor, interest_minor = excluded.interest_minor
+                  principal_minor = excluded.principal_minor, interest_minor = excluded.interest_minor, insurance_minor = excluded.insurance_minor
                 """,
-            ).params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor).update()
+            ).params(occurrenceId, userId, paymentId, installment.dueDate, installment.principalMinor, installment.interestMinor, installment.insuranceMinor).update()
             // One skipped after a payment ahead comes back when that payment is deleted.
             db.sql("delete from app.installment where plan_id = ? and due_date = ?").params(planId, installment.dueDate).update()
             db.sql("insert into app.installment (user_id, plan_id, number, due_date, principal_minor, interest_minor, occurrence_id) values (?, ?, ?, ?, ?, ?, ?)")
@@ -176,8 +176,20 @@ class InstallmentPlans {
         replacePending(db, userId, planId, prepaid.amountMinor, prepaid.installments)
     }
 
+    /** BR-PLN-013: the installment that [transactionId] paid is pending again, and its plan active. */
+    fun reopen(db: JdbcClient, transactionId: UUID) {
+        db.sql(
+            """
+            update app.installment_plan set status = 'active' where status = 'completed' and id =
+              (select pp.installment_plan_id from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where o.transaction_id = ?)
+            """,
+        ).param(transactionId).update()
+        db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(transactionId).update()
+    }
+
     companion object {
         const val INTEREST_CATEGORY = "financial_expenses_loans_interest"
+        const val INSURANCE_CATEGORY = "financial_expenses_insurance"
         const val CONSTANT_PRINCIPAL = "constant_principal"
         const val FIXED_INSTALLMENT = "fixed_installment"
 

@@ -38,4 +38,25 @@ class BankLoanTest {
         assertEquals("BR-DBT-007", rule(Debts.checkDefinition(DebtKind.BORROWED, DebtSource.BANK_LOAN, 100_00, start.plusMonths(1), start, hasCounterparty = false, hasAccount = true)))
         assertIs<RuleResult.Ok<Unit>>(Debts.checkDefinition(DebtKind.BORROWED, DebtSource.BANK_LOAN, 100_00, start.plusMonths(1), start, hasCounterparty = true, hasAccount = true))
     }
+
+    @Test
+    fun `BR-DBT-021 the insurance is paid with each installment and paying ahead does not change it`() {
+        val start = java.time.LocalDate.parse("2026-03-10")
+        fun plan(insurance: Long) = Debts.bankLoanPlan(1_200_000_00, java.math.BigDecimal("24"), com.yourfinanceapp.rules.interest.RateType.NAMV, 12, start, insurance)
+        val bare = (plan(0) as com.yourfinanceapp.rules.RuleResult.Ok).value
+        val insured = (plan(15_000_00) as com.yourfinanceapp.rules.RuleResult.Ok).value
+        kotlin.test.assertEquals(bare.map { it.amountMinor + 15_000_00 }, insured.map { it.amountMinor })
+        for (mode in com.yourfinanceapp.rules.interest.PrepayMode.entries) {
+            fun left(pending: List<com.yourfinanceapp.rules.interest.Installment>) = com.yourfinanceapp.rules.interest.Prepayment.apply(pending, 300_000_00, mode,
+                com.yourfinanceapp.rules.interest.PlanMethod.FIXED_INSTALLMENT, java.math.BigDecimal("0.02")).installments
+            kotlin.test.assertEquals(left(bare).map { it.copy(insuranceMinor = 15_000_00) }, left(insured))
+        }
+        // What a payment ahead replaced is kept with its insurance, and one written before there was any is still read.
+        val kept = com.yourfinanceapp.rules.interest.PrepaidPlan("p", 1, insured)
+        kotlin.test.assertEquals(kept, com.yourfinanceapp.rules.interest.PrepaidPlan.decode(kept.encode()))
+        kotlin.test.assertEquals(0L, com.yourfinanceapp.rules.interest.PrepaidPlan.decode("p|1|2026-04-10:100:2")!!.installments.single().insuranceMinor)
+        fun detail(result: com.yourfinanceapp.rules.RuleResult<*>) = (result as com.yourfinanceapp.rules.RuleResult.Rejected).violation.let { it.ruleId to it.detail }
+        kotlin.test.assertEquals("BR-DBT-021" to "amount", detail(plan(-1)))
+        kotlin.test.assertEquals("BR-DBT-021" to "bank_only", detail(Debts.checkInsurance(false, 1)))
+    }
 }

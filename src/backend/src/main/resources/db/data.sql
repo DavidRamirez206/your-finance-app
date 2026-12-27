@@ -788,6 +788,9 @@ create table if not exists app.occurrence (
   constraint occurrence_confirmed check ((state = 'confirmed') = (transaction_id is not null))
 );
 
+-- DEC-272, BR-DBT-021: the insurance paid with an installment of a bank loan, an expense of its own.
+alter table app.occurrence add column if not exists insurance_minor app.amount0_minor not null default 0;
+
 -- BR-PLN-010: the rate used when the account that paid has another currency than the planned amount.
 alter table app.occurrence add column if not exists effective_rate app.fx_rate;
 comment on column app.occurrence.effective_rate is 'Units of the planned currency per unit of the paying account''s currency, when they differ (BR-PLN-010); for an installment, the rate of its interest expense. Set only while confirmed.';

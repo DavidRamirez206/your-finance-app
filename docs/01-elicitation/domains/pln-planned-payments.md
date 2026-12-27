@@ -206,7 +206,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-013 — Deleting a confirmed installment
 
-- **Rule:** The principal transfer and the interest expense of a confirmed installment are deleted together, never one alone: deleting either deletes both and returns the occurrence to pending. The deletion is allowed only when the two, taken together, are the latest non-deleted transactions of every account they affect; on the paying account the pair counts as one. Note, category and tags of each can still be changed (BR-TRX-011); no other field can, also while the pair is the latest of its accounts: to pay from another account the pair is deleted and the installment confirmed again.
+- **Rule:** The principal, the interest expense and, in a bank loan, the insurance expense (BR-DBT-021) of a confirmed installment are deleted together, never one alone: deleting any deletes all and returns the occurrence to pending; in a bank loan the principal is owed again. The deletion is allowed only when all of them, taken together, are the latest non-deleted transactions of every account they affect; on the paying account the pair counts as one. Note, category and tags of each can still be changed (BR-TRX-011); no other field can, also while the pair is the latest of its accounts: to pay from another account the pair is deleted and the installment confirmed again.
 - **On violation:** The deletion, or the change of another field, is rejected and nothing changes.
 - **Source:** DEC-080, DEC-083
 - **Status:** assumed

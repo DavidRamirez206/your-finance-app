@@ -153,6 +153,7 @@ class DeleteTransactionHandler(
     private val ledger: TransactionLedger,
     private val plans: InstallmentPlans,
     private val joint: JointAccountWrites,
+    private val debts: com.yourfinanceapp.backend.debts.application.DebtMovements,
 ) : CommandHandler {
     override val type = "DeleteTransaction"
 
@@ -203,16 +204,21 @@ class DeleteTransactionHandler(
     }
 
     /**
-     * BR-PLN-013: the principal transfer and the interest expense of a confirmed installment are deleted
-     * together, when together they are the latest of every account they affect; the occurrence is pending again.
+     * BR-PLN-013: the principal, the interest and the insurance of a confirmed installment are deleted
+     * together, the repayment of a bank loan with them, when together they are the latest of every account they affect; the occurrence is pending again.
      */
     private fun deleteInstallment(context: CommandContext, id: UUID): Map<String, Any?> {
         val db = context.db
         val occurrenceId = db.sql("select origin_ref from app.transaction where id = ?").param(id).query(UUID::class.java).single()
         db.sql("select id from app.occurrence where id = ? for update").param(occurrenceId).query(UUID::class.java).list()
-        // In the order they were recorded: the transfer, then the interest.
-        val pair = db.sql("select id from app.transaction where origin = 'installment' and origin_ref = ? and not deleted order by type desc for update")
-            .param(occurrenceId).query(UUID::class.java).list()
+        // In the order they were recorded: the principal, then the interest and the insurance.
+        val pair = db.sql(
+            """
+            select t.id from app.transaction t
+            where not t.deleted and ((t.origin = 'installment' and t.origin_ref = ?) or t.id = (select o.transaction_id from app.occurrence o where o.id = ?))
+            order by t.type desc, (select min(e.sequence) from app.account_entry e where e.transaction_id = t.id) for update
+            """,
+        ).params(occurrenceId, occurrenceId).query(UUID::class.java).list()
         val deltas = pair.associateWith { ledger.currentDeltas(db, it) }
         val accountIds = deltas.values.flatMap { it.keys }.toSet()
         ledger.lockAccounts(db, accountIds)
@@ -227,6 +233,7 @@ class DeleteTransactionHandler(
             balances += ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, old, emptyMap())
             db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
                 .params(context.receivedAt.atOffset(ZoneOffset.UTC), transactionId).update()
+            debts.revertRecordOf(db, transactionId)
         }
         db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where id = ?").param(occurrenceId).update()
         db.sql(

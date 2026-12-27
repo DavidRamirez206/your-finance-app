@@ -110,7 +110,7 @@ class RemindersJob(
     private fun remindPlanned(db: JdbcClient, userId: UUID, today: LocalDate): Int {
         val due = db.sql(
             """
-            select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor,
+            select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor, o.insurance_minor,
               p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared,
               array_to_string(p.reminders, ',') as reminders
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
@@ -125,7 +125,7 @@ class RemindersJob(
             val isDue = rs.getString("reminders")?.let { list -> PlannedReminders.dueAny(list.split(',').map(ReminderOffset::fromCode), dueDate, state, today) }
                 ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
-            val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
+            val amount = principal?.let { it + rs.getLong("interest_minor") + rs.getLong("insurance_minor") } ?: rs.getLong("amount_minor")
             if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), TransactionType.fromCode(rs.getString("type")), amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
         }.list().filterNotNull()
         var sent = 0

@@ -33,6 +33,8 @@ data class ConfirmOccurrencePayload(
     val payingAccountId: UUID? = null,
     val transferId: UUID? = null,
     val interestId: UUID? = null,
+    /** BR-DBT-021: the expense of the insurance of a bank loan; required when its installment has it. */
+    val insuranceId: UUID? = null,
     val paidPrincipalMinor: Long? = null,
     val paidInterestMinor: Long? = null,
     /** BR-PLN-018: how it is paid from the chosen [payingAccountId]; null as it was planned. */
@@ -55,7 +57,7 @@ class ConfirmOccurrenceHandler(
 ) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
-    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String, val debtId: UUID?)
+    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val insuranceMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String, val debtId: UUID?)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, ConfirmOccurrencePayload::class.java)
@@ -119,7 +121,8 @@ class ConfirmOccurrenceHandler(
 
     /**
      * DEC-172, BR-DBT-015: the principal is a repayment of the bank loan from the paying account, recorded as a
-     * debt record; the interest an expense in "Loans, interest". Both or none.
+     * debt record; the interest an expense in "Loans, interest" and its insurance another one in "Insurance" (BR-DBT-021).
+     * All or none.
      */
     private fun confirmLoanInstallment(context: CommandContext, payload: ConfirmOccurrencePayload, occurrence: Pending, payingAccountId: UUID, recordId: UUID, interestId: UUID): Map<String, Any?> {
         val db = context.db
@@ -135,20 +138,23 @@ class ConfirmOccurrenceHandler(
         db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
             .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId).update()
         debts.save(db, debtId, next)
-        if (occurrence.interestMinor > 0) {
+        fun charge(id: UUID, amountMinor: Long, categoryKey: String) {
+            // Read again: what was recorded before changed the balance and the sequence of the paying account.
             val accounts = ledger.lockAccounts(db, listOf(payingAccountId), context.online)
             val methods = Transactions.paymentMethods(TransactionType.EXPENSE, accounts.getValue(payingAccountId).type)
             val method = methods.firstOrNull { it == PaymentMethod.BANK_TRANSFER } ?: methods.first()
-            val category = db.sql("select id from app.category where default_key = ?").param(InstallmentPlans.INTEREST_CATEGORY)
+            val category = db.sql("select id from app.category where default_key = ?").param(categoryKey)
                 .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
-            val interest = ledger.prepare(
+            val expense = ledger.prepare(
                 db,
-                TransactionPayload(id = interestId, type = TransactionType.EXPENSE.code, amountMinor = occurrence.interestMinor, accountId = payingAccountId, categoryId = category, paymentMethod = method.code),
+                TransactionPayload(id = id, type = TransactionType.EXPENSE.code, amountMinor = amountMinor, accountId = payingAccountId, categoryId = category, paymentMethod = method.code),
                 accounts,
             )
-            ledger.insert(db, context.userId, interest, context.request.recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
-            balances += ledger.replaceEffects(db, context.userId, interestId, context.request.recordedAt, accounts, emptyMap(), interest.deltas)
+            ledger.insert(db, context.userId, expense, context.request.recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+            balances += ledger.replaceEffects(db, context.userId, id, context.request.recordedAt, accounts, emptyMap(), expense.deltas)
         }
+        if (occurrence.interestMinor > 0) charge(interestId, occurrence.interestMinor, InstallmentPlans.INTEREST_CATEGORY)
+        if (occurrence.insuranceMinor > 0) charge(payload.insuranceId ?: throw CommandRejected("BR-XCT-008", "insurance_id"), occurrence.insuranceMinor, InstallmentPlans.INSURANCE_CATEGORY)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ? where id = ?").params(recordId, payload.occurrenceId).update()
         db.sql(
             """
@@ -172,14 +178,14 @@ class ConfirmOccurrenceHandler(
         val interestId = payload.interestId ?: throw CommandRejected("BR-XCT-008", "interest_id")
         val occurrence = db.sql(
             """
-            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status, p.debt_id
+            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status, p.debt_id, o.insurance_minor
             from app.occurrence o
             join app.planned_payment pp on pp.id = o.planned_payment_id
             join app.installment_plan p on p.id = pp.installment_plan_id
             where o.id = ? for update of o
             """,
         ).param(payload.occurrenceId).query { rs, _ ->
-            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6), rs.getObject(7, UUID::class.java))
+            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(8), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6), rs.getObject(7, UUID::class.java))
         }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (occurrence.state != "pending" || occurrence.planStatus != "active") throw CommandRejected("FR-PLN-005", "not_pending")
 

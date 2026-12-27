@@ -806,3 +806,33 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then its account does not change and 12 installments are planned from one month later; deleting the loan deletes them
 
 **Traceability:** FR-DBT-019 · BR-DBT-020, BR-DBT-001, BR-DBT-005 · DEC-270
+
+### FR-DBT-020 — Monthly insurance of a bank loan
+
+**Description:** The installment the user pays is the one the bank charges, insurance included, and only its principal lowers the loan.
+
+**Actor:** user · **Trigger:** recording a bank loan with insurance
+
+**Main flow**
+1. The user gives the monthly amount of the insurance.
+2. The system adds it to every installment (BR-DBT-021).
+3. When an installment is paid, the system records the repayment, the interest and the insurance.
+
+**Alternative and error flows**
+- **A1 — Not a bank loan, or an amount out of range** (BR-DBT-021): rejected.
+
+**Postconditions**
+- What is owed is lowered by the principal only.
+
+**Acceptance criteria**
+
+- **AC-DBT-020-01 — Paid with the installment, undone with it (BR-DBT-021, BR-PLN-013)**
+  Given a loan of 1,200,000.00 at 2 % a month in 12 months, with an insurance of 15,000.00 a month
+  When its first installment is paid
+  Then the account lowers by principal, interest and 15,000.00, this one an expense in "Insurance", and the loan by the principal only; deleting the latest of the three undoes them all and leaves the installment pending
+- **AC-DBT-020-02 — Paid ahead (BR-DBT-021, BR-ACC-029)**
+  Given that loan
+  When the user pays 600,000.00 ahead to have lower installments
+  Then the 12 installments left have 15,000.00 of insurance each
+
+**Traceability:** FR-DBT-020 · BR-DBT-021, BR-DBT-015, BR-PLN-013, BR-ACC-029 · DEC-272

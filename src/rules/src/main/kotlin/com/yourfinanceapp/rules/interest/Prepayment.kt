@@ -59,7 +59,7 @@ object Prepayment {
                 schedule(pending, owed, monthlyRate) { share }
             }
             PlanMethod.FIXED_INSTALLMENT -> {
-                val payment = if (mode == PrepayMode.FEWER) first.amountMinor else Amortization.fixedPayment(owed, pending.size, monthlyRate)
+                val payment = if (mode == PrepayMode.FEWER) first.principalMinor + first.interestMinor else Amortization.fixedPayment(owed, pending.size, monthlyRate)
                 schedule(pending, owed, monthlyRate) { interest -> payment - interest }
             }
         }
@@ -75,7 +75,7 @@ object Prepayment {
                 val interest = Money.toMinor(Money.fromMinor(outstanding).multiply(monthlyRate))
                 val repaid = if (old === pending.last()) outstanding else principal(interest).coerceIn(0, outstanding)
                 outstanding -= repaid
-                add(Installment(old.number, old.dueDate, repaid, interest))
+                add(Installment(old.number, old.dueDate, repaid, interest, old.insuranceMinor))
             }
         }
     }
@@ -83,18 +83,19 @@ object Prepayment {
 
 /**
  * The installments a payment ahead replaced, kept with its transaction so deleting it leaves the plan
- * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`.
+ * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`, each
+ * with `:insurance` when it has it.
  */
 data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>) {
-    fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" }
+    fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" + if (it.insuranceMinor > 0) ":${it.insuranceMinor}" else "" }
 
     companion object {
         /** Null for anything that is not a plan written by [encode]. */
         fun decode(text: String?): PrepaidPlan? = try {
             text?.split('|')?.takeIf { it.size == 3 }?.let { (payment, amount, rows) ->
                 PrepaidPlan(payment, amount.toLong(), rows.split(';').mapIndexed { i, row ->
-                    val (date, principal, interest) = row.split(':')
-                    Installment(i + 1, LocalDate.parse(date), principal.toLong(), interest.toLong())
+                    val parts = row.split(':')
+                    Installment(i + 1, LocalDate.parse(parts[0]), parts[1].toLong(), parts[2].toLong(), parts.getOrNull(3)?.toLong() ?: 0)
                 })
             }
         } catch (_: RuntimeException) {

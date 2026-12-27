@@ -2357,3 +2357,11 @@
 - **Answers:** —
 - **Decision:** Some cards charge interest and others do not, and some shops sell in installments without it. A credit card purchase says whether it has interest: by default it has it in several installments and not in one, and the user can say the opposite in both cases. A cash advance always has interest, also in one installment.
 - **Changes:** AC-TRX-029-05, AC-TRX-032-03 (new); FR-TRX-032, BR-TRX-032, BR-ACC-013, FR-ACC-014, UI-TRX-004 (amended).
+
+### DEC-272 — Monthly insurance of a bank loan
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Banks charge the insurance of a loan every month besides its installment. It is optional when the loan is recorded, and each installment that is paid records it as an expense of its own.
+- **Changes:** FR-DBT-020, BR-DBT-021, AC-DBT-020-01, AC-DBT-020-02 (new); BR-DBT-015, BR-PLN-013, UI-DBT-001 (amended).
