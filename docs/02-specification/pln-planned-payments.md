@@ -143,7 +143,7 @@ Private to the owner.
 - **AC-PLN-001-04 — Monthly on day 31 (BR-PLN-004)**
   Given payment date 2026-01-31, monthly every 1 month on day 31
   When occurrences are generated
-  Then the first four are 2026-01-31, 2026-03-31, 2026-05-31 and 2026-07-31, and the user was warned that months without day 31 are skipped
+  Then the first four are 2026-01-31, 2026-02-28, 2026-03-31 and 2026-04-30, and the user was told that months without day 31 are paid on their last day
 - **AC-PLN-001-05 — Ends after a count (BR-PLN-005)**
   Given weekly every 2 weeks on Monday and Thursday from Monday 2026-03-09, ending after 3 occurrences
   When occurrences are generated
@@ -164,6 +164,14 @@ Private to the owner.
   Given "Checking" in COP and a rate of the day of 1 USD = 4,000.00 COP
   When the user plans "Hosting" at 100.00 USD from "Checking"
   Then 400,000.00 COP is shown as what it would be today, and the planned payment is 100.00 USD
+- **AC-PLN-001-10 — A payment saved before the last-day rule (BR-PLN-004)**
+  Given a payment of every 31st whose occurrences are 2026-03-31, 2026-05-31 and 2026-07-31
+  When its occurrences are completed on 2026-06-10
+  Then 2026-06-30 and 2026-08-31 are added, 2026-04-30 is not, and one that ends after 3 occurrences gets none
+- **AC-PLN-001-11 — Monthly on day 29 (BR-PLN-004)**
+  Given a payment of every 29th from 2027-01-29, and another from 2028-01-29
+  When occurrences are generated
+  Then the first falls on 2027-02-28 and 2027-03-29, and the second on 2028-02-29 and 2028-03-29
 
 **Edge cases**
 - Monthly by ordinal: "second Tuesday" from 2026-03-10 gives 2026-03-10, 2026-04-14, 2026-05-12.
@@ -497,7 +505,7 @@ Private to the owner.
   Then they start 2026-07-01, 2028-07-01
 
 **Edge cases**
-- Yearly on February 29 → only leap years (consistent with skipping missing days).
+- Yearly on February 29 → February 28 in the years without it (DEC-257).
 
 **Traceability:** FR-PLN-007 · BR-PLN-004, BR-PLN-005 · SRC L241-257
 

@@ -58,7 +58,7 @@ class PlannedPaymentsTest {
     fun `AC-PLN-001-04 monthly on day 31 warns`() {
         val checked = ok(PlannedPayments.check(insurance.copy(paymentDate = d("2026-03-31"), recurrence = RecurrenceSpec("month", monthDay = 31)), today))
         assertTrue(checked.warnMissingDays)
-        assertEquals(listOf(d("2026-03-31"), d("2026-05-31"), d("2026-07-31")), Horizon.dueDates(checked.recurrence, d("2026-03-31"), today, emptyList()).take(3))
+        assertEquals(listOf(d("2026-03-31"), d("2026-04-30"), d("2026-05-31")), Horizon.dueDates(checked.recurrence, d("2026-03-31"), today, emptyList()).take(3))
     }
 
     @Test
@@ -114,6 +114,16 @@ class PlannedPaymentsTest {
         val added = dates(spec, "2026-03-10", first, later)
         assertTrue(added.isNotEmpty() && added.all { it.isAfter(first.last()) })
         assertEquals(emptyList(), dates(spec, "2026-03-10", first + added, later))
+    }
+
+    @Test
+    fun `AC-PLN-001-10 a payment saved before gets the months it lacked, from today on and never beyond its count`() {
+        val monthly = RecurrenceSpec("month", monthlyMode = "by_day", monthDay = 31)
+        val rule = ok(PlannedPayments.check(insurance.copy(paymentDate = d("2026-03-31"), recurrence = monthly), today)).recurrence
+        val saved = listOf(d("2026-03-31"), d("2026-05-31"), d("2026-07-31"))
+        assertEquals(listOf(d("2026-06-30"), d("2026-08-31")), Horizon.dueDates(rule, d("2026-03-31"), d("2026-06-10"), saved).take(2))
+        val three = ok(PlannedPayments.check(insurance.copy(paymentDate = d("2026-03-31"), recurrence = monthly.copy(end = "after_count", count = 3)), today)).recurrence
+        assertEquals(emptyList(), Horizon.dueDates(three, d("2026-03-31"), d("2026-04-10"), saved))
     }
 
     @Test

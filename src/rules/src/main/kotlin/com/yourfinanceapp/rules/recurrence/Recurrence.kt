@@ -16,13 +16,13 @@ sealed interface Repeat {
     /** Every N weeks on the given weekdays (at least one). Weeks start on Monday (BR-TRX-020). */
     data class Weekly(override val every: Int, val weekdays: Set<DayOfWeek>) : Repeat
 
-    /** Every N months on day D (1–31); months without day D are skipped. */
+    /** Every N months on day D (1–31); in a month without day D, on its last day (DEC-257). */
     data class MonthlyByDay(override val every: Int, val day: Int) : Repeat
 
     /** Every N months on the first to fourth given weekday. */
     data class MonthlyByWeekday(override val every: Int, val ordinal: Int, val weekday: DayOfWeek) : Repeat
 
-    /** Every N years on the payment date's month and day; years without that day are skipped. */
+    /** Every N years on the payment date's month and day; February 29 falls on the 28th in the years without it (DEC-257). */
     data class Yearly(override val every: Int) : Repeat
 }
 
@@ -41,7 +41,7 @@ object Recurrences {
 
     /**
      * Validates a recurrence created or edited on [today] (BR-PLN-004, BR-PLN-005).
-     * The result says whether the user must be warned that some months lack the chosen day (D > 28).
+     * The result says whether the user must be told that in some months the last day stands for the chosen one (D > 28).
      */
     fun check(recurrence: Recurrence, today: LocalDate): RuleResult<Boolean> {
         val repeat = recurrence.repeat
@@ -91,8 +91,7 @@ object Recurrences {
         }
 
         is Repeat.MonthlyByDay -> monthSequence(first, repeat.every)
-            .filter { repeat.day <= it.lengthOfMonth() }
-            .map { it.atDay(repeat.day) }
+            .map { it.atDay(minOf(repeat.day, it.lengthOfMonth())) }
             .filter { !it.isBefore(first) }
 
         is Repeat.MonthlyByWeekday -> monthSequence(first, repeat.every)
@@ -101,8 +100,7 @@ object Recurrences {
 
         is Repeat.Yearly -> generateSequence(0L) { it + repeat.every }
             .map { YearMonth.from(first).plusYears(it) }
-            .filter { first.dayOfMonth <= it.lengthOfMonth() }
-            .map { it.atDay(first.dayOfMonth) }
+            .map { it.atDay(minOf(first.dayOfMonth, it.lengthOfMonth())) }
     }
 
     private fun monthSequence(first: LocalDate, every: Int): Sequence<YearMonth> =

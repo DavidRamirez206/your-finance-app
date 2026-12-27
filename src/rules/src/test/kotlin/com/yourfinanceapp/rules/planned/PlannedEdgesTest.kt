@@ -51,7 +51,7 @@ class PlannedEdgesTest {
     }
 
     @Test
-    fun `BR-PLN-004 dates never fall before the payment date, and months or years without the day are skipped`() {
+    fun `BR-PLN-004 dates never fall before the payment date, and months or years without the day use their last day`() {
         // Weekly on Monday and Friday, starting on a Wednesday: the Monday of that week is left out.
         val wednesday = LocalDate.of(2026, 3, 11)
         assertEquals(
@@ -60,16 +60,16 @@ class PlannedEdgesTest {
         )
         // Monthly on day 5, starting on the 10th: this month's 5th already passed.
         assertEquals(listOf(LocalDate.of(2026, 4, 5), LocalDate.of(2026, 5, 5)), Recurrences.occurrences(Recurrence(Repeat.MonthlyByDay(1, 5), End.Never), today, 2))
-        // Day 31: only the months that have it.
+        // Day 31: the last day of the months without it.
         assertEquals(
-            listOf(LocalDate.of(2026, 3, 31), LocalDate.of(2026, 5, 31), LocalDate.of(2026, 7, 31)),
+            listOf(LocalDate.of(2026, 3, 31), LocalDate.of(2026, 4, 30), LocalDate.of(2026, 5, 31)),
             Recurrences.occurrences(Recurrence(Repeat.MonthlyByDay(1, 31), End.Never), today, 3),
         )
         // First Monday, starting after this month's first Monday.
         assertEquals(listOf(LocalDate.of(2026, 4, 6), LocalDate.of(2026, 5, 4)), Recurrences.occurrences(Recurrence(Repeat.MonthlyByWeekday(1, 1, DayOfWeek.MONDAY), End.Never), today, 2))
-        // Yearly on February 29: only leap years.
+        // Yearly on February 29: the 28th in the other years.
         val leapDay = LocalDate.of(2028, 2, 29)
-        assertEquals(listOf(leapDay, LocalDate.of(2032, 2, 29)), Recurrences.occurrences(Recurrence(Repeat.Yearly(1), End.Never), leapDay, 2))
+        assertEquals(listOf(leapDay, LocalDate.of(2029, 2, 28)), Recurrences.occurrences(Recurrence(Repeat.Yearly(1), End.Never), leapDay, 2))
         // The end conditions.
         assertEquals(3, Recurrences.occurrences(Recurrence(Repeat.Daily(1), End.AfterCount(3)), today).size)
         assertEquals(listOf(today, today.plusDays(2)), Recurrences.occurrences(Recurrence(Repeat.Daily(2), End.Until(today.plusDays(3))), today))

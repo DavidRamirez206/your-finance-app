@@ -122,9 +122,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-004 — Recurrence rules
 
-- **Rule:** Daily: every N days. Weekly: every N weeks, on one or more weekdays (at least one; default the payment date's weekday). Monthly: every N months, either on day D (1–31) or on the first, second, third or fourth given weekday of the month. Yearly: every N years. N is 1–99. In monthly-by-day, months without day D are skipped, and the user is warned of this when choosing D > 28.
+- **Rule:** Daily: every N days. Weekly: every N weeks, on one or more weekdays (at least one; default the payment date's weekday). Monthly: every N months, either on day D (1–31) or on the first, second, third or fourth given weekday of the month. Yearly: every N years. N is 1–99. In monthly-by-day, a month without day D uses its last day, and the user is told of this when choosing D > 28; a yearly payment of February 29 falls on February 28 in the years without it.
 - **On violation:** The recurrence is not saved.
-- **Source:** SRC L242-254
+- **Source:** SRC L242-254; DEC-257 (replaces the skipped months of SRC L251)
 - **Status:** confirmed
 - **Notes:** The weekday default is a team proposal.
 - **Applies to:** FR-PLN-001, FR-PLN-007

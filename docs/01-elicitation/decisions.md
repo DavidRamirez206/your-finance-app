@@ -2235,5 +2235,13 @@
 - **Date:** 2026-12-27
 - **Decided by:** user (product owner), who asked to review the flows and their use; details decided by the team as recommended
 - **Answers:** —
-- **Decision:** A monthly planned payment on day 29, 30 or 31 warns that the months without that day are skipped, as BR-PLN-004 does; the warning said that they were paid on their last day. The transaction history shows the sign of each amount, as the other lists do, and an income has the same color in the lists and in the statistics. A transaction that is not the latest says why only its note, category and tags can change. While the home loads, a figure that is not known yet is a dash and not a zero.
+- **Decision:** The transaction history shows the sign of each amount, as the other lists do, and an income has the same color in the lists and in the statistics. A transaction that is not the latest says why only its note, category and tags can change. While the home loads, a figure that is not known yet is a dash and not a zero.
 - **Changes:** UI-TRX-006 (amended). No rule changes.
+
+### DEC-257 — A month without the chosen day is paid on its last day
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A payment planned for a day that a month does not have is due on the last day of that month, and on its own day in every other month: chosen for the 29th, it falls on February 28 when February has 28 days. SRC L251 skipped those months; a rent or an installment is paid all the same. A yearly payment of February 29 follows the same rule. Payments already saved get the dates they lacked from the day this takes effect; past ones are not added.
+- **Changes:** BR-PLN-004, AC-PLN-001-04 (amended); AC-PLN-001-10, AC-PLN-001-11 (new); ADR-0024 (note).

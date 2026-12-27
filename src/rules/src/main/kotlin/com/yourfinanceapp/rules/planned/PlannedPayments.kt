@@ -195,19 +195,25 @@ object Horizon {
 
     /**
      * Due dates to create, given the dates that already have an occurrence ([existing], in any state).
-     * Completing ([regenerate] false) continues after the last existing date. Regenerating, after the
-     * recurrence was edited and its future pending occurrences removed, takes every date from [today] on.
+     * Completing ([regenerate] false) continues after the last existing date and fills the gaps from [today] on:
+     * recurrences saved before DEC-257 lack the months without their day. Regenerating, after the recurrence was
+     * edited and its future pending occurrences removed, takes every date from [today] on.
      */
     fun dueDates(recurrence: Recurrence?, paymentDate: LocalDate, today: LocalDate, existing: Collection<LocalDate>, regenerate: Boolean = false): List<LocalDate> {
         val taken = existing.toSet()
         if (recurrence == null) return if (paymentDate in taken) emptyList() else listOf(paymentDate)
-        val from = if (regenerate) today else taken.maxOrNull()?.plusDays(1) ?: paymentDate
+        val latest = taken.maxOrNull()
+        val from = if (regenerate) today else latest?.plusDays(1)?.let { minOf(it, today) } ?: paymentDate
+        val count = (recurrence.end as? End.AfterCount)?.count ?: Int.MAX_VALUE
         val last = today.plusMonths(MONTHS)
         var ahead = taken.count { !it.isBefore(today) }
         val result = mutableListOf<LocalDate>()
         for (date in Recurrences.dates(recurrence, paymentDate)) {
             if (date.isAfter(last)) break
             if (date.isBefore(from) || date in taken) continue
+            // A gap filled later never makes more occurrences than the ones chosen.
+            val gap = !regenerate && latest != null && date.isBefore(latest)
+            if (gap && taken.size + result.size >= count) continue
             if (!date.isBefore(today)) {
                 if (ahead >= MAX_AHEAD) break
                 ahead++
