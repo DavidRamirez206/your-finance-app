@@ -70,7 +70,7 @@ class CardsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-022-04 BR-ACC-027 a debit card without a savings or checking account is refused`() {
+    fun `AC-ACC-022-06 BR-ACC-027 a debit card without a savings or checking account is refused`() {
         val ana = registerUser()
         val general = opened(ana, "general"); val savings = opened(ana, "savings")
         refused("BR-ACC-027", send(ana, "CreateCard", card(UUID.randomUUID(), null)))
@@ -96,7 +96,7 @@ class CardsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-022-05 a credit card has its card, which can have the account it is paid from`() {
+    fun `AC-ACC-022-07 a credit card has its card, which can have the account it is paid from`() {
         val ana = registerUser()
         val credit = opened(ana, "credit_card"); val savings = opened(ana, "savings")
         assertEquals("credit" to true, downloaded(ana, "card", credit)!!.let { it.path("kind").asText() to it.path("account_id").isNull })

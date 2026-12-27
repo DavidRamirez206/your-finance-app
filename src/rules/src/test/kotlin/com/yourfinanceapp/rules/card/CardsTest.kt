@@ -17,7 +17,7 @@ class CardsTest {
     private fun reason(result: RuleResult<*>) = assertIs<RuleResult.Rejected>(result).violation.let { it.ruleId to it.detail }
 
     @Test
-    fun `BR-ACC-027 a card has a name of 1 to 30 characters`() {
+    fun `AC-ACC-022-03 BR-ACC-027 a card has a name of 1 to 30 characters`() {
         assertEquals("Visa debit", assertIs<RuleResult.Ok<String>>(Cards.checkName("  Visa debit ")).value)
         assertEquals("BR-ACC-027" to "required", reason(Cards.checkName("   ")))
         assertIs<RuleResult.Ok<String>>(Cards.checkName("x".repeat(30)))
