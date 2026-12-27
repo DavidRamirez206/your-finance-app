@@ -41,6 +41,6 @@
 ### UI-TRX-006 — Transaction details dialog
 
 - **Where:** Tapping a transaction.
-- **Detail:** A pop-up with the transaction's information and the actions "Close" and "Edit". For a transaction that is not the latest, "Edit" allows only note, category and tags.
-- **Source:** DEC-003
+- **Detail:** A pop-up with the transaction's information and the actions "Close" and "Edit". For a transaction that is not the latest, "Edit" allows only note, category and tags, and the pop-up says that it is because there are later transactions (DEC-256).
+- **Source:** DEC-003, DEC-256
 - **Related:** FR-TRX-024, FR-TRX-025, FR-TRX-026, BR-TRX-011

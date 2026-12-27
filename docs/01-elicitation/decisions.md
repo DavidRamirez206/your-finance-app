@@ -2229,3 +2229,11 @@
 - **Answers:** —
 - **Decision:** Two friends who owe each other do not pay twice: they pay the difference. The debts with a person who also is owed by the user show the net for each currency, and it is settled with one payment, or only what is owed both ways is cancelled and the rest stays pending. The debts are not merged: each one gets its own repayment, so its history, its part of a shared expense and the statistics stay right, and in the account the two sides add up to the payment that was really made.
 - **Changes:** FR-DBT-016, BR-DBT-017, UI-DBT-002, AC-DBT-016-01 to AC-DBT-016-04 (new).
+
+### DEC-256 — What the app says is what happens
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner), who asked to review the flows and their use; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A monthly planned payment on day 29, 30 or 31 warns that the months without that day are skipped, as BR-PLN-004 does; the warning said that they were paid on their last day. The transaction history shows the sign of each amount, as the other lists do, and an income has the same color in the lists and in the statistics. A transaction that is not the latest says why only its note, category and tags can change. While the home loads, a figure that is not known yet is a dash and not a zero.
+- **Changes:** UI-TRX-006 (amended). No rule changes.
