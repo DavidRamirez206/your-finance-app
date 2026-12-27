@@ -1853,6 +1853,38 @@ alter table app.split alter column group_id drop not null;
 -- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
 alter table app.split add column if not exists currency app.currency_code;
 update app.split s set currency = t.currency from app.transaction t where t.id = s.transaction_id and s.currency is null;
+
+-- BR-GRP-006, DEC-250: a debt can be a part of a shared expense. The debt of whoever paid says of which expense of theirs
+-- it is a part, and that expense counts without it; the debt of whoever owes it counts as an expense of theirs, on the date
+-- of the expense and in the category they chose. Each one keeps their own side, so neither depends on the other's data.
+alter table app.debt add column if not exists shared_minor bigint;
+alter table app.debt add column if not exists shared_transaction_id uuid;
+alter table app.debt add column if not exists shared_at timestamptz;
+alter table app.debt add column if not exists shared_category_id uuid;
+-- DEC-252: the repayment recorded by the lender, for the borrower to confirm.
+alter table app.debt_link_event add column if not exists lender_record_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'debt_shared' and conrelid = 'app.debt'::regclass) then
+    alter table app.debt add constraint debt_shared check (
+      case when shared_minor is null then shared_transaction_id is null and shared_at is null and shared_category_id is null
+           when kind = 'lent' then shared_minor >= 0 and shared_at is null and shared_category_id is null
+           else shared_minor >= 0 and shared_transaction_id is null and shared_at is not null end);
+    alter table app.debt add constraint debt_shared_transaction_fk foreign key (user_id, shared_transaction_id)
+      references app.transaction (user_id, id) on delete set null (shared_transaction_id);
+    alter table app.debt add constraint debt_shared_category_fk foreign key (user_id, shared_category_id) references app.category (user_id, id);
+    -- The splits accepted before it was so.
+    update app.debt d set shared_minor = d.principal_minor, shared_transaction_id = s.transaction_id
+    from app.split_share sh join app.split s on s.id = sh.split_id
+    where sh.id = d.split_share_id and d.kind = 'lent' and d.user_id = s.user_id and d.shared_minor is null;
+    update app.debt d set shared_minor = d.principal_minor, shared_at = t.recorded_at
+    from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
+    where sh.id = d.split_share_id and d.kind = 'borrowed' and d.user_id = sh.user_id and d.shared_minor is null;
+  end if;
+end $$;
+create index if not exists debt_shared_transaction_idx on app.debt (shared_transaction_id) where shared_transaction_id is not null;
+create index if not exists debt_shared_category_idx on app.debt (shared_category_id) where shared_category_id is not null;
+comment on column app.debt.shared_minor is 'The part of a shared expense this debt is (BR-GRP-006); null on any other debt.';
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
@@ -2648,6 +2680,7 @@ begin
   where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
   delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
   delete from app.transaction_operating_cost where transaction_id in (select id from pg_temp.orphaned);
+  update app.debt set shared_minor = null, shared_transaction_id = null where shared_transaction_id in (select id from pg_temp.orphaned);
   -- A split of the user's expense goes with the user; the debts it created stay with their people.
   delete from app.split where transaction_id in (select id from pg_temp.orphaned);
   update app.transaction t set
@@ -2969,7 +3002,7 @@ begin
     insert into app.grp_activity (group_id, actor_id, kind, target_id)
     select s.group_id, new.user_id, 'repayment', s.id
     from app.debt d join app.split_share sh on sh.id = d.split_share_id join app.split s on s.id = sh.split_id
-    where d.id = new.debt_id;
+    where d.id = new.debt_id and s.group_id is not null;  -- a split between friends has no group (DEC-209)
   end if;
   return null;
 end $$;
@@ -3027,12 +3060,31 @@ begin
   return v_id;
 end $$;
 
+-- BR-GRP-006: how much of an expense others owe already.
+create or replace function app.shared_with_others(p_transaction uuid)
+returns bigint language sql stable security definer set search_path = ''
+as $$ select coalesce(sum(d.shared_minor), 0)::bigint from app.debt d where d.shared_transaction_id = p_transaction $$;
+
+-- BR-GRP-006, DEC-142: an adjustment both accepted is also what each of them spent, when the debt is a part of a shared expense.
+create or replace function app.link_adjust_shared(p_link uuid, p_delta bigint)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not app.is_link_party(p_link) then
+    raise exception 'not a party of the linked debt' using errcode = 'insufficient_privilege';
+  end if;
+  update app.debt d set shared_minor = greatest(0, d.shared_minor + p_delta)
+  from app.debt_link l where l.id = p_link and d.id in (l.lender_debt_id, l.borrower_debt_id) and d.shared_minor is not null;
+end $$;
+
 -- DEC-138: whether the expense of a share of the current user can still become debts: 'deleted' when the
--- payer deleted it, 'payer_account' when the payer can no longer use its account, otherwise 'ok'.
+-- payer deleted it, 'payer_account' when the payer can no longer use its account, 'changed' when the
+-- expense is now lower than the parts asked, otherwise 'ok'.
 create or replace function app.split_expense_state(p_share uuid)
 returns text language sql stable security definer set search_path = ''
 as $$
-  select case when t.deleted then 'deleted' when not app.account_usable(s.user_id, t.account_id) then 'payer_account' else 'ok' end
+  select case when t.deleted then 'deleted' when not app.account_usable(s.user_id, t.account_id) then 'payer_account'
+              when sh.amount_minor + app.shared_with_others(t.id) > t.amount_minor then 'changed' else 'ok' end
   from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
   where sh.id = p_share and sh.user_id = app.current_user_id()
 $$;
@@ -3044,8 +3096,10 @@ as $$ select app.linked_counterparty(app.current_user_id(), p_other) where app.c
 
 -- FR-GRP-006, DEC-138: the current user accepts their pending share. Their borrowed debt goes to p_account
 -- with p_due; the payer's lent debt to the expense's account with the same date; both in the expense's
--- currency, which each of them gets when missing, without moving money.
-create or replace function app.accept_split_share(p_share uuid, p_account uuid, p_due date, p_member_debt uuid, p_payer_debt uuid)
+-- currency, which each of them gets when missing, without moving money. The share is an expense of p_category for them, on the
+-- date of the expense, and no longer one of the payer (BR-GRP-006).
+drop function if exists app.accept_split_share(uuid, uuid, date, uuid, uuid);
+create or replace function app.accept_split_share(p_share uuid, p_account uuid, p_due date, p_member_debt uuid, p_payer_debt uuid, p_category uuid)
 returns void language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -3054,8 +3108,10 @@ declare
   v_amount bigint;
   v_currency text;
   v_payer_account uuid;
+  v_expense uuid;
+  v_spent_at timestamptz;
 begin
-  select s.user_id, sh.amount_minor, t.currency, t.account_id into v_payer, v_amount, v_currency, v_payer_account
+  select s.user_id, sh.amount_minor, t.currency, t.account_id, t.id, t.recorded_at into v_payer, v_amount, v_currency, v_payer_account, v_expense, v_spent_at
   from app.split_share sh
   join app.split s on s.id = sh.split_id
   join app.transaction t on t.id = s.transaction_id
@@ -3066,11 +3122,11 @@ begin
   end if;
   insert into app.user_currency (user_id, code) values (v_member, v_currency), (v_payer, v_currency) on conflict do nothing;
   insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor,
-                        due_date, status, split_share_id)
+                        due_date, status, split_share_id, shared_minor, shared_transaction_id, shared_at, shared_category_id)
   values (p_member_debt, v_member, 'borrowed', 'person', app.linked_counterparty(v_member, v_payer), p_account, v_currency,
-          v_amount, v_amount, p_due, 'active', p_share),
+          v_amount, v_amount, p_due, 'active', p_share, v_amount, null, v_spent_at, p_category),
          (p_payer_debt, v_payer, 'lent', 'person', app.linked_counterparty(v_payer, v_member), v_payer_account, v_currency,
-          v_amount, v_amount, p_due, 'active', p_share);
+          v_amount, v_amount, p_due, 'active', p_share, v_amount, v_expense, null, null);
   -- DEC-219: both debts are one linked debt, so a repayment reaches the payer, who confirms it.
   insert into app.debt_link (id, lender_id, borrower_id, lender_debt_id, borrower_debt_id, currency, amount_minor, due_date, state)
   values (p_payer_debt, v_payer, v_member, p_payer_debt, p_member_debt, v_currency, v_amount, p_due, 'accepted');

@@ -1,11 +1,14 @@
 package com.yourfinanceapp.backend.transactions.application
 
+import com.yourfinanceapp.backend.groups.application.SharedParts
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
+import com.yourfinanceapp.rules.group.SharedExpenses
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
@@ -63,7 +66,7 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
 
 /** FR-TRX-025: changes any field of a transaction that is the latest of every account it affects, except its time. */
 @Component
-class EditTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites) : CommandHandler {
+class EditTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites, private val parts: SharedParts) : CommandHandler {
     override val type = "EditTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -80,6 +83,11 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
         (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER
+        // BR-GRP-006: what others owe of it, or were asked for, still fits in it.
+        parts.of(db, payload.id).takeIf { it > 0 }?.let { others ->
+            val same = draft.type == TransactionType.EXPENSE && prepared.currency == ledger.currencyOf(db, payload.id)
+            if (same) SharedExpenses.checkFits(draft.amountMinor, others).orRejectWithReason() else SharedExpenses.checkRemove(others).orRejectWithReason()
+        }
 
         val balances = ledger.replaceEffects(db, context.userId, payload.id, stored.recordedAt, accounts, old, prepared.deltas)
         // BR-TRX-007: the recorded time never changes.
@@ -156,6 +164,7 @@ class DeleteTransactionHandler(
         val accounts = ledger.lockAccounts(db, old.keys, context.online)
         joint.requireAccount(context, old.keys)
         ledger.requireLatest(db, id, old.keys)
+        SharedExpenses.checkRemove(db.sql("select app.shared_with_others(?)").param(id).query(Long::class.java).single()).orRejectWithReason()
         // Deleting an income or the incoming side of a transfer is checked too (BR-TRX-008).
         val balances = ledger.replaceEffects(db, context.userId, id, stored.recordedAt, accounts, old, emptyMap())
         db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")

@@ -16,6 +16,7 @@ import com.yourfinanceapp.rules.budget.BudgetPeriod
 import com.yourfinanceapp.rules.budget.BudgetScope
 import com.yourfinanceapp.rules.budget.BudgetTransaction
 import com.yourfinanceapp.rules.budget.Budgets
+import com.yourfinanceapp.rules.group.SharedExpenses
 import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
@@ -56,7 +57,7 @@ data class BudgetIdPayload(val id: UUID)
  */
 @Component
 class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence", "UpdateAccount")
+    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare")
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 
@@ -68,6 +69,8 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
     private data class Expense(
         val id: String, val type: String, val origin: String, val amount: Long, val currency: String, val recordedAt: Instant, val category: String?,
         val parent: String?, val account: String?, val excluded: Boolean, val original: OriginalAmount?,
+        /** BR-GRP-006: what others owe of it, which the user did not spend. */
+        val othersPart: Long,
     )
 
     fun evaluate(db: JdbcClient, userId: UUID, now: Instant, notify: Boolean, only: UUID? = null) {
@@ -87,16 +90,25 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
         val expenses = db.sql(
             """
             select t.id::text, t.type, t.origin, t.amount_minor, t.currency, t.recorded_at, t.category_id::text, c.parent_id::text, t.account_id::text,
-                   coalesce(a.excluded_from_statistics, false), t.original_amount_minor, t.original_currency
+                   coalesce(a.excluded_from_statistics, false), t.original_amount_minor, t.original_currency,
+                   coalesce((select sum(d.shared_minor) from app.debt d where d.shared_transaction_id = t.id), 0)
             from app.transaction t
             left join app.category c on c.id = t.category_id
             left join app.account a on a.id = t.account_id and a.user_id = app.current_user_id()
             where t.user_id = app.current_user_id() and not t.deleted and t.type = 'expense'
+            union all
+            -- BR-GRP-006: the parts of the expenses others paid are the user's own.
+            select d.id::text, 'expense', 'manual', d.shared_minor, d.currency, d.shared_at, d.shared_category_id::text, c.parent_id::text, d.account_id::text,
+                   coalesce(a.excluded_from_statistics, false), null, null, 0
+            from app.debt d
+            left join app.category c on c.id = d.shared_category_id
+            left join app.account a on a.id = d.account_id and a.user_id = app.current_user_id()
+            where d.user_id = app.current_user_id() and d.kind = 'borrowed' and d.shared_minor > 0
             """,
         ).query { rs, _ ->
             Expense(
                 rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5).trim(), rs.getTimestamp(6).toInstant(), rs.getString(7),
-                rs.getString(8), rs.getString(9), rs.getBoolean(10), OriginalAmount.of(rs.getObject(11) as Long?, rs.getString(12)),
+                rs.getString(8), rs.getString(9), rs.getBoolean(10), OriginalAmount.of(rs.getObject(11) as Long?, rs.getString(12)), rs.getLong(13),
             )
         }.list()
         val tags = db.sql("select transaction_id::text, tag_id::text from app.transaction_tag where user_id = app.current_user_id()")
@@ -113,7 +125,7 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
                     ?: rates.rate(db, expense.currency, budget.currency, date) ?: return@mapNotNull null
                 BudgetTransaction(
                     TransactionType.fromCode(expense.type), TransactionOrigin.fromCode(expense.origin), deleted = false,
-                    accountExcludedFromStatistics = expense.excluded, date = date, amountMinor = expense.amount, rateToBudgetCurrency = rate,
+                    accountExcludedFromStatistics = expense.excluded, date = date, amountMinor = SharedExpenses.ownPart(expense.amount, expense.othersPart), rateToBudgetCurrency = rate,
                     categoryId = expense.category, parentCategoryId = expense.parent, accountId = expense.account, tagIds = tags[expense.id].orEmpty().toSet(),
                 )
             }

@@ -93,6 +93,14 @@ object CashStatements {
         }
     }
 
+    /** BR-GRP-006: of an expense shared with others, the parts they owe were lent and the rest was spent. */
+    fun shared(move: CashMove, othersMinor: Long): List<CashMove> {
+        val lent = minOf(othersMinor, -move.deltaMinor)
+        if (lent <= 0) return listOf(move)
+        val part = move.copy(deltaMinor = -lent, origin = TransactionOrigin.DEBT, debt = DebtKind.LENT, categoryId = null)
+        return if (lent == -move.deltaMinor) listOf(part) else listOf(move.copy(deltaMinor = move.deltaMinor + lent), part)
+    }
+
     private fun total(moves: Collection<CashMove>): Long =
         Money.toMinor(moves.fold(BigDecimal.ZERO) { sum, it -> sum + Conversion.convertExact(it.deltaMinor, it.rateToLocal) })
 

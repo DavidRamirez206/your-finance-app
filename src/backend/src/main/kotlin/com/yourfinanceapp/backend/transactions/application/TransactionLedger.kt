@@ -179,6 +179,9 @@ class TransactionLedger(
      * The user's transaction under a row lock. Another member's transaction of a joint account is visible
      * but never changed by the user (BR-ACC-021).
      */
+    fun currencyOf(db: JdbcClient, transactionId: UUID): String =
+        db.sql("select currency from app.transaction where id = ?").param(transactionId).query(String::class.java).single().trim()
+
     fun lockTransaction(db: JdbcClient, id: UUID): StoredTransaction {
         // Read without a row lock: another member's row is visible to the user but never updatable by them.
         val author = db.sql("select coalesce(author_id::text, '') from app.transaction where id = ? and not deleted").param(id)

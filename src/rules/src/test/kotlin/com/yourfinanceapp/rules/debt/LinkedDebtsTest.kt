@@ -39,6 +39,8 @@ class LinkedDebtsTest {
         assertEquals("BR-DBT-013 answered", detail(LinkedDebts.checkAnswer(false)))
         assertEquals(RuleResult.ok(Unit), LinkedDebts.checkRepaymentAnswer(true))
         assertEquals("BR-DBT-014 answered", detail(LinkedDebts.checkRepaymentAnswer(false)))
+        // DEC-252: never by the person who recorded it.
+        assertEquals("BR-DBT-014 own_repayment", detail(LinkedDebts.checkRepaymentAnswer(true, recordedByMe = true)))
         assertEquals(LinkProposal.DUE_DATE, LinkProposal.of("due_date"))
         assertEquals(null, LinkProposal.of("currency"))
     }

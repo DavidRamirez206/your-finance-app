@@ -177,7 +177,7 @@ class DeleteCategoryHandler(private val ledger: TransactionLedger) : CommandHand
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         fun count(sql: String) = db.sql(sql).param(id).query(Long::class.java).single()
         val references = CategoryReferences(
-            transactions = count("select count(*) from app.transaction where category_id = ?"),
+            transactions = count("select count(*) from app.transaction where category_id = ?") + count("select count(*) from app.debt where shared_category_id = ?"),
             plannedPayments = count("select count(*) from app.planned_payment where category_id = ?"),
             budgets = count("select count(*) from app.budget_category where category_id = ?"),
             subcategories = count("select count(*) from app.category where parent_id = ?"),

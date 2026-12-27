@@ -190,11 +190,9 @@ class LinkedDebtsIT : IntegrationTest() {
         assertEquals(15_000_000, outstanding(TestDatabase.queryAsOwner("select lender_debt_id from app.debt_link where id = '${p.link}'")))
         assertTrue("Repayment confirmed" in told(p.luis))
         assertEquals("error.br_dbt_014", refused(run(p.ana, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to false))))
-        assertEquals("error.br_xct_008.not_found", refused(run(p.luis, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to false))))
+        assertEquals("error.br_dbt_014.own_repayment", refused(run(p.luis, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to false))))
         assertEquals("error.br_xct_008.not_found", refused(run(p.ana, "AnswerLinkedRepayment", mapOf("eventId" to UUID.randomUUID(), "confirm" to false))))
-        // BR-DBT-014: the lender does not record repayments of a linked debt, nobody increases it, and its movements are not deleted.
-        val lenderDebt = TestDatabase.queryAsOwner("select lender_debt_id from app.debt_link where id = '${p.link}'")
-        assertEquals("error.br_dbt_014.borrower_repays", refused(run(p.ana, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to lenderDebt, "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to p.wallet, "amountMinor" to 1))))
+        // BR-DBT-014: nobody increases a linked debt, and its movements are not deleted.
         assertEquals("error.br_dbt_013.adjust", refused(run(p.luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to borrowerDebt(p), "transactionId" to UUID.randomUUID(), "action" to "increase", "accountId" to p.bank, "amountMinor" to 1))))
         val creation = TestDatabase.queryAsOwner("select origin_transaction_id from app.debt where id = '${borrowerDebt(p)}'")
         assertEquals("error.br_dbt_012.linked", refused(run(p.luis, "DeleteDebtMovement", mapOf("transactionId" to creation))))
@@ -205,6 +203,45 @@ class LinkedDebtsIT : IntegrationTest() {
             assertEquals("rejected", run(p.ana, "AnswerLinkedRepayment", confirm - missing).outcome)
             ok(run(p.ana, "AnswerLinkedRepayment", confirm))
         }
+    }
+
+    private fun lenderDebt(p: Pair2) = TestDatabase.queryAsOwner("select lender_debt_id from app.debt_link where id = '${p.link}'")
+
+    private fun collect(p: Pair2, amount: Long): String {
+        ok(run(p.ana, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to lenderDebt(p), "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to p.wallet, "amountMinor" to amount)))
+        return feed(p.luis, "debt_link_event").single { it.path("state").asText() == "pending" }.path("id").asText()
+    }
+
+    @Test
+    fun `AC-DBT-012-07 the lender records that they were paid, and the borrower confirms from which account`() {
+        val p = lent()
+        val event = collect(p, 5_000_000)
+        assertEquals(listOf(15_000_000L, 15_000_000L), listOf(lenderDebt(p), borrowerDebt(p)).map(::outstanding))
+        assertEquals(85_000_000, balance(p.wallet))
+        assertEquals(20_000_000, balance(p.bank))
+        assertTrue("Repayment to confirm" in told(p.luis))
+        assertEquals("error.br_dbt_014.own_repayment", refused(run(p.ana, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to false))))
+        ok(run(p.luis, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to true, "recordId" to UUID.randomUUID(), "transactionId" to UUID.randomUUID(), "accountId" to p.bank)))
+        assertEquals(15_000_000, balance(p.bank))
+        assertEquals(15_000_000, outstanding(borrowerDebt(p)))
+        assertTrue("Repayment confirmed" in told(p.ana))
+    }
+
+    @Test
+    fun `AC-DBT-012-08 the borrower rejects a payment they did not make, and it is reverted for both`() {
+        val p = lent()
+        ok(run(p.luis, "AnswerLinkedRepayment", mapOf("eventId" to collect(p, 5_000_000), "confirm" to false)))
+        assertEquals(listOf(20_000_000L, 20_000_000L), listOf(lenderDebt(p), borrowerDebt(p)).map(::outstanding))
+        assertEquals(80_000_000, balance(p.wallet))
+        assertTrue("Repayment rejected" in told(p.ana))
+        // No longer the latest of the lender's account: the income stays, without a category, to be corrected.
+        val event = collect(p, 5_000_000)
+        val category = asUser(p.ana) { it.sql("select id from app.category where default_key = 'food_drinks_groceries'").query(UUID::class.java).single() }
+        ok(run(p.ana, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 1_000, "accountId" to p.wallet, "categoryId" to category, "paymentMethod" to "cash")))
+        ok(run(p.luis, "AnswerLinkedRepayment", mapOf("eventId" to event, "confirm" to false)))
+        assertEquals(84_999_000, balance(p.wallet))
+        assertEquals("income", TestDatabase.queryAsOwner("select type from app.transaction where user_id = '${p.ana.id}' and rejected_repayment"))
+        assertEquals(20_000_000, outstanding(lenderDebt(p)))
     }
 
     @Test
