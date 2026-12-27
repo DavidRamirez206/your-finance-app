@@ -170,7 +170,7 @@ class RemindersJob(
         class Overdue(val id: UUID, val kind: String, val person: String, val outstandingMinor: Long, val currency: String, val dueDate: LocalDate)
         val debts = db.sql(
             """
-            select d.id, d.kind, c.first_name || ' ' || c.last_name, d.outstanding_minor, d.currency, d.due_date
+            select d.id, d.kind, btrim(c.first_name || ' ' || c.last_name), d.outstanding_minor, d.currency, d.due_date
             from app.debt d join app.counterparty c on c.id = d.counterparty_id
             where d.status = 'active' and not d.overdue_notified and d.due_date < ?
             order by d.due_date, d.id

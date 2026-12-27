@@ -113,7 +113,8 @@ Debts are private to their owner. Debts created by group splits (later release) 
 | account | reference | yes | user's account | — | BR-DBT-006 |
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-DBT-009 |
 | currency | currency code | yes | user's currencies | account currency | BR-DBT-003 |
-| dueDate | date | yes | ≥ today | — | BR-DBT-005 |
+| dueDate | date | only when shared with a friend | ≥ today | none | BR-DBT-005 |
+| monthlyRate | percentage | no | 0.01–100, 2 decimals | none | BR-DBT-018 |
 
 **Acceptance criteria**
 
@@ -153,6 +154,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the loan of AC-DBT-001-04
   When it is recorded
   Then its transaction is 200,000.00 COP in "Wallet" and keeps 50.00 USD
+- **AC-DBT-001-10 — Without a due date (BR-DBT-005)**
+  Given a debt filled in without a due date
+  When the user confirms
+  Then it is saved, is never overdue and gives no notice; one shared with a friend is rejected
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -198,10 +203,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the debt of AC-DBT-002-01
   When the month's income is computed
   Then the 500,000.00 is not included
-- **AC-DBT-002-03 — Required due date (BR-DBT-009, BR-DBT-005)**
-  Given a borrowing filled in without due date
-  When the user confirms
-  Then it is rejected
+- **Withdrawn: AC-DBT-002-03** — Required due date (DEC-260: the due date is optional, AC-DBT-001-10)
 - **AC-DBT-002-04 — Currency conversion (BR-DBT-003)**
   Given a COP account and a rate 1 USD = 4,000.00
   When the user borrows 100.00 USD into it
@@ -470,6 +472,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a debt due 2026-04-30
   When the user enters 2026-04-30
   Then it is rejected
+- **AC-DBT-007-03 — First due date (BR-DBT-005)**
+  Given a debt without a due date
+  When the user sets 2026-05-31
+  Then that is its due date and its history lists no earlier one
 
 **Edge cases**
 - Extending is not a transaction and does not touch the latest-transaction rule.
@@ -718,3 +724,55 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then it is refused and no repayment is recorded
 
 **Traceability:** FR-DBT-016 · BR-DBT-017, BR-DBT-014 · DEC-255
+
+### FR-DBT-017 — Monthly interest of a debt
+
+**Description:** The user knows what a debt costs each month, before recording it and after.
+
+**Actor:** user · **Trigger:** saying that a debt has interest
+
+**Main flow**
+1. The user gives the monthly percentage.
+2. The system calculates the interest of a month and, on request, the next 6 months: date, interest and total until then (BR-DBT-018).
+3. When the interest is paid, the user records it: the system proposes the transaction with its amount and account, and the user chooses the category (FR-TRX-001, FR-TRX-002).
+
+**Postconditions**
+- The debt keeps its percentage; what is owed does not change with the interest.
+
+**Acceptance criteria**
+
+- **AC-DBT-017-01 — Month and outlook (BR-DBT-018)**
+  Given 1,000,000.00 owed at 5 % a month since 2026-01-31
+  When the user asks for the next 6 months on 2026-03-10
+  Then each costs 50,000.00, from 2026-03-31 to 2026-08-31, 2026-04-30 among them, and in total they cost 300,000.00
+
+**Traceability:** FR-DBT-017 · BR-DBT-018 · DEC-260
+
+### FR-DBT-018 — Forgive a debt
+
+**Description:** A debt that will not be repaid closes without inventing a payment.
+
+**Actor:** user · **Trigger:** forgiving an active debt
+
+**Main flow**
+1. The user confirms (BR-XCT-010).
+2. The system closes the debt and keeps what was forgiven (BR-DBT-019).
+
+**Alternative and error flows**
+- **A1 — Not this way** (BR-DBT-019): a bank loan, a debt shared with a friend or a part of a shared expense is rejected.
+
+**Postconditions**
+- No account changes.
+
+**Acceptance criteria**
+
+- **AC-DBT-018-01 — Forgive (BR-DBT-019)**
+  Given a debt of 100,000.00 with 60,000.00 still owed
+  When the user forgives it
+  Then it is closed, 60,000.00 are kept as forgiven and no balance changes
+- **AC-DBT-018-02 — Undo (BR-DBT-019)**
+  Given that debt
+  When the user undoes it
+  Then it is active again with 60,000.00 owed
+
+**Traceability:** FR-DBT-018 · BR-DBT-019, BR-XCT-010 · DEC-260

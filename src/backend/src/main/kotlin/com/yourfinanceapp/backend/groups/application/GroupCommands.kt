@@ -373,7 +373,7 @@ class AnswerSplitShareHandler(private val support: GroupSupport, private val deb
             val debtId = payload.debtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
             val payerDebtId = payload.payerDebtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
             val today = debts.today(context.request.recordedAt, context.request.recordedZone)
-            Debts.checkDefinition(DebtKind.BORROWED, DebtSource.PERSON, share.amount, payload.dueDate, today, hasCounterparty = true, hasAccount = true).orReject()
+            Debts.checkDefinition(DebtKind.BORROWED, DebtSource.PERSON, share.amount, payload.dueDate, today, hasCounterparty = true, hasAccount = true, needsDueDate = true).orReject()
             val usable = db.sql("select app.account_usable(app.current_user_id(), ?)").param(accountId).query(Boolean::class.java).single()
             if (!usable) throw CommandRejected("BR-XCT-008", "not_found")
             if (payload.categoryId != null) ledger.categoryType(db, payload.categoryId, TransactionType.EXPENSE)

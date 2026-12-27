@@ -6,14 +6,17 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.counterparty.Counterparties
+import com.yourfinanceapp.rules.counterparty.CounterpartyKind
 import com.yourfinanceapp.rules.counterparty.CounterpartyReferences
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
 /** The names of a counterparty (FR-CPT-001, FR-CPT-003). The link to a user is made online (FR-CPT-005). */
-/** [kind] is person or bank (DEC-172); a bank has only [firstName], its name. */
-data class CounterpartyPayload(val id: UUID, val firstName: String? = null, val lastName: String? = null, val kind: String = "person", val saved: Boolean = true)
+/** [kind] is person, company or bank (DEC-172, DEC-260); only a person has a last name. Without it, a new one is a person and an edited one stays what it is. */
+data class CounterpartyPayload(val id: UUID, val firstName: String? = null, val lastName: String? = null, val kind: String? = null, val saved: Boolean = true)
+
+private fun kindOf(code: String?): CounterpartyKind? = code?.let { CounterpartyKind.ofOrNull(it) ?: throw CommandRejected("BR-CPT-001", "kind") }
 
 data class CounterpartyIdPayload(val id: UUID)
 
@@ -32,10 +35,10 @@ class CreateCounterpartyHandler(private val ledger: TransactionLedger) : Command
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, CounterpartyPayload::class.java)
-        if (payload.kind != "person" && payload.kind != "bank") throw CommandRejected("BR-CPT-001", "kind")
-        val names = (if (payload.kind == "bank") Counterparties.checkBankName(payload.firstName) else Counterparties.checkNames(payload.firstName, payload.lastName)).orReject()
+        val kind = kindOf(payload.kind) ?: CounterpartyKind.PERSON
+        val names = Counterparties.check(kind, payload.firstName, payload.lastName).orReject()
         context.db.sql("insert into app.counterparty (id, user_id, first_name, last_name, kind, saved) values (?, ?, ?, ?, ?, ?)")
-            .params(payload.id, context.userId, names.firstName, names.lastName, payload.kind, payload.saved).update()
+            .params(payload.id, context.userId, names.firstName, names.lastName, kind.code, payload.saved).update()
         return version(context.db, payload.id)
     }
 }
@@ -48,10 +51,13 @@ class UpdateCounterpartyHandler(private val ledger: TransactionLedger) : Command
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, CounterpartyPayload::class.java)
         lock(context.db, payload.id)
-        val bank = context.db.sql("select kind = 'bank' from app.counterparty where id = ?").param(payload.id).query(Boolean::class.java).list().firstOrNull() == true
-        val names = (if (bank) Counterparties.checkBankName(payload.firstName) else Counterparties.checkNames(payload.firstName, payload.lastName)).orReject()
-        context.db.sql("update app.counterparty set first_name = ?, last_name = ? where id = ?")
-            .params(names.firstName, names.lastName, payload.id).update()
+        val (current, linked) = context.db.sql("select kind, linked_user_id is not null from app.counterparty where id = ?").param(payload.id)
+            .query { rs, _ -> CounterpartyKind.ofOrNull(rs.getString(1))!! to rs.getBoolean(2) }.single()
+        val kind = kindOf(payload.kind) ?: current
+        Counterparties.checkKind(current, kind, linked).orReject()
+        val names = Counterparties.check(kind, payload.firstName, payload.lastName).orReject()
+        context.db.sql("update app.counterparty set first_name = ?, last_name = ?, kind = ? where id = ?")
+            .params(names.firstName, names.lastName, kind.code, payload.id).update()
         return version(context.db, payload.id)
     }
 }

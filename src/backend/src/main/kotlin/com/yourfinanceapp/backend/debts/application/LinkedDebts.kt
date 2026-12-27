@@ -216,7 +216,7 @@ class ProposeLinkedChangeHandler(private val ledger: TransactionLedger, private 
         if (kind == LinkProposal.ADJUSTMENT) {
             LinkedDebts.adjust(debt.outstandingMinor, payload.amountMinor ?: 0).orReject()
         } else {
-            Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate ?: throw CommandRejected("BR-DBT-005", "due_date")).orReject()
+            Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate ?: throw CommandRejected("BR-DBT-005", "due_date"), movements.today(context.request.recordedAt, context.request.recordedZone)).orReject()
         }
         db.sql("insert into app.debt_link_event (id, link_id, kind, author_id, amount_minor, due_date) values (?, ?, ?, ?, ?, ?)")
             .params(payload.id, link.id, kind.code, context.userId, payload.amountMinor.takeIf { kind == LinkProposal.ADJUSTMENT }, payload.dueDate.takeIf { kind == LinkProposal.DUE_DATE })

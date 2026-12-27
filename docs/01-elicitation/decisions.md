@@ -2261,3 +2261,11 @@
 - **Answers:** —
 - **Decision:** The user writes what an account really holds and records the difference as one more transaction, with its category. A transaction can be repeated. The history goes by days, each with its total. A movement of a debt says whose it is instead of "Debt". Amounts leave out the cents that nobody uses, in the currencies where that happens, but always store them. A planned payment comes with a reminder on its day, a new account asks for its type instead of proposing "General", and the picker of any other color starts closed.
 - **Changes:** FR-ACC-029, BR-ACC-033, AC-ACC-029-01 to AC-ACC-029-03, FR-TRX-030, AC-TRX-030-01, BR-XCT-023 (new); UI-TRX-002, UI-TRX-006, UI-ACC-001, UI-ACC-002, AC-SET-004-01, FR-PLN-001 (default reminder), spec of FR-PLN-006 (amended).
+
+### DEC-260 — Companies, and debts as they are between people
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Whoever pays or is paid is a person or a company; a company only needs a name. The due date of a debt is optional. A debt can have a monthly interest, calculated while it is typed, with the detail of the next 6 months. A debt can be forgiven without inventing a payment. What was proposed and is not in the user's words: the interest is simple and recorded apart, a forgiven debt does not count as an expense, and it can be undone.
+- **Changes:** FR-DBT-017, FR-DBT-018, BR-DBT-018, BR-DBT-019, AC-CPT-001-05, AC-CPT-003-04, AC-DBT-001-10, AC-DBT-007-03, AC-DBT-017-01, AC-DBT-018-01, AC-DBT-018-02 (new); FR-CPT-001, FR-CPT-003, BR-CPT-001, FR-DBT-001, FR-DBT-002, BR-DBT-005, BR-DBT-009, UI-CPT-001 (amended); AC-DBT-002-03 (withdrawn).

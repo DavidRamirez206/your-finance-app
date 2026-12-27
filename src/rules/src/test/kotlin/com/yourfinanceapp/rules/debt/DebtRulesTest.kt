@@ -73,8 +73,10 @@ class DebtRulesTest {
     }
 
     @Test
-    fun `AC-DBT-002-03 required due date`() {
-        assertEquals("BR-DBT-009", rejected(check(kind = DebtKind.BORROWED, dueDate = null)).ruleId)
+    fun `AC-DBT-001-10 a debt without a due date`() {
+        assertIs<RuleResult.Ok<*>>(check(kind = DebtKind.BORROWED, dueDate = null))
+        // One shared with a friend needs it.
+        assertEquals("BR-DBT-009", rejected(Debts.checkDefinition(DebtKind.LENT, DebtSource.PERSON, 100, null, today, hasCounterparty = true, hasAccount = true, needsDueDate = true)).ruleId)
     }
 
     @Test
@@ -210,16 +212,61 @@ class DebtRulesTest {
 
     @Test
     fun `AC-DBT-007-01 extend twice`() {
-        val first = Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-05-31")).getOrThrow()
-        val second = Debts.extendDueDate(first, d("2026-06-30")).getOrThrow()
+        val first = Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-05-31"), today).getOrThrow()
+        val second = Debts.extendDueDate(first, d("2026-06-30"), today).getOrThrow()
         assertEquals(d("2026-06-30"), second.current)
         assertEquals(listOf(d("2026-04-30"), d("2026-05-31")), second.previous)
     }
 
     @Test
     fun `AC-DBT-007-02 same date rejected`() {
-        assertEquals("BR-DBT-005", rejected(Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-04-30"))).ruleId)
-        assertEquals("BR-DBT-005", rejected(Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-04-29"))).ruleId)
+        assertEquals("BR-DBT-005", rejected(Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-04-30"), today)).ruleId)
+        assertEquals("BR-DBT-005", rejected(Debts.extendDueDate(DueDates(d("2026-04-30")), d("2026-04-29"), today)).ruleId)
+    }
+
+    @Test
+    fun `AC-DBT-007-03 a debt without a due date takes one`() {
+        assertEquals(DueDates(d("2026-03-10")), Debts.extendDueDate(DueDates(null), d("2026-03-10"), today).getOrThrow())
+        assertEquals("BR-DBT-005", rejected(Debts.extendDueDate(DueDates(null), d("2026-03-09"), today)).ruleId)
+    }
+
+    // ---- FR-DBT-017 ----
+
+    @Test
+    fun `AC-DBT-017-01 the interest of a month and of the next six`() {
+        val five = BigDecimal("5")
+        assertEquals(5_000_000L, DebtInterest.monthly(100_000_000, five))
+        val months = DebtInterest.outlook(100_000_000, five, created = d("2026-01-31"), today = d("2026-03-10"))
+        assertEquals(listOf("2026-03-31", "2026-04-30", "2026-05-31", "2026-06-30", "2026-07-31", "2026-08-31").map(::d), months.map { it.date })
+        assertEquals(List(6) { 5_000_000L }, months.map { it.interestMinor })
+        assertEquals(30_000_000L, months.last().accumulatedMinor)
+        // Half a cent goes up.
+        assertEquals(3L, DebtInterest.monthly(100, BigDecimal("2.5")))
+    }
+
+    @Test
+    fun `BR-DBT-018 a monthly rate goes from 0_01 to 100 percent and a shared debt has none`() {
+        listOf(null, "0.01", "2.50", "100").forEach { assertIs<RuleResult.Ok<*>>(DebtInterest.check(it?.let(::BigDecimal))) }
+        listOf("0", "-1", "100.01", "1.234").forEach { assertEquals("rate", rejected(DebtInterest.check(BigDecimal(it))).detail) }
+        assertEquals("linked", rejected(DebtInterest.check(BigDecimal.ONE, linked = true)).detail)
+    }
+
+    // ---- FR-DBT-018 ----
+
+    @Test
+    fun `AC-DBT-018-01 AC-DBT-018-02 a debt is forgiven and owed again`() {
+        val open = DebtState(4_000_000, DebtStatus.ACTIVE)
+        val forgiven = Debts.forgive(open, DebtSource.PERSON, linked = false, part = false).getOrThrow()
+        assertEquals(DebtState(0, DebtStatus.CLOSED), forgiven)
+        assertEquals(open, Debts.unforgive(forgiven, 4_000_000).getOrThrow())
+        assertEquals("not_forgiven", rejected(Debts.unforgive(forgiven, 0)).detail)
+    }
+
+    @Test
+    fun `BR-DBT-019 what cannot be forgiven here`() {
+        val open = DebtState(100, DebtStatus.ACTIVE)
+        fun why(state: DebtState = open, source: DebtSource = DebtSource.PERSON, linked: Boolean = false, part: Boolean = false) = rejected(Debts.forgive(state, source, linked, part)).detail
+        assertEquals(listOf("bank", "linked", "part", "closed"), listOf(why(source = DebtSource.BANK_LOAN), why(linked = true), why(part = true), why(state = DebtState(0, DebtStatus.CLOSED))))
     }
 
     // ---- FR-DBT-008 ----
@@ -242,10 +289,10 @@ class DebtRulesTest {
 
     @Test
     fun `BR-DBT-005 a new notification can follow an extended due date`() {
-        val extended = Debts.extendDueDate(DueDates(d("2026-04-30"), overdueNotified = true), d("2026-05-31")).getOrThrow()
+        val extended = Debts.extendDueDate(DueDates(d("2026-04-30"), overdueNotified = true), d("2026-05-31"), today).getOrThrow()
         assertFalse(extended.overdueNotified)
-        assertFalse(Debts.evaluateOverdue(extended.current, d("2026-05-31"), DebtStatus.ACTIVE, extended.overdueNotified).notify)
-        assertTrue(Debts.evaluateOverdue(extended.current, d("2026-06-01"), DebtStatus.ACTIVE, extended.overdueNotified).notify)
+        assertFalse(Debts.evaluateOverdue(extended.current!!, d("2026-05-31"), DebtStatus.ACTIVE, extended.overdueNotified).notify)
+        assertTrue(Debts.evaluateOverdue(extended.current!!, d("2026-06-01"), DebtStatus.ACTIVE, extended.overdueNotified).notify)
     }
 
     // ---- FR-DBT-009 ----

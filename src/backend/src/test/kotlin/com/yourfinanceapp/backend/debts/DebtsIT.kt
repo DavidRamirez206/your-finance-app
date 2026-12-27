@@ -21,7 +21,7 @@ class DebtsIT : IntegrationTest() {
     private var clock = Instant.parse("2026-03-10T15:00:00Z")
     private fun tick(): Instant = clock.plusSeconds(60).also { clock = it }
 
-    private class Debt(val outstanding: Long, val status: String, val dueDate: LocalDate, val currency: String)
+    private class Debt(val outstanding: Long, val status: String, val dueDate: LocalDate?, val currency: String)
 
     private fun account(user: TestUser, name: String, balance: Long, type: String = "cash", currency: String = "COP", extra: Map<String, Any?> = emptyMap()): UUID {
         val id = UUID.randomUUID()
@@ -162,10 +162,53 @@ class DebtsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-DBT-002-03 required due date`() {
+    fun `AC-DBT-001-10 AC-DBT-007-03 a debt without a due date is never overdue, and takes one later`() {
         val user = registerUser()
         val checking = account(user, "Checking", 0, type = "checking")
-        assertEquals("BR-DBT-009", create(user, "borrowed", checking, 1_000, person(user, "Ana", "Pérez"), due = null).second.ruleId)
+        val (id, answer) = create(user, "borrowed", checking, 1_000, person(user, "Ana", "Pérez"), due = null)
+        accepted(answer)
+        assertEquals(null, read(user, id)!!.dueDate)
+        accepted(command(user, "ExtendDebtDueDate", mapOf("debtId" to id, "dueDate" to "2026-05-31"), recordedAt = tick()))
+        assertEquals(LocalDate.parse("2026-05-31"), read(user, id)!!.dueDate)
+        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.debt_due_date_change where debt_id = ?").param(id).query(Long::class.java).single() })
+    }
+
+    private fun accepted(answer: CommandAnswer) = assertEquals("accepted", answer.outcome, answer.body.toString())
+
+    @Test
+    fun `AC-DBT-017-01 BR-DBT-018 a debt keeps its monthly interest`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 30_000_000)
+        val luis = person(user, "Luis", "Gómez")
+        fun lend(rate: Any?, linked: Boolean = false): Pair<UUID, CommandAnswer> {
+            val id = UUID.randomUUID()
+            return id to command(user, "CreateDebt", mapOf("id" to id, "transactionId" to UUID.randomUUID(), "kind" to "lent", "counterpartyId" to luis, "accountId" to wallet, "amountMinor" to 1_000_000,
+                "dueDate" to "2026-04-30", "monthlyRate" to rate, "linked" to linked), recordedAt = tick())
+        }
+        val (id, answer) = lend("2.5")
+        accepted(answer)
+        assertEquals(java.math.BigDecimal("2.50"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
+        assertEquals("BR-DBT-018", lend("0").second.ruleId)
+        assertEquals("BR-DBT-018", lend("101").second.ruleId)
+        assertEquals("BR-DBT-018", lend("2", linked = true).second.ruleId)
+    }
+
+    @Test
+    fun `AC-DBT-018-01 AC-DBT-018-02 BR-DBT-019 what is owed is forgiven without moving money, and owed again`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 30_000_000)
+        val id = debt(user, "lent", wallet, 10_000_000, person(user, "Luis", "Gómez"))
+        accepted(addRecord(user, id, "repay", wallet, 4_000_000).second)
+        val before = balance(user, wallet)
+        fun forgive(undo: Boolean = false) = command(user, "ForgiveDebt", mapOf("debtId" to id, "undo" to undo), recordedAt = tick())
+        fun forgiven() = asUser(user) { it.sql("select forgiven_minor from app.debt where id = ?").param(id).query(Long::class.java).single() }
+        assertEquals("BR-DBT-019", forgive(undo = true).ruleId)
+        accepted(forgive())
+        assertEquals(listOf(0L, "closed", 6_000_000L), read(user, id)!!.let { listOf(it.outstanding, it.status, forgiven()) })
+        assertEquals(before, balance(user, wallet))
+        assertEquals("BR-DBT-019", forgive().ruleId)
+        accepted(forgive(undo = true))
+        assertEquals(listOf(6_000_000L, "active", 0L), read(user, id)!!.let { listOf(it.outstanding, it.status, forgiven()) })
     }
 
     @Test

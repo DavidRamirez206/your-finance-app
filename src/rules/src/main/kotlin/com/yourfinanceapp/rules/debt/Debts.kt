@@ -53,8 +53,8 @@ enum class DebtMovement { CREATE, REPAY, INCREASE }
 /** Outstanding amount, in the debt's currency, and status (FR-DBT-009). */
 data class DebtState(val outstandingMinor: Long, val status: DebtStatus)
 
-/** Current due date, the earlier ones and whether the overdue notification was sent (FR-DBT-007, FR-DBT-008). */
-data class DueDates(val current: LocalDate, val previous: List<LocalDate> = emptyList(), val overdueNotified: Boolean = false)
+/** Current due date, null while there is none, the earlier ones and whether the overdue notification was sent (FR-DBT-007, FR-DBT-008). */
+data class DueDates(val current: LocalDate?, val previous: List<LocalDate> = emptyList(), val overdueNotified: Boolean = false)
 
 data class OverdueOutcome(val notify: Boolean, val overdueNotified: Boolean)
 
@@ -66,9 +66,9 @@ object Debts {
     const val ACTIVE_LIST_SIZE = 10
 
     /**
-     * BR-DBT-009, BR-DBT-007 and BR-DBT-005: account, amount and due date are required; a debt with a
-     * person names a counterparty; the due date is not earlier than [today], the creation date. Only
-     * borrowed money can come from a bank loan or a credit card.
+     * BR-DBT-009, BR-DBT-007 and BR-DBT-005: account and amount are required; a debt with a person names a
+     * counterparty; the due date, which only a debt shared with a friend needs ([needsDueDate]), is not earlier than
+     * [today], the creation date. Only borrowed money can come from a bank loan or a credit card.
      */
     fun checkDefinition(
         kind: DebtKind,
@@ -78,6 +78,7 @@ object Debts {
         today: LocalDate,
         hasCounterparty: Boolean,
         hasAccount: Boolean,
+        needsDueDate: Boolean = false,
     ): RuleResult<Unit> {
         if (kind == DebtKind.LENT && source != DebtSource.PERSON) {
             return RuleResult.rejected("BR-DBT-009", "money is lent to a person")
@@ -87,7 +88,7 @@ object Debts {
         if (!hasAccount) return RuleResult.rejected("BR-DBT-009", "account required")
         val amountCheck = Money.checkAmount(amountMinor)
         if (amountCheck is RuleResult.Rejected) return amountCheck
-        if (dueDate == null) return RuleResult.rejected("BR-DBT-009", "due date required")
+        if (dueDate == null) return if (needsDueDate) RuleResult.rejected("BR-DBT-009", "due date required") else RuleResult.ok(Unit)
         if (dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
         return RuleResult.ok(Unit)
     }
@@ -160,14 +161,31 @@ object Debts {
 
     /**
      * FR-DBT-007, BR-DBT-005: an extension sets a date later than the current one, keeps the previous
-     * dates and lets the overdue notification follow the new date.
+     * dates and lets the overdue notification follow the new date. A debt without one takes any from [today] on.
      */
-    fun extendDueDate(dates: DueDates, newDate: LocalDate): RuleResult<DueDates> =
-        if (!newDate.isAfter(dates.current)) {
-            RuleResult.rejected("BR-DBT-005", "the new due date must be later than the current one")
-        } else {
-            RuleResult.ok(DueDates(newDate, dates.previous + dates.current, overdueNotified = false))
-        }
+    fun extendDueDate(dates: DueDates, newDate: LocalDate, today: LocalDate): RuleResult<DueDates> = when {
+        dates.current == null && newDate.isBefore(today) -> RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
+        dates.current != null && !newDate.isAfter(dates.current) -> RuleResult.rejected("BR-DBT-005", "the new due date must be later than the current one")
+        else -> RuleResult.ok(DueDates(newDate, dates.previous + listOfNotNull(dates.current), overdueNotified = false))
+    }
+
+    /**
+     * BR-DBT-019: whoever lent gives up what is still owed, and the debt closes with no money moving. A bank loan has its
+     * installments, a debt [linked] with a friend changes when both agree, and a [part] of an expense has its own way
+     * (FR-GRP-008).
+     */
+    fun forgive(state: DebtState, source: DebtSource, linked: Boolean, part: Boolean): RuleResult<DebtState> = when {
+        source != DebtSource.PERSON -> RuleResult.rejected("BR-DBT-019", "bank")
+        linked -> RuleResult.rejected("BR-DBT-019", "linked")
+        part -> RuleResult.rejected("BR-DBT-019", "part")
+        state.status == DebtStatus.CLOSED -> RuleResult.rejected("BR-DBT-019", "closed")
+        else -> RuleResult.ok(DebtState(0, DebtStatus.CLOSED))
+    }
+
+    /** BR-DBT-019: [forgivenMinor] is owed again. */
+    fun unforgive(state: DebtState, forgivenMinor: Long): RuleResult<DebtState> =
+        if (forgivenMinor <= 0) RuleResult.rejected("BR-DBT-019", "not_forgiven")
+        else RuleResult.ok(DebtState(Math.addExact(state.outstandingMinor, forgivenMinor), DebtStatus.ACTIVE))
 
     /** An active debt is overdue from the day after its due date. */
     fun isOverdue(dueDate: LocalDate, today: LocalDate, status: DebtStatus): Boolean =

@@ -21,8 +21,10 @@ sealed interface LinkOutcome {
 @Component
 class CounterpartyLinks {
     fun link(db: JdbcClient, userId: UUID, counterpartyId: UUID, friendId: UUID?): LinkOutcome {
-        db.sql("select id from app.counterparty where id = ? for update").param(counterpartyId).query(UUID::class.java).list().firstOrNull()
+        val kind = db.sql("select kind from app.counterparty where id = ? for update").param(counterpartyId).query(String::class.java).list().firstOrNull()
             ?: return LinkOutcome.Refused("BR-XCT-008", "not_found")
+        // DEC-260: a friend is a person, never a company.
+        if (kind != "person") return LinkOutcome.Refused("BR-CPT-003", "not_person")
         val isFriend = friendId != null && friendId != userId &&
             db.sql("select app.is_friend(?)").param(friendId).query(Boolean::class.java).single()
         (Counterparties.checkLinkTarget(isFriend) as? RuleResult.Rejected)?.let { return LinkOutcome.Refused(it.violation.ruleId, it.violation.detail) }

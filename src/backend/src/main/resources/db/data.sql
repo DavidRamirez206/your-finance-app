@@ -898,6 +898,12 @@ begin
       last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind = 'bank'));
   end if;
 end $$;
+-- DEC-260: a company pays, is paid, lends and borrows like a person, and like a bank has only a name.
+alter table app.counterparty drop constraint if exists counterparty_kind;
+alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank', 'company'));
+alter table app.counterparty drop constraint if exists counterparty_last_name;
+alter table app.counterparty add constraint counterparty_last_name check (
+  last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind in ('bank', 'company')));
 -- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
 alter table app.counterparty add column if not exists saved boolean not null default true;
 alter table app.debt add column if not exists interest_rate app.interest_rate;
@@ -911,6 +917,12 @@ alter table app.debt add constraint debt_source_shape check (
     when 'bank_loan' then kind = 'borrowed' and (counterparty_id is not null or debt_account_id is not null)
     else kind = 'borrowed' and debt_account_id is not null
   end);
+-- DEC-260: a debt with a person or a company may have no due date, its monthly interest rate, and an amount that was forgiven.
+alter table app.debt alter column due_date drop not null;
+alter table app.debt add column if not exists monthly_rate app.interest_rate;
+alter table app.debt add column if not exists forgiven_minor bigint not null default 0 check (forgiven_minor >= 0);
+comment on column app.debt.monthly_rate is 'Percentage of what is owed that each month costs, simple; null without interest (BR-DBT-018).';
+comment on column app.debt.forgiven_minor is 'What whoever lent gave up; it is not in outstanding_minor (BR-DBT-019).';
 alter table app.installment_plan add column if not exists debt_id uuid;
 do $$
 begin

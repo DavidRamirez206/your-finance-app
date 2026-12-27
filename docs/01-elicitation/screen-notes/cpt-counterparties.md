@@ -6,6 +6,6 @@
 ### UI-CPT-001 — Counterparty list
 
 - **Where:** Choosing the payer (income) or payee (expense).
-- **Detail:** A screen listing the registered people, with search and a floating "+" that opens the form: first name, last name (required), username (optional).
+- **Detail:** A screen listing the registered people, with search and a floating "+" that opens the form: "Person" or "Company", first name, last name (required, only for a person), username (optional) (DEC-260).
 - **Source:** SRC L115, L237
 - **Related:** FR-CPT-001, FR-CPT-002

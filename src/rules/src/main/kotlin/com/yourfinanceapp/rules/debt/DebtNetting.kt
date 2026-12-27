@@ -4,7 +4,7 @@ import com.yourfinanceapp.rules.RuleResult
 import java.time.LocalDate
 
 /** An active debt with a person, as the net counts it; [person] is the counterparty. */
-data class OpenDebt(val id: String, val kind: DebtKind, val person: String, val currency: String, val outstandingMinor: Long, val dueDate: LocalDate)
+data class OpenDebt(val id: String, val kind: DebtKind, val person: String, val currency: String, val outstandingMinor: Long, /** Null without one: it goes after those that have it. */ val dueDate: LocalDate?)
 
 /** What a person owes the user, [lentMinor], and what the user owes them, [borrowedMinor], in one currency. */
 data class PersonNet(val person: String, val currency: String, val lentMinor: Long, val borrowedMinor: Long) {
@@ -42,7 +42,7 @@ object DebtNetting {
     /** [amountMinor] shared out among the debts of a side, those due first before the others. */
     private fun Collection<OpenDebt>.repay(kind: DebtKind, amountMinor: Long): List<NetRepayment> {
         var left = amountMinor
-        return filter { it.kind == kind && it.outstandingMinor > 0 }.sortedWith(compareBy({ it.dueDate }, { it.id })).mapNotNull { debt ->
+        return filter { it.kind == kind && it.outstandingMinor > 0 }.sortedWith(compareBy({ it.dueDate ?: LocalDate.MAX }, { it.id })).mapNotNull { debt ->
             minOf(left, debt.outstandingMinor).takeIf { it > 0 }?.let { part -> left -= part; NetRepayment(debt.id, kind, part) }
         }
     }

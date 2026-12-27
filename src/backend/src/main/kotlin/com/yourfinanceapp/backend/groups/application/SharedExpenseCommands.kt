@@ -58,7 +58,7 @@ class ShareWithPersonHandler(private val ledger: TransactionLedger, private val 
         val person = db.sql("select exists (select 1 from app.counterparty where id = ? and user_id = app.current_user_id() and kind = 'person')")
             .param(payload.counterpartyId).query(Boolean::class.java).single()
         val today = debts.today(context.request.recordedAt, context.request.recordedZone)
-        Debts.checkDefinition(DebtKind.LENT, DebtSource.PERSON, payload.amountMinor, payload.dueDate, today, hasCounterparty = person, hasAccount = true).orReject()
+        Debts.checkDefinition(DebtKind.LENT, DebtSource.PERSON, payload.amountMinor, payload.dueDate, today, hasCounterparty = person, hasAccount = true, needsDueDate = true).orReject()
         val asked = db.sql("select count(*) from app.debt where shared_transaction_id = ?").param(payload.transactionId).query(Int::class.java).single()
         if (asked >= Groups.MAX_FRIENDS_IN_SPLIT) throw CommandRejected(Groups.SPLIT_RULE, "too_many")
         SharedExpenses.checkFits(expense.amount, parts.of(db, payload.transactionId) + payload.amountMinor).orRejectWithReason()

@@ -13,7 +13,7 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-001 — Record money lent
 
-- **Statement:** The user can record money lent to a counterparty, with the account the money leaves, the amount, the currency and a due date, after confirming.
+- **Statement:** The user can record money lent to a counterparty, with the account the money leaves, the amount, the currency and, if they want, a due date and a monthly interest, after confirming.
 - **Source:** SRC L190-191
 - **Status:** confirmed
 - **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-XCT-010
@@ -22,7 +22,7 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-002 — Record money borrowed from a person
 
-- **Statement:** The user can record money borrowed from a counterparty, with the account the money enters, the amount, the currency and a due date, after confirming.
+- **Statement:** The user can record money borrowed from a counterparty, with the account the money enters, the amount, the currency and, if they want, a due date and a monthly interest, after confirming.
 - **Source:** SRC L190-192
 - **Status:** confirmed
 - **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-007, BR-DBT-009, BR-XCT-010
@@ -129,6 +129,20 @@ loan and credit card interest is in ACC.
 - **Rules:** BR-DBT-017, BR-XCT-010
 - **Screen notes:** UI-DBT-002
 
+### FR-DBT-017 — Monthly interest of a debt
+
+- **Statement:** The user can say what percentage a debt with a person or a company costs each month. The system shall calculate the interest of a month while it is typed and, on request, that of the next 6 months. The user can record the interest of a month as a transaction.
+- **Source:** DEC-260
+- **Status:** confirmed
+- **Rules:** BR-DBT-018
+
+### FR-DBT-018 — Forgive a debt
+
+- **Statement:** Whoever lent can give up what is still owed, and whoever borrowed can say that it was given up, after confirming. It can be undone.
+- **Source:** DEC-260
+- **Status:** confirmed
+- **Rules:** BR-DBT-019, BR-XCT-010
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -166,9 +180,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-005 — Due dates
 
-- **Rule:** The due date is required and cannot be earlier than the creation date. An extension must set a date later than the current due date.
+- **Rule:** The due date is optional: a debt without one is never overdue and gives no notice. It is required only in a debt shared with a friend (BR-DBT-012) and in a part of a shared expense (BR-DBT-016). It cannot be earlier than the creation date. An extension must set a date later than the current due date; a debt without one can take any from that day on.
 - **On violation:** The date is rejected.
-- **Source:** SRC L191; DEC-036
+- **Source:** SRC L191; DEC-036, DEC-260
 - **Status:** assumed
 - **Assumption:** Date bounds are team proposals.
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-007
@@ -200,7 +214,7 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-009 — Required data of a debt
 
-- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001), currency and due date are required.
+- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required.
 - **On violation:** The debt is not saved.
 - **Source:** SRC L191
 - **Status:** confirmed
@@ -284,3 +298,21 @@ None found in the source for this domain.
 - **Source:** DEC-172, D44, D46
 - **Status:** confirmed
 - **Applies to:** FR-DBT-003
+
+### BR-DBT-018 — Monthly interest
+
+- **Rule:** From 0.01 to 100 % a month, with two decimals. Each month costs that percentage of what is still owed, and interest never earns interest. The months fall on the day the debt was created, or on the last one of a month without it. Interest does not change what is owed: when it is paid, it is an expense for whoever borrowed and an income for whoever lent. A bank loan has its own terms (BR-DBT-015) and a debt shared with a friend has no interest.
+- **On violation:** The debt is not saved.
+- **Source:** DEC-260
+- **Status:** assumed
+- **Assumption:** Simple interest over what is owed, and that it is recorded apart from the debt, are team proposals; the monthly percentage and the 6 months are from the product owner.
+- **Applies to:** FR-DBT-017
+
+### BR-DBT-019 — Forgiven debts
+
+- **Rule:** What is still owed becomes 0, the debt closes and keeps how much was forgiven. No account changes, and it counts neither as an expense nor as an income. Undoing it makes that amount owed again. A bank loan, a debt shared with a friend and a part of a shared expense are not forgiven this way (BR-DBT-013, FR-GRP-008).
+- **On violation:** The debt does not change.
+- **Source:** DEC-260
+- **Status:** assumed
+- **Assumption:** That a forgiven debt does not count as an expense follows from "debts neither create nor destroy wealth" (SRC L193).
+- **Applies to:** FR-DBT-018
