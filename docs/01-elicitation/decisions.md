@@ -2301,3 +2301,11 @@
 - **Answers:** —
 - **Decision:** Some shops and banks sell in installments at 0 %. The user marks the purchase as "without interest" and its installments carry principal only.
 - **Changes:** FR-TRX-032, BR-TRX-032, AC-TRX-032-01, AC-TRX-032-02 (new); BR-ACC-013, UI-TRX-004 (amended).
+
+### DEC-265 — A new transaction is recorded without a question
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recording a movement is what the user does most, so it no longer asks to confirm: it is recorded at once and can be taken back for a few seconds. Changing or deleting one still asks. Amends SRC L114 for new transactions only.
+- **Changes:** BR-XCT-010, FR-XCT-002, UI-TRX-005 (amended); AC-XCT-002-05, AC-XCT-002-06 (new).

@@ -155,6 +155,7 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Alternative and error flows**
 - **A1 — Cancel an edit**: confirming the cancellation discards every unsaved change.
+- **A2 — A new transaction** (BR-XCT-010): it is recorded without a confirmation; for 10 seconds the user can take it back, which deletes it.
 
 **Postconditions**
 - No partial saves.
@@ -183,8 +184,16 @@ The queue and its contents belong to the device and user that made the changes.
   Given the reminder time of the planned payments, the month start day, the optional emails, the app lock or the profile icon
   When the user changes one of them and declines the confirmation
   Then nothing is saved
+- **AC-XCT-002-05 — A new transaction taken back (BR-XCT-010, DEC-265)**
+  Given a new expense filled in
+  When the user saves it and takes it back
+  Then it was recorded without a confirmation, it is deleted and the balance is the one before it
+- **AC-XCT-002-06 — Something newer stops it (BR-XCT-010, BR-TRX-010)**
+  Given an expense just recorded and another one recorded after it in the same account
+  When the user takes the first one back
+  Then it is refused and both stay
 
-**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166 · SRC L32, L60, L114
+**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265 · SRC L32, L60, L114
 
 ### FR-XCT-003 — Search while typing
 

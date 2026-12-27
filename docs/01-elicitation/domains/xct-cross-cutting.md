@@ -21,8 +21,8 @@ handling.
 
 ### FR-XCT-002 — Confirmations
 
-- **Statement:** The system shall ask the user to confirm before creating, saving changes to, deleting or cancelling the creation or editing of any data.
-- **Source:** SRC L32, L60, L114
+- **Statement:** The system shall ask the user to confirm before creating, saving changes to, deleting or cancelling the creation or editing of any data, except a new transaction, which can be taken back right after recording it.
+- **Source:** SRC L32, L60, L114; DEC-265
 - **Status:** confirmed
 - **Rules:** BR-XCT-010
 - **Screen notes:** UI-XCT-005
@@ -187,9 +187,9 @@ handling.
 
 ### BR-XCT-010 — Confirmation rules
 
-- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, the dark mode, the feminine theme with its variant and text color, and hiding amounts. Every other setting asks to confirm.
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, the dark mode, the feminine theme with its variant and text color, and hiding amounts. Every other setting asks to confirm. A new income, expense, transfer or cash advance, and the money that comes back from an expense, is recorded at once and for 10 seconds can be taken back, which deletes it with the rules of any deletion (BR-TRX-010) (DEC-265).
 - **On violation:** —
-- **Source:** SRC L32, L60, L114; DEC-166, DEC-229
+- **Source:** SRC L32, L60, L114; DEC-166, DEC-229, DEC-265
 - **Status:** confirmed
 - **Applies to:** FR-XCT-002
 
