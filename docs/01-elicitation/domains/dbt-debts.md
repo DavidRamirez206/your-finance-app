@@ -121,6 +121,14 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-209
 - **Status:** withdrawn — covered by FR-GRP-006 (DEC-209)
 
+### FR-DBT-016 — Settle what two people owe each other
+
+- **Statement:** When the user owes a person and that person owes them in the same currency, the user can see the net amount and settle both sides with one payment of it, or only cancel what is owed both ways and leave the rest pending.
+- **Source:** DEC-255
+- **Status:** confirmed
+- **Rules:** BR-DBT-017, BR-XCT-010
+- **Screen notes:** UI-DBT-002
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -245,6 +253,14 @@ loan and credit card interest is in ACC.
 - **On violation:** —
 - **Source:** DEC-209
 - **Status:** withdrawn — covered by BR-GRP-003 (DEC-209)
+
+### BR-DBT-017 — Net between two people
+
+- **Rule:** The net of a person is what they owe the user less what the user owes them, for each currency, counting active debts with people; bank loans and credit cards are left out. It exists only while there is something on both sides. Settling records a repayment of each debt in one account of the user in that currency, first those that bring money in and, in each side, those due first: all that is pending when the net is paid, or on each side the smaller of the two totals when only what is owed both ways is cancelled. The balance of the account changes by the net, or not at all. Linked debts among them follow BR-DBT-014: they need a connection and the other person confirms each repayment. Without linked debts all the repayments are recorded or none is; with them, what was recorded before a refusal stays and the user is told.
+- **On violation:** Nothing is recorded.
+- **Source:** DEC-255
+- **Status:** confirmed
+- **Applies to:** FR-DBT-016
 
 ## NFR candidates
 

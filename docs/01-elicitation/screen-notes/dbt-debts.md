@@ -9,3 +9,10 @@
 - **Detail:** A top container swiped left or right between "Active" and "Closed". Active shows the latest 10 debts with a magnifying glass for search and a "view all" option with filters; each debt card has an "Add record" option opening the form: debt action (Repay debt / Increase debt), account, amount (calculator). A floating button offers "I lent" and "I borrowed"; "I borrowed" shows a screen titled "I borrowed from someone" with the choice of a person or "bank loans, credit card". Each card is offered with its available credit, and a user without cards creates one there (DEC-230). Above the active debts, unless only the ones owed to the user are looked at, what is owed on each credit card, each opening its account (DEC-230). In a debt, its records and the changes of its due date go newest first, five at a time, and can be turned around.
 - **Source:** SRC L186-192; DEC-230
 - **Related:** FR-DBT-001, FR-DBT-002, FR-DBT-003, FR-DBT-004, FR-DBT-005, FR-DBT-006
+
+### UI-DBT-002 — Net with a person
+
+- **Where:** Debts, above the active ones, while all kinds are looked at.
+- **Detail:** A container for each person and currency with debts on both sides: what they owe the user, what the user owes them and the net. A button opens a form with the two ways to settle, what each one does, and the account.
+- **Source:** DEC-255
+- **Related:** FR-DBT-016

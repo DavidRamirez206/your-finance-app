@@ -2221,3 +2221,11 @@
 - **Answers:** —
 - **Decision:** A salary or a rent often arrives in the account of the house. Any member records an income straight in a joint account, online as everything else in it. It counts as an income of whoever records it and as their contribution to the account, and the other members are told.
 - **Changes:** replaces DEC-121; FR-ACC-017, BR-ACC-019, BR-SHR-007, AC-ACC-017-07 (amended).
+
+### DEC-255 — Settling what two people owe each other
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), who asked to model what happens in real life; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Two friends who owe each other do not pay twice: they pay the difference. The debts with a person who also is owed by the user show the net for each currency, and it is settled with one payment, or only what is owed both ways is cancelled and the rest stays pending. The debts are not merged: each one gets its own repayment, so its history, its part of a shared expense and the statistics stay right, and in the account the two sides add up to the payment that was really made.
+- **Changes:** FR-DBT-016, BR-DBT-017, UI-DBT-002, AC-DBT-016-01 to AC-DBT-016-04 (new).

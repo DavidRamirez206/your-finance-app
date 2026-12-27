@@ -688,3 +688,33 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then both are refused and both still see 150,000.00 pending
 
 **Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-149
+
+### FR-DBT-016 — Settle what two people owe each other
+
+**Actor:** user · **Trigger:** debts on both sides with a person, in one currency
+
+**Main flow**
+1. The system shows what the person owes, what the user owes and the net (BR-DBT-017).
+2. The user chooses to settle it all or to cancel only what is owed both ways, and an account in that currency.
+3. The system asks to confirm and records the repayments.
+
+**Acceptance criteria**
+
+- **AC-DBT-016-01 — The net (BR-DBT-017)**
+  Given Luis owes Ana 20,000.00 and Ana owes Luis 15,000.00 in COP and 10.00 in USD
+  When Ana looks at her debts
+  Then she sees that Luis owes her a net of 5,000.00 COP; the debt in USD, alone on its side, has no net
+- **AC-DBT-016-02 — Settled with one payment (BR-DBT-017)**
+  Given the same debts and "Wallet" with 0.00
+  When Ana settles it all in "Wallet"
+  Then both debts in COP are closed and "Wallet" has 5,000.00
+- **AC-DBT-016-03 — Only what is owed both ways (BR-DBT-017)**
+  Given the same debts
+  When Ana cancels only what is owed both ways
+  Then her debt is closed, Luis owes her 5,000.00 and "Wallet" does not change
+- **AC-DBT-016-04 — All or nothing (BR-DBT-017)**
+  Given Ana owes Luis 20,000.00, he owes her 15,000.00 and "Wallet" has 4,999.99
+  When Ana settles it all in "Wallet"
+  Then it is refused and no repayment is recorded
+
+**Traceability:** FR-DBT-016 · BR-DBT-017, BR-DBT-014 · DEC-255
