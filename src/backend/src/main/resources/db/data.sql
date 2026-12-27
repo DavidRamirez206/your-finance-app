@@ -934,6 +934,18 @@ begin
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+-- DEC-268, BR-ACC-034: the days a credit card is cut and paid on, both or none.
+alter table app.account add column if not exists cutoff_day smallint;
+alter table app.account add column if not exists payment_day smallint;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_cycle') then
+    alter table app.account add constraint account_card_cycle check (
+      (cutoff_day is null and payment_day is null)
+      or (type = 'credit_card' and cutoff_day between 1 and 31 and payment_day between 1 and 31 and cutoff_day is not null and payment_day is not null));
+  end if;
+end
+$$;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
 -- DEC-235: where the debit card of an account was kept before cards had a table of their own (app.card, DEC-247). Always null since then.

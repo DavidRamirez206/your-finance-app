@@ -23,9 +23,9 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 |---|---|---|---|---|---|---|---|
 | AUT | Authentication & user profile | built | 15 | 16 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
-| ACC | Accounts | specified | 29 | 33 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
+| ACC | Accounts | specified | 30 | 34 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 7 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
-| TRX | Transactions | built | 32 | 32 | 7 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
+| TRX | Transactions | built | 33 | 33 | 7 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **261** | **262** | **65** | **1 (0)** | |
+| | **Total** | | **263** | **264** | **65** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

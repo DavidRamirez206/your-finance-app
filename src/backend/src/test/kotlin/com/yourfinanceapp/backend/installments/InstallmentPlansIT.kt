@@ -667,4 +667,32 @@ class InstallmentPlansIT : IntegrationTest() {
         val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText())!!
         assertEquals(paymentOf(user, card).toString() to listOf(40_000_000L, 40_000_000L, 40_000_000L), replaced.paymentId to replaced.installments.map { it.principalMinor })
     }
+
+    @Test
+    fun `AC-ACC-030-01 with the days of the card, the installments are due with its statements, and changing them changes only new plans`() {
+        val user = registerUser()
+        val days = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24", "rateType" to "namv", "cutoffDay" to 20, "paymentDay" to 5)
+        val card = account(user, "Visa", "credit_card", extra = days)
+        purchase(user, card)
+        val first = occurrences(user, card).map { it.id }
+        assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), occurrences(user, card).map { "${it.due}" })
+        val answer = command(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "Visa", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + days + ("cutoffDay" to 10))
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        purchase(user, card, at = purchaseTime.plusSeconds(60))
+        val (before, after) = occurrences(user, card).partition { it.id in first }
+        assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), before.map { "${it.due}" })
+        assertEquals(listOf("2026-03-05", "2026-04-05", "2026-05-05"), after.map { "${it.due}" }.sorted())
+    }
+
+    @Test
+    fun `AC-ACC-030-04 one day without the other is refused, and other accounts keep none`() {
+        val user = registerUser()
+        fun create(type: String, more: Map<String, Any?>) = command(user, "CreateAccount",
+            mapOf("id" to UUID.randomUUID(), "name" to "Account $type ${more.size}", "description" to "x", "type" to type, "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + more)
+        val card = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24", "rateType" to "namv")
+        assertEquals("BR-ACC-034", create("credit_card", card + ("cutoffDay" to 15)).ruleId)
+        assertEquals("BR-ACC-034", create("credit_card", card + mapOf("cutoffDay" to 15, "paymentDay" to 40)).ruleId)
+        assertEquals("accepted", create("savings", mapOf("cutoffDay" to 15, "paymentDay" to 5)).outcome)
+        assertEquals(0, asUser(user) { it.sql("select count(*) from app.account where cutoff_day is not null").query(Int::class.java).single() })
+    }
 }

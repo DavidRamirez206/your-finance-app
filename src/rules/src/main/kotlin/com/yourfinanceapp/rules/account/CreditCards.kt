@@ -1,5 +1,6 @@
 package com.yourfinanceapp.rules.account
 
+import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
 
@@ -20,6 +21,15 @@ object CreditCards {
     fun debt(balanceMinor: Long, pendingPrincipalMinor: Long): CardDebt {
         val owed = max(0, -balanceMinor)
         return CardDebt(owed, min(owed, pendingPrincipalMinor))
+    }
+
+    /**
+     * BR-ACC-034: of what is paid by a transfer, [toPayMinor], the last statement holds what was not spent after its
+     * cut, [spentAfterCutMinor]; a payment always covers the oldest first.
+     */
+    fun statement(toPayMinor: Long, spentAfterCutMinor: Long, cycle: CardCycle, today: LocalDate): CardStatement {
+        val cut = cycle.lastCut(today)
+        return CardStatement((toPayMinor - spentAfterCutMinor).coerceIn(0, toPayMinor), cycle.paymentOf(cut), cycle.cutOf(cut.plusDays(1)))
     }
 
     /**

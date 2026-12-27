@@ -1637,3 +1637,56 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then nothing is proposed and the user is told why
 
 **Traceability:** FR-ACC-029 · BR-ACC-033, BR-TRX-003, BR-ACC-004 · DEC-259
+
+### FR-ACC-030 — Statement of a credit card
+
+**Description:** The card follows the cut-off and payment days of the bank.
+
+**Actor:** user · **Trigger:** creating or editing a credit card, or opening one that owes something
+
+**Preconditions**
+- The account is a credit card.
+
+**Main flow**
+1. The user gives the cut-off day and the payment day of the card.
+2. The installments of each new purchase or cash advance fall due on the payment day of its statement and of the following months.
+3. The system shows what the last statement still asks for, until when it is paid and when the next one is cut.
+
+**Alternative and error flows**
+- **A1 — No days**: the first installment falls due one month after the purchase and no statement is shown.
+- **A2 — One day alone, or out of range** (BR-ACC-034): the card is not saved.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| cut-off day | integer | with the payment day | 1–31 | none | BR-ACC-034 |
+| payment day | integer | with the cut-off day | 1–31 | none | BR-ACC-034 |
+
+**Postconditions**
+- Plans that already existed keep their dates.
+
+**Acceptance criteria**
+
+- **AC-ACC-030-01 — Which statement (BR-ACC-034)**
+  Given a card cut on day 15 and paid on day 5
+  When a purchase in 3 installments is made on 2026-01-15 and another on 2026-01-16
+  Then the first one falls due on 2026-02-05, 2026-03-05 and 2026-04-05, and the second starts on 2026-03-05
+- **AC-ACC-030-02 — Months without the day (BR-ACC-034)**
+  Given a card cut on day 10 and paid on day 30
+  When a purchase in 3 installments is made on 2026-02-01
+  Then they fall due on 2026-02-28, 2026-03-30 and 2026-04-30
+- **AC-ACC-030-03 — What the statement asks for (BR-ACC-034, BR-ACC-028)**
+  Given that first card, which owes 1,000,000.00 without installments, 400,000.00 of them bought after the last cut
+  When the user opens it on 2026-01-20
+  Then the last statement asks for 600,000.00 until 2026-02-05, the next cut is on 2026-02-15, and 600,000.00 is proposed to pay
+- **AC-ACC-030-04 — Both or none (BR-ACC-034)**
+  Given a new credit card
+  When the user gives only the cut-off day, or a day 0 or 32
+  Then it is not saved; without any of the two it is
+
+**Edge cases**
+- On the day of the cut, its statement is still open.
+- A statement that was not paid in time is shown as due; the app calculates no late interest.
+
+**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268

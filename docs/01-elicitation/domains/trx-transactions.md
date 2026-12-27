@@ -258,6 +258,14 @@ upload in XCT.
 - **Rules:** BR-TRX-032
 - **Depends on:** FR-TRX-028
 
+### FR-TRX-033 — Cost of a transfer
+
+- **Statement:** The user can give, with a new transfer or cash advance, what was charged for making it, and the system shall record it as an expense.
+- **Source:** DEC-269
+- **Status:** confirmed
+- **Rules:** BR-TRX-033, BR-TRX-009
+- **Depends on:** FR-TRX-003
+
 ## Business rules
 
 ### BR-TRX-001 — Amount
@@ -495,7 +503,7 @@ upload in XCT.
 
 ### BR-TRX-029 — Usual account and payment method
 
-- **Rule:** A new income or expense that is not started from an account begins with the account of the last one of its type that the user recorded by hand, while that account can still be used for it. From that same account, an expense or income begins with the payment method of that last one, unless the account suggests its debit card (BR-TRX-028). The user can change both.
+- **Rule:** A new income or expense that is not started from an account begins with the account of the last one of its type that the user recorded by hand, without counting charges and fees (BR-TRX-033), while that account can still be used for it. From that same account, an expense or income begins with the payment method of that last one, unless the account suggests its debit card (BR-TRX-028). The user can change both.
 - **On violation:** —
 - **Source:** DEC-240
 - **Status:** confirmed
@@ -525,6 +533,15 @@ upload in XCT.
 - **Source:** DEC-264
 - **Status:** confirmed
 - **Applies to:** FR-TRX-032, FR-TRX-028
+
+### BR-TRX-033 — How the cost of a transfer is recorded
+
+- **Rule:** The cost is optional, from 0.01, in the currency of the source account. It is an expense on that account, on the day and with the note of the transfer, in the category of charges and fees, and with one installment on a credit card. Both movements are recorded or none is. The cost is recorded first, so the transfer is the latest transaction of its accounts and can be edited or deleted; taking the transfer back right after recording it takes back both, and later each one is deleted on its own, the transfer first. A transfer with a joint account has no cost field.
+- **On violation:** Nothing is recorded, and the user is told why.
+- **Source:** DEC-269
+- **Status:** assumed
+- **Assumption:** The product owner approved the field; the category, the order and leaving joint accounts out are team proposals.
+- **Applies to:** FR-TRX-033
 
 ## NFR candidates
 

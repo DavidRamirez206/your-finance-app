@@ -1761,3 +1761,43 @@ a group (later release) are read-only for other members.
   Then it is refused
 
 **Traceability:** FR-TRX-032 · BR-TRX-032, BR-ACC-013, BR-TRX-022 · DEC-264
+
+### FR-TRX-033 — Cost of a transfer
+
+**Description:** What the bank charges for a transfer is recorded with it.
+
+**Actor:** user · **Trigger:** recording a transfer or a cash advance
+
+**Main flow**
+1. The user gives the transfer and, optionally, its cost.
+2. The system records the cost as an expense of the source account and then the transfer.
+
+**Alternative and error flows**
+- **A1 — The account does not cover both** (BR-ACC-004): nothing is recorded.
+- **A2 — Joint account** (BR-TRX-033): the cost is not asked.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| cost | money | no | 0.01–999,999,999.00 | none | BR-TRX-033 |
+
+**Postconditions**
+- The transfer is the latest transaction of its accounts.
+
+**Acceptance criteria**
+
+- **AC-TRX-033-01 — Both at once (BR-TRX-033, BR-TRX-009)**
+  Given "Savings" with 50,000.00 and "Wallet" with 0.00
+  When 10,000.00 are transferred with a cost of 200.00
+  Then "Savings" has 39,800.00 and "Wallet" 10,000.00, the transfer is the latest of both, and taking it back leaves 50,000.00 and 0.00
+- **AC-TRX-033-02 — All or nothing (BR-ACC-004)**
+  Given "Savings" with 10,000.00
+  When 10,000.00 are transferred with a cost of 200.00
+  Then it is refused and no movement is recorded
+- **AC-TRX-033-03 — Cash advance (BR-TRX-026)**
+  Given a credit card with nothing owed
+  When an advance of 20,000.00 is taken with a cost of 500.00
+  Then the card owes 20,500.00, and the cost is an expense paid with the card
+
+**Traceability:** FR-TRX-033 · BR-TRX-033, BR-TRX-003, BR-TRX-009, BR-TRX-026, BR-ACC-004 · DEC-269

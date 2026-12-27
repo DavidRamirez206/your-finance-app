@@ -241,6 +241,14 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Rules:** BR-ACC-033, BR-TRX-003, BR-ACC-004
 
+### FR-ACC-030 — Statement of a credit card
+
+- **Statement:** The user can give a credit card the day of the month its statement is cut and the day it is paid, and see what the last statement still asks for, until when, and when the next one is cut.
+- **Source:** DEC-268
+- **Status:** confirmed
+- **Rules:** BR-ACC-034, BR-ACC-028
+- **Depends on:** FR-ACC-001, FR-ACC-023
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -349,11 +357,11 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Constant-principal plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1, or for a purchase free of interest (BR-TRX-032), there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the purchase or advance.
+- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1, or for a purchase free of interest (BR-TRX-032), there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance.
 - **On violation:** —
 - **Source:** SRC L192; DEC-046
 - **Status:** assumed
-- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals (credit card billing cycles are not modeled).
+- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014
 
 ### BR-ACC-014 — Fixed-installment plan for loans and mortgages
@@ -518,6 +526,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-259
 - **Status:** confirmed
 - **Applies to:** FR-ACC-029
+
+### BR-ACC-034 — Billing cycle of a credit card
+
+- **Rule:** The cut-off day and the payment day are whole numbers from 1 to 31, both given or none; a month without that day uses its last one. What happens on a day enters the statement cut on that day or the first one after it, which is paid until the first payment day after the cut. The installments of a purchase or a cash advance fall due on the payment day of its statement and of each following month; without the days, the first falls due one month after the purchase. Changing the days affects only plans created afterwards (as BR-ACC-015). Of what is paid by a transfer (BR-ACC-028), the last statement holds what was not charged after its cut, so a payment covers the oldest first; that amount is the one proposed to pay while it is above 0.
+- **On violation:** The card is not saved and the user is told whether one of the days is missing or out of range.
+- **Source:** DEC-268
+- **Status:** confirmed; paying the oldest first and one purchase not changing its dates are `assumed`
+- **Applies to:** FR-ACC-030, FR-ACC-014, FR-ACC-023
 
 ## NFR candidates
 

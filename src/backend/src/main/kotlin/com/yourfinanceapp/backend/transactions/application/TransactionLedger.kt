@@ -88,6 +88,8 @@ data class LedgerAccount(
     val rateType: RateType?,
     /** DEC-173: a credit card's cash advance rate. */
     val cashAdvanceRate: BigDecimal? = null,
+    /** BR-ACC-034: the billing cycle of a credit card, when the user gave its days. */
+    val cycle: com.yourfinanceapp.rules.account.CardCycle? = null,
     /** The account's owner, whose ledger entries these are (ADR-0027). */
     val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
@@ -149,7 +151,7 @@ class TransactionLedger(
         return sorted.associateWith { id ->
             val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, user_id, app.is_joint(id) as joint,
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, cutoff_day, payment_day, user_id, app.is_joint(id) as joint,
                        (select coalesce(sum(p.amount_minor), 0) from app.pocket p where p.account_id = account.id) as pocketed
                 from app.account where id = ? for update
                 """,
@@ -164,6 +166,7 @@ class TransactionLedger(
                     interestRate = rs.getBigDecimal("interest_rate"),
                     rateType = rs.getString("rate_type")?.let { code -> RateType.entries.first { it.code == code } },
                     cashAdvanceRate = rs.getBigDecimal("cash_advance_rate"),
+                    cycle = com.yourfinanceapp.rules.account.CardCycle.of(rs.getObject("cutoff_day", Integer::class.java)?.toInt(), rs.getObject("payment_day", Integer::class.java)?.toInt()),
                     ownerId = rs.getObject("user_id", UUID::class.java),
                     joint = rs.getBoolean("joint"),
                     pocketedMinor = rs.getLong("pocketed"),
@@ -457,7 +460,7 @@ class TransactionLedger(
         plans.create(
             db, userId, planId(transactionId), card.id, transactionId, plans.name(db, card.id, prepared.draft.note, prepared.payload.categoryId),
             prepared.draft.amountMinor, monthlyRate, InstallmentPlans.CONSTANT_PRINCIPAL,
-            start, Amortization.constantPrincipal(prepared.draft.amountMinor, prepared.draft.installments, monthlyRate, start),
+            start, Amortization.constantPrincipal(prepared.draft.amountMinor, prepared.draft.installments, monthlyRate, start, card.cycle),
         )
     }
 

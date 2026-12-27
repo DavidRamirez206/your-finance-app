@@ -2325,3 +2325,19 @@
 - **Answers:** —
 - **Decision:** An item says how many units are bought, and its price is of one. After recording the purchase of a list as an expense, its items stay marked as recorded for everyone on the list, so the same purchase is not recorded twice.
 - **Changes:** BR-SHP-007, BR-SHP-008, AC-SHP-005-02, AC-SHP-010-03, AC-SHP-010-04 (new); FR-SHP-001, FR-SHP-005, FR-SHP-010 (amended).
+
+### DEC-268 — Cut-off and payment days of a credit card
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A credit card can have the day its statement is cut and the day it is paid. With them, its installments are due with its statements and the app says what the last statement still asks for and until when. Both are optional: without them, everything works as before.
+- **Changes:** FR-ACC-030, BR-ACC-034, AC-ACC-030-01 to AC-ACC-030-04 (new); BR-ACC-013, BR-ACC-028, UI-ACC-001, UI-ACC-002 (amended).
+
+### DEC-269 — The cost of a transfer in the same form
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new transfer can say what the bank charged for it. The app records it apart, as an expense of the source account, so the user does not have to record another movement.
+- **Changes:** FR-TRX-033, BR-TRX-033, AC-TRX-033-01 to AC-TRX-033-03 (new); UI-TRX-004 (amended).
