@@ -266,6 +266,13 @@ upload in XCT.
 - **Rules:** BR-TRX-033, BR-TRX-009
 - **Depends on:** FR-TRX-003
 
+### FR-TRX-034 — Cashback of a credit card
+
+- **Statement:** The user can record what the bank credited to a credit card as cashback for its purchases.
+- **Source:** DEC-273
+- **Status:** confirmed
+- **Rules:** BR-TRX-034, BR-TRX-009, BR-ACC-026
+
 ## Business rules
 
 ### BR-TRX-001 — Amount
@@ -286,9 +293,9 @@ upload in XCT.
 
 ### BR-TRX-003 — Account types per transaction type
 
-- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side. The money that comes back from an expense goes to the account of the expense, credit cards included, and is not an income (BR-TRX-031).
+- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side. The money that comes back from an expense goes to the account of the expense, credit cards included, and is not an income (BR-TRX-031). The only income of a credit card is its cashback (BR-TRX-034).
 - **On violation:** Disallowed accounts are not offered.
-- **Source:** SRC L103; DEC-011
+- **Source:** SRC L103; DEC-011, DEC-273
 - **Status:** assumed
 - **Assumption:** The income and expense lists are decided; allowing every type in transfers is a team proposal (paying a credit card or a loan is a transfer to it).
 - **Applies to:** FR-ACC-002, FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-011, FR-PLN-001
@@ -542,6 +549,15 @@ upload in XCT.
 - **Status:** assumed
 - **Assumption:** The product owner approved the field; the category, the order and leaving joint accounts out are team proposals.
 - **Applies to:** FR-TRX-033
+
+### BR-TRX-034 — How the cashback of a card is recorded
+
+- **Rule:** From 0.01 to the most a transaction can be (BR-TRX-001), in the currency of the card, on a credit card only. It is an income in "Refunds", now, as the newest transaction of the card; what the card owes and what its statement asks for are lowered, and the balance can end in favor of the user. Its amount is not edited: it is deleted while it is the latest and recorded again. Its note, category and tags can change. The cashback of one purchase is recorded in that purchase instead (BR-TRX-031) and is not an income.
+- **On violation:** Nothing is recorded, and the user is told why.
+- **Source:** DEC-273
+- **Status:** assumed
+- **Assumption:** The product owner approved recording it; that it counts as income, its category and that it is not edited are team proposals.
+- **Applies to:** FR-TRX-034
 
 ## NFR candidates
 

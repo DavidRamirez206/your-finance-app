@@ -1811,3 +1811,35 @@ a group (later release) are read-only for other members.
   Then the card owes 20,500.00, and the cost is an expense paid with the card
 
 **Traceability:** FR-TRX-033 · BR-TRX-033, BR-TRX-003, BR-TRX-009, BR-TRX-026, BR-ACC-004 · DEC-269
+
+### FR-TRX-034 — Cashback of a credit card
+
+**Description:** What the bank gives back for the purchases of the month lowers what the card owes.
+
+**Actor:** user · **Trigger:** the statement of the card has a credit for cashback
+
+**Main flow**
+1. The user gives the amount on the card.
+2. The system records it as an income of the card, its newest transaction (BR-TRX-034).
+
+**Alternative and error flows**
+- **A1 — Not a credit card, or an amount out of range** (BR-TRX-034, BR-TRX-001): rejected.
+- **A2 — Disabled account** (BR-ACC-026): rejected.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.99 | — | BR-TRX-001 |
+
+**Postconditions**
+- The card owes that much less.
+
+**Acceptance criteria**
+
+- **AC-TRX-034-01 — Lowers what is owed (BR-TRX-034)**
+  Given a credit card that owes 300,000.00
+  When a cashback of 35,000.00 is recorded
+  Then the card owes 265,000.00 and the cashback is an income in "Refunds"; deleting it while it is the latest leaves 300,000.00, and any other income on the card is still rejected
+
+**Traceability:** FR-TRX-034 · BR-TRX-034, BR-TRX-003, BR-TRX-009, BR-ACC-026 · DEC-273

@@ -111,7 +111,7 @@ begin
   -- BR-PLN-019: a planned payment may also be a transfer.
   perform app.ensure_domain('planned_type',     'text', $c$value in ('income', 'expense', 'transfer')$c$);
   perform app.ensure_domain('category_nature',  'text', $c$value in ('none', 'must', 'need', 'want')$c$);
-  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt', 'refund', 'cashback')$c$);
+  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt', 'refund', 'cashback', 'card_cashback')$c$);
   perform app.ensure_domain('alert_kind',       'text', $c$value in ('minimum', 'maximum')$c$);
   perform app.ensure_domain('plan_method',      'text', $c$value in ('constant_principal', 'fixed_installment')$c$);
   perform app.ensure_domain('plan_status',      'text', $c$value in ('active', 'completed', 'cancelled')$c$);
@@ -3441,7 +3441,11 @@ begin
   end if;
   if new.type <> 'transfer' then
     select t.* into v_account from app.account a join app.account_type t on t.code = a.type where a.id = new.account_id;
-    if (v_side = 'income' and not v_account.accepts_income) or (v_side = 'expense' and not v_account.accepts_expense) then
+    -- BR-TRX-034: the cashback of a card is the only income it takes, and no other account takes it.
+    if new.origin = 'card_cashback' and (new.type <> 'income' or v_account.code <> 'credit_card') then
+      raise exception 'only a credit card takes its cashback (BR-TRX-034)' using errcode = 'check_violation';
+    end if;
+    if (v_side = 'income' and not v_account.accepts_income and new.origin <> 'card_cashback') or (v_side = 'expense' and not v_account.accepts_expense) then
       raise exception 'account type % does not accept %', v_account.code, new.type using errcode = 'check_violation';
     end if;
     if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then

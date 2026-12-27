@@ -59,7 +59,7 @@ data class GoalIdPayload(val id: UUID)
 @Component
 class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
     override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
+        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney",
     )
 

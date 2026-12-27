@@ -23,7 +23,9 @@ enum class TransactionOrigin(val code: String) {
     /** Money of an expense that came back (BR-TRX-031). */
     REFUND("refund"),
     /** What a card gives back for a purchase (BR-TRX-031). */
-    CASHBACK("cashback");
+    CASHBACK("cashback"),
+    /** What a card gives back for all its purchases together, an income of the card (BR-TRX-034). */
+    CARD_CASHBACK("card_cashback");
 
     /** BR-TRX-031: it lowers an expense, so it is no income. */
     val givesBack: Boolean get() = this == REFUND || this == CASHBACK

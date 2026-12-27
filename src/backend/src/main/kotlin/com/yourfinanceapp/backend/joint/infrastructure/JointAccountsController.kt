@@ -104,7 +104,7 @@ class JointAccountsController(
         /** The commands that write transactions of a joint account (FR-ACC-017, FR-ACC-018, BR-ACC-022). */
         val TYPES = setOf(
             "AcceptPlanShare",
-            "RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "ConfirmOccurrence", "PrepayOccurrences",
+            "RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences",
             // FR-PLN-009 to FR-PLN-011: shared fixed expenses are written online through their joint account.
             "CreatePlannedPayment", "UpdatePlannedPayment", "DeletePlannedPayment", "ConfirmPlanShare", "PaySharedOccurrence", "SkipOccurrence",
             // DEC-220: closing it depends on what the other members did meanwhile.

@@ -165,6 +165,7 @@ class DeleteTransactionHandler(
             val prepaid = db.sql("select prepaid_plan is not null from app.transaction where id = ?").param(id).query(Boolean::class.java).single()
             return if (prepaid) deletePrepayment(context, id, stored.recordedAt) else deleteInstallment(context, id)
         }
+        if (stored.origin == TransactionOrigin.CARD_CASHBACK.code) return deletePrepayment(context, id, stored.recordedAt)
         if (TransactionOrigin.fromCode(stored.origin).givesBack) return deletePrepayment(context, id, stored.recordedAt).also {
             db.sql("update app.transaction e set refunded_minor = e.refunded_minor - r.amount_minor from app.transaction r where r.id = ? and e.id = r.origin_ref").param(id).update()
         }
@@ -190,7 +191,7 @@ class DeleteTransactionHandler(
         return result(db, id, balances)
     }
 
-    /** BR-ACC-029, BR-TRX-031: deleting a payment ahead or a refund, while it is the latest of its accounts, returns the installments it replaced. */
+    /** BR-ACC-029, BR-TRX-031, BR-TRX-034: deleting a payment ahead, a refund or the cashback of a card, while it is the latest of its accounts, returns the installments it replaced. */
     private fun deletePrepayment(context: CommandContext, id: UUID, recordedAt: java.time.Instant): Map<String, Any?> {
         val db = context.db
         val old = ledger.currentDeltas(db, id)

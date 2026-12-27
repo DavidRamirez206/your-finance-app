@@ -57,7 +57,7 @@ data class BudgetIdPayload(val id: UUID)
  */
 @Component
 class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
+    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 

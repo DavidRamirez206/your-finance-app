@@ -185,4 +185,31 @@ class RefundsIT : IntegrationTest() {
         val advance = mapOf("id" to UUID.randomUUID(), "type" to "transfer", "amountMinor" to 100_00, "sourceAccountId" to card, "destinationAccountId" to savings, "paymentMethod" to "bank_transfer", "installments" to 3, "interestFree" to true)
         assertEquals("error.br_trx_032", refused(run(user, "RecordTransaction", advance)))
     }
+
+    @Test
+    fun `AC-TRX-034-01 the cashback of a card is an income that lowers what it owes, and goes while it is the latest`() {
+        val user = registerUser()
+        val card = card(user)
+        expense(user, card, 300_000_00, "paymentMethod" to "credit_card", "installments" to 1)
+        fun cashback(account: UUID, amount: Long, id: UUID = UUID.randomUUID()) = run(user, "RecordCardCashback", mapOf("id" to id, "accountId" to account, "amountMinor" to amount))
+        val first = UUID.randomUUID()
+        ok(cashback(card, 35_000_00, first))
+        assertEquals(-265_000_00L, balance(user, card))
+        assertEquals("income card_cashback bank_transfer income_refunds true", one(user, "select t.type || ' ' || t.origin || ' ' || t.payment_method || ' ' || c.default_key || ' ' || (t.origin_ref is null)::text from app.transaction t join app.category c on c.id = t.category_id where t.id = ?", first))
+        // Its amount is not edited; its note is.
+        assertEquals("rejected", run(user, "EditTransaction", mapOf("id" to first, "type" to "income", "amountMinor" to 1, "accountId" to card, "categoryId" to category(user, "income_refunds"), "paymentMethod" to "bank_transfer")).outcome)
+        ok(run(user, "ReclassifyTransaction", mapOf("id" to first, "categoryId" to category(user, "income_refunds"), "note" to "December")))
+        // One card can have more in its favor than it owes.
+        val second = UUID.randomUUID()
+        ok(cashback(card, 300_000_00, second))
+        assertEquals(35_000_00L, balance(user, card))
+        assertTrue(refused(delete(user, first)).startsWith("error.br_trx_010"))
+        ok(delete(user, second))
+        ok(delete(user, first))
+        assertEquals(-300_000_00L, balance(user, card))
+        assertEquals("error.br_trx_034.card_only", refused(cashback(account(user), 100)))
+        assertEquals("rejected", cashback(card, 0).outcome)
+        // A card still takes no other income.
+        assertEquals("rejected", run(user, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "income", "amountMinor" to 100, "accountId" to card, "categoryId" to category(user, "income_refunds"), "paymentMethod" to "bank_transfer")).outcome)
+    }
 }

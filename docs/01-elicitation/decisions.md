@@ -2365,3 +2365,11 @@
 - **Answers:** —
 - **Decision:** Banks charge the insurance of a loan every month besides its installment. It is optional when the loan is recorded, and each installment that is paid records it as an expense of its own.
 - **Changes:** FR-DBT-020, BR-DBT-021, AC-DBT-020-01, AC-DBT-020-02 (new); BR-DBT-015, BR-PLN-013, UI-DBT-001 (amended).
+
+### DEC-273 — Monthly cashback of a credit card
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Banks credit the cashback of a card once a month for all its purchases, not only purchase by purchase (DEC-263). The user records it on the card: it lowers what the card owes and counts as income. It is the only income a credit card takes.
+- **Changes:** FR-TRX-034, BR-TRX-034, AC-TRX-034-01 (new); BR-TRX-003, UI-ACC-001 (amended).

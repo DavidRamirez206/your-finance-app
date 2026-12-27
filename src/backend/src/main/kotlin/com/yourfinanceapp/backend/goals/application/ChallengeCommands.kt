@@ -211,7 +211,7 @@ class ChallengeProgress(private val savings: GoalSavings) : CommandObserver {
     private data class Entry(val id: UUID, val goalId: UUID, val percent: Int, val startShare: BigDecimal)
 
     override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
+        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "UpdateGoal", "UpdateAccount",
     )
 
