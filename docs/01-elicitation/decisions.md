@@ -2349,3 +2349,11 @@
 - **Answers:** —
 - **Decision:** A debt can be recorded as one that already existed. The money moved before the user recorded it, so the system puts it into the account, or takes it out, by itself together with the movement of the debt: the balance stays as it was, even when the account holds less than was lent, and the user sees nothing of it. Later repayments do move the account.
 - **Changes:** FR-DBT-019, BR-DBT-020, AC-DBT-019-01, AC-DBT-019-02 (new); BR-DBT-005, UI-DBT-001 (amended).
+
+### DEC-271 — Interest of a card movement, chosen in each purchase
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Some cards charge interest and others do not, and some shops sell in installments without it. A credit card purchase says whether it has interest: by default it has it in several installments and not in one, and the user can say the opposite in both cases. A cash advance always has interest, also in one installment.
+- **Changes:** AC-TRX-029-05, AC-TRX-032-03 (new); FR-TRX-032, BR-TRX-032, BR-ACC-013, FR-ACC-014, UI-TRX-004 (amended).

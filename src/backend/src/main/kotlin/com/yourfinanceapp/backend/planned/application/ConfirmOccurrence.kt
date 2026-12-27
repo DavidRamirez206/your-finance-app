@@ -103,6 +103,8 @@ class ConfirmOccurrenceHandler(
         )
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
         ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)
+        // BR-ACC-013: a planned transfer out of a credit card is a cash advance too.
+        ledger.replacePlan(db, context.userId, prepared, recordedAt, context.request.recordedZone)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
         val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, emptyMap(), prepared.deltas)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")

@@ -1626,11 +1626,15 @@ a group (later release) are read-only for other members.
   Given the note "For the trip" in a cash advance of 500,000.00 from "Visa"
   When it is recorded
   Then its note is the automatic description of the advance, and "For the trip" on the next line
+- **AC-TRX-029-05 — One installment (BR-TRX-032, DEC-271)**
+  Given "Visa" at monthly 3% for cash advances
+  When the user records a cash advance of 300,000.00 in 1 installment
+  Then one installment of 309,000.00 is planned, 9,000.00 of it interest
 
 **Edge cases**
 - A transfer from a credit card to another credit card is also a cash advance.
 
-**Traceability:** FR-TRX-029 · BR-TRX-022, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230 · SRC L192
+**Traceability:** FR-TRX-029 · BR-TRX-022, BR-TRX-032, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230, DEC-271 · SRC L192
 
 ### FR-TRX-030 — Repeat a transaction
 
@@ -1732,21 +1736,22 @@ a group (later release) are read-only for other members.
 
 **Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-BUD-004 · DEC-263
 
-### FR-TRX-032 — Purchase in installments without interest
+### FR-TRX-032 — Interest of a card purchase
 
-**Description:** Installments offered at 0 % by the shop or the bank.
+**Description:** Installments offered at 0 % by the shop or the bank, and cards that charge interest even in one installment.
 
-**Actor:** user · **Trigger:** recording or editing a credit card purchase with more than one installment
+**Actor:** user · **Trigger:** recording or editing a credit card purchase
 
 **Main flow**
-1. The user marks the purchase as free of interest.
-2. The system creates its installments with principal only.
+1. The system proposes that a purchase in several installments has interest and one in a single installment does not.
+2. The user can say the opposite.
+3. The system creates its installments with the interest of the card or with principal only; a purchase in one installment without interest has no plan.
 
 **Alternative and error flows**
 - **A1 — Not a card purchase** (BR-TRX-032): the transaction is not saved.
 
 **Postconditions**
-- The plan of the purchase has rate 0.
+- The plan of a purchase without interest has rate 0.
 
 **Acceptance criteria**
 
@@ -1759,8 +1764,13 @@ a group (later release) are read-only for other members.
   Given a cash advance in 6 installments
   When it is marked as free of interest
   Then it is refused
+- **AC-TRX-032-03 — One installment with interest (BR-TRX-032)**
+  Given a card at 2 % a month
+  When a purchase of 1,200,000.00 is recorded on 2026-01-15 in 1 installment with interest
+  Then one installment of 1,224,000.00 is planned for 2026-02-15
+  And edited to have no interest, it has none
 
-**Traceability:** FR-TRX-032 · BR-TRX-032, BR-ACC-013, BR-TRX-022 · DEC-264
+**Traceability:** FR-TRX-032 · BR-TRX-032, BR-ACC-013, BR-TRX-022 · DEC-264, DEC-271
 
 ### FR-TRX-033 — Cost of a transfer
 

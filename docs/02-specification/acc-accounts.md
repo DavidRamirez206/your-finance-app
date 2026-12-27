@@ -876,9 +876,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 ### FR-ACC-014 — Installment plan for credit card purchases and cash advances
 
-**Description:** A credit card expense or cash advance with more than one installment produces a constant-principal plan whose installments become planned payments.
+**Description:** A credit card expense or cash advance with more than one installment, or with one that has interest, produces a constant-principal plan whose installments become planned payments.
 
-**Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 is accepted (FR-TRX-028, FR-TRX-029)
+**Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 or with interest is accepted (FR-TRX-028, FR-TRX-029)
 
 **Preconditions**
 - The card has a rate and rate type (FR-ACC-011).
@@ -891,7 +891,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 5. When an installment is confirmed, the system records the principal as a transfer from the chosen paying account to the card, and the interest as an expense in "Loans, interest" (BR-ACC-016).
 
 **Alternative and error flows**
-- **A1 — One installment** (BR-ACC-013): no plan; no interest.
+- **A1 — One installment** (BR-ACC-013, BR-TRX-032): no plan and no interest, except in a cash advance and in a purchase the user says has interest: a plan of one installment.
 - **A2 — Origin deleted** (section 3): the plan is cancelled.
 
 **Postconditions**

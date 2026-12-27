@@ -77,4 +77,18 @@ class RefundsTest {
         assertEquals("BR-TRX-032.purchase_only", refusal(Transactions.check(advance)))
         assertEquals("BR-TRX-032.purchase_only", refusal(Transactions.check(purchase.copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.CASH, installments = 1))))
     }
+
+    @Test
+    fun `BR-TRX-032 a purchase in one installment has interest only when its card charges it, and a cash advance always`() {
+        fun checked(draft: TransactionDraft) = (Transactions.check(draft) as RuleResult.Ok).value.interestInOne
+        val purchase = TransactionDraft(TransactionType.EXPENSE, 100, AccountType.CREDIT_CARD, TransactionType.EXPENSE)
+        assertEquals(false, checked(purchase))
+        assertEquals(true, checked(purchase.copy(interestInOne = true)))
+        assertEquals(false, checked(purchase.copy(interestInOne = true, installments = 2)))
+        val advance = TransactionDraft(TransactionType.TRANSFER, 100, sourceType = AccountType.CREDIT_CARD, destinationType = AccountType.SAVINGS, paymentMethod = PaymentMethod.BANK_TRANSFER)
+        assertEquals(true, checked(advance))
+        assertEquals(false, checked(advance.copy(sourceType = AccountType.SAVINGS, destinationType = AccountType.CASH)))
+        assertEquals("BR-TRX-032.card_only", refusal(Transactions.check(purchase.copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.CASH, interestInOne = true))))
+        assertEquals(listOf(false, true, true), listOf(Transactions.hasPlan(1, false), Transactions.hasPlan(1, true), Transactions.hasPlan(2, false)))
+    }
 }

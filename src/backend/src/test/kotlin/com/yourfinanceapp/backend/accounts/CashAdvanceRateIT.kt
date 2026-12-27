@@ -28,5 +28,13 @@ class CashAdvanceRateIT : IntegrationTest() {
             "paymentMethod" to "bank_transfer", "installments" to 3))
         val monthly = asUser(ana) { it.sql("select monthly_rate from app.installment_plan where account_id = ?").param(card).query(BigDecimal::class.java).single() }
         assertEquals(0, Rates.monthly(BigDecimal("36"), RateType.NAMV).setScale(12, java.math.RoundingMode.HALF_UP).compareTo(monthly.setScale(12, java.math.RoundingMode.HALF_UP)))
+        // AC-TRX-029-05: in one installment it has a month of interest too.
+        val once = UUID.randomUUID()
+        ok("RecordTransaction", mapOf("id" to once, "type" to "transfer", "amountMinor" to 300_000_00, "sourceAccountId" to card, "destinationAccountId" to cash, "paymentMethod" to "bank_transfer"))
+        val plan = asUser(ana) {
+            it.sql("select i.principal_minor, i.interest_minor from app.installment i join app.installment_plan p on p.id = i.plan_id where p.origin_transaction_id = ?")
+                .param(once).query { rs, _ -> rs.getLong(1) to rs.getLong(2) }.list()
+        }
+        assertEquals(listOf(300_000_00L to 9_000_00L), plan)
     }
 }

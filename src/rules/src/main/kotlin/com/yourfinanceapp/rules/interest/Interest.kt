@@ -50,14 +50,13 @@ object Amortization {
 
     /**
      * Credit card purchases and cash advances (BR-ACC-013): installment k repays P ÷ n plus interest on
-     * the outstanding principal before it. With n = 1 there is no plan and no interest. The last
-     * installment absorbs rounding. They fall due with the statements of the card (BR-ACC-034), or the first
+     * the outstanding principal before it; which movements in one installment have a plan is said by
+     * [com.yourfinanceapp.rules.ledger.Transactions.hasPlan]. The last installment absorbs rounding. They fall due with the statements of the card (BR-ACC-034), or the first
      * one month after [start] when its [cycle] is not known.
      */
     fun constantPrincipal(principalMinor: Long, installments: Int, monthlyRate: BigDecimal, start: LocalDate, cycle: CardCycle? = null): List<Installment> {
         require(principalMinor > 0) { "principal must be positive" }
         require(installments in 1..48) { "BR-TRX-022: 1–48 installments" }
-        if (installments == 1) return emptyList()
         val principal = Money.fromMinor(principalMinor)
         val share = round(principal.divide(BigDecimal(installments), MathContext.DECIMAL128))
         var outstanding = principalMinor

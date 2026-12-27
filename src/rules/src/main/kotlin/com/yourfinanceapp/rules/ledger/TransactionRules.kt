@@ -57,6 +57,8 @@ data class TransactionDraft(
     val original: OriginalAmount? = null,
     /** BR-TRX-032: the shop or the card charges no interest for these installments. */
     val interestFree: Boolean = false,
+    /** BR-TRX-032: paid in one installment, and even so with a month of interest; always so in a cash advance. */
+    val interestInOne: Boolean = false,
 )
 
 /** BR-TRX-027: the amount as it was typed, in another currency than the account's. */
@@ -153,6 +155,9 @@ object Transactions {
     /** BR-TRX-032: only a purchase; a cash advance always has interest. */
     fun allowsInterestFree(draft: TransactionDraft): Boolean = draft.type == TransactionType.EXPENSE && draft.accountType == AccountType.CREDIT_CARD
 
+    /** BR-ACC-013: what is paid in several installments has a plan, and what is paid in one, only when it has interest. */
+    fun hasPlan(installments: Int, interestInOne: Boolean): Boolean = installments > 1 || interestInOne
+
     /** FR-TRX-029: a transfer out of a credit card is a cash advance. */
     fun isCashAdvance(draft: TransactionDraft): Boolean =
         draft.type == TransactionType.TRANSFER && draft.sourceType == AccountType.CREDIT_CARD
@@ -244,6 +249,7 @@ object Transactions {
             return RuleResult.rejected("BR-TRX-022", "installments only on credit card expenses and cash advances")
         }
         if (draft.interestFree && !allowsInterestFree(draft)) return RuleResult.rejected("BR-TRX-032", "purchase_only")
+        if (draft.interestInOne && !asksInstallments(draft)) return RuleResult.rejected("BR-TRX-032", "card_only")
 
         val original = when (val result = checkOriginal(draft)) {
             is RuleResult.Rejected -> return result
@@ -251,7 +257,8 @@ object Transactions {
         }
 
         return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount, original = original,
-            interestFree = draft.interestFree && draft.installments > 1))
+            interestFree = draft.interestFree && draft.installments > 1,
+            interestInOne = draft.installments == 1 && (draft.interestInOne || isCashAdvance(draft))))
     }
 
     /** What a checked transaction does to the balance of each account it affects. */

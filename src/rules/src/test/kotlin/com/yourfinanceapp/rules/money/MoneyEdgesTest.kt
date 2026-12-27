@@ -107,7 +107,7 @@ class MoneyEdgesTest {
     fun `BR-ACC-013 BR-ACC-014 plans at the limits of principal, installments and term`() {
         val start = LocalDate.of(2026, 1, 31)
         val rate = BigDecimal("0.02")
-        assertEquals(emptyList(), Amortization.constantPrincipal(100_00, 1, rate, start))
+        assertEquals(listOf(100_00L to 2_00L), Amortization.constantPrincipal(100_00, 1, rate, start).map { it.principalMinor to it.interestMinor })
         val two = Amortization.constantPrincipal(1, 2, rate, start)
         assertEquals(1, two.sumOf { it.principalMinor })
         val most = Amortization.constantPrincipal(100_00, 48, rate, start)

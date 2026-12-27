@@ -250,10 +250,10 @@ upload in XCT.
 - **Status:** confirmed
 - **Rules:** BR-TRX-031, BR-TRX-009, BR-ACC-026
 
-### FR-TRX-032 — Purchase in installments without interest
+### FR-TRX-032 — Interest of a card purchase
 
-- **Statement:** The user can mark a credit card purchase in installments as free of interest.
-- **Source:** DEC-264
+- **Statement:** The user can say, in each credit card purchase, whether it has interest.
+- **Source:** DEC-264, DEC-271
 - **Status:** confirmed
 - **Rules:** BR-TRX-032
 - **Depends on:** FR-TRX-028
@@ -526,11 +526,11 @@ upload in XCT.
 - **Assumption:** The product owner approved the refund and the cashback; the treatment of the pending installments and of divided expenses is a team proposal.
 - **Applies to:** FR-TRX-031, FR-TRX-025, FR-TRX-026, FR-TRX-027
 
-### BR-TRX-032 — Installments without interest
+### BR-TRX-032 — Interest of a card movement
 
-- **Rule:** Only an expense on a credit card account with more than one installment can be free of interest. Its plan has principal only (BR-ACC-013 with rate 0), whatever the rate of the card. A cash advance always has the interest of the card.
+- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it: it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
 - **On violation:** The transaction is not saved.
-- **Source:** DEC-264
+- **Source:** DEC-264, DEC-271
 - **Status:** confirmed
 - **Applies to:** FR-TRX-032, FR-TRX-028
 

@@ -2097,6 +2097,17 @@ begin
   end if;
 end $$;
 
+-- DEC-271, BR-TRX-032: a card movement paid in one installment that has a month of interest, as every cash advance.
+alter table app.transaction add column if not exists interest_in_one boolean not null default false;
+comment on column app.transaction.interest_in_one is 'Paid in one installment, with a month of interest and a plan of its own (BR-TRX-032).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_interest_in_one' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_interest_in_one check (
+      not interest_in_one or (installments = 1 and type in ('expense', 'transfer')));
+  end if;
+end $$;
+
 -- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
 alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
 do $$

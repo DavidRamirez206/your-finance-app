@@ -695,4 +695,23 @@ class InstallmentPlansIT : IntegrationTest() {
         assertEquals("accepted", create("savings", mapOf("cutoffDay" to 15, "paymentDay" to 5)).outcome)
         assertEquals(0, asUser(user) { it.sql("select count(*) from app.account where cutoff_day is not null").query(Int::class.java).single() })
     }
+
+    @Test
+    fun `AC-TRX-032-03 a purchase in one installment on a card that charges interest`() {
+        val user = registerUser()
+        val card = visa(user)
+        val id = UUID.randomUUID()
+        fun payload(interest: Boolean) = mapOf("id" to id, "type" to "expense", "amountMinor" to 120_000_000, "accountId" to card, "categoryId" to category(user, "food_drinks_restaurant"),
+            "paymentMethod" to "credit_card", "installments" to 1, "interestInOne" to interest)
+        assertEquals("accepted", command(user, "RecordTransaction", payload(true), recordedAt = purchaseTime).outcome)
+        val only = occurrences(user, card).single()
+        assertEquals(listOf<Any>("2026-02-15", 120_000_000L, 2_400_000L), listOf(only.due.toString(), only.principal, only.interest))
+        assertEquals("accepted", command(user, "EditTransaction", payload(false), recordedAt = tick()).outcome)
+        assertTrue(occurrences(user, card).isEmpty())
+        // Only what is paid with a credit card.
+        val cash = account(user, "Wallet", "cash", 100_000)
+        val refused = command(user, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 100, "accountId" to cash, "categoryId" to category(user, "food_drinks_restaurant"),
+            "paymentMethod" to "cash", "interestInOne" to true), recordedAt = tick())
+        assertEquals("BR-TRX-032", refused.ruleId)
+    }
 }
