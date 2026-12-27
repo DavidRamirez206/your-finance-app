@@ -101,8 +101,8 @@ class JointAccountNotifications(
                 val symbol = notifier.symbol(db, event.currency)
                 notifier.notify(db, user, com.yourfinanceapp.rules.notification.NotificationType.JOINT_ACCOUNT_ACTIVITY, Target("account", event.accountId)) {
                     when (event.event) {
-                        null -> if (event.income) NotificationTexts.jointAccountIncome(it, author, it.money(event.amountMinor, symbol), account) else NotificationTexts.jointAccountTransaction(it, author, account)
-                        else -> NotificationTexts.jointAccountOutflow(it, author, it.money(event.amountMinor, symbol), account, event.event == JointEvent.SPENT)
+                        null -> if (event.income) NotificationTexts.jointAccountIncome(it, author, it.money(event.amountMinor, symbol, event.currency), account) else NotificationTexts.jointAccountTransaction(it, author, account)
+                        else -> NotificationTexts.jointAccountOutflow(it, author, it.money(event.amountMinor, symbol, event.currency), account, event.event == JointEvent.SPENT)
                     }
                 }
             }

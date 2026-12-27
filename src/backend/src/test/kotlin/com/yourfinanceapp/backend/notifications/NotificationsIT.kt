@@ -107,7 +107,7 @@ class NotificationsIT : IntegrationTest() {
         assertEquals(0, planned(Instant.parse("2026-03-30T14:00:00Z")))
         val entry = inbox(user).single()
         assertEquals("planned_payments" to "Planned payment", entry.type to entry.title)
-        assertEquals("Rent: $ 1.500.000,00, due on April 1", entry.body)
+        assertEquals("Rent: $ 1.500.000, due on April 1", entry.body)
         assertEquals(listOf("Planned payment"), push.receivedBy("phone-1").map { it.title })
     }
 
@@ -171,7 +171,7 @@ class NotificationsIT : IntegrationTest() {
         val checking = account(user, 6_000_000, extra = mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 5_000_000))
         move(user, checking, "expense", 1_000_000)
         assertEquals(listOf("Minimum balance reached"), inbox(user).map { it.title })
-        assertEquals("The balance of Checking is $ 50.000,00", inbox(user).single().body)
+        assertEquals("The balance of Checking is $ 50.000", inbox(user).single().body)
         // AC-ACC-004-02: no repeat while below.
         move(user, checking, "expense", 500_000)
         assertEquals(1, inbox(user).size)

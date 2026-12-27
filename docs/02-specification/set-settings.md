@@ -249,7 +249,7 @@ Private to the owner.
 - **AC-SET-004-01 — Colombian default (BR-SET-003)**
   Given a user registered in Colombia
   When they see a balance of one million and a half
-  Then it is shown as 1.500.000,00
+  Then it is shown as 1.500.000, and one of 1,500,000.50 as 1.500.000,50 (BR-XCT-023)
 - **AC-SET-004-02 — Parsing follows (BR-XCT-002)**
   Given format "1,234.56"
   When the user types 1,500.5 as an amount

@@ -2253,3 +2253,11 @@
 - **Answers:** —
 - **Decision:** What was paid yesterday is often written down today. The user can say that a transaction happened on another day, of the last 30; it is optional, and when nothing is said it happened when it was recorded. The system always keeps the date and time of recording, which the user never sets, and it alone says which transaction is the latest of an account: a transaction that happened before does not open the older ones to changes, because a past income that was already spent could leave the account negative (SRC L125-128). Amends DEC-010, which had no other date than the system's.
 - **Changes:** FR-TRX-010, BR-TRX-017, UI-TRX-005 (amended); BR-TRX-030, AC-TRX-010-03 to AC-TRX-010-06 (new).
+
+### DEC-259 — Less work to keep the accounts right
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The user writes what an account really holds and records the difference as one more transaction, with its category. A transaction can be repeated. The history goes by days, each with its total. A movement of a debt says whose it is instead of "Debt". Amounts leave out the cents that nobody uses, in the currencies where that happens, but always store them. A planned payment comes with a reminder on its day, a new account asks for its type instead of proposing "General", and the picker of any other color starts closed.
+- **Changes:** FR-ACC-029, BR-ACC-033, AC-ACC-029-01 to AC-ACC-029-03, FR-TRX-030, AC-TRX-030-01, BR-XCT-023 (new); UI-TRX-002, UI-TRX-006, UI-ACC-001, UI-ACC-002, AC-SET-004-01, FR-PLN-001 (default reminder), spec of FR-PLN-006 (amended).

@@ -155,7 +155,7 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
     fun on(event: SplitProposed) {
         for ((user, amount) in event.asked) {
             tell(user, event.groupId, event.payer, NotificationType.SHARING, event.splitId) { db, reader, group, payer ->
-                NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency)), group)
+                NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency), event.currency), group)
             }
         }
     }

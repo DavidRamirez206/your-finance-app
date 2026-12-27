@@ -31,7 +31,7 @@ Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (
 | tags | Tags | references | no | 0–3 | none | user |
 | frequency | one-time or recurring | enum | yes | — | one-time | user |
 | paymentDate | First (or only) due date | date | yes | ≥ creation day (BR-PLN-002) | — | user |
-| reminder | Reminder offset | enum | yes | BR-PLN-006 | none | user |
+| reminder | Reminder offset | enum | yes | BR-PLN-006 | on the due date | user |
 | recurrence | Recurrence rule | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | user |
 | installmentPlan | Installment plan that generated it | reference | no | set by ACC (BR-PLN-011) | none | system |
 
@@ -123,7 +123,7 @@ Private to the owner.
 | currency | currency code | yes | user's currencies; the account's when split among its members (BR-PLN-015) | the account's | BR-PLN-010 |
 | account, category, paymentMethod | references / enum | yes | by type | — | BR-PLN-003 |
 | paymentDate | date | yes | ≥ today | — | BR-PLN-002 |
-| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | none | BR-PLN-006 |
+| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | on the due date | BR-PLN-006 |
 | recurrence | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | BR-PLN-004 |
 
 **Acceptance criteria**
@@ -429,7 +429,7 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| reminder | enum | yes | BR-PLN-006 | none | BR-PLN-006 |
+| reminder | enum | yes | BR-PLN-006 | on the due date | BR-PLN-006 |
 
 **Acceptance criteria**
 

@@ -234,6 +234,13 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-027
 - **Screen notes:** UI-ACC-006
 
+### FR-ACC-029 — Adjust the balance
+
+- **Statement:** The user can write what an account really holds, or what is really owed in one of debt, and the system shall propose the transaction that is missing, for the difference, which the user completes and records like any other.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Rules:** BR-ACC-033, BR-TRX-003, BR-ACC-004
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -503,6 +510,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-253
 - **Status:** confirmed
 - **Applies to:** FR-ACC-027, FR-ACC-028, FR-TRX-002, FR-TRX-003
+
+### BR-ACC-033 — Balance adjustment
+
+- **Rule:** A balance is never overwritten: the difference between what the account really holds and what the system has is an expense when there is less money, or more is owed, and an income when there is more money or less is owed. It needs a category and follows every rule of its type. In a credit card that owes less nothing is proposed, because it takes no incomes (BR-TRX-003): what lowers it is a payment or a refund.
+- **On violation:** nothing is proposed; the user is told that the balance is already that one, or that a payment of the card is missing.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Applies to:** FR-ACC-029
 
 ## NFR candidates
 

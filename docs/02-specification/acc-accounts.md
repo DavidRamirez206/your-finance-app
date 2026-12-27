@@ -1596,3 +1596,44 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then the debt is pending again and the money stays as an income of Ana marked "Rejected repayment"
 
 **Traceability:** FR-ACC-028 · BR-ACC-032, BR-ACC-004 · DEC-253
+
+### FR-ACC-029 — Adjust the balance
+
+**Description:** When the bank says another figure, the user writes it and records what is missing.
+
+**Actor:** user · **Trigger:** adjusting the balance of an enabled account
+
+**Main flow**
+1. The user writes what the account really holds or, in an account of debt, what is really owed.
+2. The system says which transaction is missing and for how much (BR-ACC-033).
+3. The user completes it, at least with its category, and records it (FR-TRX-001, FR-TRX-002).
+
+**Alternative and error flows**
+- **A1 — Same balance** (BR-ACC-033): nothing is missing.
+- **A2 — A credit card owes less** (BR-ACC-033): the user is told to record the payment.
+
+**Postconditions**
+- The balance is the one written, once the transaction is recorded.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| realBalance | money | yes | 0–999,999,999.99 | none | BR-ACC-033 |
+
+**Acceptance criteria**
+
+- **AC-ACC-029-01 — Less money than it says (BR-ACC-033)**
+  Given a savings account with 500,000.00
+  When the user writes that it holds 488,000.00
+  Then an expense of 12,000.00 is proposed; with 503,000.00 it would be an income of 3,000.00
+- **AC-ACC-029-02 — Accounts of debt (BR-ACC-033)**
+  Given a credit card that owes 10,000.00
+  When the user writes that 10,500.00 are owed
+  Then an expense of 500.00 is proposed
+- **AC-ACC-029-03 — Nothing to propose (BR-ACC-033)**
+  Given a credit card that owes 10,000.00
+  When the user writes that 9,000.00 are owed, or 10,000.00
+  Then nothing is proposed and the user is told why
+
+**Traceability:** FR-ACC-029 · BR-ACC-033, BR-TRX-003, BR-ACC-004 · DEC-259

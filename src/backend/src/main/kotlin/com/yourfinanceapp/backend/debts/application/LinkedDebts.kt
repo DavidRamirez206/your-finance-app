@@ -287,7 +287,7 @@ class LinkedDebtObserver(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: LinkedDebtNews) {
         tell(event.to, event.from, Target("debt_link", event.linkId), event.currency) { reader, name, symbol ->
-            NotificationTexts.linkedDebt(reader, name, event.what, event.amountMinor?.let { reader.money(it, symbol) })
+            NotificationTexts.linkedDebt(reader, name, event.what, event.amountMinor?.let { reader.money(it, symbol, event.currency) })
         }
     }
 

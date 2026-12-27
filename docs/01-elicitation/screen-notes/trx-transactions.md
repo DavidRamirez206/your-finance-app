@@ -13,7 +13,7 @@
 ### UI-TRX-002 — History item
 
 - **Where:** Transaction history list (scrollable container).
-- **Detail:** Each transaction is a small horizontal container in three parts: left, the category logo; middle, the category, below it the account, and a note; right, the amount, below it the running balance (if enabled) and below that the date. Under the amount, smaller: the amount as it was typed when it was in another currency, or what arrived in a transfer between currencies, and "≈" with the value in the local currency when it is not local.
+- **Detail:** Each transaction is a small horizontal container in three parts: left, the category logo; middle, the category, below it the account, and a note; right, the amount and below it the running balance (if enabled). The items go by days: over those of each one, "Today", "Yesterday" or the date, and what its incomes less its expenses add up to in the local currency. A movement of a debt says whose it is: "Le presté a Luis" (DEC-259). Under the amount, smaller: the amount as it was typed when it was in another currency, or what arrived in a transfer between currencies, and "≈" with the value in the local currency when it is not local.
 - **Source:** SRC L66; DEC-227
 - **Related:** FR-TRX-013, FR-TRX-015
 
@@ -41,6 +41,6 @@
 ### UI-TRX-006 — Transaction details dialog
 
 - **Where:** Tapping a transaction.
-- **Detail:** A pop-up with the transaction's information and the actions "Close" and "Edit". For a transaction that is not the latest, "Edit" allows only note, category and tags, and the pop-up says that it is because there are later transactions (DEC-256).
+- **Detail:** A pop-up with the transaction's information and the actions "Close", "Edit" and, for one the user recorded, "Repeat" (FR-TRX-030). For a transaction that is not the latest, "Edit" allows only note, category and tags, and the pop-up says that it is because there are later transactions (DEC-256).
 - **Source:** DEC-003, DEC-256
 - **Related:** FR-TRX-024, FR-TRX-025, FR-TRX-026, BR-TRX-011

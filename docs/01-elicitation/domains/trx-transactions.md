@@ -236,6 +236,13 @@ upload in XCT.
 - **Rules:** BR-TRX-022, BR-ACC-004
 - **Depends on:** FR-ACC-014
 
+### FR-TRX-030 — Repeat a transaction
+
+- **Statement:** The user can start a new transaction with the data of one they recorded: type, amount, accounts, category, note, tags, payer or payee and payment method. It is a new transaction of the moment it is recorded and does not change the first one. An account or a category that is no longer offered is chosen again.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Rules:** BR-TRX-007, BR-TRX-030
+
 ## Business rules
 
 ### BR-TRX-001 — Amount
@@ -306,7 +313,7 @@ upload in XCT.
 
 ### BR-TRX-009 — Latest transaction of an account
 
-- **Rule:** The transactions of an account are ordered by timestamp and, for equal timestamps, by recording order. The latest transaction of an account is its last non-deleted transaction in that order. A transfer belongs to the order of both its accounts and can be the latest of one, both or neither.
+- **Rule:** The transactions of an account are ordered by timestamp and, for equal timestamps, by recording order. The latest transaction of an account is its last non-deleted transaction in that order. A transfer belongs to the order of both its accounts and can be the latest of one, both or neither. The order is that of recording, kept by the system, never the day the user says it happened (BR-TRX-030). A transaction paid by debit card is of the account the card takes the money from; a credit card has its own balance and its own latest transaction.
 - **On violation:** —
 - **Source:** SRC L125-128; DEC-002
 - **Status:** confirmed

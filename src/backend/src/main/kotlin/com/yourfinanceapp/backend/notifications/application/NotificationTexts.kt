@@ -16,7 +16,7 @@ data class Reader(val language: String, val hideAmounts: Boolean, val numberForm
     val spanish get() = language == "es"
 
     /** The amount with its currency symbol, or null when amounts are hidden. */
-    fun money(minor: Long, symbol: String): String? = if (hideAmounts) null else "$symbol ${numberFormat.format(minor)}"
+    fun money(minor: Long, symbol: String, currency: String): String? = if (hideAmounts) null else "$symbol ${numberFormat.amount(minor, currency)}"
 
     fun date(date: LocalDate): String =
         if (spanish) date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))) else date.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))

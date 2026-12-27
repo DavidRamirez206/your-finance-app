@@ -290,6 +290,14 @@ handling.
 - **Status:** confirmed
 - **Applies to:** FR-STA-013, FR-STA-015, FR-STA-017, FR-HOM-009
 
+### BR-XCT-023 — Cents nobody uses
+
+- **Rule:** In the currencies whose cents are not used in daily life (COP, CLP, PYG, JPY, KRW, VND, ISK, IDR), an amount whose cents are zero is written without them: "1.500.000 COP". When it has cents, as interest can leave them, they are always written. Every amount is still stored and calculated with two decimals (BR-CUR-001).
+- **On violation:** —
+- **Source:** DEC-259
+- **Status:** confirmed; the list of currencies is `assumed`
+- **Applies to:** FR-SET-004, FR-HOM-002
+
 ## NFR candidates
 
 | Source | Statement (English) | Likely category |

@@ -1631,3 +1631,28 @@ a group (later release) are read-only for other members.
 - A transfer from a credit card to another credit card is also a cash advance.
 
 **Traceability:** FR-TRX-029 · BR-TRX-022, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230 · SRC L192
+
+### FR-TRX-030 — Repeat a transaction
+
+**Description:** A frequent transaction is recorded again without filling it again.
+
+**Actor:** user · **Trigger:** repeating a transaction they recorded by hand or that came from a planned payment
+
+**Main flow**
+1. The system proposes a new transaction with the data of the chosen one.
+2. The user changes what they want and records it (FR-TRX-001 to FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Account or category not offered** (BR-ACC-026, BR-CAT-006): it comes empty and the user chooses another.
+
+**Postconditions**
+- A new transaction exists; the first one did not change.
+
+**Acceptance criteria**
+
+- **AC-TRX-030-01 — Same data, today (BR-TRX-007, BR-TRX-030)**
+  Given an expense of 10.00 with a note and a tag that happened on 2026-12-04
+  When the user repeats it on 2026-12-20
+  Then a new expense is proposed with the same amount, account, category, note and tag, which happens on 2026-12-20
+
+**Traceability:** FR-TRX-030 · BR-TRX-007, BR-TRX-030 · DEC-259

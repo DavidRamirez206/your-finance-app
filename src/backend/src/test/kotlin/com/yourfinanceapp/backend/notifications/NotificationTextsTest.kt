@@ -24,7 +24,7 @@ class NotificationTextsTest {
         return listOf("en", "es").flatMap { language ->
             listOf(false, true).flatMap { hide ->
                 val reader = Reader(language, hide, NumberFormat.entries.first())
-                val amount = reader.money(5_000_000, "$")
+                val amount = reader.money(5_000_000, "$", "USD")
                 listOf(
                     NotificationTexts.minimumBalance(reader, "Wallet", amount, credit = false),
                     NotificationTexts.minimumBalance(reader, "Visa", amount, credit = true),
@@ -101,8 +101,8 @@ class NotificationTextsTest {
         val en = Reader("en", false, NumberFormat.entries.first())
         val es = Reader("es", false, NumberFormat.entries.first())
         val hidden = Reader("es", true, NumberFormat.entries.first())
-        assertEquals("Ana asks you for $ 50.00 of a shared expense", NotificationTexts.splitProposed(en, "Ana", en.money(5_000, "$"), "Home").body)
-        assertEquals("Ana te pide tu parte de un gasto compartido", NotificationTexts.splitProposed(hidden, "Ana", hidden.money(5_000, "$"), "Casa").body)
+        assertEquals("Ana asks you for $ 50.00 of a shared expense", NotificationTexts.splitProposed(en, "Ana", en.money(5_000, "$", "USD"), "Home").body)
+        assertEquals("Ana te pide tu parte de un gasto compartido", NotificationTexts.splitProposed(hidden, "Ana", hidden.money(5_000, "$", "USD"), "Casa").body)
         assertEquals("Parte aceptada en Casa", NotificationTexts.splitAnswered(es, "Luis", true, "Casa").title)
         assertEquals("Share declined in Home", NotificationTexts.splitAnswered(en, "Luis", false, "Home").title)
         assertEquals("División cancelada en Casa", NotificationTexts.splitCancelled(es, "Ana", "Casa").title)
@@ -125,16 +125,16 @@ class NotificationTextsTest {
         assertEquals("Ana eliminó Casa", NotificationTexts.thingDeleted(es, "Ana", "other", "Casa").body)
         assertEquals("Ya no tienes acceso a Casa", NotificationTexts.accessRemoved(es, "other", "Casa").body)
         assertEquals("You no longer have access to the group Home", NotificationTexts.accessRemoved(en, "group", "Home").body)
-        assertEquals("Luis registró un ingreso de $ 1.00 en Casa", NotificationTexts.jointAccountIncome(es, "Luis", es.money(100, "$"), "Casa").body)
+        assertEquals("Luis registró un ingreso de $ 1.00 en Casa", NotificationTexts.jointAccountIncome(es, "Luis", es.money(100, "$", "USD"), "Casa").body)
         assertEquals("Luis recorded an income in Home", NotificationTexts.jointAccountIncome(en, "Luis", null, "Home").body)
-        assertEquals("Luis gastó $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = true).body)
+        assertEquals("Luis gastó $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$", "USD"), "Casa", spent = true).body)
         assertEquals("Luis withdrew money from Home", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = false).body)
         assertEquals("Luis registró un gasto en Casa", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = true).body)
-        assertEquals("Luis retiró $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = false).body)
-        assertEquals("Luis spent $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = true).body)
+        assertEquals("Luis retiró $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$", "USD"), "Casa", spent = false).body)
+        assertEquals("Luis spent $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$", "USD"), "Home", spent = true).body)
         assertEquals("Luis recorded an expense in Home", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = true).body)
         assertEquals("Luis retiró dinero de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = false).body)
-        assertEquals("Luis withdrew $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = false).body)
+        assertEquals("Luis withdrew $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$", "USD"), "Home", spent = false).body)
     }
 
     @Test

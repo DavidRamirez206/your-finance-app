@@ -132,7 +132,7 @@ class RemindersJob(
             val symbol = notifier.symbol(db, occurrence.currency)
             val key = "${PLANNED.code}:$today:${occurrence.occurrenceId}"
             val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key) { reader ->
-                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol), occurrence.dueDate, occurrence.income)
+                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.income)
             }
             if (entry != null) sent++
             // Marked even when the type is off: that day's reminder is over either way. The payment of a shared
@@ -158,7 +158,7 @@ class RemindersJob(
             val share = shared.shares(db, plan).firstOrNull { it.userId == userId.toString() } ?: continue
             val symbol = notifier.symbol(db, plan.currency)
             val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrenceId), "${PLANNED.code}:share:$today:$occurrenceId") { reader ->
-                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol), today)
+                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol, plan.currency), today)
             }
             if (entry != null) sent++
         }
@@ -183,7 +183,7 @@ class RemindersJob(
             if (!Debts.evaluateOverdue(debt.dueDate, today, DebtStatus.ACTIVE, overdueNotified = false).notify) continue
             val symbol = notifier.symbol(db, debt.currency)
             val entry = notifier.notify(db, userId, DEBTS, Target("debt", debt.id), "${DEBTS.code}:${debt.dueDate}:${debt.id}") { reader ->
-                NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol), debt.dueDate, lent = debt.kind == "lent")
+                NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol, debt.currency), debt.dueDate, lent = debt.kind == "lent")
             }
             if (entry != null) sent++
             // Marked even when the type is off: that due date's notice is over either way.

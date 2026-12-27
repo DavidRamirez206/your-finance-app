@@ -564,6 +564,33 @@ class TransactionCommandsIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-TRX-009 with a card the latest is the last one recorded in its account, whatever its day`() {
+        val user = registerUser()
+        val savings = account(user, "Savings", "savings", balance = 100_000)
+        val card = visa(user)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        fun remove(id: UUID) = command(user, "DeleteTransaction", mapOf("id" to id), recordedAt = tick())
+        val (cash, _) = income(user, savings, 10_000)
+        // Paid by debit card, it is of the account the card takes the money from.
+        val (debit, paid) = expense(user, savings, 20_000, "debit_card", extra = mapOf("occurredOn" to day.minusDays(20).toString()))
+        accepted(paid)
+        assertEquals(debit, latest(user, savings))
+        assertEquals("BR-TRX-010", remove(cash).ruleId)
+        // A credit card has its own balance and its own latest one: it does not touch that of the savings.
+        val (today, _) = expense(user, card, 5_000, "credit_card")
+        val (before, _) = expense(user, card, 6_000, "credit_card", extra = mapOf("occurredOn" to day.minusDays(10).toString()))
+        assertEquals(before, latest(user, card))
+        assertEquals(debit, latest(user, savings))
+        assertEquals("BR-TRX-010", remove(today).ruleId)
+        assertEquals("BR-TRX-010", command(user, "EditTransaction", expensePayload(user, today, card, 1, "credit_card"), recordedAt = tick()).ruleId)
+        // Only when the last one recorded goes does the one recorded before it become the latest.
+        accepted(remove(before))
+        accepted(remove(today))
+        accepted(remove(debit))
+        assertEquals(cash, latest(user, savings))
+    }
+
+    @Test
     fun `AC-TRX-010-05 a day in the future or more than 30 days ago is refused`() {
         val user = registerUser()
         val cash = account(user, "Cash", balance = 100_000)
