@@ -55,6 +55,8 @@ data class TransactionDraft(
     val currency: String? = null,
     /** BR-TRX-027: what the user typed, when it was in another currency. */
     val original: OriginalAmount? = null,
+    /** BR-TRX-032: the shop or the card charges no interest for these installments. */
+    val interestFree: Boolean = false,
 )
 
 /** BR-TRX-027: the amount as it was typed, in another currency than the account's. */
@@ -148,6 +150,9 @@ object Transactions {
         TransactionType.INCOME -> false
     }
 
+    /** BR-TRX-032: only a purchase; a cash advance always has interest. */
+    fun allowsInterestFree(draft: TransactionDraft): Boolean = draft.type == TransactionType.EXPENSE && draft.accountType == AccountType.CREDIT_CARD
+
     /** FR-TRX-029: a transfer out of a credit card is a cash advance. */
     fun isCashAdvance(draft: TransactionDraft): Boolean =
         draft.type == TransactionType.TRANSFER && draft.sourceType == AccountType.CREDIT_CARD
@@ -238,13 +243,15 @@ object Transactions {
         if (draft.installments > 1 && !asksInstallments(draft)) {
             return RuleResult.rejected("BR-TRX-022", "installments only on credit card expenses and cash advances")
         }
+        if (draft.interestFree && !allowsInterestFree(draft)) return RuleResult.rejected("BR-TRX-032", "purchase_only")
 
         val original = when (val result = checkOriginal(draft)) {
             is RuleResult.Rejected -> return result
             is RuleResult.Ok -> result.value
         }
 
-        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount, original = original))
+        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount, original = original,
+            interestFree = draft.interestFree && draft.installments > 1))
     }
 
     /** What a checked transaction does to the balance of each account it affects. */

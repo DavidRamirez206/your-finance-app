@@ -218,7 +218,7 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-002 — How transactions are classified
 
-- **Rule:** Transfers (including installment principal and cash advances) are never income or expense; a transfer with an excluded account changes only the included account's balance figures. Debt transactions are never income or expense. Installment interest is an expense. A credit card purchase is an expense when recorded.
+- **Rule:** Transfers (including installment principal and cash advances) are never income or expense; a transfer with an excluded account changes only the included account's balance figures. Debt transactions are never income or expense. Installment interest is an expense. A credit card purchase is an expense when recorded. An expense counts for what did not come back by refunds or cashback, which are not income (BR-TRX-031).
 - **On violation:** —
 - **Source:** SRC L193; DEC-035, DEC-046
 - **Status:** confirmed

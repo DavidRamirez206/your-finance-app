@@ -66,6 +66,8 @@ data class TransactionPayload(
     val originalCurrency: String? = null,
     /** BR-TRX-030: the day it happened, when it is not the day it is recorded. */
     val occurredOn: LocalDate? = null,
+    /** BR-TRX-032: installments without interest. */
+    val interestFree: Boolean = false,
 )
 
 data class OperatingCostPayload(val concept: String, val amountMinor: Long)
@@ -261,6 +263,7 @@ class TransactionLedger(
                 operatingCosts = payload.operatingCosts.map { com.yourfinanceapp.rules.ledger.OperatingCost(it.concept, it.amountMinor) },
                 currency = (account ?: source)?.currency,
                 original = original,
+                interestFree = payload.interestFree,
             ),
         ).orReject()
         // FR-WAR-005: the product is named only on an expense with a warranty.
@@ -448,7 +451,8 @@ class TransactionLedger(
         if (prepared.draft.installments <= 1) return
         val card = prepared.mainAccount
         val advance = prepared.draft.type == TransactionType.TRANSFER
-        val monthlyRate = Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!)
+        val monthlyRate = if (prepared.draft.interestFree) BigDecimal.ZERO
+        else Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!)
         val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
         plans.create(
             db, userId, planId(transactionId), card.id, transactionId, plans.name(db, card.id, prepared.draft.note, prepared.payload.categoryId),
@@ -478,8 +482,8 @@ class TransactionLedger(
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, source_account_id, destination_account_id,
               destination_amount_minor, effective_rate, category_id, note, counterparty_id, payment_method, warranty_months,
               warranty_product, gross_amount_minor, installments, original_amount_minor, original_currency, recorded_at, recorded_zone,
-              received_at, local_rate, origin, origin_ref, occurred_on)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              received_at, local_rate, origin, origin_ref, occurred_on, interest_free)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, userId, draft.type.code, draft.amountMinor, prepared.currency,
@@ -488,7 +492,7 @@ class TransactionLedger(
             payload.categoryId, draft.note, payload.counterpartyId, draft.paymentMethod!!.code, draft.warrantyMonths,
             prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, draft.original?.amountMinor, draft.original?.currency,
             recordedAt.atOffset(ZoneOffset.UTC), zone, receivedAt.atOffset(ZoneOffset.UTC),
-            localRate(db, userId, prepared, happenedAt), origin.code, originRef, day,
+            localRate(db, userId, prepared, happenedAt), origin.code, originRef, day, draft.interestFree,
         ).update()
     }
 

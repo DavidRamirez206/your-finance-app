@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.common.commands.CommandRequest
 import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.payloadOf
@@ -12,6 +13,7 @@ import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.budget.BudgetPeriod
 import com.yourfinanceapp.rules.budget.Budgets
@@ -302,6 +304,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
         if (!expense.expense) throw CommandRejected("BR-GRP-003", "not_expense")
         // The debt of the payer is theirs alone, so it needs an account of theirs.
         if (!expense.ownAccount) throw CommandRejected("BR-GRP-003", "joint_account")
+        Refunds.checkDivide(db.sql("select refunded_minor from app.transaction where id = ?").param(payload.transactionId).query(Long::class.java).single()).orRejectWithReason()
         val taken = db.sql("select exists (select 1 from app.split where transaction_id = ?) or app.shared_with_others(?) > 0").params(payload.transactionId, payload.transactionId)
             .query(Boolean::class.java).single()
         if (taken) throw CommandRejected("BR-GRP-003", "already_split")

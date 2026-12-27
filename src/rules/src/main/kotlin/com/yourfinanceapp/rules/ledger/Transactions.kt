@@ -19,7 +19,14 @@ enum class TransactionOrigin(val code: String) {
     MANUAL("manual"),
     PLANNED_PAYMENT("planned_payment"),
     INSTALLMENT("installment"),
-    DEBT("debt");
+    DEBT("debt"),
+    /** Money of an expense that came back (BR-TRX-031). */
+    REFUND("refund"),
+    /** What a card gives back for a purchase (BR-TRX-031). */
+    CASHBACK("cashback");
+
+    /** BR-TRX-031: it lowers an expense, so it is no income. */
+    val givesBack: Boolean get() = this == REFUND || this == CASHBACK
 
     companion object {
         fun fromCode(code: String): TransactionOrigin = entries.first { it.code == code }

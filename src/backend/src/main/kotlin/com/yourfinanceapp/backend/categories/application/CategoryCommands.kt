@@ -129,7 +129,7 @@ class UpdateCategoryHandler(private val ledger: TransactionLedger, private val p
 private fun usedIn(db: JdbcClient, id: UUID): Set<String> = db.sql(
     """
     with family as (select c.id from app.category c where c.id = :id or c.parent_id = :id)
-    select t.type from app.transaction t where t.category_id in (select id from family)
+    select case when t.origin in ('refund', 'cashback') then 'expense' else t.type end from app.transaction t where t.category_id in (select id from family)
     union select p.type from app.planned_payment p where p.category_id in (select id from family)
     union select 'expense' from app.budget_category b where b.category_id in (select id from family)
     union select 'expense' from app.plan_member m where m.category_id in (select id from family)

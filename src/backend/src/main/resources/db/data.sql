@@ -111,7 +111,7 @@ begin
   -- BR-PLN-019: a planned payment may also be a transfer.
   perform app.ensure_domain('planned_type',     'text', $c$value in ('income', 'expense', 'transfer')$c$);
   perform app.ensure_domain('category_nature',  'text', $c$value in ('none', 'must', 'need', 'want')$c$);
-  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt')$c$);
+  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt', 'refund', 'cashback')$c$);
   perform app.ensure_domain('alert_kind',       'text', $c$value in ('minimum', 'maximum')$c$);
   perform app.ensure_domain('plan_method',      'text', $c$value in ('constant_principal', 'fixed_installment')$c$);
   perform app.ensure_domain('plan_status',      'text', $c$value in ('active', 'completed', 'cancelled')$c$);
@@ -2054,9 +2054,28 @@ comment on function app.happened_at(date, timestamptz, text) is 'When a transact
 alter table app.transaction add column if not exists prepaid_plan text;
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass) then
+  if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass
+                 and pg_get_constraintdef(oid) like '%refund%') then
+    alter table app.transaction drop constraint if exists transaction_prepaid_plan;
     alter table app.transaction add constraint transaction_prepaid_plan check (
-      prepaid_plan is null or (origin in ('installment', 'debt') and length(prepaid_plan) between 1 and 40000));
+      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 40000));
+  end if;
+end $$;
+
+-- DEC-263, BR-TRX-031: how much of an expense came back, by a refund or as cashback; those are transactions of their own
+-- whose origin_ref is the expense. DEC-264, BR-TRX-032: a card purchase in installments without interest.
+alter table app.transaction add column if not exists refunded_minor app.amount0_minor not null default 0;
+alter table app.transaction add column if not exists interest_free boolean not null default false;
+comment on column app.transaction.refunded_minor is 'Part of an expense that came back to its account; spending counts what is left (BR-TRX-031).';
+comment on column app.transaction.interest_free is 'The installments of the purchase have no interest (BR-TRX-032).';
+create index if not exists transaction_refund_idx on app.transaction (origin_ref) where origin in ('refund', 'cashback');
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_refunded' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_refunded check (
+      refunded_minor <= amount_minor and (refunded_minor = 0 or type = 'expense')
+      and (origin not in ('refund', 'cashback') or (type = 'income' and origin_ref is not null))
+      and (not interest_free or (type = 'expense' and installments > 1)));
   end if;
 end $$;
 
@@ -3376,6 +3395,8 @@ declare
   v_method  app.payment_method;
   v_account app.account_type;
   v_category_type text;
+  -- BR-TRX-031: what came back of an expense goes to its account and has its category.
+  v_side text := case when new.origin in ('refund', 'cashback') then 'expense' else new.type end;
 begin
   -- BR-DBT-010: debt movements have no payment method and no category to check.
   if new.origin <> 'debt' then
@@ -3388,7 +3409,7 @@ begin
   end if;
   if new.type <> 'transfer' then
     select t.* into v_account from app.account a join app.account_type t on t.code = a.type where a.id = new.account_id;
-    if (new.type = 'income' and not v_account.accepts_income) or (new.type = 'expense' and not v_account.accepts_expense) then
+    if (v_side = 'income' and not v_account.accepts_income) or (v_side = 'expense' and not v_account.accepts_expense) then
       raise exception 'account type % does not accept %', v_account.code, new.type using errcode = 'check_violation';
     end if;
     if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
@@ -3398,8 +3419,8 @@ begin
       raise exception 'a debit card pays from a savings or checking account (BR-TRX-028)' using errcode = 'check_violation';
     end if;
     -- BR-CAT-011: a category for both types has the type of the record it is in.
-    select case when c.both_types then new.type else c.type end into v_category_type from app.category c where c.id = new.category_id;
-    if new.origin <> 'debt' and v_category_type <> new.type then
+    select case when c.both_types then v_side else c.type end into v_category_type from app.category c where c.id = new.category_id;
+    if new.origin <> 'debt' and v_category_type <> v_side then
       raise exception 'category type must match the transaction type (BR-CAT-008)' using errcode = 'check_violation';
     end if;
   end if;

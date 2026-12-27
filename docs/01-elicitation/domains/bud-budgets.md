@@ -102,7 +102,7 @@ Spending budgets: definition, scope, periods, progress and alerts. Their place o
 
 ### BR-BUD-004 — What counts as spending
 
-- **Rule:** Only non-deleted expenses count, including interest from installments. Transfers and debt transactions never count. Expenses on accounts excluded from statistics do not count.
+- **Rule:** Only non-deleted expenses count, including interest from installments. Transfers and debt transactions never count. Expenses on accounts excluded from statistics do not count. Of an expense with refunds or cashback counts what did not come back (BR-TRX-031).
 - **On violation:** —
 - **Source:** SRC L193; DEC-035
 - **Status:** assumed

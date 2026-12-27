@@ -87,6 +87,8 @@ object CashStatements {
                 true -> either(CashLine.CREDIT_TAKEN, CashLine.CREDIT_PAID)
                 false -> either(CashLine.TAKEN_BACK, CashLine.PUT_ASIDE)
             }
+            // BR-TRX-031: what comes back of an expense lowers the expenses.
+            move.origin.givesBack -> CashLine.EXPENSE
             move.origin != TransactionOrigin.DEBT -> if (move.type == TransactionType.INCOME) CashLine.INCOME else CashLine.EXPENSE
             move.debt == DebtKind.LENT -> either(CashLine.LENT_RETURNED, CashLine.LENT)
             else -> either(CashLine.BORROWED, CashLine.BORROWED_PAID)

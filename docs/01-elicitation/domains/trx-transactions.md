@@ -243,6 +243,21 @@ upload in XCT.
 - **Status:** confirmed
 - **Rules:** BR-TRX-007, BR-TRX-030
 
+### FR-TRX-031 — Record money that comes back from an expense
+
+- **Statement:** The user can record that all or part of an expense they recorded was refunded, or that the credit card gave cashback for it.
+- **Source:** DEC-263
+- **Status:** confirmed
+- **Rules:** BR-TRX-031, BR-TRX-009, BR-ACC-026
+
+### FR-TRX-032 — Purchase in installments without interest
+
+- **Statement:** The user can mark a credit card purchase in installments as free of interest.
+- **Source:** DEC-264
+- **Status:** confirmed
+- **Rules:** BR-TRX-032
+- **Depends on:** FR-TRX-028
+
 ## Business rules
 
 ### BR-TRX-001 — Amount
@@ -263,7 +278,7 @@ upload in XCT.
 
 ### BR-TRX-003 — Account types per transaction type
 
-- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side.
+- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side. The money that comes back from an expense goes to the account of the expense, credit cards included, and is not an income (BR-TRX-031).
 - **On violation:** Disallowed accounts are not offered.
 - **Source:** SRC L103; DEC-011
 - **Status:** assumed
@@ -493,6 +508,23 @@ upload in XCT.
 - **Source:** DEC-258
 - **Status:** confirmed
 - **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-010, FR-TRX-025
+
+### BR-TRX-031 — Money that comes back from an expense
+
+- **Rule:** A refund or a cashback belongs to one expense recorded by the user, by hand or from a planned payment. It goes to the account the expense left, credit cards included, in its currency, from 0.01 up to what has not come back yet; an expense can have several. It is recorded with the timestamp of its recording, so it becomes the latest transaction of the account (BR-TRX-009): the expense can be edited in every field or deleted only after its refunds are deleted, and a refund can be deleted only while it is the latest. A refund is never edited: its category and note are those of its expense and follow it. The expense counts for what did not come back, on the day it happened, in statistics, budgets and group budgets, and the refund is not income. The pending installments of a credit card purchase are calculated again on the same dates for the pending principal minus the refund, and deleting the refund returns them. An expense divided with other people cannot be refunded, nor an expense with a refund divided.
+- **On violation:** nothing is recorded; the user is told which of these cases it is.
+- **Source:** DEC-263
+- **Status:** assumed
+- **Assumption:** The product owner approved the refund and the cashback; the treatment of the pending installments and of divided expenses is a team proposal.
+- **Applies to:** FR-TRX-031, FR-TRX-025, FR-TRX-026, FR-TRX-027
+
+### BR-TRX-032 — Installments without interest
+
+- **Rule:** Only an expense on a credit card account with more than one installment can be free of interest. Its plan has principal only (BR-ACC-013 with rate 0), whatever the rate of the card. A cash advance always has the interest of the card.
+- **On violation:** The transaction is not saved.
+- **Source:** DEC-264
+- **Status:** confirmed
+- **Applies to:** FR-TRX-032, FR-TRX-028
 
 ## NFR candidates
 

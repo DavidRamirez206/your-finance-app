@@ -2285,3 +2285,19 @@
 - **Answers:** —
 - **Decision:** A transfer between accounts can be planned too: saving every month, or paying a credit card on its date. Amends DEC-144, which left the shares of a shared fixed expense as the only planned transfers.
 - **Changes:** FR-PLN-013, BR-PLN-019, AC-PLN-013-01 to AC-PLN-013-03 (new); BR-PLN-001, UI-PLN-001, UI-PLN-002 (amended).
+
+### DEC-263 — Refunds and cashback
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a purchase is returned, all of it or a part, or the card gives cashback for it, the user records it from the expense itself. The money goes back to the same account or card, the expense counts for less, and nothing is an income. The expense and the movement of the return follow the order of recording: the return is the latest transaction of the account, so the expense can no longer be edited nor deleted until the return is deleted.
+- **Changes:** FR-TRX-031, BR-TRX-031, UI-TRX-009, AC-TRX-031-01 to AC-TRX-031-08 (new); BR-TRX-003, BR-BUD-004, BR-STA-002, UI-TRX-006 (amended).
+
+### DEC-264 — Installments without interest
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Some shops and banks sell in installments at 0 %. The user marks the purchase as "without interest" and its installments carry principal only.
+- **Changes:** FR-TRX-032, BR-TRX-032, AC-TRX-032-01, AC-TRX-032-02 (new); BR-ACC-013, UI-TRX-004 (amended).

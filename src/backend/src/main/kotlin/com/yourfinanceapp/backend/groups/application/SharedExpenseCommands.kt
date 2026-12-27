@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.debt.DebtKind
 import com.yourfinanceapp.rules.debt.DebtSource
 import com.yourfinanceapp.rules.debt.Debts
@@ -55,6 +56,7 @@ class ShareWithPersonHandler(private val ledger: TransactionLedger, private val 
         if (!expense.expense) throw CommandRejected(Groups.SPLIT_RULE, "not_expense")
         // The debt is the user's alone, so it needs an account of theirs.
         if (expense.account == null) throw CommandRejected(Groups.SPLIT_RULE, "joint_account")
+        Refunds.checkDivide(db.sql("select refunded_minor from app.transaction where id = ?").param(payload.transactionId).query(Long::class.java).single()).orRejectWithReason()
         val person = db.sql("select exists (select 1 from app.counterparty where id = ? and user_id = app.current_user_id() and kind = 'person')")
             .param(payload.counterpartyId).query(Boolean::class.java).single()
         val today = debts.today(context.request.recordedAt, context.request.recordedZone)

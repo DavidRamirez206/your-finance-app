@@ -10,6 +10,7 @@ import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.rules.group.SharedExpenses
 import com.yourfinanceapp.rules.ledger.OccurredOn
+import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
@@ -97,7 +98,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
               destination_account_id = ?, destination_amount_minor = ?, effective_rate = ?, category_id = ?, note = ?,
               counterparty_id = ?, payment_method = ?, warranty_months = ?, warranty_product = ?, gross_amount_minor = ?,
-              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?, occurred_on = ?
+              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?, occurred_on = ?, interest_free = ?
             where id = ?
             """,
         ).params(
@@ -106,7 +107,7 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             draft.destinationAmountMinor, ledger.effectiveRate(prepared), payload.categoryId, draft.note, payload.counterpartyId,
             draft.paymentMethod!!.code, draft.warrantyMonths, prepared.warrantyProduct, draft.grossAmountMinor, draft.installments,
             draft.original?.amountMinor, draft.original?.currency, ledger.localRate(db, context.userId, prepared, happenedAt),
-            day, payload.id,
+            day, draft.interestFree, payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
@@ -128,6 +129,8 @@ class ReclassifyTransactionHandler(
         val payload = ledger.payload(context, ReclassifyPayload::class.java)
         val db = context.db
         val stored = ledger.lockTransaction(db, payload.id)
+        // BR-TRX-031: what came back is described by its expense.
+        if (TransactionOrigin.fromCode(stored.origin).givesBack) throw CommandRejected(Refunds.RULE, "follows")
         ledger.requireOnlineFor(db, payload.id, context.online)
         context.jointAccountId?.let { joint.requireAccount(context, ledger.currentDeltas(db, payload.id).keys) }
         ledger.requireTags(db, payload.tagIds)
@@ -136,6 +139,7 @@ class ReclassifyTransactionHandler(
             TransactionOrigin.fromCode(stored.origin),
         ).orReject()
         db.sql("update app.transaction set note = ?, category_id = ? where id = ?").params(note, payload.categoryId, payload.id).update()
+        db.sql("update app.transaction set note = ?, category_id = ? where origin in ('refund', 'cashback') and origin_ref = ?").params(note, payload.categoryId, payload.id).update()
         ledger.replaceTags(db, context.userId, payload.id, tags)
         // BR-PLN-014: the planned payment of the purchase's plan is named after its note or category.
         ledger.mainAccountId(db, payload.id)?.let { plans.rename(db, payload.id, plans.name(db, it, note, payload.categoryId)) }
@@ -160,6 +164,9 @@ class DeleteTransactionHandler(
             val prepaid = db.sql("select prepaid_plan is not null from app.transaction where id = ?").param(id).query(Boolean::class.java).single()
             return if (prepaid) deletePrepayment(context, id, stored.recordedAt) else deleteInstallment(context, id)
         }
+        if (TransactionOrigin.fromCode(stored.origin).givesBack) return deletePrepayment(context, id, stored.recordedAt).also {
+            db.sql("update app.transaction e set refunded_minor = e.refunded_minor - r.amount_minor from app.transaction r where r.id = ? and e.id = r.origin_ref").param(id).update()
+        }
         requireManual(stored)
         val old = ledger.currentDeltas(db, id)
         val accounts = ledger.lockAccounts(db, old.keys, context.online)
@@ -182,7 +189,7 @@ class DeleteTransactionHandler(
         return result(db, id, balances)
     }
 
-    /** BR-ACC-029: deleting a payment ahead, while it is the latest of both accounts, returns the installments it replaced. */
+    /** BR-ACC-029, BR-TRX-031: deleting a payment ahead or a refund, while it is the latest of its accounts, returns the installments it replaced. */
     private fun deletePrepayment(context: CommandContext, id: UUID, recordedAt: java.time.Instant): Map<String, Any?> {
         val db = context.db
         val old = ledger.currentDeltas(db, id)

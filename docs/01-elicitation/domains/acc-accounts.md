@@ -349,7 +349,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Constant-principal plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1 there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the purchase or advance.
+- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1, or for a purchase free of interest (BR-TRX-032), there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the purchase or advance.
 - **On violation:** —
 - **Source:** SRC L192; DEC-046
 - **Status:** assumed

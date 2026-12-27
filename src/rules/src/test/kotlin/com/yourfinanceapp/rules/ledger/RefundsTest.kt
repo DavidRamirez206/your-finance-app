@@ -1,0 +1,80 @@
+package com.yourfinanceapp.rules.ledger
+
+import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.statistics.CashLine
+import com.yourfinanceapp.rules.statistics.CashMove
+import com.yourfinanceapp.rules.statistics.CashStatements
+import java.math.BigDecimal
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Refunds and cashback (BR-TRX-031) and installments without interest (BR-TRX-032). */
+class RefundsTest {
+    private val shoes = RefundableExpense(TransactionType.EXPENSE, TransactionOrigin.MANUAL, hasCategory = true, amountMinor = 100_000_00)
+
+    private fun refusal(result: RuleResult<*>) = (result as RuleResult.Rejected).violation.let { "${it.ruleId}.${it.detail}" }
+
+    @Test
+    fun `AC-TRX-031-03 up to what has not come back yet`() {
+        assertEquals(RuleResult.ok(100_000_00L), Refunds.check(shoes, 100_000_00))
+        assertEquals("BR-TRX-031.above", refusal(Refunds.check(shoes, 100_000_01)))
+        val partly = shoes.copy(refundedMinor = 40_000_00)
+        assertEquals(60_000_00L, partly.leftMinor)
+        assertEquals(RuleResult.ok(60_000_00L), Refunds.check(partly, 60_000_00))
+        assertEquals("BR-TRX-031.above", refusal(Refunds.check(partly, 60_000_01)))
+        assertEquals("BR-TRX-031.all_back", refusal(Refunds.check(shoes.copy(refundedMinor = 100_000_00), 1)))
+        assertEquals("BR-TRX-001", (Refunds.check(shoes, 0) as RuleResult.Rejected).violation.ruleId)
+    }
+
+    @Test
+    fun `AC-TRX-031-04 only an expense the user recorded and shares with nobody`() {
+        assertEquals("BR-TRX-031.not_expense", refusal(Refunds.checkExpense(shoes.copy(type = TransactionType.INCOME))))
+        assertEquals("BR-TRX-031.not_expense", refusal(Refunds.checkExpense(shoes.copy(hasCategory = false))))
+        for (origin in listOf(TransactionOrigin.DEBT, TransactionOrigin.INSTALLMENT, TransactionOrigin.REFUND)) {
+            assertEquals("BR-TRX-031.not_expense", refusal(Refunds.checkExpense(shoes.copy(origin = origin))))
+        }
+        assertTrue(Refunds.checkExpense(shoes.copy(origin = TransactionOrigin.PLANNED_PAYMENT)) is RuleResult.Ok)
+        assertEquals("BR-TRX-031.shared", refusal(Refunds.checkExpense(shoes.copy(shared = true))))
+        assertTrue(Refunds.checkDivide(0) is RuleResult.Ok)
+        assertEquals("BR-TRX-031.divide", refusal(Refunds.checkDivide(1)))
+    }
+
+    @Test
+    fun `BR-TRX-031 the money returns in cash to cash and by bank transfer to any other account`() {
+        assertEquals(PaymentMethod.CASH, Refunds.method(AccountType.CASH))
+        assertEquals(PaymentMethod.BANK_TRANSFER, Refunds.method(AccountType.CREDIT_CARD))
+        assertEquals(setOf(TransactionOrigin.REFUND, TransactionOrigin.CASHBACK), TransactionOrigin.entries.filter { it.givesBack }.toSet())
+    }
+
+    @Test
+    fun `AC-TRX-031-05 the pending installments of the purchase are lowered on the same dates`() {
+        val plan = Amortization.constantPrincipal(120_000_000, 3, BigDecimal("0.02"), LocalDate.of(2026, 1, 15))
+        val left = Refunds.pendingAfter(plan, 60_000_000, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal("0.02"))
+        assertEquals(plan.map { it.dueDate }, left.map { it.dueDate })
+        assertEquals(listOf(20_000_000L to 1_200_000L, 20_000_000L to 800_000L, 20_000_000L to 400_000L), left.map { it.principalMinor to it.interestMinor })
+        // With an installment paid, what is pending ends and the rest stays in favor in the card.
+        assertTrue(Refunds.pendingAfter(plan.drop(1), 120_000_000, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal("0.02")).isEmpty())
+        assertTrue(Refunds.pendingAfter(emptyList(), 1, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal.ZERO).isEmpty())
+    }
+
+    @Test
+    fun `BR-TRX-031 in the cash flow it lowers the expenses`() {
+        val back = CashMove(LocalDate.of(2026, 1, 20), 30_000_00, TransactionType.INCOME, origin = TransactionOrigin.REFUND, categoryId = "clothes")
+        assertEquals(CashLine.EXPENSE, CashStatements.lineOf(back))
+        assertEquals(CashLine.INCOME, CashStatements.lineOf(back.copy(origin = TransactionOrigin.MANUAL)))
+    }
+
+    @Test
+    fun `AC-TRX-032-02 only a card purchase in installments has no interest`() {
+        val purchase = TransactionDraft(TransactionType.EXPENSE, 100, AccountType.CREDIT_CARD, TransactionType.EXPENSE, installments = 6, interestFree = true)
+        assertTrue((Transactions.check(purchase) as RuleResult.Ok).value.interestFree)
+        assertEquals(false, (Transactions.check(purchase.copy(installments = 1)) as RuleResult.Ok).value.interestFree)
+        val advance = TransactionDraft(TransactionType.TRANSFER, 100, sourceType = AccountType.CREDIT_CARD, destinationType = AccountType.SAVINGS, paymentMethod = PaymentMethod.BANK_TRANSFER, installments = 6, interestFree = true)
+        assertEquals("BR-TRX-032.purchase_only", refusal(Transactions.check(advance)))
+        assertEquals("BR-TRX-032.purchase_only", refusal(Transactions.check(purchase.copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.CASH, installments = 1))))
+    }
+}

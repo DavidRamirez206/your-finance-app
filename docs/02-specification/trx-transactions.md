@@ -1656,3 +1656,108 @@ a group (later release) are read-only for other members.
   Then a new expense is proposed with the same amount, account, category, note and tag, which happens on 2026-12-20
 
 **Traceability:** FR-TRX-030 · BR-TRX-007, BR-TRX-030 · DEC-259
+
+### FR-TRX-031 — Record money that comes back from an expense
+
+**Description:** A purchase is returned, or the card gives part of it back, and the expense counts for less.
+
+**Actor:** user · **Trigger:** recording a refund or a cashback from an expense
+
+**Preconditions**
+- The expense was recorded by the user, by hand or from a planned payment, and is not deleted.
+
+**Main flow**
+1. The user gives the amount and, for a credit card account, whether it is a refund or cashback.
+2. The system records it with the present timestamp as money that enters the account of the expense, with the category and the note of the expense.
+3. The system keeps in the expense how much came back; statistics, budgets and group budgets count the rest.
+4. With pending installments, the system calculates them again on the same dates for the pending principal minus the amount.
+
+**Alternative and error flows**
+- **A1 — More than what is left** (BR-TRX-031): nothing is recorded.
+- **A2 — All of it already came back** (BR-TRX-031): nothing is recorded.
+- **A3 — Not an expense of the user, or one divided with others** (BR-TRX-031): nothing is recorded.
+- **A4 — Disabled account** (BR-ACC-026): nothing is recorded.
+- **A5 — Dividing an expense with a refund** (BR-TRX-031): it is not divided.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01 to what has not come back | none | BR-TRX-031 |
+| cashback | yes/no | no | credit card accounts | no | BR-TRX-031 |
+
+**Postconditions**
+- The balance of the account goes up by the amount; the refund is its latest transaction.
+
+**Acceptance criteria**
+
+- **AC-TRX-031-01 — A part comes back (BR-TRX-031)**
+  Given an account with 500,000.00 and an expense of 100,000.00 on it
+  When 40,000.00 are refunded
+  Then the account holds 440,000.00, the expense keeps 40,000.00 as refunded and the refund has its category and note
+- **AC-TRX-031-02 — Order of recording (BR-TRX-009, BR-TRX-010, BR-TRX-031)**
+  Given that expense and its refund
+  When the user edits every field of the expense, or deletes it
+  Then it is refused, because the refund is the latest transaction of the account
+  And after deleting the refund the expense can be deleted
+- **AC-TRX-031-03 — Limit (BR-TRX-031)**
+  Given an expense of 100,000.00 with 40,000.00 refunded
+  When 60,000.01 are refunded
+  Then it is refused; 60,000.00 are accepted, and nothing more after that
+- **AC-TRX-031-04 — What cannot be refunded (BR-TRX-031)**
+  Given an income, a debt movement and an expense divided with another person
+  When a refund of each one is recorded
+  Then the three are refused; and an expense with a refund cannot be divided
+- **AC-TRX-031-05 — Card purchase in installments (BR-TRX-031, BR-ACC-013)**
+  Given a purchase of 1,200,000.00 in 3 installments at 2 % a month with none paid
+  When 600,000.00 are refunded
+  Then the 3 installments keep their dates with 200,000.00 of principal each and 12,000.00, 8,000.00 and 4,000.00 of interest
+  And deleting the refund returns the installments as they were
+- **AC-TRX-031-06 — Refund already spent (BR-ACC-004, BR-TRX-010)**
+  Given a refund whose money was spent after it
+  When the user deletes the refund
+  Then it is refused until the later expense is deleted
+- **AC-TRX-031-07 — What was really spent (BR-TRX-031, BR-BUD-004)**
+  Given an expense of 100,000.00 with 40,000.00 refunded
+  When spending, income and budgets are calculated
+  Then the spending is 60,000.00 on the day of the expense and there is no income
+- **AC-TRX-031-08 — The category stays an expense one (BR-TRX-031, BR-CAT-011)**
+  Given a category used only by an expense with a refund
+  When the user edits the category keeping its type
+  Then it is accepted
+
+**Edge cases**
+- With some installments already paid, a full refund ends the pending ones and what was paid stays in the balance of the card, in favor of the user.
+- A refund recorded after other transactions of the account is still the latest one: it is a new transaction.
+
+**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-BUD-004 · DEC-263
+
+### FR-TRX-032 — Purchase in installments without interest
+
+**Description:** Installments offered at 0 % by the shop or the bank.
+
+**Actor:** user · **Trigger:** recording or editing a credit card purchase with more than one installment
+
+**Main flow**
+1. The user marks the purchase as free of interest.
+2. The system creates its installments with principal only.
+
+**Alternative and error flows**
+- **A1 — Not a card purchase** (BR-TRX-032): the transaction is not saved.
+
+**Postconditions**
+- The plan of the purchase has rate 0.
+
+**Acceptance criteria**
+
+- **AC-TRX-032-01 — Principal only (BR-TRX-032)**
+  Given a card at 2 % a month
+  When a purchase of 1,200,000.00 is recorded in 3 installments free of interest
+  Then there are 3 installments of 400,000.00 with no interest
+  And edited to have interest, the first one has 24,000.00
+- **AC-TRX-032-02 — Only card purchases (BR-TRX-032)**
+  Given a cash advance in 6 installments
+  When it is marked as free of interest
+  Then it is refused
+
+**Traceability:** FR-TRX-032 · BR-TRX-032, BR-ACC-013, BR-TRX-022 · DEC-264

@@ -57,7 +57,7 @@ data class BudgetIdPayload(val id: UUID)
  */
 @Component
 class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
+    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 
@@ -91,7 +91,8 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
             """
             select t.id::text, t.type, t.origin, t.amount_minor, t.currency, app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone), t.category_id::text, c.parent_id::text, t.account_id::text,
                    coalesce(a.excluded_from_statistics, false), t.original_amount_minor, t.original_currency,
-                   coalesce((select sum(d.shared_minor) from app.debt d where d.shared_transaction_id = t.id), 0)
+                   -- BR-TRX-031: what came back was not spent.
+                   t.refunded_minor + coalesce((select sum(d.shared_minor) from app.debt d where d.shared_transaction_id = t.id), 0)
             from app.transaction t
             left join app.category c on c.id = t.category_id
             left join app.account a on a.id = t.account_id and a.user_id = app.current_user_id()
