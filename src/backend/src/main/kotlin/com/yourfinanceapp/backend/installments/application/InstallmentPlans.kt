@@ -119,9 +119,9 @@ class InstallmentPlans {
         db.sql("update app.installment_plan set status = 'cancelled' where origin_transaction_id = ? and status = 'active'").param(transactionId).update()
     }
 
-    /** The plan of the debt a loan or mortgage account was created with. */
+    /** The plan of the debt a loan or mortgage account was created with; that of a bank loan which existed has no transaction either (BR-DBT-020) and stays. */
     fun deleteForAccount(db: JdbcClient, accountId: UUID) {
-        db.sql("delete from app.installment_plan where account_id = ? and origin_transaction_id is null").param(accountId).update()
+        db.sql("delete from app.installment_plan where account_id = ? and origin_transaction_id is null and debt_id is null").param(accountId).update()
     }
 
     /** The installments of a planned payment still to be paid, by date. */

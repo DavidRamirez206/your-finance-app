@@ -346,4 +346,25 @@ class DebtRulesTest {
         assertEquals(DueState.DUE_SOON, DebtDue.state(due, due))
         assertEquals(DueState.OVERDUE, DebtDue.state(due, due.plusDays(1)))
     }
+
+    @Test
+    fun `AC-DBT-019-01 a debt that existed leaves its account as it was, whoever owes it`() {
+        for (kind in DebtKind.entries) assertEquals(0L, Debts.openingDelta(kind, 10_000_000, existed = true))
+        assertEquals(-10_000_000L, Debts.openingDelta(DebtKind.LENT, 10_000_000, existed = false))
+        assertEquals(10_000_000L, Debts.openingDelta(DebtKind.BORROWED, 10_000_000, existed = false))
+    }
+
+    @Test
+    fun `BR-DBT-020 a debt that existed can be overdue already, is not offered to a friend, and is deleted by itself`() {
+        val today = LocalDate.parse("2026-03-10")
+        fun check(due: LocalDate?, linked: Boolean = false, existed: Boolean = true) =
+            Debts.checkDefinition(DebtKind.LENT, DebtSource.PERSON, 1_000, due, today, hasCounterparty = true, hasAccount = true, needsDueDate = linked, existed = existed)
+        fun rule(result: RuleResult<*>) = (result as RuleResult.Rejected).violation.let { it.ruleId to it.detail }
+        assertEquals(RuleResult.ok(Unit), check(today.minusDays(20)))
+        assertEquals("BR-DBT-005", rule(check(today.minusDays(20), existed = false)).first)
+        assertEquals("BR-DBT-020" to "linked", rule(check(today, linked = true)))
+        assertEquals(RuleResult.ok(Unit), Debts.checkDelete(existed = true, records = 0))
+        assertEquals("BR-DBT-001" to "has_records", rule(Debts.checkDelete(existed = true, records = 1)))
+        assertEquals("BR-DBT-020" to "movement", rule(Debts.checkDelete(existed = false, records = 0)))
+    }
 }

@@ -143,6 +143,14 @@ loan and credit card interest is in ACC.
 - **Status:** confirmed
 - **Rules:** BR-DBT-019, BR-XCT-010
 
+### FR-DBT-019 — Debts that already existed
+
+- **Statement:** The user can record a debt with a person, a company or a bank as one that already existed, with what is still owed today, and delete it while it has no records.
+- **Source:** DEC-270
+- **Status:** confirmed
+- **Rules:** BR-DBT-020, BR-DBT-001
+- **Depends on:** FR-DBT-001, FR-DBT-002, FR-DBT-003
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -180,9 +188,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-005 — Due dates
 
-- **Rule:** The due date is optional: a debt without one is never overdue and gives no notice. It is required only in a debt shared with a friend (BR-DBT-012) and in a part of a shared expense (BR-DBT-016). It cannot be earlier than the creation date. An extension must set a date later than the current due date; a debt without one can take any from that day on.
+- **Rule:** The due date is optional: a debt without one is never overdue and gives no notice. It is required only in a debt shared with a friend (BR-DBT-012) and in a part of a shared expense (BR-DBT-016). It cannot be earlier than the creation date, except in a debt that already existed (BR-DBT-020). An extension must set a date later than the current due date; a debt without one can take any from that day on.
 - **On violation:** The date is rejected.
-- **Source:** SRC L191; DEC-036, DEC-260
+- **Source:** SRC L191; DEC-036, DEC-260, DEC-270
 - **Status:** assumed
 - **Assumption:** Date bounds are team proposals.
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-007
@@ -275,6 +283,14 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-255
 - **Status:** confirmed
 - **Applies to:** FR-DBT-016
+
+### BR-DBT-020 — Debts that already existed
+
+- **Rule:** The amount is what is still owed on the day it is recorded. The money that moved then is put into the account, or taken out of it, by the system in the same step as the movement of the debt: both cancel each other, so the balance does not change, whatever the account holds, no transaction is recorded, statistics count nothing and the latest transaction of the account stays the same. Its due date can be past, and one that is past already gives no notice. A bank loan has as its term the months left and its first installment one month after it is recorded. The debt has no note or tags and is not shared with a friend. It is deleted by itself, with its installments, while it has no records.
+- **On violation:** The debt is not saved, or not deleted, and the user is told why.
+- **Source:** DEC-270
+- **Status:** confirmed; the past due date, the first installment and not sharing it are `assumed`
+- **Applies to:** FR-DBT-019
 
 ## NFR candidates
 

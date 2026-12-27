@@ -776,3 +776,33 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then it is active again with 60,000.00 owed
 
 **Traceability:** FR-DBT-018 · BR-DBT-019, BR-XCT-010 · DEC-260
+
+### FR-DBT-019 — Debts that already existed
+
+**Description:** Debts from before the user had the system are recorded without inventing an income or an expense.
+
+**Actor:** user · **Trigger:** recording a debt that was owed before
+
+**Main flow**
+1. The user says that the debt already existed and gives what is still owed, the person, company or bank, and the account its payments use.
+2. The system records the debt and leaves the balance of the account as it was (BR-DBT-020).
+
+**Alternative and error flows**
+- **A1 — Shared with a friend** (BR-DBT-020): rejected.
+- **A2 — Delete** (BR-DBT-001): with records it is rejected; without them the debt and its installments go.
+
+**Postconditions**
+- No balance, transaction or statistic changes; later repayments follow FR-DBT-004.
+
+**Acceptance criteria**
+
+- **AC-DBT-019-01 — Lent before (BR-DBT-020)**
+  Given "Wallet" with 40,000.00 whose latest transaction is an expense, and 100,000.00 lent to Luis before and due on 2026-02-28
+  When the user records it on 2026-03-10 as a debt that already existed
+  Then Luis owes 100,000.00, "Wallet" keeps 40,000.00 and that expense goes on being its latest transaction; a repayment of 30,000.00 leaves it with 70,000.00
+- **AC-DBT-019-02 — Bank loan (BR-DBT-020)**
+  Given a bank loan with 1,200,000.00 and 12 months left
+  When the user records it as one that already existed
+  Then its account does not change and 12 installments are planned from one month later; deleting the loan deletes them
+
+**Traceability:** FR-DBT-019 · BR-DBT-020, BR-DBT-001, BR-DBT-005 · DEC-270

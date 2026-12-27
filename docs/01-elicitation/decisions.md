@@ -2341,3 +2341,11 @@
 - **Answers:** —
 - **Decision:** A new transfer can say what the bank charged for it. The app records it apart, as an expense of the source account, so the user does not have to record another movement.
 - **Changes:** FR-TRX-033, BR-TRX-033, AC-TRX-033-01 to AC-TRX-033-03 (new); UI-TRX-004 (amended).
+
+### DEC-270 — Debts that already existed
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A debt can be recorded as one that already existed. The money moved before the user recorded it, so the system puts it into the account, or takes it out, by itself together with the movement of the debt: the balance stays as it was, even when the account holds less than was lent, and the user sees nothing of it. Later repayments do move the account.
+- **Changes:** FR-DBT-019, BR-DBT-020, AC-DBT-019-01, AC-DBT-019-02 (new); BR-DBT-005, UI-DBT-001 (amended).

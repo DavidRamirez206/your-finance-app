@@ -79,7 +79,10 @@ object Debts {
         hasCounterparty: Boolean,
         hasAccount: Boolean,
         needsDueDate: Boolean = false,
+        /** BR-DBT-020: it was owed before the user recorded it, so its due date can be past. */
+        existed: Boolean = false,
     ): RuleResult<Unit> {
+        if (existed && needsDueDate) return RuleResult.rejected("BR-DBT-020", "linked")
         if (kind == DebtKind.LENT && source != DebtSource.PERSON) {
             return RuleResult.rejected("BR-DBT-009", "money is lent to a person")
         }
@@ -89,7 +92,7 @@ object Debts {
         val amountCheck = Money.checkAmount(amountMinor)
         if (amountCheck is RuleResult.Rejected) return amountCheck
         if (dueDate == null) return if (needsDueDate) RuleResult.rejected("BR-DBT-009", "due date required") else RuleResult.ok(Unit)
-        if (dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
+        if (!existed && dueDate.isBefore(today)) return RuleResult.rejected("BR-DBT-005", "due date cannot be earlier than the creation date")
         return RuleResult.ok(Unit)
     }
 
@@ -104,6 +107,24 @@ object Debts {
         if (amountMinor <= 0) return RuleResult.rejected("BR-TRX-001", "amount must be greater than 0")
         val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(rate, rateType)
         return RuleResult.ok(com.yourfinanceapp.rules.interest.Amortization.fixedInstallment(amountMinor, termMonths, monthly, start))
+    }
+
+    /**
+     * BR-DBT-020: what recording a debt changes in its account. The money of one that [existed] moved before the user
+     * recorded it: the system puts it into the account, or takes it out, together with the movement of the debt, so
+     * the balance never goes below zero for it and ends as it was.
+     */
+    fun openingDelta(kind: DebtKind, accountAmountMinor: Long, existed: Boolean): Long {
+        val movement = accountDelta(kind, DebtMovement.CREATE, accountAmountMinor)
+        val injected = if (existed) -movement else 0L
+        return injected + movement
+    }
+
+    /** FR-DBT-019: only a debt without a movement of its own is deleted by itself, while it has no records. */
+    fun checkDelete(existed: Boolean, records: Int): RuleResult<Unit> = when {
+        !existed -> RuleResult.rejected("BR-DBT-020", "movement")
+        records > 0 -> RuleResult.rejected("BR-DBT-001", "has_records")
+        else -> RuleResult.ok(Unit)
     }
 
     /** A new debt is active with its whole amount outstanding. */

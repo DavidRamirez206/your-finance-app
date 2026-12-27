@@ -923,6 +923,8 @@ alter table app.debt add constraint debt_source_shape check (
 alter table app.debt alter column due_date drop not null;
 alter table app.debt add column if not exists monthly_rate app.interest_rate;
 alter table app.debt add column if not exists forgiven_minor bigint not null default 0 check (forgiven_minor >= 0);
+-- DEC-270, BR-DBT-020: a debt owed before it was recorded: no balance changed for it and it has no movement.
+alter table app.debt add column if not exists existed boolean not null default false;
 comment on column app.debt.monthly_rate is 'Percentage of what is owed that each month costs, simple; null without interest (BR-DBT-018).';
 comment on column app.debt.forgiven_minor is 'What whoever lent gave up; it is not in outstanding_minor (BR-DBT-019).';
 alter table app.installment_plan add column if not exists debt_id uuid;

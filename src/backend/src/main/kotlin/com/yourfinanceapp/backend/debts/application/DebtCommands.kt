@@ -55,6 +55,8 @@ data class CreateDebtPayload(
     val termMonths: Int? = null,
     /** BR-DBT-018: what each month costs, in percent; null without interest. */
     val monthlyRate: java.math.BigDecimal? = null,
+    /** BR-DBT-020: it was owed before the user recorded it: no balance changes and there is no movement. */
+    val existed: Boolean = false,
 )
 
 /** A repayment or an increase of an active debt (FR-DBT-004). */
@@ -74,6 +76,9 @@ data class ExtendDueDatePayload(val debtId: UUID, val dueDate: LocalDate)
 
 /** FR-DBT-018: gives up what is still owed or, with [undo], takes it back. */
 data class ForgiveDebtPayload(val debtId: UUID, val undo: Boolean = false)
+
+/** FR-DBT-019: deletes a debt that existed before it was recorded. */
+data class DeleteDebtPayload(val debtId: UUID)
 
 data class DebtMovementPayload(val transactionId: UUID)
 
@@ -190,15 +195,16 @@ class CreateDebtHandler(
         val account = movements.lockAccount(db, payload.accountId)
         Debts.checkDefinition(
             kind, source, payload.amountMinor, payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone),
-            hasCounterparty = counterpartyKnown, hasAccount = true, needsDueDate = payload.linked,
+            hasCounterparty = counterpartyKnown, hasAccount = true, needsDueDate = payload.linked, existed = payload.existed,
         ).orReject()
         if (bankLoan && payload.monthlyRate != null) throw CommandRejected(DebtInterest.RULE, "bank")
         DebtInterest.check(payload.monthlyRate, payload.linked).orReject()
         // Lending from a credit card is a cash advance, recorded as such and then lent from the receiving account.
         if (kind == DebtKind.LENT && account.type == AccountType.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "credit_card")
         val currency = payload.currency?.trim()?.uppercase() ?: account.currency
-        val accountAmount = movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
-        val delta = Debts.accountDelta(kind, DebtMovement.CREATE, accountAmount)
+        // BR-DBT-020: what a debt that existed puts in and takes out is the same amount, whatever it is in the account's currency.
+        val accountAmount = if (payload.existed) payload.amountMinor else movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
+        val delta = Debts.openingDelta(kind, accountAmount, payload.existed)
 
         // BR-DBT-015: a bank loan's installments start one month after today; its due date is the last one.
         val today = movements.today(context.request.recordedAt, context.request.recordedZone)
@@ -208,23 +214,25 @@ class CreateDebtHandler(
         if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
         val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
 
-        val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds,
+        val balances = if (payload.existed) emptyMap() else movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds,
             movements.original(currency, account, payload.amountMinor))
         val opened = Debts.open(payload.amountMinor)
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
-              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
-            dueDate, opened.status.code, payload.transactionId, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
+            dueDate, opened.status.code, payload.transactionId.takeIf { !payload.existed }, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
+            // Whoever records a debt that is overdue already knows it is.
+            payload.existed, dueDate?.isBefore(today) ?: false,
         ).update()
         if (schedule != null) {
-            // The plan's id comes from the loan's movement, so the device that recorded it names it the same.
+            // The plan's id comes from the loan's movement, or from the debt without one, so the device that recorded it names it the same.
             val bank = db.sql("select first_name from app.counterparty where id = ?").param(payload.counterpartyId).query(String::class.java).single()
-            val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(payload.transactionId)
+            val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(if (payload.existed) payload.id else payload.transactionId)
             plans.create(
                 db, context.userId, planId, account.id, null, bank, payload.amountMinor,
                 com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!),
@@ -323,6 +331,23 @@ class ForgiveDebtHandler(private val ledger: TransactionLedger, private val move
         else Debts.forgive(debt.state, DebtSource.fromCode(facts.source), facts.linked, facts.part).orReject()
         movements.save(db, debt.id, next)
         db.sql("update app.debt set forgiven_minor = ? where id = ?").params(if (payload.undo) 0 else facts.forgiven + debt.outstandingMinor, debt.id).update()
+        return movements.result(db, debt.id, emptyMap())
+    }
+}
+
+/** FR-DBT-019, BR-DBT-020: a debt that existed has no movement to delete, so it is deleted itself, with its plan; no account moves. */
+@Component
+class DeleteDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "DeleteDebt"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, DeleteDebtPayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        val existed = db.sql("select existed from app.debt where id = ?").param(debt.id).query(Boolean::class.java).single()
+        val records = db.sql("select count(*) from app.debt_record where debt_id = ?").param(debt.id).query(Int::class.java).single()
+        Debts.checkDelete(existed, records).orReject()
+        db.sql("delete from app.debt where id = ?").param(debt.id).update()
         return movements.result(db, debt.id, emptyMap())
     }
 }
