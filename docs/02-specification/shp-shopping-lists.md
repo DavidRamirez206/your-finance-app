@@ -459,3 +459,45 @@ nothing until they accept.
 - None.
 
 **Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010 · DEC-040, DEC-136
+
+### FR-SHP-010 — Record the purchase of a list
+
+**Description:** What was bought becomes the expense of the person who paid it.
+
+**Actor:** owner or member · **Trigger:** asking to record the purchase
+
+**Preconditions**
+- At least one item with a price above 0 is bought.
+
+**Main flow**
+1. The system adds the prices of the items bought and starts a new expense with that amount, the currency of the list and its name as the note.
+2. The user completes it and confirms (FR-TRX-002).
+
+**Alternative and error flows**
+- **A1 — Another currency than the account's:** the amount is converted with the rate of the day (BR-TRX-027).
+- **A2 — The user leaves without confirming:** nothing is recorded.
+
+**Postconditions**
+- The expense belongs only to that person; the list does not change.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.00 | the items bought | BR-TRX-001 |
+
+**Acceptance criteria**
+
+- **AC-SHP-010-01 — Only what is bought (BR-SHP-005)**
+  Given "Market" with Milk at 4,000.00 bought and Rice at 5,000.00 not bought
+  When Ana records the purchase
+  Then a new expense starts with 4,000.00; with nothing bought there is nothing to record
+- **AC-SHP-010-02 — Its currency and its name (A1)**
+  Given "Market" in COP
+  When Ana records the purchase
+  Then the expense is in COP, with "Market" as its note, and nothing is recorded until she confirms
+
+**Edge cases**
+- Recording it twice creates two expenses: each one is confirmed by the user.
+
+**Traceability:** FR-SHP-010 · BR-SHP-002, BR-SHP-005, BR-TRX-001, BR-TRX-027, BR-XCT-010 · DEC-244

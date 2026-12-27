@@ -13,7 +13,7 @@
 ### UI-HOM-002 — Card stack
 
 - **Where:** Home, main section.
-- **Detail:** Cards are stacked one below another: gauges, accounts, then the movable cards; a fixed "Add more cards" option is always last.
+- **Detail:** Cards are stacked one below another: net worth, accounts, gauges, latest transactions, then the movable cards; a fixed "Add more cards" option is always last.
 - **Source:** SRC L9-10, L123
 - **Related:** FR-HOM-002, FR-HOM-003, FR-HOM-004
 

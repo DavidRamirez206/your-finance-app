@@ -2117,3 +2117,35 @@
   4. The payment is a transfer, or a repayment of the bank loan: never an expense. It is deleted only while it is the latest transaction of its accounts, and the installments return as they were.
   5. A bank loan with pending installments is paid from them, so its debt and its installments always match. A transfer to a card or loan beyond what is outside installments does not change them, and the app says so.
 - **Changes:** FR-ACC-024, BR-ACC-029, UI-PLN-003, AC-ACC-024-01 to AC-ACC-024-09 (new); Q-ACC-005 (answered); BR-DBT-015 and BR-PLN-011 (amended).
+
+### DEC-242 — Everyone starts a savings challenge at 0 %
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended, on the user's request to check that shared things work as in real life
+- **Answers:** —
+- **Decision:** With the percentage reached of the whole goal, whoever joined with a goal almost reached won without saving anything. The percentage of a challenge now counts only what is saved after joining, over what was missing at that moment: everyone starts at 0 %, and reaching the goal is 100 %. Taking money out lowers it, never below 0. People already in a challenge when this arrives keep the percentage of their whole goal until it ends.
+- **Changes:** FR-GOL-011 and BR-GOL-008 (amended, they replace that part of DEC-210); AC-GOL-009-01, AC-GOL-010-01, AC-GOL-011-01, AC-GOL-011-02 (figures).
+
+### DEC-243 — The feminine theme in the appearance settings, and the order of the home
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The feminine or neutral theme, with its variant and its text color, is chosen in the appearance settings, with the mode and the sounds, and not in the profile. The fixed cards of the home are, in this order: net worth, accounts, gauges ("Your finances") and latest transactions. The advice, when there is one, goes after the gauges.
+- **Changes:** replaces DEC-229 about where the theme is, and the order of DEC-168; FR-HOM-002, UI-HOM-002, UI-SET-001, UI-SET-003, UI-XCT-003, AC-HOM-002-01.
+
+### DEC-244 — The purchase of a shopping list is recorded as an expense
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended, on the user's request to check that shared things work as in real life
+- **Answers:** —
+- **Decision:** After shopping, the total of what is bought had to be typed again as an expense. From the list, whoever paid records it: a new expense opens with the total of the items bought, the currency of the list and its name as the note, and the person completes and confirms it. The items stay as they are; nothing is recorded for the other members.
+- **Changes:** FR-SHP-010, AC-SHP-010-01, AC-SHP-010-02 (new).
+
+### DEC-245 — Connecting with Google Wallet is left for a later version
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recording payments made with Google Wallet by themselves is an idea for a later version. Today no public way was found for an app to read a person's Wallet payments: what Google offers to other apps is creating passes and loyalty cards. Reading the notifications of Wallet or of a bank is not an alternative: reading messages was discarded by the user (DEC-237).
+- **Changes:** None to the requirements.

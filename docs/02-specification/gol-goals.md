@@ -400,7 +400,7 @@ Private to the owner.
 - **AC-GOL-009-01 — Created (BR-GOL-007)**
   Given Ana has the goal "Trip" at 40 % and is friends with Luis
   When she creates "December saving" ending in 30 days and invites Luis
-  Then the challenge shows Ana at 40 % and Luis invited
+  Then the challenge shows Ana at 0 % and Luis invited
 - **AC-GOL-009-02 — End date too close (BR-GOL-007)**
   Given an end date 3 days ahead
   When Ana creates the challenge
@@ -425,7 +425,7 @@ Private to the owner.
 - **AC-GOL-010-01 — Joined with a goal (BR-GOL-007)**
   Given Luis is invited to "December saving" and has the goal "Bike" at 25 %
   When he accepts with "Bike"
-  Then everyone in the challenge sees Luis at 25 %
+  Then everyone in the challenge sees Luis at 0 %
 - **AC-GOL-010-02 — A reached goal does not take part (BR-GOL-007)**
   Given Luis's only goal is reached
   When he accepts
@@ -440,15 +440,15 @@ Private to the owner.
 **Acceptance criteria**
 
 - **AC-GOL-011-01 — Percentages only (BR-GOL-008)**
-  Given Ana's goal has 400,000.00 of 1,000,000.00 and Luis's 50,000.00 of 300,000.00
+  Given Ana joined with 400,000.00 of 1,000,000.00 and Luis with 50,000.00 of 300,000.00, and each saved 100,000.00 since then
   When either opens the challenge
-  Then they read Ana 40 % and Luis 16 %, in that order, without amounts nor goal names
+  Then they read Luis 40 % and Ana 16 %, in that order, without amounts nor goal names
 - **AC-GOL-011-02 — Closed on the end date (BR-GOL-008)**
   Given the challenge ends today with Ana at 55 % and Luis at 55 %
   When the day ends
   Then the challenge is closed with both first and everyone is notified
 
-**Traceability:** FR-GOL-011 · BR-GOL-008 · DEC-210
+**Traceability:** FR-GOL-011 · BR-GOL-008 · DEC-210, DEC-242
 
 ### FR-GOL-012 — Share a reached goal
 

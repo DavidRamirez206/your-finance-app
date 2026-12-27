@@ -6,8 +6,8 @@
 ### UI-SET-001 — Settings screen
 
 - **Where:** Settings.
-- **Detail:** Section "General": user profile (name, last name, username, email, profile icon, language, feminine or neutral theme, log out), Accounts, Categories, Tags. Section "Other settings": Notifications, Security, Advanced settings (number format, month start day), Personal data and privacy (documents to review; email and message settings; data portability with the two deletion options), About YourFinanceApp.
-- **Source:** SRC L270-279, L420-442; DEC-229
+- **Detail:** Section "General": user profile (name, last name, username, email, profile icon, language, log out), Accounts, Categories, Tags. Section "Other settings": Notifications, Security, Advanced settings (number format, month start day), Personal data and privacy (documents to review; email and message settings; data portability with the two deletion options), About YourFinanceApp.
+- **Source:** SRC L270-279, L420-442; DEC-243
 - **Related:** FR-SET-002, FR-SET-004 to FR-SET-011, FR-AUT-008 to FR-AUT-011
 
 ### UI-SET-002 — Month start day selector
@@ -19,9 +19,9 @@
 
 ### UI-SET-003 — Appearance switches
 
-- **Where:** Side menu, appearance settings and profile.
-- **Detail:** In the side menu, switches for the dark mode and hide amounts. In the appearance settings, a three-way choice for the mode (light, dark, automatic). In the profile, the switch of the feminine theme and, while it is on, its variants and, in dark mode, the color of the texts (DEC-181).
-- **Source:** SRC L267-269; DEC-064, DEC-229
+- **Where:** Side menu and appearance settings.
+- **Detail:** In the side menu, switches for the dark mode and hide amounts. In the appearance settings, a three-way choice for the mode (light, dark, automatic), and the switch of the feminine theme and, while it is on, its variants and, in dark mode, the color of the texts (DEC-181).
+- **Source:** SRC L267-269; DEC-064, DEC-243
 - **Related:** FR-SET-001, FR-SET-002, FR-SET-003
 
 ### UI-SET-004 — Theme palettes

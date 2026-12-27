@@ -5,8 +5,8 @@
 
 ## 1. Overview
 
-The home has two sections. The main section starts with two fixed dashboard cards (gauges, then
-accounts) followed by movable cards the user adds, removes, orders and configures; the second section
+The home has two sections. The main section starts with four fixed dashboard cards (net worth, accounts,
+gauges and latest transactions) followed by movable cards the user adds, removes, orders and configures; the second section
 shows budgets and goals. The layout is stored in the user profile and is the same on every device.
 
 Depends on: STA (gauges and statistics cards), ACC, TRX, PLN, BUD, GOL, XCT (sharing).
@@ -88,7 +88,7 @@ Private to the owner.
 
 ### FR-HOM-002 — Fixed dashboard cards
 
-**Description:** Gauges first and accounts second; neither can be removed or moved.
+**Description:** Net worth, accounts, gauges and latest transactions, in this order; none can be removed or moved.
 
 **Actor:** system · **Trigger:** showing the home
 
@@ -96,7 +96,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system shows the gauges card, then the accounts card, then the movable cards in order, then the add-cards option.
+1. The system shows the net worth card, the accounts card, the gauges card and the latest transactions card, then the movable cards in order, then the add-cards option.
 
 **Alternative and error flows**
 - None.
@@ -112,10 +112,10 @@ Private to the owner.
 
 **Acceptance criteria**
 
-- **AC-HOM-002-01 — Order (DEC-168)**
+- **AC-HOM-002-01 — Order (DEC-168, DEC-243)**
   Given any user
   When the home is shown
-  Then the net worth card is first, the gauges card second and the accounts card third
+  Then the net worth card is first, the accounts card second and the gauges card third
 - **AC-HOM-002-02 — Not removable**
   Given the gauges card
   When the user looks at its actions
@@ -279,7 +279,7 @@ Private to the owner.
   Then the order is C, A, B, and it is the same after restarting the app and on another device
 
 **Edge cases**
-- Fixed cards cannot be targets above the accounts card.
+- Fixed cards cannot be targets above the latest transactions card.
 
 **Traceability:** FR-HOM-006 · BR-HOM-006 · SRC L121
 

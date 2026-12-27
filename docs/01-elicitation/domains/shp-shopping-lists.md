@@ -72,6 +72,15 @@ transactions.
 - **Status:** confirmed
 - **Rules:** BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010
 
+### FR-SHP-010 — Record the purchase of a list
+
+- **Statement:** The owner or a member of a list can record as an expense of theirs the total of the items bought, starting from a new expense with that amount, the list's currency and its name as the note.
+- **Source:** DEC-244
+- **Status:** assumed
+- **Assumption:** Whoever paid records it; the list does not remember that it was recorded.
+- **Rules:** BR-SHP-002, BR-SHP-005, BR-TRX-001, BR-XCT-010
+- **Depends on:** FR-SHP-004, FR-TRX-002
+
 ## Business rules
 
 ### BR-SHP-001 — Field limits
