@@ -1066,6 +1066,11 @@ create table if not exists app.challenge_entry (
   constraint challenge_entry_once unique (challenge_id, user_id)
 );
 comment on table app.challenge_entry is 'Who takes part in a challenge, with which goal and the percentage reached; place once closed (BR-GOL-008).';
+-- DEC-242: the part of the goal already saved on joining; the percentage counts only what is saved after it. The
+-- people of a challenge from before keep 0: their percentage is still that of the whole goal.
+alter table app.challenge_entry add column if not exists start_share numeric(14, 12) not null default 0;
+alter table app.challenge_entry drop constraint if exists challenge_entry_start_share;
+alter table app.challenge_entry add constraint challenge_entry_start_share check (start_share between 0 and 1);
 create index if not exists challenge_entry_goal_idx on app.challenge_entry (goal_id);
 
 -- -----------------------------------------------------------------------------

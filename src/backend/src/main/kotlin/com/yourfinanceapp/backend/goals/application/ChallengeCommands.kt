@@ -25,6 +25,7 @@ import com.yourfinanceapp.rules.goal.Goals
 import com.yourfinanceapp.rules.goal.LinkedBalance
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.sharing.ShareKind
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -58,7 +59,7 @@ private fun <T> RuleResult<T>.orRefuse(): T = when (this) {
 class GoalSavings(private val rates: StoredRates) {
     data class Saved(val targetMinor: Long, val savedMinor: Long) {
         val reached get() = savedMinor >= targetMinor
-        val percent get() = Challenges.percent(savedMinor, targetMinor)
+        val share get() = Challenges.share(savedMinor, targetMinor)
     }
 
     fun of(db: JdbcClient, goalId: UUID, today: LocalDate): Saved? {
@@ -81,19 +82,20 @@ class ChallengeSupport(private val mapper: ObjectMapper, private val savings: Go
     fun today(context: CommandContext): LocalDate =
         context.receivedAt.atZone(runCatching { ZoneId.of(context.request.recordedZone) }.getOrDefault(ZoneOffset.UTC)).toLocalDate()
 
-    /** BR-GOL-007: one of the user's goals, not reached and in no other open challenge; its percentage. */
-    fun goalPercent(db: JdbcClient, goalId: UUID?, today: LocalDate): Int {
+    /** BR-GOL-007: one of the user's goals, not reached and in no other open challenge; the part of it already saved. */
+    fun goalShare(db: JdbcClient, goalId: UUID?, today: LocalDate): BigDecimal {
         val saved = goalId?.let { savings.of(db, it, today) } ?: throw CommandRejected("BR-XCT-008", "not_found")
         val taken = db.sql(
             "select exists (select 1 from app.challenge_entry e join app.challenge c on c.id = e.challenge_id where e.goal_id = ? and c.closed_at is null)",
         ).param(goalId).query(Boolean::class.java).single()
         Challenges.checkGoal(saved.reached, taken).orRefuse()
-        return saved.percent
+        return saved.share
     }
 
-    fun enter(db: JdbcClient, challengeId: UUID, goalId: UUID, percent: Int) {
-        db.sql("insert into app.challenge_entry (challenge_id, user_id, goal_id, percent) values (?, app.current_user_id(), ?, ?)")
-            .params(challengeId, goalId, percent).update()
+    /** BR-GOL-008: everyone starts at 0 %, whatever their goal already has. */
+    fun enter(db: JdbcClient, challengeId: UUID, goalId: UUID, startShare: BigDecimal) {
+        db.sql("insert into app.challenge_entry (challenge_id, user_id, goal_id, start_share) values (?, app.current_user_id(), ?, ?)")
+            .params(challengeId, goalId, startShare).update()
     }
 
     /** The challenge as the current user sees it: whether they created it and whether it is closed. */
@@ -122,9 +124,9 @@ class CreateChallengeHandler(private val support: ChallengeSupport, private val 
         val endsOn = Challenges.checkEndDate(payload.endsOn ?: throw CommandRejected(Challenges.RULE, "end_date"), today).orRefuse()
         val invitees = payload.invitees.distinct().filter { it != context.userId }
         Challenges.checkInvitees(invitees.size).orRefuse()
-        val percent = support.goalPercent(db, payload.goalId, today)
+        val start = support.goalShare(db, payload.goalId, today)
         db.sql("insert into app.challenge (id, owner_id, name, ends_on) values (?, ?, ?, ?)").params(payload.id, context.userId, name, endsOn).update()
-        support.enter(db, payload.id, payload.goalId!!, percent)
+        support.enter(db, payload.id, payload.goalId!!, start)
         when (val invited = memberships.invite(db, context.userId, Thing(ShareKind.CHALLENGE.code, payload.id), invitees)) {
             is Outcome.Refused -> throw CommandRejected(invited.refusal.ruleId, invited.refusal.reason)
             is Outcome.Done -> Unit
@@ -190,12 +192,12 @@ class JoinChallengeHandler(private val support: ChallengeSupport, private val me
         val open = db.sql("select app.challenge_open(?)").param(payload.id).query(Boolean::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-SHR-001", "not_found")
         if (!open) throw CommandRejected(Challenges.RULE, "closed")
-        val percent = support.goalPercent(db, payload.goalId, support.today(context))
+        val start = support.goalShare(db, payload.goalId, support.today(context))
         when (val answered = memberships.answer(db, context.userId, payload.invitationId, accept = true, joining = true)) {
             is Outcome.Refused -> throw CommandRejected(answered.refusal.ruleId, answered.refusal.reason)
             is Outcome.Done -> Unit
         }
-        support.enter(db, payload.id, payload.goalId!!, percent)
+        support.enter(db, payload.id, payload.goalId!!, start)
         return support.version(db, payload.id)
     }
 }
@@ -206,6 +208,8 @@ class JoinChallengeHandler(private val support: ChallengeSupport, private val me
  */
 @Component
 class ChallengeProgress(private val savings: GoalSavings) : CommandObserver {
+    private data class Entry(val id: UUID, val goalId: UUID, val percent: Int, val startShare: BigDecimal)
+
     override val types = setOf(
         "RecordTransaction", "EditTransaction", "DeleteTransaction", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "UpdateGoal", "UpdateAccount",
@@ -215,11 +219,11 @@ class ChallengeProgress(private val savings: GoalSavings) : CommandObserver {
         val db = context.db
         val today = context.receivedAt.atZone(ZoneOffset.UTC).toLocalDate()
         val entries = db.sql(
-            "select e.id, e.goal_id, e.percent from app.challenge_entry e join app.challenge c on c.id = e.challenge_id " +
+            "select e.id, e.goal_id, e.percent, e.start_share from app.challenge_entry e join app.challenge c on c.id = e.challenge_id " +
                 "where e.user_id = app.current_user_id() and c.closed_at is null order by e.id",
-        ).query { rs, _ -> Triple(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getInt(3)) }.list()
-        for ((id, goal, old) in entries) {
-            val percent = savings.of(db, goal, today)?.percent ?: continue
+        ).query { rs, _ -> Entry(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getInt(3), rs.getBigDecimal(4)) }.list()
+        for ((id, goal, old, start) in entries) {
+            val percent = savings.of(db, goal, today)?.let { Challenges.progress(it.savedMinor, it.targetMinor, start) } ?: continue
             if (percent != old) db.sql("update app.challenge_entry set percent = ? where id = ?").params(percent, id).update()
         }
     }

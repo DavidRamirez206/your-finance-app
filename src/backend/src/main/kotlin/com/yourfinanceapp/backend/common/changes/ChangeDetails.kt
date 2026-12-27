@@ -34,6 +34,8 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         }
         // BR-GOL-005: the shared goal of a joint account the reader is in, read only for them.
         of("goal").filter { it.isOfAnother(userId) }.forEach { it.put("access", "joint") }
+        // BR-GOL-008: the others read only the percentage, never what a person's goal had when they joined.
+        of("challenge_entry").forEach { it.remove("start_share") }
         counterparties(lookup, of("counterparty"))
         people(lookup, userId, rows)
     }
