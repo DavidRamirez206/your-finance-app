@@ -34,7 +34,11 @@ They are drawn again when the user leaves the app and, by the system, every 4 ho
 there is no widget. Their buttons open the app's only activity with the type of transaction to record,
 which waits until the app is unlocked and signed in. Nothing is recorded from the widget itself.
 
+**Reviewed on 2026-12-26**, with six widgets (DEC-246): option 1 stays. Icons, bars and rings are drawn
+as pictures of their exact size, and the lists have as many rows as fit, so no new library is needed.
+What the user does on a widget (cover the figures, move to the next one) is kept on the device.
+
 ## Consequences
 
 - A change that arrives while the app is closed shows in the widget at the next opening or within 4 hours.
-- A third widget with lists or charts would be a reason to review option 2.
+- Lists that scroll inside a widget would be a reason to review option 2.

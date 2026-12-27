@@ -128,8 +128,8 @@ BUD, GOL); the image rendering is in XCT.
 
 ### FR-HOM-015 — Widgets
 
-- **Statement:** The user can place widgets on the home screen of their phone that show the available money and the income and expenses of the current month, and that start recording an expense, an income or a transfer.
-- **Source:** DEC-239
+- **Statement:** The user can place widgets on the home screen of their phone that show the available money with the income and expenses of the current month; the income and expenses of the week, the month or the year; a budget; a goal; or the planned payments due in the next 30 days; and that start recording an expense, an income or a transfer.
+- **Source:** DEC-239, DEC-246
 - **Status:** confirmed
 - **Rules:** BR-HOM-007
 - **Screen notes:** UI-HOM-009
@@ -197,7 +197,7 @@ BUD, GOL); the image rendering is in XCT.
 
 ### BR-HOM-007 — What a widget may show
 
-- **Rule:** A widget shows no figure while amounts are hidden (BR-SET-002), while the app lock is on (BR-SET-005) or without a signed-in user. Recording from a widget waits until the app is unlocked and the user signed in, and follows the same validations and confirmation as inside the app.
+- **Rule:** A widget shows no figure while amounts are hidden (BR-SET-002), while the app lock is on (BR-SET-005), while the user covers them from a widget, or without a signed-in user. With the app lock on, the names of budgets, goals and payments are not shown either. A widget never uncovers what the app hides. Recording from a widget waits until the app is unlocked and the user signed in, and follows the same validations and confirmation as inside the app.
 - **On violation:** —
 - **Source:** DEC-239
 - **Status:** confirmed

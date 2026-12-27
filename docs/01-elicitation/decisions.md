@@ -2149,3 +2149,11 @@
 - **Answers:** —
 - **Decision:** Recording payments made with Google Wallet by themselves is an idea for a later version. Today no public way was found for an app to read a person's Wallet payments: what Google offers to other apps is creating passes and loyalty cards. Reading the notifications of Wallet or of a bank is not an alternative: reading messages was discarded by the user (DEC-237).
 - **Changes:** None to the requirements.
+
+### DEC-246 — More widgets, that answer by themselves
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): better organized, more varied, interactive and elegant; contents decided by the team as recommended
+- **Answers:** —
+- **Decision:** There are six widgets instead of two: the money available with the month, recording, income and expenses of the week, the month or the year, budgets, goals, and the payments of the next 30 days. Some things are done on the widget without opening the app: covering the figures on every widget, and moving between periods, budgets or goals. Each widget opens what it shows, and each payment opens its own. Covering only affects the widgets, and a widget never uncovers what the app hides. With the app lock on, the names of budgets, goals and payments are not written either. A widget made smaller keeps what matters most. Nothing is recorded or changed from a widget. The settings show each one with the user's own figures before adding it.
+- **Changes:** extends DEC-239; FR-HOM-015, BR-HOM-007, UI-HOM-009 (amended); AC-HOM-015-06 to AC-HOM-015-11 (new); ADR-0041 (reviewed, same decision).

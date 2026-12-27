@@ -668,11 +668,35 @@ Private to the owner.
   Given the settings
   When the user chooses a widget
   Then the phone is asked to place it; a phone that does not allow it shows how to do it by hand
+- **AC-HOM-015-06 — Cover the figures (BR-HOM-007)**
+  Given a widget with figures
+  When the user covers them on it
+  Then no widget shows figures until they are shown again, and the app shows its amounts as before; while the app hides them, a widget does not offer to show them
+- **AC-HOM-015-07 — Income and expenses of a period**
+  Given income of 500,000.00 and expenses of 800,000.00 this month
+  When the widget is shown
+  Then it says that 300,000.00 more was spent than came in; moving forward shows this year, and then this week, only on that widget
+- **AC-HOM-015-08 — A budget (BR-BUD-003)**
+  Given budgets "Food" of 1,000,000.00 and "Small" of 500,000.00, both with 800,000.00 spent
+  When the widget is shown
+  Then it shows "Small", over by 300,000.00, and moving forward "Food", with 200,000.00 left; without budgets it says so
+- **AC-HOM-015-09 — A goal (BR-GOL-003)**
+  Given a goal "Trip" of 1,000,000.00 with 400,000.00 saved
+  When the widget is shown
+  Then it shows "Trip" at 40 %; without goals it says so
+- **AC-HOM-015-10 — Upcoming payments**
+  Given payments due today, tomorrow, in 10 days and in 3 months
+  When the widget is shown
+  Then it lists the first three, overdue ones first, as many as fit; choosing one opens it
+- **AC-HOM-015-11 — Size**
+  Given the widget of the available money
+  When it is made smaller
+  Then it leaves out first the bar, then the month, then the ways to record; never the available money
 
 **Edge cases**
 - An unknown type of transaction opens the app and nothing else.
 
-**Traceability:** FR-HOM-015 · BR-HOM-007, BR-SET-002, BR-SET-005 · DEC-239
+**Traceability:** FR-HOM-015 · BR-HOM-007, BR-SET-002, BR-SET-005 · DEC-239, DEC-246
 
 ### FR-HOM-016 — First steps
 
