@@ -558,7 +558,7 @@ a group (later release) are read-only for other members.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
-- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of the user's own savings or checking account they can register it without leaving what they are recording (FR-ACC-022).
+- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of a savings or checking account the user can register it without leaving what they are recording (FR-ACC-022).
 
 **Postconditions**
 - The method is stored.

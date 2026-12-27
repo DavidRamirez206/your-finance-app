@@ -2157,3 +2157,19 @@
 - **Answers:** —
 - **Decision:** There are six widgets instead of two: the money available with the month, recording, income and expenses of the week, the month or the year, budgets, goals, and the payments of the next 30 days. Some things are done on the widget without opening the app: covering the figures on every widget, and moving between periods, budgets or goals. Each widget opens what it shows, and each payment opens its own. Covering only affects the widgets, and a widget never uncovers what the app hides. With the app lock on, the names of budgets, goals and payments are not written either. A widget made smaller keeps what matters most. Nothing is recorded or changed from a widget. The settings show each one with the user's own figures before adding it.
 - **Changes:** extends DEC-239; FR-HOM-015, BR-HOM-007, UI-HOM-009 (amended); AC-HOM-015-06 to AC-HOM-015-11 (new); ADR-0041 (reviewed, same decision).
+
+### DEC-247 — Cards are things of their own
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A card is a thing of its own, apart from the accounts, with an optional relation to an account. A debit card must have the savings or checking account it spends from: without one it cannot be created, and the user is told to create the account first. A credit card needs no account, because the bank lends its money; it can have the savings or checking account it is paid from, which is then proposed to pay it, and its debt, limit and rates stay in its own record. An account can have several debit cards. A card can be moved to another account. In a joint account each person has their own cards, which the others do not see. The cards are listed apart from the accounts. Deleting an account deletes its debit cards and leaves the credit cards paid from it without that account; leaving a joint account does the same with the person's own cards. A transaction still says that it was paid by debit card, not with which one.
+- **Changes:** amends DEC-235 (the card as a name of its account, at most one, and the card of the owner used by every member); FR-ACC-022, BR-ACC-027, BR-ACC-028, UI-ACC-001, UI-ACC-002, UI-ACC-004 (amended); UI-ACC-005 (new); AC-ACC-022-01, AC-ACC-022-02, AC-ACC-022-04, AC-ACC-022-05 (amended); AC-ACC-022-06, AC-ACC-022-07 (new).
+
+### DEC-248 — The handling fee of a card
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A debit or credit card can have a handling fee, which is optional: its amount, the date of its first payment, chosen by the user, and whether it is charged every month, every 3 months or every year. It is never paid by itself. Each charge waits for the user to confirm it, and those that are not paid add up, as banks do with the charges in process of an account without enough money. The user sees how many are owed and how much, and pays them together, one expense for each, the oldest first and as far as the money goes. The fee of a debit card is charged to its account; that of a credit card, to the card, and adds to its debt. It is kept as a planned payment, so it has its reminder, its place in the forecast and in the payments to come, and one charge can be skipped when the bank does not make it. Neither the tax on financial transactions nor interest on what is owed is calculated.
+- **Changes:** FR-ACC-025, FR-ACC-026, BR-ACC-030, BR-ACC-031 (new); AC-ACC-025-01 to AC-ACC-025-04, AC-ACC-026-01 to AC-ACC-026-04 (new); Q-ACC-006 (new).

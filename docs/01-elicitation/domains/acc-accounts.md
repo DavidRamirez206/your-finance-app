@@ -173,13 +173,13 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Rules:** BR-SHR-001, BR-SHR-004, BR-ACC-009
 
-### FR-ACC-022 — Debit card of an account
+### FR-ACC-022 — Cards
 
-- **Statement:** The user can register the debit card of each of their savings and checking accounts, with its name, rename it and remove it, after confirming, also when the account has transactions.
-- **Source:** SRC L117; DEC-235
+- **Statement:** The user can register debit cards, each with its name and the savings or checking account it spends from, change both and delete the card, after confirming. The user can say from which savings or checking account each of their credit cards is paid, or from none.
+- **Source:** SRC L117; DEC-235, DEC-247
 - **Status:** confirmed
-- **Rules:** BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010
-- **Screen notes:** UI-ACC-002, UI-TRX-004
+- **Rules:** BR-ACC-027, BR-TRX-028, BR-XCT-010
+- **Screen notes:** UI-ACC-002, UI-ACC-004, UI-ACC-005, UI-TRX-004
 
 ### FR-ACC-023 — What a credit card owes and its payment
 
@@ -198,6 +198,24 @@ that move balances are in TRX; currencies in CUR.
 - **Rules:** BR-ACC-029, BR-ACC-004, BR-ACC-016, BR-DBT-015, BR-STA-002
 - **Depends on:** FR-PLN-005
 - **Screen notes:** UI-PLN-003
+
+### FR-ACC-025 — Handling fee of a card
+
+- **Statement:** The user can say that a debit or credit card has a handling fee, when creating it or later, with its amount, the date of its first payment and how often it is charged, change it and remove it, after confirming.
+- **Source:** DEC-248
+- **Status:** confirmed
+- **Rules:** BR-ACC-030, BR-PLN-002, BR-XCT-010
+- **Depends on:** FR-ACC-022, FR-PLN-001
+- **Screen notes:** UI-ACC-002, UI-ACC-005
+
+### FR-ACC-026 — Paying what is owed of a handling fee
+
+- **Statement:** The user can see how many charges of the handling fee of a card are owed and how much they add up to, and pay them together after confirming. The system shall never pay one by itself.
+- **Source:** DEC-248
+- **Status:** confirmed
+- **Rules:** BR-ACC-031, BR-ACC-004, BR-PLN-010
+- **Depends on:** FR-ACC-025, FR-PLN-005
+- **Screen notes:** UI-ACC-005
 
 ## Business rules
 
@@ -421,17 +439,17 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Applies to:** FR-ACC-021, FR-SHR-003
 
-### BR-ACC-027 — Debit card
+### BR-ACC-027 — Cards and their account
 
-- **Rule:** Only a savings or checking account has a debit card, at most one, with a name of 1 to 30 characters, spaces counted. It has no balance: what is paid with it leaves its account. Removing it changes no transaction. An account that changes to another type loses it. The card of a disabled account does not change (DEC-195).
+- **Rule:** A debit card always has an account, of type savings or checking and enabled, and a name of 1 to 30 characters, spaces counted. A user without such an account cannot create one. An account can have several. The card has no balance: what is paid with it leaves its account. A credit card has the name, debt and limit of its own record and can have no account, or the savings or checking account it is paid from. An account with cards cannot change to a type that has none. Deleting an account deletes its debit cards and leaves its credit cards without account. Deleting a debit card changes no transaction; a credit card is deleted with its own record. The debit card of a disabled account does not change, except to move to another account (DEC-195).
 - **On violation:** The card is not saved and the user is told why.
-- **Source:** DEC-235
+- **Source:** DEC-235, DEC-247
 - **Status:** confirmed
-- **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-022
+- **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-010, FR-ACC-022
 
 ### BR-ACC-028 — What a card owes and who pays it
 
-- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer. The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. The amount is proposed only when the account is in the currency of the card. The user can change both.
+- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer. The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. For a credit card with the account it is paid from (FR-ACC-022), that account takes the place of the one that paid last. The amount is proposed only when the account is in the currency of the card. The user can change both.
 - **On violation:** —
 - **Source:** DEC-236
 - **Status:** confirmed
@@ -444,6 +462,22 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-241
 - **Status:** confirmed
 - **Applies to:** FR-ACC-024
+
+### BR-ACC-030 — Handling fee
+
+- **Rule:** A card has at most one handling fee: an amount from 0.01 to 999,999,999.00, an expense that repeats every month, every 3 months or every year without an end, whose first payment is today or later on a day from 1 to 28, which every month has. It is charged to the account of a debit card, or to the credit card itself, in the currency of that account. It follows its debit card to another account of the same currency; the card cannot move to an account of another currency, nor its account change its currency, while there is a fee. Removing the fee, or its card, removes the charges that are owed and to come; the expenses already recorded stay.
+- **On violation:** Nothing is saved and the user is told why.
+- **Source:** DEC-248
+- **Status:** confirmed; the days 1 to 28 and one fee for each card are `assumed`
+- **Applies to:** FR-ACC-022, FR-ACC-025
+
+### BR-ACC-031 — What is owed of a handling fee
+
+- **Rule:** Every charge whose date is today or earlier and was neither paid nor skipped is owed, and what is owed is their sum, with the amount the fee has now. Paying it records one expense for each charge, the oldest first, while the balance of the account, or what is left of the limit of a credit card, covers it whole. The first charge that is not covered stops the ones after it, which go on being owed.
+- **On violation:** When not even the oldest one is covered nothing is recorded, and the user is told.
+- **Source:** DEC-248
+- **Status:** confirmed; that a charge is not paid in part is `assumed` (Q-ACC-006)
+- **Applies to:** FR-ACC-026
 
 ## NFR candidates
 

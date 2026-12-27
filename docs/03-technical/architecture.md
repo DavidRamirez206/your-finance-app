@@ -240,6 +240,11 @@ occurrences replaced are kept as text in `transaction.prepaid_plan`, and `Delete
 restores them. The planned payment of a plan travels in the change feed with `plan_rate` and `plan_method`, so the
 device calculates the same offline.
 
+Cards are written with `CreateCard`, `UpdateCard` `{id, name, accountId}` and `DeleteCard` `{id}` (BR-ACC-027). The card
+of a credit card is created and deleted by the database with its account, under the same id, and only its `accountId`
+is updated. The handling fee is a planned payment sent with `cardId` (BR-ACC-030): `UpdateCard` moves it to the new
+account of a debit card, and paying what is owed is one `ConfirmOccurrence` for each charge (BR-ACC-031).
+
 Any other planned payment is confirmed with `{occurrenceId, transactionId, amountMinor?}`: the backend
 records an income or expense with origin `planned_payment` and the occurrence as `origin_ref`; the
 amount is required when the account's currency differs from the planned one, and the occurrence keeps

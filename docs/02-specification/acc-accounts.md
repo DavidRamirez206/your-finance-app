@@ -40,7 +40,6 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0.00 to 100.00, two decimals | — | user |
 | rateType | How the rate is expressed | enum | those types | EA, MV, NAMV | — | user |
 | termMonths | Term (loan, mortgage) | integer | those types | 1 to 480 | — | user |
-| debitCard | Name of its debit card (savings, checking) | text | no | 1–30 characters, spaces counted (BR-ACC-027) | none | user |
 | createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
 
 Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 on credit cards);
@@ -129,7 +128,8 @@ transactions are newer on the same account (BR-TRX-010).
 - BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
 - BR-ACC-009 — An account referenced by anything cannot be deleted.
 - BR-ACC-015 — An installment plan's rate never changes after creation.
-- BR-ACC-027 — Only savings and checking accounts have a debit card, at most one, without a balance of its own.
+- BR-ACC-027 — A debit card always has a savings or checking account and no balance of its own; a credit card may have the one it is paid from.
+- BR-ACC-030 — A card has at most one handling fee, in the currency of the account it is charged to.
 - balance = initialBalance + Σ effects of non-deleted transactions, at all times.
 
 ## 5. Events and notifications
@@ -1216,65 +1216,76 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137, DEC-148
 
-### FR-ACC-022 — Debit card of an account
+### FR-ACC-022 — Cards
 
-**Description:** The user registers the debit card of a savings or checking account, renames it or removes it. The card has no balance: what is paid with it leaves the account.
+**Description:** The user registers a debit card with the account it spends from, changes its name or its account, or deletes it. A credit card is created with its own record (FR-ACC-001) and can have the account it is paid from.
 
-**Actor:** user · **Trigger:** creating or editing an account; adding a card while creating an account; adding it from an expense or a planned payment of the account
+**Actor:** user · **Trigger:** adding a card from the list of accounts, while creating an account, or from an expense or a planned payment of the account; editing a card
 
 **Preconditions**
-- The account is a savings or checking account of the user, or a joint one they own (BR-SHR-001), and it is not disabled.
+- For a debit card, the user has a savings or checking account, their own or joint, that is not disabled.
 
 **Main flow**
-1. The system explains that the card has no money of its own and asks which account it belongs to.
-2. The user chooses one of their savings or checking accounts without a card and enters the name of the card.
-3. The system validates the name (BR-ACC-027) and asks the user to confirm (BR-XCT-010).
-4. The user confirms; the account keeps the card and nothing else of it changes.
+1. The system explains that the card has no money of its own and asks which account it spends from.
+2. The user chooses one of their savings or checking accounts, enters the name of the card and, if it has one, its handling fee (FR-ACC-025).
+3. The system validates the card (BR-ACC-027) and asks the user to confirm (BR-XCT-010).
+4. The user confirms; the card is saved and nothing of the account changes.
 
 **Alternative and error flows**
-- **A1 — The account does not exist yet:** at step 2 the user asks for a new savings or checking account; the account is created with the card in it (FR-ACC-001).
+- **A1 — There is no savings or checking account:** at step 1 the system says that one is needed and offers creating it; no card can be saved until it exists. Created from the form of a new account, both are saved together (FR-ACC-001).
 - **A2 — From an expense:** the account is the one of the expense, and the payment method becomes "debit card" once the card is saved.
-- **A3 — Without a name or too long** (BR-ACC-027): the card is not saved.
+- **A3 — Without account, without a name or too long** (BR-ACC-027): the card is not saved.
 - **A4 — Cancel** (BR-XCT-010): nothing is saved and what was typed stays.
+- **A5 — Another account:** the card spends from the new one from then on, and its handling fee is charged there (BR-ACC-030).
+- **A6 — Deleting it:** the card goes with its handling fee; the transactions stay as recorded.
+- **A7 — A credit card:** the user chooses the account it is paid from, or none.
 
 **Postconditions**
-- The account offers "debit card" for its expenses (BR-TRX-028). After removing the card, the transactions paid with it stay as recorded.
+- The account offers "debit card" for the expenses of whoever has a card on it (BR-TRX-028).
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| account | reference | yes | own savings or checking account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
-| debitCard | text | yes | 1–30 characters | — | BR-ACC-027 |
+| account | reference | debit: yes; credit: no | savings or checking account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
+| name | text | debit: yes | 1–30 characters | — | BR-ACC-027 |
 
 **Acceptance criteria**
 
-- **AC-ACC-022-01 — Registered, renamed and removed (BR-ACC-027)**
-  Given the savings account "Bank" with 500,000.00 and an expense of 20,000.00
-  When the user registers its debit card "Visa debit", renames it "Mastercard debit" and removes it, confirming each time
-  Then each change reaches their other devices, the balance stays at 480,000.00 and the expense keeps its payment method
+- **AC-ACC-022-01 — Registered, changed, moved and deleted (BR-ACC-027)**
+  Given the savings account "Bank" with 500,000.00, the checking account "Payroll" and an expense of 20,000.00 paid with the debit card "Visa debit" of "Bank"
+  When the user renames the card "Mastercard debit", moves it to "Payroll" and deletes it, confirming each time
+  Then each change reaches their other devices, the balance of "Bank" stays at 480,000.00 and the expense keeps its payment method
 - **AC-ACC-022-02 — Only savings and checking accounts (BR-ACC-027)**
-  Given a user with an account of each type
-  When they look for the debit card of each one
-  Then only the savings and the checking accounts have it, and an account that changes to another type loses it
+  Given a new account of each type
+  When the user looks for its debit card
+  Then only the savings and the checking accounts offer it, and it is not created with an account changed to another type
 - **AC-ACC-022-03 — Name bounds (BR-ACC-027)**
-  Given a user registering the debit card of "Bank"
+  Given a user registering a debit card of "Bank"
   When its name is empty, only spaces or 31 characters long
   Then the card is not saved; with 1 to 30 characters it is, without the spaces around it
-- **AC-ACC-022-04 — Without its account (BR-ACC-027)**
+- **AC-ACC-022-04 — Creating its account first (A1)**
   Given a user without savings or checking accounts who adds the debit card "Visa debit"
   When they ask for a new savings account, complete "Bank" and confirm
-  Then "Bank" exists with its debit card "Visa debit"
-- **AC-ACC-022-05 — The card is recognized (FR-ACC-007)**
-  Given "Bank" with the debit card "Visa debit"
-  When the user looks at their accounts, at "Bank" or searches "visa"
-  Then the name of the card is with the account, and the search finds "Bank"
+  Then "Bank" exists and "Visa debit" spends from it; before that there was no way to save the card
+- **AC-ACC-022-05 — Apart from the accounts (FR-ACC-007)**
+  Given "Bank" with the debit card "Visa debit", and the credit card "Gold"
+  When the user looks at their accounts or searches "visa"
+  Then the cards are listed apart from the accounts, "Visa debit" with the name of its account, and the search finds it
+- **AC-ACC-022-06 — A debit card always has its account (BR-ACC-027)**
+  Given the debit card "Visa debit" of the savings account "Bank"
+  When the user saves a debit card without an account or on a general account, takes the account away from "Visa debit", or changes "Bank" to the type general
+  Then nothing is saved in any of the cases
+- **AC-ACC-022-07 — A credit card may have none (BR-ACC-027)**
+  Given a credit card without account
+  When the user links it to "Bank" and later deletes "Bank"
+  Then the card had "Bank" as the account it is paid from, and stays, without account
 
 **Edge cases**
-- The debit card of a joint account is registered by its owner; every member pays with it.
-- Two accounts can have cards with the same name: the card is always seen with its account.
+- In a joint account each person registers their own cards; the others do not see them.
+- Two cards can have the same name: a debit card is always seen with its account.
 
-**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-SHR-001, BR-XCT-010 · DEC-195, DEC-235 · SRC L117
+**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-XCT-010 · DEC-195, DEC-235, DEC-247 · SRC L117
 
 ### FR-ACC-023 — What a credit card owes and its payment
 
@@ -1416,3 +1427,90 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - A plan recorded before this requirement needs a connection once, to receive its rate.
 
 **Traceability:** FR-ACC-024 · BR-ACC-004, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-DBT-015, BR-PLN-010, BR-STA-002, BR-TRX-010 · DEC-241 · Q-ACC-005
+
+### FR-ACC-025 — Handling fee of a card
+
+**Description:** The user says that a card has a handling fee and the system reminds each charge. It is a planned payment of the card (FR-PLN-001).
+
+**Actor:** user · **Trigger:** creating a card; asking for the fee of a card
+
+**Preconditions**
+- The card exists or is being created.
+
+**Main flow**
+1. The user says that the card has a handling fee and enters its amount, the date of its first payment and how often it is charged.
+2. The system validates them (BR-ACC-030) and asks the user to confirm (BR-XCT-010).
+3. The user confirms; the charges to come are among the planned payments. Nothing is paid.
+
+**Alternative and error flows**
+- **A1 — Not valid** (BR-ACC-030, BR-PLN-002): nothing is saved, neither the card when it is new.
+- **A2 — Changing it:** the new amount applies to every charge not paid yet.
+- **A3 — Removing it:** the charges owed and to come go; what was paid stays.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.00 | — | BR-ACC-030 |
+| first payment | date | yes | today or later, day 1–28 | today, or the 1st of next month after day 28 | BR-ACC-030, BR-PLN-002 |
+| frequency | enum | yes | every month, every 3 months, every year | every month | BR-ACC-030 |
+
+**Acceptance criteria**
+
+- **AC-ACC-025-01 — Charged where the card spends (BR-ACC-030)**
+  Given the debit card "Visa debit" of "Bank"
+  When the user gives it a fee of 15,000.00 from 2026-03-15 every month, and later moves the card to "Payroll", in the same currency
+  Then the balance of "Bank" does not change, the fee is among the planned payments, and after the move it is charged to "Payroll"
+- **AC-ACC-025-02 — Paying one (FR-PLN-005)**
+  Given that fee and "Bank" with 500,000.00
+  When the user confirms the first charge and then deletes the card
+  Then the balance is 485,000.00, the expense stays, and no charge is left
+- **AC-ACC-025-03 — With a new debit card**
+  Given a user creating a debit card
+  When they say it has a fee without an amount, and then with 15,000.00 every 3 months
+  Then the first time nothing is saved, and the second the card and its fee are
+- **AC-ACC-025-04 — With a new credit card**
+  Given a user creating a credit card
+  When they choose the account it is paid from and a fee of 20,000.00
+  Then the card has both, and its fee is charged to the card itself
+
+**Traceability:** FR-ACC-025 · BR-ACC-030, BR-PLN-002, BR-XCT-010 · DEC-248
+
+### FR-ACC-026 — Paying what is owed of a handling fee
+
+**Description:** The charges not paid add up; the user pays them together, as far as the money goes.
+
+**Actor:** user · **Trigger:** looking at a card with charges owed
+
+**Preconditions**
+- The card has a handling fee with a charge dated today or earlier that was neither paid nor skipped.
+
+**Main flow**
+1. The system shows how many charges are owed, their sum and how many the money covers (BR-ACC-031).
+2. The user asks to pay and confirms.
+3. The system records one expense for each covered charge, the oldest first.
+
+**Alternative and error flows**
+- **A1 — Not enough for all:** the covered ones are paid, the user is told that the rest is still owed.
+- **A2 — Not enough for the oldest** (BR-ACC-031): nothing is recorded.
+
+**Acceptance criteria**
+
+- **AC-ACC-026-01 — It adds up (BR-ACC-031)**
+  Given a fee of 15,000.00 every month and an account without money
+  When three charges pass
+  Then 45,000.00 are owed and none was paid by itself
+- **AC-ACC-026-02 — The oldest first (BR-ACC-031)**
+  Given three charges of 15,000.00 owed and 32,000.00 in the account
+  When the user pays what is owed
+  Then the two oldest are paid whole and the third is still owed
+- **AC-ACC-026-03 — Seen and paid in the card**
+  Given the case of AC-ACC-026-02
+  When the user looks at the card and pays
+  Then they see the three charges and that the money covers two, and after paying, that one is left and the balance is 2,000.00
+- **AC-ACC-026-04 — A credit card (BR-ACC-031)**
+  Given a credit card with a limit of 20,000.00, no debt and two charges of 15,000.00 owed
+  When the user pays what is owed
+  Then one is paid, the card owes 15,000.00, and the other is still owed
+
+**Traceability:** FR-ACC-026 · BR-ACC-004, BR-ACC-031, BR-PLN-010 · DEC-248 · Q-ACC-006

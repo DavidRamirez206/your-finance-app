@@ -6,16 +6,16 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo, account type and, when it has one, the name of its debit card (DEC-235). A credit card that owes something has next a container with what it owes and, when part of it goes by installments, both parts; a button to pay the rest, another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Detail:** A horizontal container with name, logo, and account type. An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005). A credit card that owes something has next a container with what it owes and, when part of it goes by installments, both parts; a button to pay the rest, another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
 - **Source:** SRC L18-20; DEC-235, DEC-236
 - **Related:** FR-ACC-008, FR-ACC-023, BR-ACC-017
 
 ### UI-ACC-002 — New account form
 
 - **Where:** New account screen.
-- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). Every item of every section has a short description of what it represents; under the types, what the chosen one is for. A savings or checking account has a section for its debit card: a switch and its name. In a new account, "Debit card" is beside the types and opens a sheet that explains what it is and asks for its name and for its account: one of the user's, or a new one that opens in this form with the card in it (DEC-235).
-- **Source:** SRC L22-26, L49-58; DEC-235
-- **Related:** FR-ACC-001, FR-ACC-022, FR-XCT-008
+- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). Every item of every section has a short description of what it represents; under the types, what the chosen one is for. A new savings or checking account has a section to create its debit card with it: a switch, its name and its handling fee. A credit card has a section with the account it is paid from and, when it is new, its handling fee: a switch, the amount, the first payment and how often. In a new account, "Debit card" is beside the types and opens a sheet that explains what it is and asks for its name and for its account: one of the user's, or a new one that opens in this form with the card in it (DEC-247). Without a savings or checking account the sheet says that one is needed first and has no way to save.
+- **Source:** SRC L22-26, L49-58; DEC-235, DEC-247, DEC-248
+- **Related:** FR-ACC-001, FR-ACC-022, FR-ACC-025, FR-XCT-008
 
 ### UI-ACC-003 — Custom color picker
 
@@ -28,6 +28,13 @@
 ### UI-ACC-004 — Account list and selection
 
 - **Where:** Accounts list reached from the accounts card or the navigation.
-- **Detail:** Lists every account with its icon, its type and the name of its debit card, with a search option that also finds the card; from the accounts card, it allows choosing the accounts shown on the home.
-- **Source:** SRC L13, L80, L185; DEC-235
+- **Detail:** Lists every account with its icon and its type under "Accounts" and, apart, the cards under "Cards": the debit ones with their account and what is owed of their fee, the credit ones with what they owe, and a way to add each kind. The search finds both; from the accounts card, it allows choosing the accounts shown on the home.
+- **Source:** SRC L13, L80, L185; DEC-235, DEC-247
 - **Related:** FR-ACC-007, FR-HOM-008
+
+### UI-ACC-005 — Debit card and handling fee
+
+- **Where:** Detail of a debit card, and detail of a credit card for the container of the fee.
+- **Detail:** The name of the card, its account with its balance and a link to it. A container with the handling fee: how often, its amount, the next date and, when some is owed, how many charges, their sum in large figures, how many of them the money covers and a button to pay them; a sentence says that what is not paid adds up. From it the fee is changed, removed, or its payments are seen, where one can be skipped. Without a fee, what it is and a button to add it. At the bottom, edit and delete the card.
+- **Source:** DEC-247, DEC-248
+- **Related:** FR-ACC-022, FR-ACC-025, FR-ACC-026
