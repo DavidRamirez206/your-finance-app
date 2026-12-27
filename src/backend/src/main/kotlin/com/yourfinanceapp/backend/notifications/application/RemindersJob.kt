@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.planned.application.PlannedPaymentStore
 import com.yourfinanceapp.backend.planned.application.SharedPlanSupport
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.notification.PlannedReminders
 import com.yourfinanceapp.rules.notification.ReminderOffset
@@ -53,7 +54,7 @@ class RemindersJob(
     private data class Due(
         val occurrenceId: UUID,
         val name: String,
-        val income: Boolean,
+        val type: TransactionType,
         val amountMinor: Long,
         val currency: String,
         val dueDate: LocalDate,
@@ -125,14 +126,14 @@ class RemindersJob(
                 ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
             val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
-            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
+            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), TransactionType.fromCode(rs.getString("type")), amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
         }.list().filterNotNull()
         var sent = 0
         for (occurrence in due) {
             val symbol = notifier.symbol(db, occurrence.currency)
             val key = "${PLANNED.code}:$today:${occurrence.occurrenceId}"
             val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key) { reader ->
-                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.income)
+                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.type)
             }
             if (entry != null) sent++
             // Marked even when the type is off: that day's reminder is over either way. The payment of a shared

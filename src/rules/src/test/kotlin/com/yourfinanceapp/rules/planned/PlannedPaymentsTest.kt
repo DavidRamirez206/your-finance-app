@@ -48,7 +48,6 @@ class PlannedPaymentsTest {
         val income = insurance.copy(type = TransactionType.INCOME, categoryType = TransactionType.INCOME, accountType = AccountType.CREDIT_CARD)
         assertEquals("BR-TRX-003", rule(PlannedPayments.check(income, today)))
         assertEquals("BR-CAT-008", rule(PlannedPayments.check(insurance.copy(categoryType = TransactionType.INCOME), today)))
-        assertEquals("BR-PLN-001", rule(PlannedPayments.check(insurance.copy(type = TransactionType.TRANSFER), today)))
         // A planned expense on a credit card is paid by credit card (BR-TRX-026).
         val card = ok(PlannedPayments.check(insurance.copy(accountType = AccountType.CREDIT_CARD, paymentMethod = null), today))
         assertEquals(PaymentMethod.CREDIT_CARD, card.draft.paymentMethod)
@@ -144,5 +143,36 @@ class PlannedPaymentsTest {
         assertEquals("e52296e8-42a7-3dae-8570-6002f9bf15ad", OccurrenceIds.of(id, d("2026-03-20")))
         assertEquals("bb8ac384-8746-30ac-b310-545101aff586", OccurrenceIds.of(id, d("2026-04-20")))
         assertTrue(OccurrenceIds.of(id, d("2026-03-20")) != OccurrenceIds.of(id, d("2026-03-21")))
+    }
+
+    private val saving = insurance.copy(type = TransactionType.TRANSFER, name = "Savings", categoryType = null, paymentMethod = null, destinationType = AccountType.SAVINGS)
+
+    @Test
+    fun `AC-PLN-013-01 AC-PLN-013-02 a planned transfer goes from an account with own money to another one, without category`() {
+        assertEquals(PaymentMethod.BANK_TRANSFER, ok(PlannedPayments.check(saving, today)).draft.paymentMethod)
+        // From a wallet it moves cash; to a wallet it is a withdrawal.
+        assertEquals(PaymentMethod.CASH, ok(PlannedPayments.check(saving.copy(accountType = AccountType.CASH), today)).draft.paymentMethod)
+        assertEquals(PaymentMethod.CASH, ok(PlannedPayments.check(saving.copy(accountType = AccountType.SAVINGS, destinationType = AccountType.CASH), today)).draft.paymentMethod)
+        // It can pay a credit card, never spend one.
+        ok(PlannedPayments.check(saving.copy(destinationType = AccountType.CREDIT_CARD), today))
+        assertEquals("BR-PLN-019", rule(PlannedPayments.check(saving.copy(accountType = AccountType.CREDIT_CARD), today)))
+        assertEquals("BR-PLN-019", rule(PlannedPayments.check(saving.copy(inAccountCurrency = false), today)))
+        assertEquals("BR-TRX-002", rule(PlannedPayments.check(saving.copy(destinationType = null), today)))
+        assertEquals("BR-TRX-004", rule(PlannedPayments.check(saving.copy(sameAccount = true), today)))
+        assertEquals("BR-TRX-024", rule(PlannedPayments.check(saving.copy(categoryType = TransactionType.EXPENSE), today)))
+        assertEquals("FR-TRX-007", rule(PlannedPayments.check(saving.copy(hasCounterparty = true), today)))
+    }
+
+    @Test
+    fun `BR-PLN-018 the chosen account pays as planned if it can, or else with its debit card or by bank transfer`() {
+        fun method(type: AccountType, card: Boolean, planned: PaymentMethod?) = PlannedConfirmation.method(TransactionType.EXPENSE, type, card, planned)
+        assertEquals(PaymentMethod.CASH, method(AccountType.SAVINGS, true, PaymentMethod.CASH))
+        assertEquals(PaymentMethod.DEBIT_CARD, method(AccountType.SAVINGS, true, PaymentMethod.CREDIT_CARD))
+        assertEquals(PaymentMethod.BANK_TRANSFER, method(AccountType.SAVINGS, false, PaymentMethod.DEBIT_CARD))
+        assertEquals(PaymentMethod.CASH, method(AccountType.CASH, false, PaymentMethod.BANK_TRANSFER))
+        assertEquals(PaymentMethod.CREDIT_CARD, method(AccountType.CREDIT_CARD, false, null))
+        assertEquals("BR-PLN-018", rule(PlannedConfirmation.checkAccount(cardFee = true, transfer = false, AccountType.SAVINGS)))
+        assertEquals("BR-PLN-019", rule(PlannedConfirmation.checkAccount(cardFee = false, transfer = true, AccountType.CREDIT_CARD)))
+        assertTrue(PlannedConfirmation.checkAccount(cardFee = false, transfer = false, AccountType.CREDIT_CARD) is RuleResult.Ok)
     }
 }

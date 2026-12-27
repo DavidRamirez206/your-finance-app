@@ -108,6 +108,8 @@ begin
   perform app.ensure_domain('number_format',    'text', $c$value in ('comma_dot', 'dot_comma')$c$);
   perform app.ensure_domain('rate_type',        'text', $c$value in ('ea', 'mv', 'namv')$c$);
   perform app.ensure_domain('category_type',    'text', $c$value in ('income', 'expense')$c$);
+  -- BR-PLN-019: a planned payment may also be a transfer.
+  perform app.ensure_domain('planned_type',     'text', $c$value in ('income', 'expense', 'transfer')$c$);
   perform app.ensure_domain('category_nature',  'text', $c$value in ('none', 'must', 'need', 'want')$c$);
   perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt')$c$);
   perform app.ensure_domain('alert_kind',       'text', $c$value in ('minimum', 'maximum')$c$);
@@ -707,7 +709,7 @@ comment on table app.installment_plan is 'Installments of card purchases, cash a
 create table if not exists app.planned_payment (
   id                  uuid primary key,
   user_id             uuid not null references app.app_user (id) on delete cascade,
-  type                app.category_type not null,
+  type                app.planned_type not null,
   name                app.name_30 not null,
   description         app.note_500,
   category_id         uuid not null,
@@ -1978,8 +1980,17 @@ end $$;
 alter table app.planned_payment alter column category_id drop not null;
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'planned_payment_category_needed' and conrelid = 'app.planned_payment'::regclass) then
-    alter table app.planned_payment add constraint planned_payment_category_needed check (category_id is not null or split is not null);
+  -- DEC-262, BR-PLN-019: a planned transfer goes from account_id to destination_account_id and has no category, payer or payee.
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'planned_payment' and column_name = 'type' and domain_name = 'category_type') then
+    alter table app.planned_payment alter column type type app.planned_type;
+  end if;
+  alter table app.planned_payment add column if not exists destination_account_id uuid references app.account (id) on delete cascade;
+  alter table app.planned_payment drop constraint if exists planned_payment_category_needed;
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_shape' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_shape check (
+      case type when 'transfer' then destination_account_id is not null and destination_account_id <> account_id
+                                 and category_id is null and counterparty_id is null and split is null and installment_plan_id is null
+                else destination_account_id is null and (category_id is not null or split is not null) end);
   end if;
   -- Its occurrences follow it to the new owner.
   if not exists (select 1 from pg_constraint where conname = 'occurrence_payment_fk' and conrelid = 'app.occurrence'::regclass and confupdtype = 'c') then
@@ -2113,6 +2124,7 @@ create index if not exists transaction_note_idx      on app.transaction (user_id
 create index if not exists transaction_tag_tag_idx        on app.transaction_tag (tag_id);
 create index if not exists account_entry_transaction_idx  on app.account_entry (transaction_id);
 create index if not exists account_entry_latest_idx       on app.account_entry (account_id, sequence desc) where not deleted;
+create index if not exists planned_payment_destination_idx on app.planned_payment (destination_account_id) where destination_account_id is not null;
 create index if not exists planned_payment_user_idx       on app.planned_payment (user_id);
 create index if not exists occurrence_due_idx             on app.occurrence (due_date) where state = 'pending';
 create index if not exists debt_user_due_idx              on app.debt (user_id, due_date) where status = 'active';
@@ -2887,7 +2899,7 @@ create or replace function app.member_planned_payments(p_account uuid)
 returns bigint language sql stable security definer set search_path = ''
 as $$
   select count(*) from app.planned_payment p
-  where p.account_id = p_account and p.user_id <> app.current_user_id()
+  where p_account in (p.account_id, p.destination_account_id) and p.user_id <> app.current_user_id()
     and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id())
 $$;
 
@@ -3210,7 +3222,7 @@ returns void language plpgsql security definer set search_path = ''
 as $$
 declare r record;
 begin
-  for r in select id, frequency from app.planned_payment where user_id = p_user and account_id = p_account loop
+  for r in select id, frequency from app.planned_payment where user_id = p_user and p_account in (account_id, destination_account_id) loop
     delete from app.occurrence where planned_payment_id = r.id and state = 'pending';
     if not exists (select 1 from app.occurrence where planned_payment_id = r.id and state = 'confirmed') then
       delete from app.occurrence where planned_payment_id = r.id;
@@ -3913,7 +3925,7 @@ begin
   for r in
     select * from (values
       ('transaction', '''account_id'', ''source_account_id'', ''destination_account_id'''),
-      ('planned_payment', '''account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
+      ('planned_payment', '''account_id'', ''destination_account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
       ('home_account', '''account_id'''), ('card', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
     ) as v(table_name, columns)
   loop

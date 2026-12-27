@@ -301,7 +301,7 @@ class DeleteAccountHandler(
         count("select count(*) from app.transaction where ? in (account_id, source_account_id, destination_account_id)", id)
             .takeIf { it > 0 }?.let { references["transactions"] = it }
         // The planned payment of the account's own installment plan goes with the account.
-        names("select name from app.planned_payment where account_id = ? and installment_plan_id is null order by name")
+        names("select name from app.planned_payment where ? in (account_id, destination_account_id) and installment_plan_id is null order by name")
             .takeIf { it.isNotEmpty() }?.let { references["plannedPayments"] = it }
         names("select b.name from app.budget_account ba join app.budget b on b.id = ba.budget_id where ba.account_id = ? order by b.name")
             .takeIf { it.isNotEmpty() }?.let { references["budgets"] = it }
@@ -343,14 +343,14 @@ class DisableAccountHandler(private val support: AccountSupport) : CommandHandle
         if (row.second != 0L) throw CommandRejected("BR-ACC-026", "balance_not_zero")
         val deleted = db.sql(
             """
-            delete from app.planned_payment p where p.account_id = ? and p.installment_plan_id is null
+            delete from app.planned_payment p where ? in (p.account_id, p.destination_account_id) and p.installment_plan_id is null
               and not exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'confirmed')
               and not exists (select 1 from app.share_payment s join app.occurrence o on o.id = s.occurrence_id where o.planned_payment_id = p.id)
             """,
         ).param(id).update()
         db.sql(
             """
-            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and p.account_id = ? and o.state = 'pending'
+            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and ? in (p.account_id, p.destination_account_id) and o.state = 'pending'
               and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id)
             """,
         ).param(id).update()

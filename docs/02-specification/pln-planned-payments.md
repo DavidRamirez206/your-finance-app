@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-A planned payment is an expected income or expense, one-time or recurring. Its recurrence produces
+A planned payment is an expected income, expense or transfer between accounts, one-time or recurring. Its recurrence produces
 occurrences; each occurrence stays pending until the user confirms it (creating a transaction) or skips
 it. Installment plans from ACC produce planned payments too, with fixed amounts and schedule.
 
@@ -19,11 +19,12 @@ Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (
 |---|---|---|---|---|---|---|
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
-| type | income or expense | enum | yes | — | — | user |
+| type | income, expense or transfer | enum | yes | — | — | user |
 | name | Name | text | yes | 1–30 | — | user |
 | description | Description | text | no | ≤ 500 | empty | user |
-| category | Category | reference | yes | matches type (BR-CAT-008) | — | user |
+| category | Category | reference | yes, except a transfer | matches type (BR-CAT-008) | — | user |
 | account | Account | reference | yes | type allowed (BR-TRX-003) | — | user |
+| destinationAccount | Where a planned transfer goes | reference | transfers | another account (BR-PLN-019) | — | user |
 | amount | Amount | money | yes | BR-TRX-001 | — | user |
 | currency | Currency | currency code | yes | user's currencies | account currency | user |
 | paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
@@ -345,7 +346,7 @@ Private to the owner.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | amount | money | yes | 0.01–999,999,999.99 | planned amount | BR-PLN-007 |
-| payingAccount | reference | installments | allowed for transfers | — | BR-ACC-016 |
+| payingAccount | reference | installments | allowed for transfers | the planned one, except for installments | BR-ACC-016, BR-PLN-018 |
 
 **Acceptance criteria**
 
@@ -666,3 +667,45 @@ Private to the owner.
   Then Ana and Luis show as paid and Marta as pending
 
 **Traceability:** FR-PLN-011 · BR-PLN-015 · DEC-114
+
+### FR-PLN-012 — Choose the account at confirmation
+
+**Actor:** user · **Trigger:** confirming a pending occurrence
+
+**Main flow**
+1. The system proposes the planned account with its balance; the user may choose another one that accepts it and, when it offers several, the payment method (BR-PLN-018).
+2. The rest is FR-PLN-005.
+
+**Acceptance criteria**
+
+- **AC-PLN-012-01 — Paid from another account (BR-PLN-018)**
+  Given "Electricity" planned at 400,000.00 every month from "Checking" with 10,000.00, and "Savings" with 900,000.00
+  When the user confirms March from "Savings" in cash
+  Then "Savings" has 500,000.00, "Checking" has 10,000.00, the expense is the latest of "Savings" and April is still planned from "Checking"
+- **AC-PLN-012-02 — From an account in another currency (BR-PLN-018, BR-PLN-010)**
+  Given the "Electricity" of AC-PLN-012-01, "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
+  When the user confirms April from "Dollars"
+  Then "Dollars" has 900.00 USD and the expense keeps 400,000.00 COP; without the converted amount it is rejected
+
+**Traceability:** FR-PLN-012 · BR-PLN-018, BR-PLN-010, BR-TRX-009 · DEC-261
+
+### FR-PLN-013 — Planned transfer
+
+**Actor:** user · **Trigger:** planning a transfer
+
+**Acceptance criteria**
+
+- **AC-PLN-013-01 — Every month to savings (BR-PLN-019)**
+  Given "Savings" planned at 200,000.00 every month from "Checking" with 1,000,000.00 to "Savings account" with 0.00
+  When the user confirms March
+  Then a transfer of 200,000.00 without category is recorded, "Checking" has 800,000.00 and "Savings account" 200,000.00; deleting it while it is the latest of both gives the money back and March is pending again
+- **AC-PLN-013-02 — What it cannot be (BR-PLN-019)**
+  Given a credit card "Visa" and "Checking" in COP
+  When the user plans a transfer from "Visa", from "Checking" to itself, from "Checking" in USD, without a destination or with a category
+  Then none is saved; from "Checking" to "Visa" it is
+- **AC-PLN-013-03 — To an account in another currency (BR-PLN-019, FR-CUR-005)**
+  Given a transfer of 200,000.00 COP planned from "Checking" to "Dollars" and a rate of 4,000 COP per USD
+  When the user confirms it
+  Then 50.00 USD is shown before confirming and arrives at "Dollars"; without it, it is rejected
+
+**Traceability:** FR-PLN-013 · BR-PLN-019, BR-PLN-018, BR-ACC-009 · DEC-262

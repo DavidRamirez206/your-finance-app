@@ -35,6 +35,10 @@ data class ConfirmOccurrencePayload(
     val interestId: UUID? = null,
     val paidPrincipalMinor: Long? = null,
     val paidInterestMinor: Long? = null,
+    /** BR-PLN-018: how it is paid from the chosen [payingAccountId]; null as it was planned. */
+    val paymentMethod: String? = null,
+    /** BR-PLN-019: what reaches the destination of a planned transfer in another currency. */
+    val destinationAmountMinor: Long? = null,
 )
 
 /**
@@ -64,8 +68,9 @@ class ConfirmOccurrenceHandler(
     }
 
     /**
-     * FR-PLN-005: records the planned income or expense now (BR-TRX-007), with every rule of a new
-     * transaction (BR-PLN-007), origin "planned payment" (BR-TRX-015), and completes the horizon (ADR-0024).
+     * FR-PLN-005: records the planned income, expense or transfer now (BR-TRX-007), with every rule of a new
+     * transaction (BR-PLN-007), origin "planned payment" (BR-TRX-015), and completes the horizon (ADR-0024). It is
+     * charged to the planned account unless the user chose another one (BR-PLN-018).
      */
     private fun confirmPlanned(context: CommandContext, payload: ConfirmOccurrencePayload, payment: StoredPlanned): Map<String, Any?> {
         val db = context.db
@@ -74,19 +79,25 @@ class ConfirmOccurrenceHandler(
         if (state != "pending") throw CommandRejected("FR-PLN-005", "not_pending")
         val recordedAt = context.request.recordedAt
         // BR-ACC-022: a planned payment charged to a joint account is confirmed online by the member who made it.
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payment.accountId))
-        val accounts = ledger.lockAccounts(db, listOf(payment.accountId), context.online)
+        val accountId = payload.payingAccountId ?: payment.accountId
+        val transfer = payment.type == TransactionType.TRANSFER.code
+        val involved = listOfNotNull(accountId, payment.destinationAccountId).distinct()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, involved)
+        val accounts = ledger.lockAccounts(db, involved, context.online)
         joint.requireAccount(context, accounts.keys)
+        val account = accounts[accountId] ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (accountId != payment.accountId) PlannedConfirmation.checkAccount(payment.cardId != null, transfer, account.type).orReject()
         val planned = payload.originalAmountMinor ?: payment.amountMinor
-        val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, planned, payload.amountMinor).orReject()
+        val amount = PlannedConfirmation.amount(account.currency == payment.currency, planned, payload.amountMinor).orReject()
         val prepared = ledger.prepare(
             db,
             TransactionPayload(
-                id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = payment.accountId,
+                id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = accountId.takeUnless { transfer },
+                sourceAccountId = accountId.takeIf { transfer }, destinationAccountId = payment.destinationAccountId, destinationAmountMinor = payload.destinationAmountMinor,
                 categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
-                tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payment.paymentMethod,
+                tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payload.paymentMethod ?: payment.paymentMethod,
                 // BR-PLN-010, BR-TRX-027: paid in the account's currency, it keeps the amount in the planned one.
-                originalAmountMinor = planned, originalCurrency = payment.currency,
+                originalAmountMinor = planned.takeUnless { transfer }, originalCurrency = payment.currency.takeUnless { transfer },
             ),
             accounts,
         )

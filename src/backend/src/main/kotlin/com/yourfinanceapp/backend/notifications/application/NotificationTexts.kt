@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications.application
 
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.money.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -292,18 +293,19 @@ object NotificationTexts {
             NotificationText("Record your day", "You have not recorded any transaction today")
         }
 
-    /** FR-PLN-006: [income] for a planned income. */
-    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, income: Boolean): NotificationText {
+    /** FR-PLN-006: a planned income or transfer is expected; a payment is due. */
+    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType): NotificationText {
+        val payment = type == TransactionType.EXPENSE
         val day = reader.date(dueDate)
         return if (reader.spanish) {
             NotificationText(
-                if (income) "Ingreso planificado" else "Pago planificado",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "previsto para el $day" else "vence el $day"),
+                when (type) { TransactionType.INCOME -> "Ingreso planificado"; TransactionType.TRANSFER -> "Transferencia planificada"; else -> "Pago planificado" },
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "vence el $day" else if (type == TransactionType.TRANSFER) "prevista para el $day" else "previsto para el $day"),
             )
         } else {
             NotificationText(
-                if (income) "Planned income" else "Planned payment",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "expected on $day" else "due on $day"),
+                when (type) { TransactionType.INCOME -> "Planned income"; TransactionType.TRANSFER -> "Planned transfer"; else -> "Planned payment" },
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "due on $day" else "expected on $day"),
             )
         }
     }

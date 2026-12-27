@@ -2269,3 +2269,19 @@
 - **Answers:** —
 - **Decision:** Whoever pays or is paid is a person or a company; a company only needs a name. The due date of a debt is optional. A debt can have a monthly interest, calculated while it is typed, with the detail of the next 6 months. A debt can be forgiven without inventing a payment. What was proposed and is not in the user's words: the interest is simple and recorded apart, a forgiven debt does not count as an expense, and it can be undone.
 - **Changes:** FR-DBT-017, FR-DBT-018, BR-DBT-018, BR-DBT-019, AC-CPT-001-05, AC-CPT-003-04, AC-DBT-001-10, AC-DBT-007-03, AC-DBT-017-01, AC-DBT-018-01, AC-DBT-018-02 (new); FR-CPT-001, FR-CPT-003, BR-CPT-001, FR-DBT-001, FR-DBT-002, BR-DBT-005, BR-DBT-009, UI-CPT-001 (amended); AC-DBT-002-03 (withdrawn).
+
+### DEC-261 — The account that really pays
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When an occurrence is confirmed the user can charge it to another account, because the money of the month is not always where it was planned. The planned payment keeps its own account.
+- **Changes:** FR-PLN-012, BR-PLN-018, AC-PLN-012-01, AC-PLN-012-02 (new); FR-PLN-005, UI-PLN-002 (amended).
+
+### DEC-262 — Planned transfers
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A transfer between accounts can be planned too: saving every month, or paying a credit card on its date. Amends DEC-144, which left the shares of a shared fixed expense as the only planned transfers.
+- **Changes:** FR-PLN-013, BR-PLN-019, AC-PLN-013-01 to AC-PLN-013-03 (new); BR-PLN-001, UI-PLN-001, UI-PLN-002 (amended).

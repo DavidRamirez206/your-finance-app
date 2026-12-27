@@ -59,6 +59,11 @@ data class PlannedDraft(
     val recurrence: RecurrenceSpec? = null,
     /** DEC-206: every reminder, earliest first; null keeps the single [reminder]. */
     val reminders: List<String>? = null,
+    /** BR-PLN-019: of a planned transfer, where it goes; [accountType] is where it leaves from. */
+    val destinationType: AccountType? = null,
+    val sameAccount: Boolean = false,
+    /** BR-PLN-019: whether the amount is in the currency of the account it leaves. */
+    val inAccountCurrency: Boolean = true,
 )
 
 /** The checked planned payment: what is stored, with the recurrence completed with its defaults. */
@@ -74,7 +79,9 @@ object PlannedPayments {
      * new or changed ([paymentDateChanged]); an end date must be later than [today] (BR-PLN-005).
      */
     fun check(draft: PlannedDraft, today: LocalDate, paymentDateChanged: Boolean = true): RuleResult<CheckedPlanned> {
-        if (draft.type == TransactionType.TRANSFER) return RuleResult.rejected("BR-PLN-001", "a planned payment is an income or an expense")
+        val transfer = draft.type == TransactionType.TRANSFER
+        if (transfer && draft.accountType?.isDebt == true) return RuleResult.rejected(PlannedConfirmation.TRANSFER_RULE, "source")
+        if (transfer && !draft.inAccountCurrency) return RuleResult.rejected(PlannedConfirmation.TRANSFER_RULE, "currency")
         val name = when (val checked = TextLimits.checkRequired(draft.name, TextLimits.NAME, "BR-PLN-001")) {
             is RuleResult.Rejected -> return checked
             is RuleResult.Ok -> checked.value
@@ -86,8 +93,10 @@ object PlannedPayments {
         val transaction = when (
             val checked = Transactions.check(
                 TransactionDraft(
-                    type = draft.type, amountMinor = draft.amountMinor, accountType = draft.accountType, categoryType = draft.categoryType,
-                    paymentMethod = draft.paymentMethod, tagIds = draft.tagIds, hasCounterparty = draft.hasCounterparty,
+                    type = draft.type, amountMinor = draft.amountMinor, accountType = draft.accountType.takeUnless { transfer }, categoryType = draft.categoryType,
+                    sourceType = draft.accountType.takeIf { transfer }, destinationType = draft.destinationType, sameAccount = draft.sameAccount,
+                    paymentMethod = if (transfer) PlannedConfirmation.transferMethod(draft.accountType, draft.destinationType) else draft.paymentMethod,
+                    tagIds = draft.tagIds, hasCounterparty = draft.hasCounterparty,
                 ),
             )
         ) {
@@ -229,6 +238,26 @@ data class ConfirmedAmount(val paidMinor: Long, val effectiveRate: BigDecimal?)
 
 /** FR-PLN-005: confirming an occurrence of a planned payment. */
 object PlannedConfirmation {
+    const val ACCOUNT_RULE = "BR-PLN-018"
+    const val TRANSFER_RULE = "BR-PLN-019"
+
+    /** BR-PLN-018: the user pays from any account that takes it, except the handling fee of a card, charged where the card says. */
+    fun checkAccount(cardFee: Boolean, transfer: Boolean, accountType: AccountType): RuleResult<Unit> = when {
+        cardFee -> RuleResult.rejected(ACCOUNT_RULE, "card_fee")
+        transfer && accountType.isDebt -> RuleResult.rejected(TRANSFER_RULE, "source")
+        else -> RuleResult.ok(Unit)
+    }
+
+    /** BR-PLN-018: how it is paid from the chosen account: as planned if the account offers it, or else with its debit card or by bank transfer. */
+    fun method(type: TransactionType, accountType: AccountType, debitCard: Boolean, planned: PaymentMethod?): PaymentMethod {
+        val offered = Transactions.paymentMethods(type, accountType, debitCard)
+        return planned?.takeIf { it in offered } ?: listOf(PaymentMethod.DEBIT_CARD, PaymentMethod.BANK_TRANSFER).firstOrNull { it in offered } ?: offered.first()
+    }
+
+    /** BR-PLN-019: a transfer from or to cash moves cash; any other one is a bank transfer. */
+    fun transferMethod(source: AccountType?, destination: AccountType?): PaymentMethod =
+        if (source == AccountType.CASH || destination == AccountType.CASH && source != AccountType.CHECKING) PaymentMethod.CASH else PaymentMethod.BANK_TRANSFER
+
     /**
      * The amount recorded in the account. In the planned currency it is the planned amount unless the
      * user adjusts it (BR-PLN-007). In another currency [plannedMinor] is what was planned or what the user

@@ -23,14 +23,14 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 |---|---|---|---|---|---|---|---|
 | AUT | Authentication & user profile | built | 15 | 16 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
-| ACC | Accounts | specified | 28 | 32 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
+| ACC | Accounts | specified | 29 | 33 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 7 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
-| TRX | Transactions | built | 29 | 29 | 6 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
+| TRX | Transactions | built | 30 | 30 | 6 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | built | 14 | 16 | 2 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
-| PLN | Planned payments & recurrence | specified | 11 | 17 | 3 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
+| DBT | Debts | built | 16 | 18 | 2 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| PLN | Planned payments & recurrence | specified | 13 | 19 | 3 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 9 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 27 | 18 | 2 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
@@ -39,12 +39,12 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | WAR | Warranties | built | 4 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | built | 8 | 6 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 12 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 13 | 22 | 11 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| XCT | Cross-cutting | specified | 13 | 23 | 11 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 7 | 6 | 1 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **253** | **250** | **63** | **1 (0)** | |
+| | **Total** | | **259** | **257** | **63** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

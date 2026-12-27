@@ -5,7 +5,7 @@
 
 ## Scope
 
-One-time and recurring expected income and expenses, their recurrence rules, reminders, and turning
+One-time and recurring expected income, expenses and transfers between accounts, their recurrence rules, reminders, and turning
 occurrences into transactions by confirming them. Installment plans (ACC) produce planned payments too.
 
 ## Functional requirements
@@ -42,7 +42,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-005 — Confirm an occurrence
 
-- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation, in the currency it was planned in; the installment of a card, an advance or a loan is paid from the account the user chooses.
+- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation, in the currency it was planned in, and the account can be another one (FR-PLN-012); the installment of a card, an advance or a loan is paid from the account the user chooses.
 - **Source:** DEC-021, DEC-046, DEC-227
 - **Status:** assumed
 - **Assumption:** Confirmation is decided; adjusting the amount at confirmation is a team proposal (real bills often differ from the planned amount).
@@ -93,11 +93,27 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Status:** confirmed
 - **Rules:** BR-PLN-015
 
+### FR-PLN-012 — Choose the account at confirmation
+
+- **Statement:** The user can choose, when confirming an occurrence, an account other than the planned one, and how it is paid there.
+- **Source:** DEC-261
+- **Status:** confirmed
+- **Rules:** BR-PLN-018, BR-PLN-010, BR-TRX-009
+- **Screen notes:** UI-PLN-002
+
+### FR-PLN-013 — Planned transfer
+
+- **Statement:** The user can plan a transfer between two accounts, one-time or recurring, with the same dates, reminders, confirmation and skipping as any planned payment.
+- **Source:** DEC-262
+- **Status:** confirmed
+- **Rules:** BR-PLN-019, BR-PLN-002, BR-PLN-004 to BR-PLN-009
+- **Screen notes:** UI-PLN-001, UI-PLN-002
+
 ## Business rules
 
 ### BR-PLN-001 — Required data and limits
 
-- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional. The only planned transfers are the shares of shared fixed expenses (DEC-144).
+- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional. A planned transfer has its own data (BR-PLN-019).
 - **On violation:** The planned payment is not saved.
 - **Source:** SRC L229-258; DEC-023
 - **Status:** assumed
@@ -238,6 +254,23 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Source:** DEC-114, DEC-146, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
+
+### BR-PLN-018 — Another account at confirmation
+
+- **Rule:** The account proposed is the planned one. The user can choose any other enabled account that accepts the type of the planned payment (BR-TRX-003), or, for a transfer, one that follows BR-PLN-019. The planned payment keeps its own account for the next occurrences. The payment method stays as planned when the chosen account offers it; otherwise it is the only one it offers, its debit card or a bank transfer, in that order, and the user can change it. In an account of another currency BR-PLN-010 applies. The transaction becomes the latest of the chosen account, by order of recording (BR-TRX-009). The handling fee of a card is always charged where the card says (BR-ACC-030); shared fixed expenses follow BR-PLN-016.
+- **On violation:** The confirmation is rejected and the occurrence stays pending.
+- **Source:** DEC-261
+- **Status:** confirmed
+- **Applies to:** FR-PLN-012
+
+### BR-PLN-019 — Planned transfer
+
+- **Rule:** It has a source account and a different destination account, and neither category, payer or payee nor split. The source is not a credit card, a loan or a mortgage; the destination can be one, which pays it. The amount is in the currency of the source; when the destination uses another one, what arrives is calculated at confirmation (FR-CUR-005). It is paid in cash from or to a cash account (from a checking account, by bank transfer), and by bank transfer otherwise. It is neither an income nor an expense, so it counts in no statistic. An account that a planned transfer goes to counts as used (BR-ACC-009), and disabling it ends the transfer as it ends any planned payment of the account.
+- **On violation:** The planned transfer is not saved.
+- **Source:** DEC-262
+- **Status:** assumed
+- **Assumption:** That a card cannot be the source is a team proposal: it would be a cash advance, which asks for installments each time (FR-TRX-029).
+- **Applies to:** FR-PLN-013
 
 ## NFR candidates
 
