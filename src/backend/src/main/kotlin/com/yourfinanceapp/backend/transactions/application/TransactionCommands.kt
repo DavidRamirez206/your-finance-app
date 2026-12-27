@@ -9,6 +9,7 @@ import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.rules.group.SharedExpenses
+import com.yourfinanceapp.rules.ledger.OccurredOn
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.ledger.Transactions
@@ -57,7 +58,7 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
-        ledger.replacePlan(db, context.userId, prepared, recordedAt, zone)
+        ledger.replacePlan(db, context.userId, prepared, OccurredOn.instant(payload.occurredOn, recordedAt, zone), zone)
         if (context.online) joint.recorded(db, context.userId, payload.id)
         return result(db, payload.id, balances)
     }
@@ -88,13 +89,15 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
         }
 
         val balances = ledger.replaceEffects(db, context.userId, payload.id, stored.recordedAt, accounts, old, prepared.deltas)
-        // BR-TRX-007: the recorded time never changes.
+        // BR-TRX-007: the recorded time never changes; the day it happened may (BR-TRX-030).
+        val day = OccurredOn.check(payload.occurredOn, stored.recordedAt, stored.recordedZone).orRejectWithReason()
+        val happenedAt = OccurredOn.instant(day, stored.recordedAt, stored.recordedZone)
         db.sql(
             """
             update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
               destination_account_id = ?, destination_amount_minor = ?, effective_rate = ?, category_id = ?, note = ?,
               counterparty_id = ?, payment_method = ?, warranty_months = ?, warranty_product = ?, gross_amount_minor = ?,
-              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?
+              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?, occurred_on = ?
             where id = ?
             """,
         ).params(
@@ -102,12 +105,12 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             if (transfer) payload.sourceAccountId else null, if (transfer) payload.destinationAccountId else null,
             draft.destinationAmountMinor, ledger.effectiveRate(prepared), payload.categoryId, draft.note, payload.counterpartyId,
             draft.paymentMethod!!.code, draft.warrantyMonths, prepared.warrantyProduct, draft.grossAmountMinor, draft.installments,
-            draft.original?.amountMinor, draft.original?.currency, ledger.localRate(db, context.userId, prepared, stored.recordedAt),
-            payload.id,
+            draft.original?.amountMinor, draft.original?.currency, ledger.localRate(db, context.userId, prepared, happenedAt),
+            day, payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
-        ledger.replacePlan(db, context.userId, prepared, stored.recordedAt, stored.recordedZone)
+        ledger.replacePlan(db, context.userId, prepared, happenedAt, stored.recordedZone)
         return result(db, payload.id, balances)
     }
 }

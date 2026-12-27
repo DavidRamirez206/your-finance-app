@@ -2245,3 +2245,11 @@
 - **Answers:** —
 - **Decision:** A payment planned for a day that a month does not have is due on the last day of that month, and on its own day in every other month: chosen for the 29th, it falls on February 28 when February has 28 days. SRC L251 skipped those months; a rent or an installment is paid all the same. A yearly payment of February 29 follows the same rule. Payments already saved get the dates they lacked from the day this takes effect; past ones are not added.
 - **Changes:** BR-PLN-004, AC-PLN-001-04 (amended); AC-PLN-001-10, AC-PLN-001-11 (new); ADR-0024 (note).
+
+### DEC-258 — The day a transaction happened
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** What was paid yesterday is often written down today. The user can say that a transaction happened on another day, of the last 30; it is optional, and when nothing is said it happened when it was recorded. The system always keeps the date and time of recording, which the user never sets, and it alone says which transaction is the latest of an account: a transaction that happened before does not open the older ones to changes, because a past income that was already spent could leave the account negative (SRC L125-128). Amends DEC-010, which had no other date than the system's.
+- **Changes:** FR-TRX-010, BR-TRX-017, UI-TRX-005 (amended); BR-TRX-030, AC-TRX-010-03 to AC-TRX-010-06 (new).

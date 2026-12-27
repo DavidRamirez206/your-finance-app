@@ -2018,6 +2018,15 @@ begin
   end if;
 end $$;
 
+-- DEC-258, BR-TRX-030: the day a transaction really happened, when it was recorded later; null when it is the day it was
+-- recorded. recorded_at stays the server's order: it alone says which transaction is the latest of an account.
+alter table app.transaction add column if not exists occurred_on date;
+comment on column app.transaction.occurred_on is 'Day it happened, up to 30 days before it was recorded; null: the day it was recorded (BR-TRX-030).';
+create or replace function app.happened_at(p_day date, p_recorded timestamptz, p_zone text)
+returns timestamptz language sql stable set search_path = ''
+as $$ select case when p_day is null then p_recorded else (p_day + (p_recorded at time zone p_zone)::time) at time zone p_zone end $$;
+comment on function app.happened_at(date, timestamptz, text) is 'When a transaction happened, for periods, rates and warranties (BR-TRX-030); the same as OccurredOn.instant of the rules module.';
+
 -- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan).
 alter table app.transaction add column if not exists prepaid_plan text;
 do $$
@@ -3159,7 +3168,7 @@ declare
   v_expense uuid;
   v_spent_at timestamptz;
 begin
-  select s.user_id, sh.amount_minor, t.currency, t.account_id, t.id, t.recorded_at into v_payer, v_amount, v_currency, v_payer_account, v_expense, v_spent_at
+  select s.user_id, sh.amount_minor, t.currency, t.account_id, t.id, app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone) into v_payer, v_amount, v_currency, v_payer_account, v_expense, v_spent_at
   from app.split_share sh
   join app.split s on s.id = sh.split_id
   join app.transaction t on t.id = s.transaction_id

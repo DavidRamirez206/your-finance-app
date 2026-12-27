@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
@@ -22,6 +23,7 @@ import com.yourfinanceapp.rules.ledger.AccountRole
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.LatestTransaction
 import com.yourfinanceapp.rules.ledger.LedgerEntry
+import com.yourfinanceapp.rules.ledger.OccurredOn
 import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionDraft
@@ -62,6 +64,8 @@ data class TransactionPayload(
     /** BR-TRX-027: what the user typed, when it was in another currency than the account's; both or none. */
     val originalAmountMinor: Long? = null,
     val originalCurrency: String? = null,
+    /** BR-TRX-030: the day it happened, when it is not the day it is recorded. */
+    val occurredOn: LocalDate? = null,
 )
 
 data class OperatingCostPayload(val concept: String, val amountMinor: Long)
@@ -467,13 +471,15 @@ class TransactionLedger(
         val payload = prepared.payload
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER
+        val day = OccurredOn.check(payload.occurredOn, recordedAt, zone).orRejectWithReason()
+        val happenedAt = OccurredOn.instant(day, recordedAt, zone)
         db.sql(
             """
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, source_account_id, destination_account_id,
               destination_amount_minor, effective_rate, category_id, note, counterparty_id, payment_method, warranty_months,
               warranty_product, gross_amount_minor, installments, original_amount_minor, original_currency, recorded_at, recorded_zone,
-              received_at, local_rate, origin, origin_ref)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              received_at, local_rate, origin, origin_ref, occurred_on)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, userId, draft.type.code, draft.amountMinor, prepared.currency,
@@ -482,7 +488,7 @@ class TransactionLedger(
             payload.categoryId, draft.note, payload.counterpartyId, draft.paymentMethod!!.code, draft.warrantyMonths,
             prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, draft.original?.amountMinor, draft.original?.currency,
             recordedAt.atOffset(ZoneOffset.UTC), zone, receivedAt.atOffset(ZoneOffset.UTC),
-            localRate(db, userId, prepared, recordedAt), origin.code, originRef,
+            localRate(db, userId, prepared, happenedAt), origin.code, originRef, day,
         ).update()
     }
 

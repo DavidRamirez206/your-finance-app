@@ -88,10 +88,10 @@ upload in XCT.
 
 ### FR-TRX-010 — Date and time set by the system
 
-- **Statement:** The system shall set the date and time of every transaction when it is recorded; the user never enters or changes them.
-- **Source:** SRC L116; DEC-010
+- **Statement:** The system shall set the date and time of recording of every transaction; the user never enters or changes them. The user can say that a transaction happened on an earlier day; when nothing is said, it happened when it was recorded.
+- **Source:** SRC L116; DEC-010, DEC-258
 - **Status:** confirmed
-- **Rules:** BR-TRX-007
+- **Rules:** BR-TRX-007, BR-TRX-030
 
 ### FR-TRX-011 — Choose the account
 
@@ -372,7 +372,7 @@ upload in XCT.
 
 ### BR-TRX-017 — Running balance
 
-- **Rule:** The running balance of a transaction is the balance of its account right after it, following BR-TRX-009's order. For a transfer, it is shown for the account the history is filtered by, or for the source account when no account filter applies.
+- **Rule:** The running balance of a transaction is the balance of its account right after it, following the order in which they happened (BR-TRX-030). For a transfer, it is shown for the account the history is filtered by, or for the source account when no account filter applies.
 - **On violation:** —
 - **Source:** SRC L64
 - **Status:** assumed
@@ -478,6 +478,14 @@ upload in XCT.
 - **Source:** DEC-240
 - **Status:** confirmed
 - **Applies to:** FR-TRX-001, FR-TRX-002
+
+### BR-TRX-030 — Day a transaction happened
+
+- **Rule:** The day a transaction happened is optional: from 30 days before the day it is recorded up to that day, both included, in the time zone it is recorded in; without it, it happened when it was recorded. It gives the transaction its place in the history, the running balance, the statistics, the budgets and the charts, its exchange rate, the start of its installments and the start of its warranty. It never changes the timestamp of BR-TRX-007 nor the order of BR-TRX-009: the latest transaction of an account is the last one recorded, whatever its day, and the balance is checked as it is now.
+- **On violation:** the transaction is not saved; the user is told which days can be chosen.
+- **Source:** DEC-258
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-010, FR-TRX-025
 
 ## NFR candidates
 

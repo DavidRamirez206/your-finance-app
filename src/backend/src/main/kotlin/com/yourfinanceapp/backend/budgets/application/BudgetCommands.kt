@@ -67,7 +67,7 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
     )
 
     private data class Expense(
-        val id: String, val type: String, val origin: String, val amount: Long, val currency: String, val recordedAt: Instant, val category: String?,
+        val id: String, val type: String, val origin: String, val amount: Long, val currency: String, val happenedAt: Instant, val category: String?,
         val parent: String?, val account: String?, val excluded: Boolean, val original: OriginalAmount?,
         /** BR-GRP-006: what others owe of it, which the user did not spend. */
         val othersPart: Long,
@@ -89,7 +89,7 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
         // BR-ACC-023: only what the user recorded; the oldest period any budget can be in starts within a year.
         val expenses = db.sql(
             """
-            select t.id::text, t.type, t.origin, t.amount_minor, t.currency, t.recorded_at, t.category_id::text, c.parent_id::text, t.account_id::text,
+            select t.id::text, t.type, t.origin, t.amount_minor, t.currency, app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone), t.category_id::text, c.parent_id::text, t.account_id::text,
                    coalesce(a.excluded_from_statistics, false), t.original_amount_minor, t.original_currency,
                    coalesce((select sum(d.shared_minor) from app.debt d where d.shared_transaction_id = t.id), 0)
             from app.transaction t
@@ -119,7 +119,7 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
             val scope = BudgetScope(ids("budget_category", "category_id"), ids("budget_account", "account_id"), ids("budget_tag", "tag_id"))
             val period = Budgets.currentPeriod(budget.period, today, monthStartDay, budget.start, budget.end)
             val counted = expenses.mapNotNull { expense ->
-                val date = expense.recordedAt.atZone(zone).toLocalDate()
+                val date = expense.happenedAt.atZone(zone).toLocalDate()
                 // An expense without a known rate to the budget's currency does not count yet.
                 val rate = OriginalAmount.exactRate(expense.amount, expense.original, budget.currency)
                     ?: rates.rate(db, expense.currency, budget.currency, date) ?: return@mapNotNull null

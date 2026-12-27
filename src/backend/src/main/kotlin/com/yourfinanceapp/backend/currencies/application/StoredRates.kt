@@ -87,7 +87,7 @@ class StoredRates {
         data class Row(val id: UUID, val amount: Long, val currency: String, val original: OriginalAmount?, val date: LocalDate)
         val rows = db.sql(
             """
-            select id, amount_minor, currency, original_amount_minor, original_currency, (recorded_at at time zone 'UTC')::date
+            select id, amount_minor, currency, original_amount_minor, original_currency, (app.happened_at(occurred_on, recorded_at, recorded_zone) at time zone 'UTC')::date
             from app.transaction where user_id = ?
             """,
         ).param(userId).query { rs, _ ->

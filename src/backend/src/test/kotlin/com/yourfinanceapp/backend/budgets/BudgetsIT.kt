@@ -185,6 +185,18 @@ class BudgetsIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-TRX-030 an expense counts in the period it happened, not in the one it was recorded`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet")
+        val today = java.time.LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        ok(run(user, "CreateBudget", budget(UUID.randomUUID(), "period" to "weekly")))
+        expense(user, wallet, 90_000_000, extra = arrayOf("occurredOn" to today.minusDays(14).toString()))
+        assertEquals(emptyList(), notices(user))
+        expense(user, wallet, 90_000_000)
+        assertEquals(1, notices(user).size)
+    }
+
+    @Test
     fun `AC-BUD-004-01 raising the amount ends the excess, and an alert turned on while it holds does not notify`() {
         val user = registerUser()
         val wallet = account(user, "Wallet")

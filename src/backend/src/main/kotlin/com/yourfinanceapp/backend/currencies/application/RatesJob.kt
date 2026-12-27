@@ -80,7 +80,7 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
     private fun pending(db: JdbcClient, userId: UUID?): List<Pending> =
         db.sql(
             """
-            select t.id, t.user_id, t.currency, u.local_currency, (t.recorded_at at time zone 'UTC')::date as day
+            select t.id, t.user_id, t.currency, u.local_currency, (app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone) at time zone 'UTC')::date as day
             from app.transaction t join app.app_user u on u.id = t.user_id
             where t.local_rate is null and (?::uuid is null or t.user_id = ?::uuid) order by t.recorded_at limit ?
             """,

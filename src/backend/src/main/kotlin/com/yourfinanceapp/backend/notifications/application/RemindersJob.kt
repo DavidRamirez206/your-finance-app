@@ -200,7 +200,7 @@ class RemindersJob(
         class Held(val id: UUID, val product: String?, val expiry: LocalDate, val reminded: Int?)
         val held = db.sql(
             """
-            select id, coalesce(warranty_product, note), warranty_months, recorded_at, recorded_zone, warranty_reminded_days from app.transaction
+            select id, coalesce(warranty_product, note), warranty_months, app.happened_at(occurred_on, recorded_at, recorded_zone), recorded_zone, warranty_reminded_days from app.transaction
             where warranty_months is not null and not deleted and user_id = ? and warranty_set_at <= ?
             order by recorded_at, id
             """,

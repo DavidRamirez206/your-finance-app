@@ -85,9 +85,9 @@ class GroupBudgetAlerts(private val rates: StoredRates, private val events: Appl
             )
         }.list()
         if (budgets.isEmpty()) return
-        data class Attached(val type: String, val origin: String, val amount: Long, val currency: String, val recordedAt: Instant, val category: String?, val account: String?, val original: OriginalAmount?)
+        data class Attached(val type: String, val origin: String, val amount: Long, val currency: String, val happenedAt: Instant, val category: String?, val account: String?, val original: OriginalAmount?)
         val attached = db.sql(
-            "select type, origin, amount_minor, currency, recorded_at, category_id, account_id, original_amount_minor, original_currency from app.transaction where group_id = ? and not deleted",
+            "select type, origin, amount_minor, currency, app.happened_at(occurred_on, recorded_at, recorded_zone), category_id, account_id, original_amount_minor, original_currency from app.transaction where group_id = ? and not deleted",
         ).param(groupId).query { rs, _ ->
             Attached(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getString(7),
                 OriginalAmount.of(rs.getObject(8) as Long?, rs.getString(9)))
@@ -99,7 +99,7 @@ class GroupBudgetAlerts(private val rates: StoredRates, private val events: Appl
             val spent = Budgets.spentMinor(
                 BudgetScope(), period,
                 attached.map {
-                    val date = it.recordedAt.atZone(budget.zone).toLocalDate()
+                    val date = it.happenedAt.atZone(budget.zone).toLocalDate()
                     BudgetTransaction(
                         TransactionType.fromCode(it.type), TransactionOrigin.fromCode(it.origin), deleted = false, accountExcludedFromStatistics = false,
                         date = date, amountMinor = it.amount,

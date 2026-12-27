@@ -34,8 +34,8 @@
 ### UI-TRX-005 — Calculator keypad and details
 
 - **Where:** New transaction, below the containers of UI-TRX-004.
-- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). It shows while an amount is typed and leaves when anything else is touched; then a save button takes its place. Below what is required, in the same form, what is optional: note, tags, payer/payee, warranty, and the gross amount of an income. The side tab of the source was dropped after the users' feedback (DEC-224).
-- **Source:** SRC L111-118; DEC-224
+- **Detail:** A calculator keypad to type the amount (the native keyboard is not used). It shows while an amount is typed and leaves when anything else is touched; then a save button takes its place. Below what is required, in the same form, what is optional: when it was ("Today", "Yesterday" or another day of the last 30), note, tags, payer/payee, warranty, and the gross amount of an income. The side tab of the source was dropped after the users' feedback (DEC-224).
+- **Source:** SRC L111-118; DEC-224, DEC-258
 - **Related:** FR-TRX-004, FR-TRX-005, FR-TRX-006, FR-TRX-007, FR-TRX-009, FR-XCT-001
 
 ### UI-TRX-006 — Transaction details dialog

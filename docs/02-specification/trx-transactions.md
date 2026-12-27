@@ -46,6 +46,7 @@ Monetary amounts in examples use "1,234.56" notation.
 | installments | Number of installments | integer | card expense, cash advance | 1–48 (BR-TRX-022) | 1 | user |
 | origin | Where it came from | enum | yes | manual, planned payment, installment, debt | manual | system |
 | recordedAt | When it was recorded | datetime | yes | UTC; never set by the user (BR-TRX-007, BR-XCT-007) | — | system |
+| occurredOn | Day it happened, if it was another one | date | no | 0–30 days before recording (BR-TRX-030) | none | user |
 | receivedAt | When the server accepted it | datetime | yes once synced | UTC | — | server |
 | sequence | Recording order per account | integer | yes | strictly increasing per account | — | system |
 | localRate | Rate to local currency on the transaction date | decimal | when currency ≠ local | BR-CUR-002 | — | system |
@@ -648,7 +649,7 @@ a group (later release) are read-only for other members.
 
 ### FR-TRX-010 — Date and time set by the system
 
-**Description:** The system timestamps every transaction; the user never sets or edits it.
+**Description:** The system timestamps every transaction; the user never sets or edits that timestamp. The user can say that it happened on an earlier day.
 
 **Actor:** system · **Trigger:** recording a transaction
 
@@ -659,9 +660,11 @@ a group (later release) are read-only for other members.
 1. Online: the system uses the server clock at recording.
 2. Offline: the device uses its clock corrected by the last measured server offset (BR-XCT-007).
 3. The timestamp is stored in UTC and never changes, even when the transaction is edited (BR-TRX-007).
+4. If the user says the day it happened, the system keeps it beside the timestamp and uses it for the history, the statistics, the budgets, the rate, the installments and the warranty (BR-TRX-030).
 
 **Alternative and error flows**
 - **A1 — Implausible offline time** (BR-XCT-007): the upload fails and goes to failed-upload handling.
+- **A2 — Day out of range** (BR-TRX-030): the transaction is not saved.
 
 **Postconditions**
 - recordedAt fixes the transaction's place in each account's order.
@@ -670,7 +673,7 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| — | — | — | — | — | BR-TRX-007 |
+| occurredOn | date | no | from 30 days before recording to the day of recording | the day of recording | BR-TRX-030 |
 
 **Acceptance criteria**
 
@@ -682,11 +685,27 @@ a group (later release) are read-only for other members.
   Given a device whose clock is 2 minutes ahead of the server, measured at its last contact
   When an expense is recorded offline at device time 10:02
   Then its recordedAt is 10:00 in the same time zone
+- **AC-TRX-010-03 — Day range (BR-TRX-030)**
+  Given a user recording an expense on 2026-12-19 in their time zone
+  When they say it happened on 2026-11-19, 2026-11-18 or 2026-12-20
+  Then the first is accepted and the other two are rejected; 2026-12-19 is the same as saying nothing
+- **AC-TRX-010-04 — The last one recorded is still the latest (BR-TRX-030)**
+  Given an account with an expense recorded today
+  When the user records another that happened 5 days ago
+  Then the second one is the latest of the account: it can be edited in every field and deleted, and the first cannot
+- **AC-TRX-010-05 — Day out of range refused (BR-TRX-030)**
+  Given an account with 1,000.00
+  When the user records an expense that happens tomorrow or happened 31 days ago
+  Then it is rejected and the balance is still 1,000.00
+- **AC-TRX-010-06 — Its place in the history (BR-TRX-030, BR-TRX-017)**
+  Given an account that held 100,000.00 and an expense of 30,000.00 today
+  When the user records an expense of 10,000.00 that happened 3 days ago
+  Then the history lists it below the other, with a running balance of 90,000.00, and today's shows 60,000.00
 
 **Edge cases**
 - Device time zone changes do not change stored times, only their display (BR-XCT-013).
 
-**Traceability:** FR-TRX-010 · BR-TRX-007, BR-XCT-007 · DEC-010, DEC-059 · SRC L116
+**Traceability:** FR-TRX-010 · BR-TRX-007, BR-TRX-030, BR-XCT-007 · DEC-010, DEC-059, DEC-258 · SRC L116
 
 ### FR-TRX-011 — Choose the account
 
