@@ -922,7 +922,7 @@ end $$;
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
--- DEC-235, BR-ACC-027: the debit card of a savings or checking account, by its name; it has no balance of its own.
+-- DEC-235: where the debit card of an account was kept before cards had a table of their own (app.card, DEC-247). Always null since then.
 alter table app.account add column if not exists debit_card app.name_30;
 alter table app.account drop constraint if exists account_debit_card;
 alter table app.account add constraint account_debit_card check (debit_card is null or type in ('savings', 'checking'));
@@ -1571,6 +1571,81 @@ begin
       check (((origin = 'debt') = (payment_method is null)) or (author_id is null and payment_method is null));
   end if;
 end $$;
+
+-- DEC-247, BR-ACC-027: a card is a thing of its own. A debit card always has the savings or checking account
+-- whose money it spends, and goes with it; a credit card has its debt, limit and rate in the account of type
+-- credit_card with its same id, whose name it uses, and can have the account it is paid from.
+create table if not exists app.card (
+  id                uuid primary key,
+  user_id           uuid not null references app.app_user (id) on delete cascade,
+  kind              text not null check (kind in ('debit', 'credit')),
+  name              app.name_30,
+  account_id        uuid references app.account (id) on delete set null,
+  credit_account_id uuid unique references app.account (id) on delete cascade,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  version           bigint not null default 0,
+  constraint card_debit_name check ((kind = 'debit') = (name is not null)),
+  constraint card_debit_account check (kind = 'credit' or account_id is not null),
+  constraint card_credit_account check ((kind = 'credit') = (credit_account_id is not null) and (credit_account_id is null or credit_account_id = id))
+);
+create index if not exists card_user_idx on app.card (user_id, version);
+create index if not exists card_account_idx on app.card (account_id) where account_id is not null;
+
+-- Every credit card account has its card, and only while it is one.
+create or replace function app.tg_credit_card() returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if new.type = 'credit_card' then
+    insert into app.card (id, user_id, kind, credit_account_id) values (new.id, new.user_id, 'credit', new.id) on conflict (id) do nothing;
+  elsif tg_op = 'UPDATE' then
+    delete from app.card where credit_account_id = new.id;
+  end if;
+  return null;
+end $$;
+create or replace trigger credit_card after insert or update of type on app.account
+  for each row execute function app.tg_credit_card();
+-- The debit cards of an account go with it, also those of the other people of a joint account.
+create or replace function app.tg_account_cards() returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.card where account_id = old.id and kind = 'debit';
+  return old;
+end $$;
+create or replace trigger account_cards before delete on app.account
+  for each row execute function app.tg_account_cards();
+-- Whether a card of anybody is linked to an account of the current user: its type stays one that has cards.
+create or replace function app.account_has_cards(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.card c join app.account a on a.id = c.account_id
+                 where a.id = p_account and a.user_id = app.current_user_id())
+$$;
+-- The version is given here because the trigger that numbers the rows may not exist yet; without it devices would miss them.
+insert into app.card (id, user_id, kind, credit_account_id, version)
+  select id, user_id, 'credit', id, nextval('app.change_seq') from app.account where type = 'credit_card' on conflict (id) do nothing;
+-- The debit cards registered as a name of their account.
+insert into app.card (id, user_id, kind, name, account_id, version)
+  select id, user_id, 'debit', debit_card, id, nextval('app.change_seq') from app.account where debit_card is not null on conflict (id) do nothing;
+update app.account set debit_card = null where debit_card is not null;
+
+-- DEC-248, BR-ACC-030: the handling fee of a card is a planned payment that says so; one for each card.
+alter table app.planned_payment add column if not exists card_id uuid references app.card (id) on delete cascade;
+create unique index if not exists planned_payment_card_idx on app.planned_payment (card_id) where card_id is not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_card_fee' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_card_fee check (
+      card_id is null or (type = 'expense' and installment_plan_id is null and rec_unit is not null and rec_unit in ('month', 'year')));
+  end if;
+end $$;
+-- Whether a fee is charged to an account of the current user: its currency stays the one of the fee (BR-ACC-030).
+create or replace function app.account_has_card_fee(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.planned_payment p join app.account a on a.id = p.account_id
+                 where a.id = p_account and a.user_id = app.current_user_id() and p.card_id is not null)
+$$;
 -- Every transaction recorded before joint accounts has its author.
 do $$
 begin
@@ -2593,6 +2668,10 @@ begin
   delete from app.goal_account where user_id = p_user and account_id = p_account;
   delete from app.home_account where user_id = p_user and account_id = p_account;
   delete from app.account_member_setting where user_id = p_user and account_id = p_account;
+  -- A debit card goes with the account it needs; a credit card stays without the account it was paid from (BR-ACC-027).
+  update app.planned_payment set card_id = null where user_id = p_user and account_id = p_account and card_id is not null;
+  delete from app.card where user_id = p_user and account_id = p_account and kind = 'debit';
+  update app.card set account_id = null where user_id = p_user and account_id = p_account;
 end $$;
 
 -- Whether the current user owns p_account: its owner reads every transaction that touches it, also what
@@ -3487,7 +3566,7 @@ begin
   for r in
     select * from (values
       ('category', 'user_id', 'none', ''), ('tag', 'user_id', 'none', ''), ('counterparty', 'user_id', 'none', ''),
-      ('account', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
+      ('account', 'user_id', 'none', ''), ('card', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
       -- Transactions are only removed physically when the user deletes all data (FR-SET-009).
       ('transaction', 'user_id', 'none', ''),
       ('planned_payment', 'user_id', 'none', ''), ('occurrence', 'user_id', 'none', ''),
@@ -3707,7 +3786,7 @@ begin
     select * from (values
       ('transaction', '''account_id'', ''source_account_id'', ''destination_account_id'''),
       ('planned_payment', '''account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
-      ('home_account', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
+      ('home_account', '''account_id'''), ('card', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
     ) as v(table_name, columns)
   loop
     execute format('create or replace trigger check_account_usable before insert or update on app.%I
@@ -3757,7 +3836,7 @@ begin
   end loop;
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
-  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account',
+  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account', 'card',
                                'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',

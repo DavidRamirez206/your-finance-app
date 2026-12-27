@@ -26,8 +26,6 @@ data class AccountDefinition(
     val maxAlertThresholdMinor: Long? = null,
     /** DEC-173: the rate of a credit card's cash advances, 1 to 100 %, of the card's rate type. */
     val cashAdvanceRate: BigDecimal? = null,
-    /** DEC-235: the name of the account's debit card; null without one. */
-    val debitCard: String? = null,
 )
 
 /** Validation of account data. */
@@ -97,10 +95,6 @@ object Accounts {
             if (term !in 1..MAX_TERM_MONTHS) return RuleResult.rejected("BR-ACC-011", "term must be between 1 and $MAX_TERM_MONTHS months")
         }
 
-        // BR-ACC-027: only a savings or checking account has a debit card, and it has a name.
-        val debitCard = definition.debitCard?.takeIf { type.acceptsDebitCard }?.let { TextLimits.checkRequired(it, TextLimits.NAME, "BR-ACC-027") }
-        if (debitCard is RuleResult.Rejected) return debitCard
-
         val initial = checkInitialBalance(type, definition.initialBalanceMinor, creditLimit)
         if (initial is RuleResult.Rejected) return initial
 
@@ -127,7 +121,6 @@ object Accounts {
                 creditLimitMinor = creditLimit,
                 interestRate = rate,
                 cashAdvanceRate = definition.cashAdvanceRate.takeIf { type == AccountType.CREDIT_CARD },
-                debitCard = (debitCard as? RuleResult.Ok)?.value,
                 rateType = rateType,
                 termMonths = term,
                 minAlertThresholdMinor = minThreshold,

@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.planned.application
 
+import com.yourfinanceapp.backend.cards.application.CardFees
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
@@ -18,6 +19,7 @@ class CreatePlannedPaymentHandler(
     private val ledger: TransactionLedger,
     private val store: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val cards: CardFees,
 ) : CommandHandler {
     override val type = "CreatePlannedPayment"
 
@@ -27,6 +29,7 @@ class CreatePlannedPaymentHandler(
         com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, listOf(payload.accountId))
         val today = store.today(context)
         val checked = store.check(context.db, payload, today, paymentDateChanged = true)
+        if (payload.cardId != null) cards.checkFee(context.db, payload, payload.cardId, new = true)
         store.write(context.db, context.userId, payload, checked, insert = true)
         val created = store.extend(context.db, context.userId, store.lock(context.db, payload.id), today)
         if (payload.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
@@ -45,6 +48,7 @@ class UpdatePlannedPaymentHandler(
     private val ledger: TransactionLedger,
     private val store: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val cards: CardFees,
 ) : CommandHandler {
     override val type = "UpdatePlannedPayment"
 
@@ -65,6 +69,8 @@ class UpdatePlannedPaymentHandler(
             store.updateInstallmentPayment(db, context.userId, payload, stored)
             return mapOf("version" to version(context, payload.id), "occurrences" to 0, "warnMissingDays" to false)
         }
+        // BR-ACC-030: the fee of a card stays one, charged where the card says.
+        if (stored.cardId != null) cards.checkFee(db, payload, stored.cardId, new = false)
         val checked = store.check(db, payload, today, paymentDateChanged = payload.paymentDate != stored.paymentDate)
         store.write(db, context.userId, payload, checked, insert = false)
         val created = if (scheduleChanged) store.extend(db, context.userId, store.lock(db, payload.id), today, regenerate = true) else 0

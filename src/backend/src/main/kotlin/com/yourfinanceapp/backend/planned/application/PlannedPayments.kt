@@ -69,6 +69,8 @@ data class PlannedPaymentPayload(
     val split: String? = null,
     /** BR-PLN-015: member id to amount, when [split] is per_person. */
     val perPerson: Map<UUID, Long>? = null,
+    /** BR-ACC-030: the card this planned payment is the handling fee of. */
+    val cardId: UUID? = null,
 )
 
 /** A stored planned payment, as far as the commands need it. */
@@ -92,6 +94,7 @@ class StoredPlanned(
     /** FR-PLN-009: the split of a shared fixed expense; null on any other planned payment. */
     val split: String?,
     val perPerson: Map<UUID, Long>,
+    val cardId: UUID?,
 )
 
 /** Planned payments and their occurrences (PLN, ADR-0024). */
@@ -139,6 +142,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             db.sql("select tag_id from app.planned_payment_tag where planned_payment_id = ? order by tag_id").param(id).query(UUID::class.java).list(),
             rs.getObject("user_id", UUID::class.java), rs.getString("split"),
             rs.getString("per_person")?.let { json -> mapper.readValue(json, perPersonType).mapKeys { UUID.fromString(it.key) } }.orEmpty(),
+            rs.getObject("card_id", UUID::class.java),
         )
     }
 
@@ -179,10 +183,10 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
                 """
                 insert into app.planned_payment (type, name, description, category_id, account_id, amount_minor, currency, payment_method,
                   counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every, rec_weekdays, rec_monthly_mode, rec_month_day,
-                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, split, per_person, id, user_id)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, split, per_person, id, user_id, card_id)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
                 """,
-            ).params(values + shared + listOf(payload.id, userId)).update()
+            ).params(values + shared + listOf(payload.id, userId, payload.cardId)).update()
         } else {
             db.sql(
                 """
