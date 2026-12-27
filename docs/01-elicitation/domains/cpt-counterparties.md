@@ -5,15 +5,15 @@
 
 ## Scope
 
-The people the user registers to act as payers of income and payees of expenses, and their optional
+The people and companies the user registers to act as payers of income and payees of expenses, and their optional
 link to another app user. Debts use the same registry (DBT).
 
 ## Functional requirements
 
 ### FR-CPT-001 — Register a counterparty
 
-- **Statement:** The user can register a counterparty with a first name and last name and, optionally, the username of that person in the app, after confirming.
-- **Source:** SRC L115
+- **Statement:** The user can register a person, with a first name and last name, or a company, with its name, and, for a person, optionally, the username of that person in the app, after confirming.
+- **Source:** SRC L115; DEC-260
 - **Status:** confirmed
 - **Rules:** BR-CPT-001, BR-CPT-003, BR-XCT-010
 - **Screen notes:** UI-CPT-001
@@ -27,7 +27,7 @@ link to another app user. Debts use the same registry (DBT).
 
 ### FR-CPT-003 — Edit a counterparty
 
-- **Statement:** The user can edit a counterparty's names and linked username, after confirming.
+- **Statement:** The user can edit a counterparty's names, whether it is a person or a company, and its linked username, after confirming.
 - **Source:** SRC L115
 - **Status:** assumed
 - **Assumption:** The source describes creation only; editing is a team proposal.
@@ -52,9 +52,9 @@ link to another app user. Debts use the same registry (DBT).
 
 ### BR-CPT-001 — Counterparty names
 
-- **Rule:** First name and last name are required, 1–50 characters each with spaces counted.
+- **Rule:** A person has a first name and a last name, both required; a company has only its name, as a bank does (DEC-172). Each has 1–50 characters with spaces counted. A person can become a company and the other way round, except one linked to a friend, who is a person.
 - **On violation:** The counterparty is not saved.
-- **Source:** SRC L115; DEC-023
+- **Source:** SRC L115; DEC-023, DEC-260
 - **Status:** assumed
 - **Assumption:** Lengths are team proposals; both names being required is from the source.
 - **Applies to:** FR-CPT-001, FR-CPT-003

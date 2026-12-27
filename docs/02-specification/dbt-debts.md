@@ -41,7 +41,7 @@ Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-
 | action | repay or increase | enum | yes | — | — | user |
 | account | Account money leaves or enters | reference | yes | — | — | user |
 | amount | Amount in the debt currency | money | yes | BR-TRX-001; repay ≤ outstanding (BR-DBT-004) | — | user |
-| accountAmount | Amount in the account's currency | money | if currencies differ | as FR-CUR-005 | converted | user |
+| accountAmount | Amount in the account's currency | money | if currencies differ | as FR-CUR-005 | converted | system |
 | transaction | The transaction recorded | reference | yes | origin = debt | — | system |
 
 **Direction of money:** lent creation and lent increase take money out of the account; lent repayment
@@ -94,11 +94,13 @@ Debts are private to their owner. Debts created by group splits (later release) 
 **Main flow**
 1. The user picks or registers the counterparty (BR-DBT-007), the account, the amount (FR-XCT-001), the currency and the due date.
 2. The system validates (BR-DBT-009, BR-DBT-005) and checks the account (BR-DBT-006).
-3. The system asks to confirm (BR-XCT-010); on confirmation it records the origin transaction (BR-DBT-001), converting if needed (BR-DBT-003), and creates the active debt.
+3. When the debt is in another currency than the account's, the system computes what moves in the account and shows it with the rate (BR-DBT-003).
+4. The system asks to confirm (BR-XCT-010); on confirmation it records the origin transaction (BR-DBT-001), which keeps the amount of the debt when the currencies differ (BR-TRX-027), and creates the active debt.
 
 **Alternative and error flows**
 - **A1 — Insufficient balance** (BR-DBT-006): rejected.
 - **A2 — Missing data** (BR-DBT-009) or **past due date** (BR-DBT-005): rejected.
+- **A3 — No stored rate between the two currencies** (BR-TRX-027): rejected.
 
 **Postconditions**
 - The debt is active with outstanding = principal; the account decreased.
@@ -111,7 +113,8 @@ Debts are private to their owner. Debts created by group splits (later release) 
 | account | reference | yes | user's account | — | BR-DBT-006 |
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-DBT-009 |
 | currency | currency code | yes | user's currencies | account currency | BR-DBT-003 |
-| dueDate | date | yes | ≥ today | — | BR-DBT-005 |
+| dueDate | date | only when shared with a friend | ≥ today | none | BR-DBT-005 |
+| monthlyRate | percentage | no | 0.01–100, 2 decimals | none | BR-DBT-018 |
 
 **Acceptance criteria**
 
@@ -147,6 +150,14 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the loan of AC-DBT-001-01
   When it is recorded
   Then its transaction has no category and no payment method
+- **AC-DBT-001-09 — Its transaction keeps the amount of the debt (BR-DBT-003, BR-TRX-027)**
+  Given the loan of AC-DBT-001-04
+  When it is recorded
+  Then its transaction is 200,000.00 COP in "Wallet" and keeps 50.00 USD
+- **AC-DBT-001-10 — Without a due date (BR-DBT-005)**
+  Given a debt filled in without a due date
+  When the user confirms
+  Then it is saved, is never overdue and gives no notice; one shared with a friend is rejected
 
 **Edge cases**
 - Lending from a credit card is a cash advance: not offered here; the user records a cash advance and then lends from the receiving account.
@@ -154,7 +165,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 **Assumptions**
 - Due date bounds and the use of the registry are team proposals.
 
-**Traceability:** FR-DBT-001 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-XCT-010 · DEC-036 · SRC L190-191
+**Traceability:** FR-DBT-001 · BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-TRX-027, BR-XCT-010 · DEC-036, DEC-227 · SRC L190-191
 
 ### FR-DBT-002 — Record money borrowed from a person
 
@@ -192,10 +203,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the debt of AC-DBT-002-01
   When the month's income is computed
   Then the 500,000.00 is not included
-- **AC-DBT-002-03 — Required due date (BR-DBT-009, BR-DBT-005)**
-  Given a borrowing filled in without due date
-  When the user confirms
-  Then it is rejected
+- **Withdrawn: AC-DBT-002-03** — Required due date (DEC-260: the due date is optional, AC-DBT-001-10)
 - **AC-DBT-002-04 — Currency conversion (BR-DBT-003)**
   Given a COP account and a rate 1 USD = 4,000.00
   When the user borrows 100.00 USD into it
@@ -258,11 +266,19 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given the loan of AC-DBT-003-01
   When the month's income is computed
   Then the 10,000,000.00 is not included
+- **AC-DBT-003-04 — What is owed on the cards (BR-DBT-011, DEC-230)**
+  Given "Visa" with balance −300,000.00 and "Master" with balance 0.00
+  When the user looks at their debts
+  Then they see that they owe 300,000.00 on "Visa", from which they reach its account, and nothing about "Master"; looking only at what others owe them, neither is shown
+- **AC-DBT-003-05 — A card created in the flow goes on (FR-DBT-003, DEC-230)**
+  Given a user without credit cards who chooses a cash advance
+  When they create "Visa" there
+  Then the cash advance from "Visa" opens; and leaving the creation without an account, an account that appears later opens nothing
 
 **Edge cases**
 - Cancelling the account creation returns to the debt flow without an account.
 
-**Traceability:** FR-DBT-003 · BR-DBT-001, BR-DBT-006, BR-ACC-004 · DEC-037, DEC-046 · SRC L192
+**Traceability:** FR-DBT-003 · BR-DBT-001, BR-DBT-006, BR-DBT-011, BR-ACC-004 · DEC-037, DEC-046, DEC-230 · SRC L192
 
 ### FR-DBT-004 — Add a debt record
 
@@ -275,7 +291,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 
 **Main flow**
 1. The user picks repay or increase, the account and the amount in the debt currency.
-2. The system validates (BR-DBT-004 for repayments), checks the account when money leaves it (BR-DBT-006), converts if needed (BR-DBT-003).
+2. The system validates (BR-DBT-004 for repayments), computes and shows what moves in an account of another currency (BR-DBT-003) and checks the account when money leaves it (BR-DBT-006).
 3. The system asks to confirm and records the transaction (BR-DBT-001); outstanding is updated; at 0 the debt closes (FR-DBT-009).
 
 **Alternative and error flows**
@@ -456,6 +472,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a debt due 2026-04-30
   When the user enters 2026-04-30
   Then it is rejected
+- **AC-DBT-007-03 — First due date (BR-DBT-005)**
+  Given a debt without a due date
+  When the user sets 2026-05-31
+  Then that is its due date and its history lists no earlier one
 
 **Edge cases**
 - Extending is not a transaction and does not touch the latest-transaction rule.
@@ -594,7 +614,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then Ana keeps a lent debt of 200,000.00 with counterparty "Luis" unlinked, "Wallet" does not change, and Ana is told
 - **AC-DBT-011-04 — Another currency (BR-DBT-012)**
   Given Ana's linked debt of 100.00 USD to Luis, who has only COP
-  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,000.00, changed to 4,100.00
+  When Luis accepts it into "Bank" (COP) at the rate of the day, 4,100.00
   Then USD is among his currencies, his debt is 100.00 USD and "Bank" gained 410,000.00 COP
 
 **Traceability:** FR-DBT-011 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-124
@@ -607,8 +627,8 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - Connectivity.
 
 **Main flow**
-1. The borrower records a repayment from one of their accounts; it counts for both at once.
-2. The lender confirms it choosing the account where it arrived, or rejects it.
+1. The borrower records a repayment from one of their accounts, or the lender one into theirs; it counts for both at once.
+2. The other person confirms it choosing the account where it arrived, or the one it left, or rejects it.
 
 **Acceptance criteria**
 
@@ -632,8 +652,16 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given Luis's repayment of 50,000.00 from "Bank", followed by an expense of his in "Bank"
   When Ana rejects the repayment
   Then 200,000.00 is pending for both, the 50,000.00 stays in "Bank" as Luis's expense marked "Rejected repayment" without a category, and Luis is told
+- **AC-DBT-012-07 — Recorded by the lender (BR-DBT-014)**
+  Given the accepted linked debt of 200,000.00
+  When Ana records that Luis paid her 50,000.00 into "Wallet", and Luis confirms it from "Bank"
+  Then "Wallet" gained and both see 150,000.00 pending from the first moment, "Bank" loses 50,000.00 when he confirms, and Ana cannot answer it herself
+- **AC-DBT-012-08 — Rejected by the borrower (BR-DBT-014)**
+  Given a repayment of 50,000.00 recorded by Ana
+  When Luis rejects it
+  Then 200,000.00 is pending for both, and Ana's movement is deleted, or stays as her income marked "Rejected repayment" when it is no longer the latest
 
-**Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113
+**Traceability:** FR-DBT-012 · BR-DBT-014 · DEC-113, DEC-252
 
 ### FR-DBT-013 — Change a linked debt
 
@@ -666,3 +694,145 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then both are refused and both still see 150,000.00 pending
 
 **Traceability:** FR-DBT-013 · BR-DBT-012, BR-DBT-013 · DEC-113, DEC-149
+
+### FR-DBT-016 — Settle what two people owe each other
+
+**Actor:** user · **Trigger:** debts on both sides with a person, in one currency
+
+**Main flow**
+1. The system shows what the person owes, what the user owes and the net (BR-DBT-017).
+2. The user chooses to settle it all or to cancel only what is owed both ways, and an account in that currency.
+3. The system asks to confirm and records the repayments.
+
+**Acceptance criteria**
+
+- **AC-DBT-016-01 — The net (BR-DBT-017)**
+  Given Luis owes Ana 20,000.00 and Ana owes Luis 15,000.00 in COP and 10.00 in USD
+  When Ana looks at her debts
+  Then she sees that Luis owes her a net of 5,000.00 COP; the debt in USD, alone on its side, has no net
+- **AC-DBT-016-02 — Settled with one payment (BR-DBT-017)**
+  Given the same debts and "Wallet" with 0.00
+  When Ana settles it all in "Wallet"
+  Then both debts in COP are closed and "Wallet" has 5,000.00
+- **AC-DBT-016-03 — Only what is owed both ways (BR-DBT-017)**
+  Given the same debts
+  When Ana cancels only what is owed both ways
+  Then her debt is closed, Luis owes her 5,000.00 and "Wallet" does not change
+- **AC-DBT-016-04 — All or nothing (BR-DBT-017)**
+  Given Ana owes Luis 20,000.00, he owes her 15,000.00 and "Wallet" has 4,999.99
+  When Ana settles it all in "Wallet"
+  Then it is refused and no repayment is recorded
+
+**Traceability:** FR-DBT-016 · BR-DBT-017, BR-DBT-014 · DEC-255
+
+### FR-DBT-017 — Monthly interest of a debt
+
+**Description:** The user knows what a debt costs each month, before recording it and after.
+
+**Actor:** user · **Trigger:** saying that a debt has interest
+
+**Main flow**
+1. The user gives the monthly percentage.
+2. The system calculates the interest of a month and, on request, the next 6 months: date, interest and total until then (BR-DBT-018).
+3. When the interest is paid, the user records it: the system proposes the transaction with its amount and account, and the user chooses the category (FR-TRX-001, FR-TRX-002).
+
+**Postconditions**
+- The debt keeps its percentage; what is owed does not change with the interest.
+
+**Acceptance criteria**
+
+- **AC-DBT-017-01 — Month and outlook (BR-DBT-018)**
+  Given 1,000,000.00 owed at 5 % a month since 2026-01-31
+  When the user asks for the next 6 months on 2026-03-10
+  Then each costs 50,000.00, from 2026-03-31 to 2026-08-31, 2026-04-30 among them, and in total they cost 300,000.00
+
+**Traceability:** FR-DBT-017 · BR-DBT-018 · DEC-260
+
+### FR-DBT-018 — Forgive a debt
+
+**Description:** A debt that will not be repaid closes without inventing a payment.
+
+**Actor:** user · **Trigger:** forgiving an active debt
+
+**Main flow**
+1. The user confirms (BR-XCT-010).
+2. The system closes the debt and keeps what was forgiven (BR-DBT-019).
+
+**Alternative and error flows**
+- **A1 — Not this way** (BR-DBT-019): a bank loan, a debt shared with a friend or a part of a shared expense is rejected.
+
+**Postconditions**
+- No account changes.
+
+**Acceptance criteria**
+
+- **AC-DBT-018-01 — Forgive (BR-DBT-019)**
+  Given a debt of 100,000.00 with 60,000.00 still owed
+  When the user forgives it
+  Then it is closed, 60,000.00 are kept as forgiven and no balance changes
+- **AC-DBT-018-02 — Undo (BR-DBT-019)**
+  Given that debt
+  When the user undoes it
+  Then it is active again with 60,000.00 owed
+
+**Traceability:** FR-DBT-018 · BR-DBT-019, BR-XCT-010 · DEC-260
+
+### FR-DBT-019 — Debts that already existed
+
+**Description:** Debts from before the user had the system are recorded without inventing an income or an expense.
+
+**Actor:** user · **Trigger:** recording a debt that was owed before
+
+**Main flow**
+1. The user says that the debt already existed and gives what is still owed, the person, company or bank, and the account its payments use.
+2. The system records the debt and leaves the balance of the account as it was (BR-DBT-020).
+
+**Alternative and error flows**
+- **A1 — Shared with a friend** (BR-DBT-020): rejected.
+- **A2 — Delete** (BR-DBT-001): with records it is rejected; without them the debt and its installments go.
+
+**Postconditions**
+- No balance, transaction or statistic changes; later repayments follow FR-DBT-004.
+
+**Acceptance criteria**
+
+- **AC-DBT-019-01 — Lent before (BR-DBT-020)**
+  Given "Wallet" with 40,000.00 whose latest transaction is an expense, and 100,000.00 lent to Luis before and due on 2026-02-28
+  When the user records it on 2026-03-10 as a debt that already existed
+  Then Luis owes 100,000.00, "Wallet" keeps 40,000.00 and that expense goes on being its latest transaction; a repayment of 30,000.00 leaves it with 70,000.00
+- **AC-DBT-019-02 — Bank loan (BR-DBT-020)**
+  Given a bank loan with 1,200,000.00 and 12 months left
+  When the user records it as one that already existed
+  Then its account does not change and 12 installments are planned from one month later; deleting the loan deletes them
+
+**Traceability:** FR-DBT-019 · BR-DBT-020, BR-DBT-001, BR-DBT-005 · DEC-270
+
+### FR-DBT-020 — Monthly insurance of a bank loan
+
+**Description:** The installment the user pays is the one the bank charges, insurance included, and only its principal lowers the loan.
+
+**Actor:** user · **Trigger:** recording a bank loan with insurance
+
+**Main flow**
+1. The user gives the monthly amount of the insurance.
+2. The system adds it to every installment (BR-DBT-021).
+3. When an installment is paid, the system records the repayment, the interest and the insurance.
+
+**Alternative and error flows**
+- **A1 — Not a bank loan, or an amount out of range** (BR-DBT-021): rejected.
+
+**Postconditions**
+- What is owed is lowered by the principal only.
+
+**Acceptance criteria**
+
+- **AC-DBT-020-01 — Paid with the installment, undone with it (BR-DBT-021, BR-PLN-013)**
+  Given a loan of 1,200,000.00 at 2 % a month in 12 months, with an insurance of 15,000.00 a month
+  When its first installment is paid
+  Then the account lowers by principal, interest and 15,000.00, this one an expense in "Insurance", and the loan by the principal only; deleting the latest of the three undoes them all and leaves the installment pending
+- **AC-DBT-020-02 — Paid ahead (BR-DBT-021, BR-ACC-029)**
+  Given that loan
+  When the user pays 600,000.00 ahead to have lower installments
+  Then the 12 installments left have 15,000.00 of insurance each
+
+**Traceability:** FR-DBT-020 · BR-DBT-021, BR-DBT-015, BR-PLN-013, BR-ACC-029 · DEC-272

@@ -5,8 +5,8 @@
 
 ## 1. Overview
 
-The home has two sections. The main section starts with two fixed dashboard cards (gauges, then
-accounts) followed by movable cards the user adds, removes, orders and configures; the second section
+The home has two sections. The main section starts with four fixed dashboard cards (net worth, accounts,
+gauges and latest transactions) followed by movable cards the user adds, removes, orders and configures; the second section
 shows budgets and goals. The layout is stored in the user profile and is the same on every device.
 
 Depends on: STA (gauges and statistics cards), ACC, TRX, PLN, BUD, GOL, XCT (sharing).
@@ -88,7 +88,7 @@ Private to the owner.
 
 ### FR-HOM-002 — Fixed dashboard cards
 
-**Description:** Gauges first and accounts second; neither can be removed or moved.
+**Description:** Net worth, accounts, gauges and latest transactions, in this order; none can be removed or moved.
 
 **Actor:** system · **Trigger:** showing the home
 
@@ -96,7 +96,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system shows the gauges card, then the accounts card, then the movable cards in order, then the add-cards option.
+1. The system shows the net worth card, the accounts card, the gauges card and the latest transactions card, then the movable cards in order, then the add-cards option.
 
 **Alternative and error flows**
 - None.
@@ -112,10 +112,10 @@ Private to the owner.
 
 **Acceptance criteria**
 
-- **AC-HOM-002-01 — Order (DEC-168)**
+- **AC-HOM-002-01 — Order (DEC-168, DEC-243)**
   Given any user
   When the home is shown
-  Then the net worth card is first, the gauges card second and the accounts card third
+  Then the net worth card is first, the accounts card second and the gauges card third
 - **AC-HOM-002-02 — Not removable**
   Given the gauges card
   When the user looks at its actions
@@ -279,7 +279,7 @@ Private to the owner.
   Then the order is C, A, B, and it is the same after restarting the app and on another device
 
 **Edge cases**
-- Fixed cards cannot be targets above the accounts card.
+- Fixed cards cannot be targets above the latest transactions card.
 
 **Traceability:** FR-HOM-006 · BR-HOM-006 · SRC L121
 
@@ -487,6 +487,10 @@ Private to the owner.
   Given today 2026-03-10, period this month, and pending occurrences due 2026-03-15 and 2026-04-01
   When the card is shown
   Then only the 2026-03-15 occurrence is listed
+- **AC-HOM-011-02 — No month already over (BR-HOM-002, DEC-233)**
+  Given the settings of the upcoming planned payments card
+  When the user opens the period
+  Then every option of BR-HOM-002 is offered but last month
 
 **Edge cases**
 - Rolling periods (7 days, 30 days, …) look forward from today for this card.
@@ -519,18 +523,22 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| period | enum | yes | today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year, 5 years | this month | BR-HOM-002 |
+| period | enum | yes | today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year, 5 years | this month | BR-HOM-002 |
 
 **Acceptance criteria**
 
 - **AC-HOM-012-01 — Options (BR-HOM-002)**
   Given the spending breakdown card settings
   When the user opens the period
-  Then the ten options of BR-HOM-002 are offered
+  Then the eleven options of BR-HOM-002 are offered
 - **AC-HOM-012-02 — Stored and cancelled (BR-HOM-006)**
   Given the card at "this month"
   When the user picks "6 months" and cancels, then picks "1 year" and saves
   Then the card shows "1 year", also on another device
+- **AC-HOM-012-03 — Last month (BR-HOM-002, DEC-233)**
+  Given today 2026-04-01 and the month start day 1
+  When the user picks "last month"
+  Then the card covers 2026-03-01 to 2026-03-31; with the month start day 15 and today 2026-03-31, 2026-02-15 to 2026-03-14
 
 **Edge cases**
 - None.
@@ -616,3 +624,111 @@ Private to the owner.
 - The gauge-to-section mapping for receivables and payables is a team proposal.
 
 **Traceability:** FR-HOM-014 · BR-STA-014 · DEC-012, DEC-032, DEC-053 · SRC L123
+
+### FR-HOM-015 — Widgets
+
+**Description:** The user's money at a glance, and a short way to record, on the home screen of the phone.
+
+**Actor:** user · **Trigger:** placing a widget; using it
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user places a widget, from the app or from the phone.
+2. The system shows the available money and the income and expenses of the current month in local currency (BR-HOM-007).
+3. The user chooses to record an expense, an income or a transfer; the app opens on a new transaction of that type (FR-TRX-001, FR-TRX-002, FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Locked app or no session**: the new transaction appears after unlocking or signing in.
+- **A2 — Something was being typed in the app**: it stays under the new transaction.
+
+**Postconditions**
+- The widgets show the latest figures when the user leaves the app.
+
+**Acceptance criteria**
+
+- **AC-HOM-015-01 — Figures**
+  Given available money of 700,000.00 after an income of 500,000.00 and an expense of 800,000.00 in the month
+  When the widget is shown
+  Then it shows the three figures with the number format, the language and the theme of the app
+- **AC-HOM-015-02 — Private figures (BR-HOM-007)**
+  Given hidden amounts, or the app lock on
+  When the widget is shown
+  Then no figure can be read
+- **AC-HOM-015-03 — No session**
+  Given no signed-in user
+  When the widget is shown
+  Then it asks to sign in, without figures nor ways to record
+- **AC-HOM-015-04 — Record**
+  Given a widget
+  When the user chooses expense, income or transfer
+  Then the app opens once on a new transaction of that type, also after unlocking; turning the phone or coming back to the app later does not open it again
+- **AC-HOM-015-05 — Place it from the app**
+  Given the settings
+  When the user chooses a widget
+  Then the phone is asked to place it; a phone that does not allow it shows how to do it by hand
+- **AC-HOM-015-06 — Cover the figures (BR-HOM-007)**
+  Given a widget with figures
+  When the user covers them on it
+  Then no widget shows figures until they are shown again, and the app shows its amounts as before; while the app hides them, a widget does not offer to show them
+- **AC-HOM-015-07 — Income and expenses of a period**
+  Given income of 500,000.00 and expenses of 800,000.00 this month
+  When the widget is shown
+  Then it says that 300,000.00 more was spent than came in; moving forward shows this year, and then this week, only on that widget
+- **AC-HOM-015-08 — A budget (BR-BUD-003)**
+  Given budgets "Food" of 1,000,000.00 and "Small" of 500,000.00, both with 800,000.00 spent
+  When the widget is shown
+  Then it shows "Small", over by 300,000.00, and moving forward "Food", with 200,000.00 left; without budgets it says so
+- **AC-HOM-015-09 — A goal (BR-GOL-003)**
+  Given a goal "Trip" of 1,000,000.00 with 400,000.00 saved
+  When the widget is shown
+  Then it shows "Trip" at 40 %; without goals it says so
+- **AC-HOM-015-10 — Upcoming payments**
+  Given payments due today, tomorrow, in 10 days and in 3 months
+  When the widget is shown
+  Then it lists the first three, overdue ones first, as many as fit; choosing one opens it
+- **AC-HOM-015-11 — Size**
+  Given the widget of the available money
+  When it is made smaller
+  Then it leaves out first the bar, then the month, then the ways to record; never the available money
+
+**Edge cases**
+- An unknown type of transaction opens the app and nothing else.
+
+**Traceability:** FR-HOM-015 · BR-HOM-007, BR-SET-002, BR-SET-005 · DEC-239, DEC-246
+
+### FR-HOM-016 — First steps
+
+**Description:** A short guide for who has just started.
+
+**Actor:** user, system · **Trigger:** opening the home
+
+**Preconditions**
+- At least one of the four steps is not done, and the guide was not hidden on this device.
+
+**Main flow**
+1. The system shows the four steps, in order, and marks the ones done.
+2. The user follows one; without an account, every step starts by adding one.
+
+**Alternative and error flows**
+- **A1 — Hidden**: the guide does not come back on that device.
+
+**Postconditions**
+- With the four steps done, the guide is no longer shown.
+
+**Acceptance criteria**
+
+- **AC-HOM-016-01 — Steps**
+  Given a user without anything
+  When they add an account, record an expense, plan a payment and create a budget
+  Then each step is marked as done in turn, and after the last one there is no guide
+- **AC-HOM-016-02 — Hidden**
+  Given a user with steps to take
+  When they hide the guide
+  Then it is not shown again on that device
+
+**Edge cases**
+- None.
+
+**Traceability:** FR-HOM-016 · DEC-240

@@ -4,7 +4,7 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.TransactionType
 
-/** What an outflow of a joint account posts in its membership chat (BR-ACC-019, FR-CHT-003). */
+/** What an outflow of a joint account adds to its activity (BR-ACC-019, FR-SHR-007). */
 enum class JointEvent(val code: String) {
     /** An expense from the joint account. */
     SPENT("spent"),
@@ -18,20 +18,20 @@ enum class JointActivity { OUTFLOW, INFLOW }
 
 /** Joint accounts (FR-ACC-016 to FR-ACC-021, DEC-104, DEC-117). */
 object JointAccounts {
-    /** BR-ACC-018: debt accounts are never joint, and an account shared with a group cannot become joint. */
-    fun checkShareable(type: AccountType, sharedWithGroup: Boolean): RuleResult<Unit> = when {
+    /**
+     * BR-ACC-018: debt accounts are never joint, and an account shared with a group cannot become joint;
+     * neither can one with pockets, which are of one person (BR-ACC-032).
+     */
+    fun checkShareable(type: AccountType, sharedWithGroup: Boolean, pockets: Int = 0): RuleResult<Unit> = when {
         type.isDebt -> RuleResult.rejected(SHAREABLE_RULE, "debt_account")
         sharedWithGroup -> RuleResult.rejected(SHAREABLE_RULE, "shared_with_group")
+        pockets > 0 -> RuleResult.rejected(SHAREABLE_RULE, "pockets")
         else -> RuleResult.ok(Unit)
     }
 
     /** BR-ACC-018: a joint account is never shared with a group. */
     fun checkShareWithGroup(joint: Boolean): RuleResult<Unit> =
         if (joint) RuleResult.rejected(SHAREABLE_RULE, "joint_account") else RuleResult.ok(Unit)
-
-    /** BR-ACC-019: money enters a joint account only by a transfer; no income is recorded in it. */
-    fun checkRecord(type: TransactionType, intoJoint: Boolean): RuleResult<Unit> =
-        if (type == TransactionType.INCOME && intoJoint) RuleResult.rejected(MONEY_RULE, "income") else RuleResult.ok(Unit)
 
     /** BR-ACC-021: only the author edits or deletes a transaction; a deleted author's transactions stay as they are. */
     fun checkAuthor(authorId: String?, userId: String): RuleResult<Unit> =
@@ -60,7 +60,6 @@ object JointAccounts {
     }
 
     const val SHAREABLE_RULE = "BR-ACC-018"
-    const val MONEY_RULE = "BR-ACC-019"
     const val ONLINE_RULE = "BR-ACC-020"
     const val AUTHOR_RULE = "BR-ACC-021"
     const val LEAVE_RULE = "BR-ACC-026"

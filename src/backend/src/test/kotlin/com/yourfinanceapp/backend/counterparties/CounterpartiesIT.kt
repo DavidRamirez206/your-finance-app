@@ -92,6 +92,30 @@ class CounterpartiesIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-CPT-001-05 AC-CPT-003-04 a company has only a name, pays and is paid, and a person can become one`() {
+        val user = registerUser()
+        val store = UUID.randomUUID()
+        assertEquals("accepted", command(user, "CreateCounterparty", mapOf("id" to store, "firstName" to "Éxito", "kind" to "company")).outcome)
+        record(user, "expense", wallet(user), store, "food_drinks_groceries")
+        assertEquals("company", feedRow(user, store).path("kind").asText())
+        assertEquals("BR-CPT-001", command(user, "CreateCounterparty", mapOf("id" to UUID.randomUUID(), "firstName" to " ", "kind" to "company")).ruleId)
+        assertEquals("BR-CPT-001", command(user, "CreateCounterparty", mapOf("id" to UUID.randomUUID(), "firstName" to "Éxito", "kind" to "shop")).ruleId)
+        val netflix = counterparty(user, "Netflix", "Colombia")
+        assertEquals("accepted", command(user, "UpdateCounterparty", mapOf("id" to netflix, "firstName" to "Netflix", "kind" to "company")).outcome)
+        assertEquals("company" to "", feedRow(user, netflix).let { it.path("kind").asText() to it.path("last_name").asText() })
+        // An edit that does not say what it is keeps it.
+        assertEquals("accepted", command(user, "UpdateCounterparty", mapOf("id" to netflix, "firstName" to "Netflix Inc")).outcome)
+        assertEquals("company", feedRow(user, netflix).path("kind").asText())
+        // A friend is a person: a company takes no link, and whoever has one becomes no company.
+        val other = registerUser()
+        befriend(user, other)
+        assertEquals("BR-CPT-003", link(user, netflix, other).second.path("ruleId").asText())
+        val ana = counterparty(user, "Ana", "Pérez")
+        link(user, ana, other)
+        assertEquals("BR-CPT-001", command(user, "UpdateCounterparty", mapOf("id" to ana, "firstName" to "Ana", "kind" to "company")).ruleId)
+    }
+
+    @Test
     fun `AC-CPT-002-01 same registry for both roles`() {
         val user = registerUser()
         val ana = counterparty(user, "Ana", "Pérez")

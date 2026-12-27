@@ -117,9 +117,22 @@ object Categories {
             .map { it.first }
     }
 
-    /** BR-CAT-006, BR-CAT-008: offered for a new record of [type] when visible, with a visible parent. */
-    fun offered(type: String, visible: Boolean, parentVisible: Boolean?, categoryType: String): Boolean =
-        categoryType == type && visible && parentVisible != false
+    /** BR-CAT-006, BR-CAT-008: offered for a new record of [type] when it serves for it and is visible, with a visible parent. */
+    fun offered(type: String, visible: Boolean, parentVisible: Boolean?, categoryType: String, both: Boolean = false): Boolean =
+        serves(type, categoryType, both) && visible && parentVisible != false
+
+    /** BR-CAT-011: whether a category of [categoryType], or one for [both], serves a record of [type]. */
+    fun serves(type: String, categoryType: String, both: Boolean): Boolean = both || categoryType == type
+
+    /** BR-CAT-011: the type a category has in a record of [type]: that one when it is for [both], its own otherwise. */
+    fun typeIn(type: String, categoryType: String, both: Boolean): String = if (both) type else categoryType
+
+    /**
+     * BR-CAT-011: what a category serves for changes at any time, unless a record that has it, or one of its
+     * subcategories, would be left out; [usedIn] holds the types of those records, a budget being an expense one.
+     */
+    fun checkServes(type: String, both: Boolean, usedIn: Set<String>): RuleResult<Unit> =
+        if (usedIn.all { serves(it, type, both) }) RuleResult.ok(Unit) else RuleResult.rejected("BR-CAT-011", "used_in_other_type")
 }
 
 /** What references a category (BR-CAT-004). */

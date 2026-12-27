@@ -52,7 +52,8 @@ data class PlannedPaymentPayload(
     val type: String,
     val name: String,
     val description: String? = null,
-    val categoryId: UUID,
+    /** Null on a planned transfer (BR-PLN-019). */
+    val categoryId: UUID? = null,
     val accountId: UUID,
     val amountMinor: Long,
     val currency: String,
@@ -69,6 +70,10 @@ data class PlannedPaymentPayload(
     val split: String? = null,
     /** BR-PLN-015: member id to amount, when [split] is per_person. */
     val perPerson: Map<UUID, Long>? = null,
+    /** BR-ACC-030: the card this planned payment is the handling fee of. */
+    val cardId: UUID? = null,
+    /** BR-PLN-019: where a planned transfer goes; [accountId] is where it leaves from. */
+    val destinationAccountId: UUID? = null,
 )
 
 /** A stored planned payment, as far as the commands need it. */
@@ -92,6 +97,8 @@ class StoredPlanned(
     /** FR-PLN-009: the split of a shared fixed expense; null on any other planned payment. */
     val split: String?,
     val perPerson: Map<UUID, Long>,
+    val cardId: UUID?,
+    val destinationAccountId: UUID?,
 )
 
 /** Planned payments and their occurrences (PLN, ADR-0024). */
@@ -139,14 +146,17 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             db.sql("select tag_id from app.planned_payment_tag where planned_payment_id = ? order by tag_id").param(id).query(UUID::class.java).list(),
             rs.getObject("user_id", UUID::class.java), rs.getString("split"),
             rs.getString("per_person")?.let { json -> mapper.readValue(json, perPersonType).mapKeys { UUID.fromString(it.key) } }.orEmpty(),
+            rs.getObject("card_id", UUID::class.java), rs.getObject("destination_account_id", UUID::class.java),
         )
     }
 
     /** BR-PLN-001 to BR-PLN-006 against the stored account, category, payer or payee and tags. */
     fun check(db: JdbcClient, payload: PlannedPaymentPayload, today: LocalDate, paymentDateChanged: Boolean): CheckedPlanned {
         val type = TransactionType.entries.firstOrNull { it.code == payload.type } ?: throw CommandRejected("BR-PLN-001")
-        val accountType = db.sql("select type from app.account where id = ?").param(payload.accountId).query(String::class.java).list().firstOrNull()
-            ?.let(AccountType::fromCode) ?: throw CommandRejected("BR-XCT-008", "not_found")
+        fun account(id: UUID) = db.sql("select type, currency from app.account where id = ?").param(id)
+            .query { rs, _ -> AccountType.fromCode(rs.getString(1)) to rs.getString(2).trim() }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        val (accountType, accountCurrency) = account(payload.accountId)
+        if (type != TransactionType.TRANSFER && payload.destinationAccountId != null) throw CommandRejected("BR-PLN-019", "destination")
         if (payload.counterpartyId != null) {
             val known = db.sql("select count(*) from app.counterparty where id = ?").param(payload.counterpartyId).query(Long::class.java).single()
             if (known == 0L) throw CommandRejected("BR-XCT-008", "not_found")
@@ -155,10 +165,12 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
         return PlannedPayments.check(
             PlannedDraft(
                 type = type, name = payload.name, description = payload.description, amountMinor = payload.amountMinor,
-                accountType = accountType, categoryType = ledger.categoryType(db, payload.categoryId),
+                accountType = accountType, categoryType = ledger.categoryType(db, payload.categoryId, type),
                 paymentMethod = payload.paymentMethod?.let { PaymentMethod.fromCode(it) ?: throw CommandRejected("BR-TRX-005") },
                 tagIds = payload.tagIds.map(UUID::toString), hasCounterparty = payload.counterpartyId != null,
                 paymentDate = payload.paymentDate, reminder = payload.reminder, recurrence = payload.recurrence?.spec(), reminders = payload.reminders,
+                destinationType = payload.destinationAccountId?.let { account(it).first }, sameAccount = payload.destinationAccountId == payload.accountId,
+                inAccountCurrency = payload.currency == accountCurrency,
             ),
             today, paymentDateChanged,
         ).orReject()
@@ -173,23 +185,23 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             draft.paymentMethod!!.code, payload.counterpartyId, if (r == null) "one_time" else "recurring", draft.paymentDate, draft.reminder,
             r?.unit, r?.every, r?.weekdays, r?.monthlyMode, r?.monthDay, r?.ordinal, r?.weekday, r?.end, r?.untilDate, r?.count,
         )
-        val shared = listOf(payload.split, payload.perPerson?.takeIf { payload.split == PlanSplit.PER_PERSON.code }?.let { amounts -> mapper.writeValueAsString(amounts.mapKeys { it.key.toString() }) })
+        val shared = listOf(payload.destinationAccountId, payload.split, payload.perPerson?.takeIf { payload.split == PlanSplit.PER_PERSON.code }?.let { amounts -> mapper.writeValueAsString(amounts.mapKeys { it.key.toString() }) })
         if (insert) {
             db.sql(
                 """
                 insert into app.planned_payment (type, name, description, category_id, account_id, amount_minor, currency, payment_method,
                   counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every, rec_weekdays, rec_monthly_mode, rec_month_day,
-                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, split, per_person, id, user_id)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, destination_account_id, split, per_person, id, user_id, card_id)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
                 """,
-            ).params(values + shared + listOf(payload.id, userId)).update()
+            ).params(values + shared + listOf(payload.id, userId, payload.cardId)).update()
         } else {
             db.sql(
                 """
                 update app.planned_payment set type = ?, name = ?, description = ?, category_id = ?, account_id = ?, amount_minor = ?,
                   currency = ?, payment_method = ?, counterparty_id = ?, frequency = ?, payment_date = ?, reminder = ?, rec_unit = ?,
                   rec_every = ?, rec_weekdays = ?, rec_monthly_mode = ?, rec_month_day = ?, rec_ordinal = ?, rec_weekday = ?, rec_end = ?,
-                  rec_until = ?, rec_count = ?, split = ?, per_person = ?::jsonb
+                  rec_until = ?, rec_count = ?, destination_account_id = ?, split = ?, per_person = ?::jsonb
                 where id = ?
                 """,
             ).params(values + shared + listOf(payload.id)).update()
@@ -221,7 +233,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
         }
         ledger.requireTags(db, payload.tagIds)
         val (name, description) = PlannedPayments.checkInstallmentEdit(
-            payload.name, payload.description, ledger.categoryType(db, payload.categoryId), payload.reminder, payload.tagIds.map(UUID::toString),
+            payload.name, payload.description, ledger.categoryType(db, payload.categoryId, TransactionType.EXPENSE), payload.reminder, payload.tagIds.map(UUID::toString),
         ).orReject()
         db.sql(
             """

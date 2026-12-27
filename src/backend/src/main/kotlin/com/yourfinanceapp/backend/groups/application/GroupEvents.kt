@@ -2,17 +2,18 @@ package com.yourfinanceapp.backend.groups.application
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.NotificationText
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Reader
 import com.yourfinanceapp.backend.notifications.application.Target
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.budget.BudgetAlertState
 import com.yourfinanceapp.rules.budget.BudgetPeriod
 import com.yourfinanceapp.rules.budget.BudgetScope
 import com.yourfinanceapp.rules.budget.BudgetTransaction
 import com.yourfinanceapp.rules.budget.Budgets
+import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.NotificationType
@@ -58,7 +59,7 @@ data class GroupBudgetAlert(val groupId: UUID, val budgetId: UUID, val name: Str
  * Run in the transaction of the member who changed something; they see every attached expense.
  */
 @Component
-class GroupBudgetAlerts(private val ledger: TransactionLedger, private val events: ApplicationEventPublisher) {
+class GroupBudgetAlerts(private val rates: StoredRates, private val events: ApplicationEventPublisher) {
     private fun alert(db: JdbcClient, groupId: UUID, budget: Budget, exceeded: Boolean, members: Set<UUID>) {
         db.sql("insert into app.grp_activity (group_id, actor_id, kind, target_id) values (?, app.current_user_id(), ?, ?)")
             .params(groupId, if (exceeded) "budget_exceeded" else "budget_at_risk", budget.id).update()
@@ -84,11 +85,12 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
             )
         }.list()
         if (budgets.isEmpty()) return
-        data class Attached(val type: String, val origin: String, val amount: Long, val currency: String, val recordedAt: Instant, val category: String?, val account: String?)
+        data class Attached(val type: String, val origin: String, val amount: Long, val currency: String, val happenedAt: Instant, val category: String?, val account: String?, val original: OriginalAmount?, val refunded: Long)
         val attached = db.sql(
-            "select type, origin, amount_minor, currency, recorded_at, category_id, account_id from app.transaction where group_id = ? and not deleted",
+            "select type, origin, amount_minor, currency, app.happened_at(occurred_on, recorded_at, recorded_zone), category_id, account_id, original_amount_minor, original_currency, refunded_minor from app.transaction where group_id = ? and not deleted",
         ).param(groupId).query { rs, _ ->
-            Attached(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getString(7))
+            Attached(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getTimestamp(5).toInstant(), rs.getString(6), rs.getString(7),
+                OriginalAmount.of(rs.getObject(8) as Long?, rs.getString(9)), rs.getLong(10))
         }.list()
         val members = db.sql("select user_id from app.membership where kind = 'group' and thing_id = ?").param(groupId).query(UUID::class.java).set()
         for (budget in budgets) {
@@ -97,10 +99,11 @@ class GroupBudgetAlerts(private val ledger: TransactionLedger, private val event
             val spent = Budgets.spentMinor(
                 BudgetScope(), period,
                 attached.map {
-                    val date = it.recordedAt.atZone(budget.zone).toLocalDate()
+                    val date = it.happenedAt.atZone(budget.zone).toLocalDate()
                     BudgetTransaction(
                         TransactionType.fromCode(it.type), TransactionOrigin.fromCode(it.origin), deleted = false, accountExcludedFromStatistics = false,
-                        date = date, amountMinor = it.amount, rateToBudgetCurrency = ledger.rate(db, it.currency, budget.currency, date) ?: BigDecimal.ZERO,
+                        date = date, amountMinor = it.amount - it.refunded,
+                        rateToBudgetCurrency = OriginalAmount.exactRate(it.amount, it.original, budget.currency) ?: rates.rate(db, it.currency, budget.currency, date) ?: BigDecimal.ZERO,
                         categoryId = it.category, parentCategoryId = null, accountId = it.account,
                     )
                 },
@@ -152,7 +155,7 @@ class GroupNotifications(private val userTransaction: UserTransaction, private v
     fun on(event: SplitProposed) {
         for ((user, amount) in event.asked) {
             tell(user, event.groupId, event.payer, NotificationType.SHARING, event.splitId) { db, reader, group, payer ->
-                NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency)), group)
+                NotificationTexts.splitProposed(reader, payer, reader.money(amount, notifier.symbol(db, event.currency), event.currency), group)
             }
         }
     }

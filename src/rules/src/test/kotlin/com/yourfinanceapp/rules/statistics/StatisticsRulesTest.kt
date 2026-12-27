@@ -160,15 +160,33 @@ class StatisticsRulesTest {
     @Test
     fun `AC-STA-009-01 forecast`() {
         val forecast = Outlook.forecast(
-            initialBalanceMinor = 230_000_000,
+            initialBalanceMinor = 1_120_000_000,
             plannedExpensesMinor = 280_448_789,
             plannedIncomeMinor = 500_000_000,
             averageMonthlyExpensesMinor = 130_000_000,
             averageMonthlyIncomeMinor = 100_000_000,
             days = 30,
         )
-        assertEquals(419_551_211L, forecast.finalBalanceMinor)
+        assertEquals(1_309_551_211L, forecast.finalBalanceMinor)
         assertTrue(forecast.estimateAvailable)
+    }
+
+    @Test
+    fun `AC-STA-009-03 a purchase in installments counts once, in its installments`() {
+        val month = Period(d("2026-03-01"), d("2026-03-31"))
+        fun bought(id: String, amountMinor: Long, credit: Boolean, installments: Boolean) = StatTransaction(
+            id, TransactionType.EXPENSE, TransactionOrigin.MANUAL, deleted = false, accountExcluded = false, date = d("2026-03-10"), amountMinor = amountMinor,
+            onCredit = credit, inInstallments = installments,
+        )
+        val spent = listOf(
+            bought("Television", 120_000_000, credit = true, installments = true),
+            bought("Dinner with Visa", 5_000_000, credit = true, installments = false),
+            bought("Groceries", 30_000_000, credit = false, installments = false),
+        )
+        // Expected are the groceries and the dinner; the television is in the installments already planned.
+        assertEquals(35_000_000L, Flows.averageMonthly(spent, listOf(month), TransactionType.EXPENSE, excludePlanned = true))
+        // What was spent in the month is still everything bought in it.
+        assertEquals(155_000_000L, Flows.averageMonthly(spent, listOf(month), TransactionType.EXPENSE))
     }
 
     @Test
@@ -226,10 +244,18 @@ class StatisticsRulesTest {
     @Test
     fun `AC-STA-010-03 period options`() {
         assertEquals(
-            listOf("today", "this_week", "this_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
+            listOf("today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
             PeriodOption.history.map { it.code },
         )
         assertEquals(march, PeriodOption.THIS_MONTH.resolve(today, calc))
+    }
+
+    @Test
+    fun `AC-HOM-012-03 last month is the whole month before, from the month start day`() {
+        assertEquals(march, PeriodOption.LAST_MONTH.resolve(d("2026-04-01"), calc))
+        assertEquals(Period(d("2026-02-15"), d("2026-03-14")), PeriodOption.LAST_MONTH.resolve(today, PeriodCalculator(15)))
+        // It is compared with the month before it.
+        assertEquals(Period(d("2026-02-01"), d("2026-02-28")), Comparison.periods(PeriodOption.LAST_MONTH, d("2026-04-01"), calc).previous)
     }
 
     @Test

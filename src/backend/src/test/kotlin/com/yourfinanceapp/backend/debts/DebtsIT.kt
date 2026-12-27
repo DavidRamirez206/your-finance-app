@@ -21,7 +21,7 @@ class DebtsIT : IntegrationTest() {
     private var clock = Instant.parse("2026-03-10T15:00:00Z")
     private fun tick(): Instant = clock.plusSeconds(60).also { clock = it }
 
-    private class Debt(val outstanding: Long, val status: String, val dueDate: LocalDate, val currency: String)
+    private class Debt(val outstanding: Long, val status: String, val dueDate: LocalDate?, val currency: String)
 
     private fun account(user: TestUser, name: String, balance: Long, type: String = "cash", currency: String = "COP", extra: Map<String, Any?> = emptyMap()): UUID {
         val id = UUID.randomUUID()
@@ -125,6 +125,9 @@ class DebtsIT : IntegrationTest() {
         val debt = debt(user, "lent", wallet, 5_000, person(user, "Luis", "Gómez"), currency = "USD", accountAmount = 20_000_000)
         assertEquals(10_000_000L, balance(user, wallet))
         assertEquals(listOf<Any>(5_000L, "USD"), read(user, debt)!!.let { listOf(it.outstanding, it.currency) })
+        // The movement of the wallet keeps the amount of the debt (BR-TRX-027).
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'debt'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(5_000L to "USD", kept)
         // Without the amount in the account's currency it cannot be recorded.
         assertEquals("BR-DBT-003", create(user, "lent", wallet, 5_000, person(user, "Ana", "Pérez"), currency = "USD").second.ruleId)
     }
@@ -159,10 +162,53 @@ class DebtsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-DBT-002-03 required due date`() {
+    fun `AC-DBT-001-10 AC-DBT-007-03 a debt without a due date is never overdue, and takes one later`() {
         val user = registerUser()
         val checking = account(user, "Checking", 0, type = "checking")
-        assertEquals("BR-DBT-009", create(user, "borrowed", checking, 1_000, person(user, "Ana", "Pérez"), due = null).second.ruleId)
+        val (id, answer) = create(user, "borrowed", checking, 1_000, person(user, "Ana", "Pérez"), due = null)
+        accepted(answer)
+        assertEquals(null, read(user, id)!!.dueDate)
+        accepted(command(user, "ExtendDebtDueDate", mapOf("debtId" to id, "dueDate" to "2026-05-31"), recordedAt = tick()))
+        assertEquals(LocalDate.parse("2026-05-31"), read(user, id)!!.dueDate)
+        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.debt_due_date_change where debt_id = ?").param(id).query(Long::class.java).single() })
+    }
+
+    private fun accepted(answer: CommandAnswer) = assertEquals("accepted", answer.outcome, answer.body.toString())
+
+    @Test
+    fun `AC-DBT-017-01 BR-DBT-018 a debt keeps its monthly interest`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 30_000_000)
+        val luis = person(user, "Luis", "Gómez")
+        fun lend(rate: Any?, linked: Boolean = false): Pair<UUID, CommandAnswer> {
+            val id = UUID.randomUUID()
+            return id to command(user, "CreateDebt", mapOf("id" to id, "transactionId" to UUID.randomUUID(), "kind" to "lent", "counterpartyId" to luis, "accountId" to wallet, "amountMinor" to 1_000_000,
+                "dueDate" to "2026-04-30", "monthlyRate" to rate, "linked" to linked), recordedAt = tick())
+        }
+        val (id, answer) = lend("2.5")
+        accepted(answer)
+        assertEquals(java.math.BigDecimal("2.50"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
+        assertEquals("BR-DBT-018", lend("0").second.ruleId)
+        assertEquals("BR-DBT-018", lend("101").second.ruleId)
+        assertEquals("BR-DBT-018", lend("2", linked = true).second.ruleId)
+    }
+
+    @Test
+    fun `AC-DBT-018-01 AC-DBT-018-02 BR-DBT-019 what is owed is forgiven without moving money, and owed again`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 30_000_000)
+        val id = debt(user, "lent", wallet, 10_000_000, person(user, "Luis", "Gómez"))
+        accepted(addRecord(user, id, "repay", wallet, 4_000_000).second)
+        val before = balance(user, wallet)
+        fun forgive(undo: Boolean = false) = command(user, "ForgiveDebt", mapOf("debtId" to id, "undo" to undo), recordedAt = tick())
+        fun forgiven() = asUser(user) { it.sql("select forgiven_minor from app.debt where id = ?").param(id).query(Long::class.java).single() }
+        assertEquals("BR-DBT-019", forgive(undo = true).ruleId)
+        accepted(forgive())
+        assertEquals(listOf(0L, "closed", 6_000_000L), read(user, id)!!.let { listOf(it.outstanding, it.status, forgiven()) })
+        assertEquals(before, balance(user, wallet))
+        assertEquals("BR-DBT-019", forgive().ruleId)
+        accepted(forgive(undo = true))
+        assertEquals(listOf(6_000_000L, "active", 0L), read(user, id)!!.let { listOf(it.outstanding, it.status, forgiven()) })
     }
 
     @Test
@@ -339,7 +385,7 @@ class DebtsIT : IntegrationTest() {
         assertEquals(emptyList(), inbox(user))
         reminders.run(Instant.parse("2026-05-01T14:00:00Z"))
         reminders.run(Instant.parse("2026-05-02T14:00:00Z"))
-        assertEquals(listOf("Luis Gómez was due to pay you $ 100.000,00 on April 30"), inbox(user))
+        assertEquals(listOf("Luis Gómez was due to pay you $ 100.000 on April 30"), inbox(user))
     }
 
     @Test
@@ -410,5 +456,56 @@ class DebtsIT : IntegrationTest() {
         val (first, _) = addRecord(user, debt, "repay", wallet, 1_000_000)
         addRecord(user, debt, "repay", wallet, 1_000_000)
         assertEquals("BR-TRX-010", command(user, "DeleteDebtMovement", mapOf("transactionId" to first), recordedAt = tick()).ruleId)
+    }
+
+    @Test
+    fun `AC-DBT-019-01 a debt that existed moves nothing, and its repayments do`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 5_000_000)
+        val luis = person(user, "Luis", "Gómez")
+        val spent = UUID.randomUUID()
+        val category = asUser(user) { it.sql("select id from app.category where default_key = 'food_drinks_groceries'").query(UUID::class.java).single() }
+        assertEquals("accepted", command(user, "RecordTransaction", mapOf("id" to spent, "type" to "expense", "amountMinor" to 1_000_000, "accountId" to wallet, "categoryId" to category, "paymentMethod" to "cash"), recordedAt = tick()).outcome)
+        val debt = UUID.randomUUID()
+        fun existing(id: UUID, more: Map<String, Any?> = emptyMap()) = command(user, "CreateDebt",
+            mapOf("id" to id, "transactionId" to UUID.randomUUID(), "kind" to "lent", "counterpartyId" to luis, "accountId" to wallet, "amountMinor" to 10_000_000, "dueDate" to "2026-02-28", "existed" to true) + more, recordedAt = tick())
+        val answer = existing(debt)
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        // More than the wallet holds: it was lent before, so nothing leaves it, and the last expense goes on being the latest.
+        assertEquals(4_000_000L, balance(user, wallet))
+        assertEquals(spent, latest(user, wallet))
+        assertEquals(10_000_000L, read(user, debt)!!.outstanding)
+        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.transaction where origin = 'debt'").query(Long::class.java).single() })
+        assertEquals("BR-DBT-020", existing(UUID.randomUUID(), mapOf("linked" to true)).ruleId)
+        assertEquals("accepted", addRecord(user, debt, "repay", wallet, 3_000_000).second.outcome)
+        assertEquals(7_000_000L, balance(user, wallet))
+        assertEquals("BR-DBT-001", command(user, "DeleteDebt", mapOf("debtId" to debt)).ruleId)
+    }
+
+    @Test
+    fun `AC-DBT-019-02 a bank loan that existed keeps its installments, and is deleted with them`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 0, type = "checking")
+        val bank = UUID.randomUUID().also { assertEquals("accepted", command(user, "CreateCounterparty", mapOf("id" to it, "firstName" to "Bank", "lastName" to "", "kind" to "bank")).outcome) }
+        val loan = UUID.randomUUID()
+        val answer = command(user, "CreateDebt", mapOf("id" to loan, "transactionId" to UUID.randomUUID(), "kind" to "borrowed", "source" to "bank_loan", "counterpartyId" to bank, "accountId" to checking,
+            "amountMinor" to 1_200_000_00, "interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12, "existed" to true), recordedAt = tick())
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        assertEquals(0L, balance(user, checking))
+        fun pending() = asUser(user) { it.sql("select count(*) from app.occurrence").query(Long::class.java).single() }
+        assertEquals(12L, pending())
+        // Changing the account its payments use, even its type, leaves the loan as it is.
+        for (type in listOf("checking", "savings")) {
+            val changed = command(user, "UpdateAccount", mapOf("id" to checking, "name" to "Main", "description" to "Main", "type" to type, "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0))
+            assertEquals("accepted", changed.outcome, changed.body.toString())
+        }
+        assertEquals(12L, pending())
+        val deleted = command(user, "DeleteDebt", mapOf("debtId" to loan))
+        assertEquals("accepted", deleted.outcome, deleted.body.toString())
+        assertNull(read(user, loan))
+        assertEquals(0L, pending())
+        // One recorded with its movement is deleted through it.
+        val ordinary = debt(user, "borrowed", checking, 1_000, person(user, "Ana", "Ruiz"))
+        assertEquals("BR-DBT-020", command(user, "DeleteDebt", mapOf("debtId" to ordinary)).ruleId)
     }
 }

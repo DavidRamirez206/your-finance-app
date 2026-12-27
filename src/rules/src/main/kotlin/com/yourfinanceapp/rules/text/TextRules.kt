@@ -18,7 +18,7 @@ object TextKey {
  * What kind of text a field holds (BR-XCT-020, DEC-133).
  * - [NAME]: one line, shown to the user and often to others (names, titles, product names). No line breaks,
  *   no invisible characters outside an emoji sequence.
- * - [NOTE]: free text (notes, descriptions, report texts, chat): line breaks and tabs are allowed.
+ * - [NOTE]: free text (notes, descriptions, report texts): line breaks and tabs are allowed.
  */
 enum class TextKind { NAME, NOTE }
 
@@ -32,9 +32,6 @@ object TextLimits {
     const val PERSON_NAME = 50
     const val NOTE = 500
     const val QUERY = 100
-
-    /** A chat message (BR-CHT-001): 1 to 1,000 code points. */
-    const val MESSAGE = 1000
 
     fun checkRequired(text: String, max: Int, ruleId: String, kind: TextKind = TextKind.NAME): RuleResult<String> {
         val clean = UserText.clean(text)

@@ -42,8 +42,8 @@ class InterestRulesTest {
     }
 
     @Test
-    fun `AC-ACC-014-03 single installment without interest`() {
-        assertTrue(Amortization.constantPrincipal(120_000_000, 1, BigDecimal("0.02"), d("2026-01-15")).isEmpty())
+    fun `AC-TRX-032-03 one installment with interest costs a month`() {
+        assertEquals(listOf(Installment(1, d("2026-02-15"), 120_000_000, 2_400_000)), Amortization.constantPrincipal(120_000_000, 1, BigDecimal("0.02"), d("2026-01-15")))
     }
 
     @Test

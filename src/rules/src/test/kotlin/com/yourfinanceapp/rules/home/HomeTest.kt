@@ -58,9 +58,9 @@ class HomeTest {
     }
 
     @Test
-    fun `AC-HOM-012-01 the ten options of BR-HOM-002`() {
+    fun `AC-HOM-012-01 the eleven options of BR-HOM-002`() {
         assertEquals(
-            listOf("today", "this_week", "this_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
+            listOf("today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days", "last_12_weeks", "last_6_months", "last_1_year", "last_5_years"),
             CardKind.SPENDING_BREAKDOWN.periods.options.map { it.code },
         )
         assertEquals(PeriodOption.LAST_6_MONTHS, ok(HomeLayout.checkPeriod(CardKind.SPENDING_BREAKDOWN, PeriodOption.LAST_6_MONTHS)))
@@ -91,6 +91,12 @@ class HomeTest {
         assertEquals(Period(today, d("2027-03-09")), HomeLayout.upcoming(PeriodOption.LAST_1_YEAR, today, calc))
         assertEquals(Period(today, d("2031-03-09")), HomeLayout.upcoming(PeriodOption.LAST_5_YEARS, today, calc))
         assertEquals(Period(today, d("2026-04-08")), HomeLayout.upcoming(PeriodOption.NEXT_30_DAYS, today, calc))
+    }
+
+    @Test
+    fun `AC-HOM-011-02 the upcoming payments do not offer a month already over`() {
+        assertEquals(PeriodOption.history - PeriodOption.LAST_MONTH, CardKind.UPCOMING_PLANNED_PAYMENTS.periods.options)
+        assertEquals("BR-HOM-002", rule(HomeLayout.checkPeriod(CardKind.UPCOMING_PLANNED_PAYMENTS, PeriodOption.LAST_MONTH)))
     }
 
     @Test

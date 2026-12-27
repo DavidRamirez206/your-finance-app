@@ -22,7 +22,7 @@ object TextCases {
     val acceptedNames = listOf("<3", "</3", "a < b", "x->y", "<<", "Rent & bills", "data: 5 GB", CAFE_NFC, CAFE_NFD) + emoji +
         emoji.map { "Family $it" }
 
-    /** Accepted in notes and chat, refused in names (BR-XCT-020 line_break). */
+    /** Accepted in notes, refused in names (BR-XCT-020 line_break). */
     const val TWO_LINES = "First line\nsecond line"
 
     /** Refused everywhere as code (BR-XCT-018 markup). */

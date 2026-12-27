@@ -51,7 +51,10 @@ object LinkedDebts {
         else -> RuleResult.ok(Unit)
     }
 
-    /** BR-DBT-014: the lender confirms or rejects a repayment once. */
-    fun checkRepaymentAnswer(pending: Boolean): RuleResult<Unit> =
-        if (pending) RuleResult.ok(Unit) else RuleResult.rejected(REPAY_RULE, "answered")
+    /** BR-DBT-014: a repayment is confirmed or rejected once, by the person who did not record it (DEC-252). */
+    fun checkRepaymentAnswer(pending: Boolean, recordedByMe: Boolean = false): RuleResult<Unit> = when {
+        recordedByMe -> RuleResult.rejected(REPAY_RULE, "own_repayment")
+        !pending -> RuleResult.rejected(REPAY_RULE, "answered")
+        else -> RuleResult.ok(Unit)
+    }
 }

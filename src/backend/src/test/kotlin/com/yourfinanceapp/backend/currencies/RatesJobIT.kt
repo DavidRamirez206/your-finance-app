@@ -143,6 +143,34 @@ class RatesJobIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-CUR-002 many days without rates are asked for in one question`() {
+        val user = registerUser(localCurrency = "COP")
+        val dollars = account(user, "Dollars", "USD", 100_000)
+        val days = (2..9).map { "2026-03-0$it" }
+        val expenses = days.map { expense(user, dollars, "${it}T15:00:00Z") }
+        // The first of March is a Sunday: the rate of the Friday before serves the whole week that has none of its own.
+        provider.publish("2026-02-27", "COP" to "3900")
+        provider.publish("2026-03-06", "COP" to "4000")
+        assertEquals(days.size, job.run().transactionsFilled)
+        assertEquals(1, provider.requestedRanges.size)
+        assertEquals(emptyList(), provider.requestedDates)
+        assertEquals(0, BigDecimal("3900").compareTo(localRate(user, expenses.first())))
+        assertEquals(0, BigDecimal("4000").compareTo(localRate(user, expenses.last())))
+    }
+
+    @Test
+    fun `BR-CUR-002 when the whole time has no answer the days are asked one by one`() {
+        val user = registerUser(localCurrency = "COP")
+        val dollars = account(user, "Dollars", "USD", 100_000)
+        val expenses = (2..9).map { expense(user, dollars, "2026-03-0${it}T15:00:00Z") }
+        // Published long before the first day: outside the time asked for, but in force on every one of them.
+        provider.publish("2026-01-05", "COP" to "3800")
+        assertEquals(expenses.size, job.run().transactionsFilled)
+        assertEquals(expenses.size, provider.requestedDates.size)
+        assertEquals(0, BigDecimal("3800").compareTo(localRate(user, expenses.last())))
+    }
+
+    @Test
     fun `ADR-0023 job endpoints accept only the scheduler's token`() {
         registerUser(localCurrency = "COP")
         provider.publish("2026-12-04", "COP" to "4000")

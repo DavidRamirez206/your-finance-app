@@ -20,9 +20,9 @@
 ### UI-XCT-003 — Side menu
 
 - **Where:** Side menu (slide bar).
-- **Detail:** First, a container with the profile icon and the user's name in large type. Below, each option with its icon: Home, Accounts, Debts, Records, Statistics (expandable with Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets), Planned payments, Budgets, Goals, Shopping lists, Warranties, Group sharing, Dark mode (switch), Feminine/neutral theme (switch), Hide amounts (switch), Settings.
-- **Source:** SRC L180-185, L194-195, L229, L262-270
-- **Related:** FR-AUT-010, FR-STA-001, FR-SET-001, FR-SET-002, FR-SET-003
+- **Detail:** First, a container with the profile icon and the user's name in large type. Below, each option with its icon: Home, Accounts, Debts, Records, Statistics (expandable with Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets), Planned payments, Budgets, Goals, Shopping lists, Warranties, Group sharing, Dark mode (switch), Hide amounts (switch), Settings. The feminine theme of the source is in the appearance settings (DEC-243).
+- **Source:** SRC L180-185, L194-195, L229, L262-270; DEC-229
+- **Related:** FR-AUT-010, FR-STA-001, FR-SET-001, FR-SET-003
 
 ### UI-XCT-004 — Animations
 
@@ -73,3 +73,10 @@
 - **Detail:** Inputs refuse code at once (BR-XCT-018) with the message next to the field. Texts are shown as plain text: never interpreted as HTML, Markdown links or rich text, never loaded in a web view, never used to build a link or intent. The photo picker offers only images (JPEG, PNG, WebP, HEIC) and the app reads the file's content before using it. No screen parses XML coming from a user or the network. Images shared as pictures (share as image) are drawn by the app, never from user markup. A character counter counts code points, as BR-XCT-019 does (👨‍👩‍👧 counts 5); previews and ellipses cut at whole graphemes. Profile photos are cached under a key that includes the photo's version (BR-AUT-011), so a replaced photo never shows the old one. Name inputs are one line (no line break key action inserts a break).
 - **Source:** DEC-132, DEC-133
 - **Related:** BR-XCT-018, BR-AUT-011, UI-XCT-008
+
+### UI-XCT-011 — Lessons
+
+- **Where:** Side menu, option "Learn"; link in the first steps of the home.
+- **Detail:** A list of cards with an icon and a title in plain words; touching one opens its explanation, its example and the link to the matching screen, and closes the one that was open.
+- **Source:** DEC-240
+- **Related:** FR-XCT-013

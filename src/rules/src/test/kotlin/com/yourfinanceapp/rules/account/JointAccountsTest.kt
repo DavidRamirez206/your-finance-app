@@ -31,14 +31,6 @@ class JointAccountsTest {
     }
 
     @Test
-    fun `AC-ACC-017-07 no incomes in a joint account`() {
-        assertEquals("BR-ACC-019" to "income", rejected(JointAccounts.checkRecord(TransactionType.INCOME, intoJoint = true)))
-        assertIs<RuleResult.Ok<*>>(JointAccounts.checkRecord(TransactionType.INCOME, intoJoint = false))
-        assertIs<RuleResult.Ok<*>>(JointAccounts.checkRecord(TransactionType.TRANSFER, intoJoint = true))
-        assertIs<RuleResult.Ok<*>>(JointAccounts.checkRecord(TransactionType.EXPENSE, intoJoint = false))
-    }
-
-    @Test
     fun `AC-ACC-018-01 only the author`() {
         assertEquals("BR-ACC-021" to "not_author", rejected(JointAccounts.checkAuthor("luis", "ana")))
         assertEquals("BR-ACC-021" to "not_author", rejected(JointAccounts.checkAuthor(null, "ana")))
@@ -61,7 +53,7 @@ class JointAccountsTest {
     }
 
     @Test
-    fun `AC-CHT-003-03 a transfer in is told, not posted`() {
+    fun `BR-SHR-010 a transfer in is told, not in the activity`() {
         assertEquals(JointActivity.INFLOW, JointAccounts.activity(fromJoint = false, intoJoint = true))
         assertEquals(JointActivity.OUTFLOW, JointAccounts.activity(fromJoint = true, intoJoint = true))
         assertNull(JointAccounts.activity(fromJoint = false, intoJoint = false))

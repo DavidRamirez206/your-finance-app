@@ -21,8 +21,8 @@ handling.
 
 ### FR-XCT-002 — Confirmations
 
-- **Statement:** The system shall ask the user to confirm before creating, saving changes to, deleting or cancelling the creation or editing of any data.
-- **Source:** SRC L32, L60, L114
+- **Statement:** The system shall ask the user to confirm before creating, saving changes to, deleting or cancelling the creation or editing of any data, except a new transaction, which can be taken back right after recording it.
+- **Source:** SRC L32, L60, L114; DEC-265
 - **Status:** confirmed
 - **Rules:** BR-XCT-010
 - **Screen notes:** UI-XCT-005
@@ -98,6 +98,13 @@ handling.
 - **Source:** DEC-115
 - **Status:** confirmed
 - **Rules:** BR-NOT-008
+
+### FR-XCT-013 — Lessons about money
+
+- **Statement:** The user can read short lessons about the ideas behind the app: available money, transfers, importance of expenses, budgets, planned payments, an emergency cushion, saving, credit cards, interest, borrowing and net worth. Each has an explanation, an example with amounts and a way to the part of the app that uses it.
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Screen notes:** UI-XCT-011
 
 ## Business rules
 
@@ -180,9 +187,9 @@ handling.
 
 ### BR-XCT-010 — Confirmation rules
 
-- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, and the side menu options dark mode, feminine theme and hide amounts. Every other setting asks to confirm.
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, the dark mode, the feminine theme with its variant and text color, and hiding amounts. Every other setting asks to confirm. A new income, expense, transfer or cash advance, and the money that comes back from an expense, is recorded at once and for 10 seconds can be taken back, which deletes it with the rules of any deletion (BR-TRX-010) (DEC-265).
 - **On violation:** —
-- **Source:** SRC L32, L60, L114; DEC-166
+- **Source:** SRC L32, L60, L114; DEC-166, DEC-229, DEC-265
 - **Status:** confirmed
 - **Applies to:** FR-XCT-002
 
@@ -245,7 +252,7 @@ handling.
 
 ### BR-XCT-018 — Texts never carry code
 
-- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names, chat messages) is refused, never silently changed, when it contains: `<` followed by a letter; `</`, `<?` followed by a letter; `<!` followed by a letter, `-` or `[` (a tag, comment, declaration or CDATA of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces, a different letter case or full-width letters in between (checked on an NFKC copy that is never stored); a numeric character reference (`&#60;`, `&#x3c;`); or a character refused by BR-XCT-020 for every kind of text. "<3", "</3", "a < b", "x->y", "<<", "Rent & bills" and "data: 5 GB" are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`. This refusal is an extra layer: the main protection is that texts are always shown as plain text (UI-XCT-010).
+- **Rule:** Every text the user writes (names, descriptions, notes, report texts, profile names) is refused, never silently changed, when it contains: `<` followed by a letter; `</`, `<?` followed by a letter; `<!` followed by a letter, `-` or `[` (a tag, comment, declaration or CDATA of HTML or XML); `javascript:`, `vbscript:` or `data:text/html`, also with spaces, a different letter case or full-width letters in between (checked on an NFKC copy that is never stored); a numeric character reference (`&#60;`, `&#x3c;`); or a character refused by BR-XCT-020 for every kind of text. "<3", "</3", "a < b", "x->y", "<<", "Rent & bills" and "data: 5 GB" are allowed. The device and the server apply the same check. Emails also refuse `<` and `>`. This refusal is an extra layer: the main protection is that texts are always shown as plain text (UI-XCT-010).
 - **On violation:** The change is refused and nothing is saved; the message says the text cannot contain code or web tags.
 - **Source:** DEC-132, DEC-133
 - **Status:** confirmed
@@ -257,11 +264,11 @@ handling.
 - **On violation:** —
 - **Source:** DEC-133
 - **Status:** confirmed
-- **Applies to:** FR-XCT-010, FR-XCT-003, BR-PLN-014, BR-CHT-001
+- **Applies to:** FR-XCT-010, FR-XCT-003, BR-PLN-014
 
 ### BR-XCT-020 — Characters a text may contain
 
-- **Rule:** Checked code point by code point, with an explicit list (never whole Unicode categories, so emoji sequences keep working). Every text refuses: C0 controls U+0000–U+001F (line break and tab allowed in notes, descriptions, report texts and chat), U+007F, C1 controls U+0080–U+009F, and the direction overrides U+202A–U+202E and U+2066–U+2069. Names (one line: names of accounts, categories, tags, counterparties, profiles, lists, groups, titles, product names) also refuse: a line break or tab (own reason, "line_break"); U+200B, U+2060, U+FEFF and U+00AD; U+200D and U+FE0F outside an emoji sequence; U+20E3 without a keycap base; tag characters U+E0020–U+E007F outside a flag sequence that starts with U+1F3F4 and ends with U+E007F ("invisible"). A name of only spaces or invisible characters is empty. A text with U+0000 that reaches the server through any path is refused as a bad request (400), never stored. Usernames stay limited to ASCII letters, digits, dot and underscore (BR-AUT-007), so letters of other alphabets that look alike cannot pass for another user.
+- **Rule:** Checked code point by code point, with an explicit list (never whole Unicode categories, so emoji sequences keep working). Every text refuses: C0 controls U+0000–U+001F (line break and tab allowed in notes, descriptions and report texts), U+007F, C1 controls U+0080–U+009F, and the direction overrides U+202A–U+202E and U+2066–U+2069. Names (one line: names of accounts, categories, tags, counterparties, profiles, lists, groups, titles, product names) also refuse: a line break or tab (own reason, "line_break"); U+200B, U+2060, U+FEFF and U+00AD; U+200D and U+FE0F outside an emoji sequence; U+20E3 without a keycap base; tag characters U+E0020–U+E007F outside a flag sequence that starts with U+1F3F4 and ends with U+E007F ("invisible"). A name of only spaces or invisible characters is empty. A text with U+0000 that reaches the server through any path is refused as a bad request (400), never stored. Usernames stay limited to ASCII letters, digits, dot and underscore (BR-AUT-007), so letters of other alphabets that look alike cannot pass for another user.
 - **On violation:** The change is refused and nothing is saved; the message says the name must fit on one line, or that it has hidden characters, or (control and direction characters) the BR-XCT-018 message.
 - **Source:** DEC-133
 - **Status:** confirmed
@@ -274,6 +281,22 @@ handling.
 - **Source:** DEC-135
 - **Status:** confirmed
 - **Applies to:** FR-XCT-005, FR-XCT-006
+
+### BR-XCT-022 — Amounts always fit
+
+- **Rule:** An amount never goes past the place it is written in. Where there is little room (the middle of a circular chart) it is written in the longest of these forms that can be read: whole, rounded to units, and from 1,000,000 on in millions with one decimal ("12.3 M"), rounded half away from zero. The whole amount is written beside it.
+- **On violation:** —
+- **Source:** DEC-226
+- **Status:** confirmed
+- **Applies to:** FR-STA-013, FR-STA-015, FR-STA-017, FR-HOM-009
+
+### BR-XCT-023 — Cents nobody uses
+
+- **Rule:** In the currencies whose cents are not used in daily life (COP, CLP, PYG, JPY, KRW, VND, ISK, IDR), an amount whose cents are zero is written without them: "1.500.000 COP". When it has cents, as interest can leave them, they are always written. Every amount is still stored and calculated with two decimals (BR-CUR-001).
+- **On violation:** —
+- **Source:** DEC-259
+- **Status:** confirmed; the list of currencies is `assumed`
+- **Applies to:** FR-SET-004, FR-HOM-002
 
 ## NFR candidates
 

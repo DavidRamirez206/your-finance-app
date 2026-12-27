@@ -30,7 +30,9 @@ Depends on: AUT (usernames), NOT (sharing notifications), XCT.
 |---|---|---|---|---|---|---|
 | name | Name | text | yes | 1–50 | — | owner / member |
 | price | Price | money | yes | 0.00–999,999,999.99 (BR-SHP-005) | — | owner / member |
+| quantity | How many units | integer | yes | 1–999 (BR-SHP-007) | 1 | owner / member |
 | bought | Checked off | boolean | yes | — | false | owner / member |
+| recorded | Its purchase is already an expense | boolean | yes | only while bought (BR-SHP-008) | false | system |
 
 ## 3. States
 
@@ -254,7 +256,7 @@ nothing until they accept.
 - None.
 
 **Main flow**
-1. The system shows the sum of all prices and the sum of items not bought.
+1. The system shows what all the items cost and what the items not bought cost, each one its price by its quantity (BR-SHP-007).
 
 **Alternative and error flows**
 - None.
@@ -274,6 +276,10 @@ nothing until they accept.
   Given "Market" with "Rice" 4,500.00 (bought) and "Eggs" 15,000.00
   When the list is shown
   Then the total is 19,500.00 and the remaining 15,000.00
+- **AC-SHP-005-02 — Quantity (BR-SHP-007)**
+  Given "Market" with 3 "Eggs" at 4,000.00 each and "Bread" at 1,500.00 bought
+  When the list is shown
+  Then the total is 13,500.00 and the remaining 12,000.00; a quantity of 0 or 1,000 is refused
 
 **Edge cases**
 - Totals can exceed 999,999,999.99.
@@ -281,7 +287,7 @@ nothing until they accept.
 **Assumptions**
 - Totals are a team proposal.
 
-**Traceability:** FR-SHP-005 · SRC L264
+**Traceability:** FR-SHP-005 · BR-SHP-007 · DEC-267 · SRC L264
 
 ### FR-SHP-006 — Delete a list
 
@@ -459,3 +465,55 @@ nothing until they accept.
 - None.
 
 **Traceability:** FR-SHP-009 · BR-SHP-002, BR-SHP-004, BR-SHR-004, BR-XCT-010 · DEC-040, DEC-136
+
+### FR-SHP-010 — Record the purchase of a list
+
+**Description:** What was bought becomes the expense of the person who paid it.
+
+**Actor:** owner or member · **Trigger:** asking to record the purchase
+
+**Preconditions**
+- At least one item with a price above 0 is bought and not recorded yet (BR-SHP-008).
+
+**Main flow**
+1. The system adds what the items bought and not recorded cost and starts a new expense with that amount, the currency of the list and its name as the note.
+2. The user completes it and records it (FR-TRX-002).
+3. The system marks those items as recorded for everyone on the list.
+
+**Alternative and error flows**
+- **A1 — Another currency than the account's:** the amount is converted with the rate of the day (BR-TRX-027).
+- **A2 — The user leaves without recording:** nothing is recorded or marked.
+- **A3 — The list cannot be marked** (BR-SHP-008): the expense stays recorded and the user is told.
+
+**Postconditions**
+- The expense belongs only to that person; the items keep the mark until they are not bought again.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.00 | the items bought | BR-TRX-001 |
+
+**Acceptance criteria**
+
+- **AC-SHP-010-01 — Only what is bought (BR-SHP-005)**
+  Given "Market" with Milk at 4,000.00 bought and Rice at 5,000.00 not bought
+  When Ana records the purchase
+  Then a new expense starts with 4,000.00; with nothing bought there is nothing to record
+- **AC-SHP-010-02 — Its currency and its name (A1)**
+  Given "Market" in COP
+  When Ana records the purchase
+  Then the expense is in COP, with "Market" as its note, and nothing is recorded until she saves it
+- **AC-SHP-010-03 — Once (BR-SHP-008)**
+  Given "Market" with "Eggs" bought, whose purchase Ana recorded
+  When any member looks at the list
+  Then "Eggs" is marked as recorded and nothing is offered to record; put back to buy and bought again, it is offered again
+- **AC-SHP-010-04 — The list cannot be marked (A3)**
+  Given an expense started from a list that is no longer there
+  When the user records it
+  Then the expense is recorded and the user is told that the list was not marked
+
+**Edge cases**
+- An expense deleted later leaves the items marked: marking them as not bought and bought again offers them.
+
+**Traceability:** FR-SHP-010 · BR-SHP-002, BR-SHP-005, BR-SHP-007, BR-SHP-008, BR-TRX-001, BR-TRX-027, BR-XCT-010 · DEC-244, DEC-267

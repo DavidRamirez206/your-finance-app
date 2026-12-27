@@ -1,6 +1,5 @@
 package com.yourfinanceapp.backend.notifications.infrastructure
 
-import com.yourfinanceapp.backend.notifications.application.ChatPush
 import com.google.firebase.messaging.AndroidConfig
 import com.google.firebase.messaging.AndroidNotification
 import com.google.firebase.messaging.FirebaseMessaging
@@ -26,24 +25,39 @@ class FcmPushSender : PushSender {
         if (tokens.isEmpty()) return emptySet()
         val message = MulticastMessage.builder()
             .addAllTokens(tokens)
-            .setNotification(Notification.builder().setTitle(push.title).setBody(push.body).build())
-            .setAndroidConfig(
-                // DEC-155: only chat messages travel with high priority.
-                AndroidConfig.builder()
-                    .setPriority(AndroidConfig.Priority.NORMAL)
-                    .setNotification(AndroidNotification.builder().setChannelId(CHANNEL).setTag(push.notificationId).build())
-                    .build(),
-            )
+            .also { if (push.answers == null) shownBySystem(it, push) else shownByApp(it) }
             .putAllData(
                 buildMap {
                     put("notificationId", push.notificationId)
                     put("type", push.type)
                     push.targetType?.let { put("targetType", it) }
                     push.targetId?.let { put("targetId", it) }
+                    push.answers?.let {
+                        put("answers", it)
+                        put("title", push.title)
+                        put("body", push.body)
+                    }
                 },
             )
             .build()
         return deliver(tokens, message, push.type)
+    }
+
+    private fun shownBySystem(message: MulticastMessage.Builder, push: Push) {
+        message.setNotification(Notification.builder().setTitle(push.title).setBody(push.body).build()).setAndroidConfig(
+            AndroidConfig.builder()
+                .setPriority(AndroidConfig.Priority.NORMAL)
+                .setNotification(AndroidNotification.builder().setChannelId(CHANNEL).setTag(push.notificationId).build())
+                .build(),
+        )
+    }
+
+    /**
+     * BR-NOT-009: only the app can put its answers on a notification, so it receives the texts as data. High
+     * priority, which the service allows for what is always shown: otherwise a sleeping phone would delay it.
+     */
+    private fun shownByApp(message: MulticastMessage.Builder) {
+        message.setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
     }
 
     override fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String> {
@@ -58,17 +72,6 @@ class FcmPushSender : PushSender {
             .putData("type", CHANGES)
             .build()
         return deliver(tokens, message, CHANGES)
-    }
-
-    override fun sendChat(tokens: List<String>, push: ChatPush): Set<String> {
-        if (tokens.isEmpty()) return emptySet()
-        // A data message: the app shows one notification per chat with the last message and how many are new.
-        val message = MulticastMessage.builder()
-            .addAllTokens(tokens)
-            .setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).setCollapseKey(push.conversationId).build())
-            .putAllData(mapOf("type" to CHAT, "conversationId" to push.conversationId, "messageId" to push.messageId, "title" to push.title, "body" to push.body))
-            .build()
-        return deliver(tokens, message, CHAT)
     }
 
     private fun deliver(tokens: List<String>, message: MulticastMessage, type: String): Set<String> = try {
@@ -91,9 +94,6 @@ class FcmPushSender : PushSender {
 
         /** The `type` of a change notice, as the app reads it. */
         const val CHANGES = "changes"
-
-        /** The `type` of a chat message push. */
-        const val CHAT = "chat"
         private const val CHANGE_NOTICE_TTL_MS = 12L * 60 * 60 * 1000
         private val GONE = setOf(MessagingErrorCode.UNREGISTERED, MessagingErrorCode.INVALID_ARGUMENT)
     }

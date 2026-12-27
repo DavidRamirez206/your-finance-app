@@ -49,6 +49,25 @@ stay out of the repository (see [`src/backend/README.md`](src/backend/README.md)
 - Code coverage (ADR-0031): `./gradlew coverage` runs the tests of `rules` and `backend` (Docker needed)
   and writes `build/reports/jacoco/index.html`.
 
+## Everything on this computer
+
+`scripts/local-server.sh` runs the whole backend without Supabase and without the deployed service: PostgreSQL 16
+in the container `yfa-local-db` with `data.sql` applied, the service on `http://localhost:8080` and the profile
+photos in a folder. It listens on this computer only and never takes the database or the storage from `.env`.
+
+```bash
+scripts/local-server.sh start           # for the app: people sign in with the Firebase project of .env
+scripts/local-server.sh start --fake    # without Firebase: the header X-Test-Firebase-Uid names the caller
+scripts/local-server.sh usb             # after connecting a phone: its localhost:8080 is this computer
+scripts/local-server.sh data            # apply data.sql again after a change
+scripts/local-server.sh status          # also: logs, psql, stop
+scripts/local-server.sh reset --yes     # delete the local database and photos
+```
+
+With `start`, Firebase still signs people in and carries the notifications; everything else stays here. The app
+is a debug build with `YFA_LOCAL_API_URL=http://localhost:8080` (its README, "Running against a local backend").
+The database starts empty, so a phone that used another server must clear the app's data first.
+
 ## Local test server
 
 To try the app on a phone for a few days before the cloud deployment, the backend runs on a developer
@@ -66,8 +85,8 @@ mkdir -p ~/.config/yfa
 echo 'NGROK_URL=https://<your-domain>.ngrok-free.dev' > ~/.config/yfa/test-server.conf
 ```
 
-The tunnel forwards HTTPS to `localhost:8080`, WebSocket upgrades included, so the chat socket of ADR-0028
-works through it once the chat is built. Debug builds of the app send `ngrok-skip-browser-warning` to ngrok
+The tunnel forwards HTTPS to `localhost:8080`, WebSocket upgrades included, so the live socket of ADR-0039
+works through it. Debug builds of the app send `ngrok-skip-browser-warning` to ngrok
 domains, so the tunnel never answers the app with its browser warning page. `http://127.0.0.1:4040` shows
 every request that went through it.
 

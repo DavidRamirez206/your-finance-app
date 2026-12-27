@@ -59,6 +59,11 @@ data class PlannedDraft(
     val recurrence: RecurrenceSpec? = null,
     /** DEC-206: every reminder, earliest first; null keeps the single [reminder]. */
     val reminders: List<String>? = null,
+    /** BR-PLN-019: of a planned transfer, where it goes; [accountType] is where it leaves from. */
+    val destinationType: AccountType? = null,
+    val sameAccount: Boolean = false,
+    /** BR-PLN-019: whether the amount is in the currency of the account it leaves. */
+    val inAccountCurrency: Boolean = true,
 )
 
 /** The checked planned payment: what is stored, with the recurrence completed with its defaults. */
@@ -74,7 +79,9 @@ object PlannedPayments {
      * new or changed ([paymentDateChanged]); an end date must be later than [today] (BR-PLN-005).
      */
     fun check(draft: PlannedDraft, today: LocalDate, paymentDateChanged: Boolean = true): RuleResult<CheckedPlanned> {
-        if (draft.type == TransactionType.TRANSFER) return RuleResult.rejected("BR-PLN-001", "a planned payment is an income or an expense")
+        val transfer = draft.type == TransactionType.TRANSFER
+        if (transfer && draft.accountType?.isDebt == true) return RuleResult.rejected(PlannedConfirmation.TRANSFER_RULE, "source")
+        if (transfer && !draft.inAccountCurrency) return RuleResult.rejected(PlannedConfirmation.TRANSFER_RULE, "currency")
         val name = when (val checked = TextLimits.checkRequired(draft.name, TextLimits.NAME, "BR-PLN-001")) {
             is RuleResult.Rejected -> return checked
             is RuleResult.Ok -> checked.value
@@ -86,8 +93,10 @@ object PlannedPayments {
         val transaction = when (
             val checked = Transactions.check(
                 TransactionDraft(
-                    type = draft.type, amountMinor = draft.amountMinor, accountType = draft.accountType, categoryType = draft.categoryType,
-                    paymentMethod = draft.paymentMethod, tagIds = draft.tagIds, hasCounterparty = draft.hasCounterparty,
+                    type = draft.type, amountMinor = draft.amountMinor, accountType = draft.accountType.takeUnless { transfer }, categoryType = draft.categoryType,
+                    sourceType = draft.accountType.takeIf { transfer }, destinationType = draft.destinationType, sameAccount = draft.sameAccount,
+                    paymentMethod = if (transfer) PlannedConfirmation.transferMethod(draft.accountType, draft.destinationType) else draft.paymentMethod,
+                    tagIds = draft.tagIds, hasCounterparty = draft.hasCounterparty,
                 ),
             )
         ) {
@@ -195,19 +204,25 @@ object Horizon {
 
     /**
      * Due dates to create, given the dates that already have an occurrence ([existing], in any state).
-     * Completing ([regenerate] false) continues after the last existing date. Regenerating, after the
-     * recurrence was edited and its future pending occurrences removed, takes every date from [today] on.
+     * Completing ([regenerate] false) continues after the last existing date and fills the gaps from [today] on:
+     * recurrences saved before DEC-257 lack the months without their day. Regenerating, after the recurrence was
+     * edited and its future pending occurrences removed, takes every date from [today] on.
      */
     fun dueDates(recurrence: Recurrence?, paymentDate: LocalDate, today: LocalDate, existing: Collection<LocalDate>, regenerate: Boolean = false): List<LocalDate> {
         val taken = existing.toSet()
         if (recurrence == null) return if (paymentDate in taken) emptyList() else listOf(paymentDate)
-        val from = if (regenerate) today else taken.maxOrNull()?.plusDays(1) ?: paymentDate
+        val latest = taken.maxOrNull()
+        val from = if (regenerate) today else latest?.plusDays(1)?.let { minOf(it, today) } ?: paymentDate
+        val count = (recurrence.end as? End.AfterCount)?.count ?: Int.MAX_VALUE
         val last = today.plusMonths(MONTHS)
         var ahead = taken.count { !it.isBefore(today) }
         val result = mutableListOf<LocalDate>()
         for (date in Recurrences.dates(recurrence, paymentDate)) {
             if (date.isAfter(last)) break
             if (date.isBefore(from) || date in taken) continue
+            // A gap filled later never makes more occurrences than the ones chosen.
+            val gap = !regenerate && latest != null && date.isBefore(latest)
+            if (gap && taken.size + result.size >= count) continue
             if (!date.isBefore(today)) {
                 if (ahead >= MAX_AHEAD) break
                 ahead++
@@ -223,10 +238,31 @@ data class ConfirmedAmount(val paidMinor: Long, val effectiveRate: BigDecimal?)
 
 /** FR-PLN-005: confirming an occurrence of a planned payment. */
 object PlannedConfirmation {
+    const val ACCOUNT_RULE = "BR-PLN-018"
+    const val TRANSFER_RULE = "BR-PLN-019"
+
+    /** BR-PLN-018: the user pays from any account that takes it, except the handling fee of a card, charged where the card says. */
+    fun checkAccount(cardFee: Boolean, transfer: Boolean, accountType: AccountType): RuleResult<Unit> = when {
+        cardFee -> RuleResult.rejected(ACCOUNT_RULE, "card_fee")
+        transfer && accountType.isDebt -> RuleResult.rejected(TRANSFER_RULE, "source")
+        else -> RuleResult.ok(Unit)
+    }
+
+    /** BR-PLN-018: how it is paid from the chosen account: as planned if the account offers it, or else with its debit card or by bank transfer. */
+    fun method(type: TransactionType, accountType: AccountType, debitCard: Boolean, planned: PaymentMethod?): PaymentMethod {
+        val offered = Transactions.paymentMethods(type, accountType, debitCard)
+        return planned?.takeIf { it in offered } ?: listOf(PaymentMethod.DEBIT_CARD, PaymentMethod.BANK_TRANSFER).firstOrNull { it in offered } ?: offered.first()
+    }
+
+    /** BR-PLN-019: a transfer from or to cash moves cash; any other one is a bank transfer. */
+    fun transferMethod(source: AccountType?, destination: AccountType?): PaymentMethod =
+        if (source == AccountType.CASH || destination == AccountType.CASH && source != AccountType.CHECKING) PaymentMethod.CASH else PaymentMethod.BANK_TRANSFER
+
     /**
      * The amount recorded in the account. In the planned currency it is the planned amount unless the
-     * user adjusts it (BR-PLN-007). In another currency it is the converted amount the user accepted or
-     * adjusted, which is required, and the rate it implies is kept (BR-PLN-010).
+     * user adjusts it (BR-PLN-007). In another currency [plannedMinor] is what was planned or what the user
+     * adjusted it to, and [givenMinor], which is required, what it was converted to; the rate it implies is
+     * kept (BR-PLN-010).
      */
     fun amount(sameCurrency: Boolean, plannedMinor: Long, givenMinor: Long?): RuleResult<ConfirmedAmount> {
         if (sameCurrency) {
@@ -239,6 +275,7 @@ object PlannedConfirmation {
             }
         }
         if (givenMinor == null) return RuleResult.rejected("BR-PLN-010", "the converted amount is required")
+        Money.checkAmount(plannedMinor).let { if (it is RuleResult.Rejected) return it }
         return when (val result = Money.checkAmount(givenMinor)) {
             is RuleResult.Rejected -> result
             is RuleResult.Ok -> RuleResult.ok(ConfirmedAmount(givenMinor, Conversion.effectiveRate(givenMinor, plannedMinor)))

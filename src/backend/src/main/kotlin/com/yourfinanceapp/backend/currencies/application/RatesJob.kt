@@ -1,15 +1,16 @@
 package com.yourfinanceapp.backend.currencies.application
 
-import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.db.SystemDatabase
+import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.rules.currency.RateTable
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.UUID
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
+import org.springframework.transaction.event.TransactionPhase
+import org.springframework.transaction.event.TransactionalEventListener
 
 /** What one run of the job did. */
 data class RatesJobResult(val ratesStored: Int, val datesFetched: Int, val transactionsFilled: Int)
@@ -20,7 +21,7 @@ data class RatesJobResult(val ratesStored: Int, val datesFetched: Int, val trans
  * uploaded before the rates of its day were stored keeps `local_rate` empty until this job runs.
  */
 @Service
-class RatesJob(private val provider: RateProvider, private val system: SystemDatabase) {
+class RatesJob(private val provider: RateProvider, private val system: SystemDatabase, private val rates: StoredRates) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     private data class Pending(val id: UUID, val userId: UUID, val currency: String, val local: String, val date: LocalDate)
@@ -34,78 +35,73 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
                 """,
             ).query(String::class.java).list().map(String::trim)
         }
-        var stored = 0
-        if (currencies.isNotEmpty()) stored += store(provider.latest(currencies))
-
-        // Dates of transactions still waiting for a rate, oldest first, a bounded number per run. The provider is
-        // asked for each date that has no rates of its own stored: it answers with the rates in force that day.
-        val pending = system.run { db -> pending(db) }
-        val dates = pending.map { it.date }.distinct().sorted()
-        var fetched = 0
-        for (date in dates.take(MAX_DATES_PER_RUN)) {
-            val needed = pending.filter { it.date == date }.flatMap { listOf(it.currency, it.local) }.filter { it != "USD" }.distinct()
-            val missing = system.run { db -> needed.filter { ratesFor(db, date, listOf(it), sameDayOnly = true).isEmpty() } }
-            if (missing.isEmpty()) continue
-            stored += store(provider.on(date, missing))
-            fetched++
-        }
-
-        // One short transaction per row, under the lock of its user, so the user's change feed stays in order.
-        val filled = system.run { db -> pending(db) }.count { transaction ->
-            isolated(log, "rates job", transaction.userId, false) {
-                fillOne(transaction)
-            }
-        }
-        log.info("rates job stored={} datesFetched={} transactionsFilled={}", stored, fetched, filled)
-        return RatesJobResult(stored, fetched, filled)
+        val latest = if (currencies.isEmpty()) 0 else store(provider.latest(currencies))
+        val result = fill(null).let { it.copy(ratesStored = it.ratesStored + latest) }
+        log.info("rates job stored={} datesFetched={} transactionsFilled={}", result.ratesStored, result.datesFetched, result.transactionsFilled)
+        return result
     }
 
-    private fun fillOne(transaction: Pending): Boolean =
-            system.run { db ->
-                val table = RateTable(ratesFor(db, transaction.date, listOf(transaction.currency, transaction.local)))
-                val rate = table.rate(transaction.currency, transaction.local) ?: return@run false
-                db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))").param(transaction.userId.toString()).query { _, _ -> 0 }.list()
-                db.sql("update app.transaction set local_rate = ? where id = ? and local_rate is null")
-                    .params(rate.setScale(RATE_SCALE, RoundingMode.HALF_UP), transaction.id).update() == 1
-            }
-
-    private fun pending(db: JdbcClient): List<Pending> =
-        db.sql(
-            """
-            select t.id, t.user_id, t.currency, u.local_currency, (t.recorded_at at time zone 'UTC')::date as day
-            from app.transaction t join app.app_user u on u.id = t.user_id
-            where t.local_rate is null order by t.recorded_at limit ?
-            """,
-        ).param(MAX_TRANSACTIONS_PER_RUN).query { rs, _ ->
-            Pending(rs.getObject("id", UUID::class.java), rs.getObject("user_id", UUID::class.java), rs.getString("currency").trim(), rs.getString("local_currency").trim(), rs.getObject("day", LocalDate::class.java))
-        }.list()
-
-    /** Stored rates in force on [date] for [currencies]: the latest not after it, or only those of that very day. */
-    private fun ratesFor(db: JdbcClient, date: LocalDate, currencies: List<String>, sameDayOnly: Boolean = false): Map<String, BigDecimal> {
-        val wanted = currencies.filter { it != "USD" }.distinct()
-        if (wanted.isEmpty()) return emptyMap()
-        return db.sql(
-            """
-            select distinct on (currency) currency, units_per_usd from app.exchange_rate
-            where currency in (${wanted.joinToString { "?" }}) and rate_date <= ? and rate_date >= ?
-            order by currency, rate_date desc
-            """,
-        ).params(wanted + listOf(date, if (sameDayOnly) date else LocalDate.of(1990, 1, 1)))
-            .query { rs, _ -> rs.getString(1).trim() to rs.getBigDecimal(2) }.list().toMap()
+    /** Asks for the rates that transactions are waiting for, those of [userId] or everyone's, and gives them theirs. */
+    fun fill(userId: UUID?): RatesJobResult {
+        val waiting = system.run { db -> pending(db, userId) }
+        if (waiting.isEmpty()) return RatesJobResult(0, 0, 0)
+        val (stored, dates) = fetch(waiting)
+        // One short transaction per row, under the lock of its user, so the user's change feed stays in order.
+        val filled = waiting.count { transaction -> isolated(log, "rates job", transaction.userId, false) { fillOne(transaction) } }
+        return RatesJobResult(stored, dates, filled)
     }
 
     /**
-     * FR-CUR-003: makes sure [currency] has a rate from the last [MAX_AGE_DAYS] days, asking the provider
-     * when it has none. False when no rate can be obtained.
+     * The rates of the days [waiting] needs and are not stored: a few days one by one, many in one question for the
+     * whole time between them. The provider answers a day without rates with the ones in force that day.
      */
-    fun ensureLatest(currency: String, today: LocalDate): Boolean {
-        if (currency == "USD") return true
-        val recent = system.run { db ->
-            db.sql("select count(*) from app.exchange_rate where currency = ? and rate_date >= ?").params(currency, today.minusDays(MAX_AGE_DAYS))
-                .query(Long::class.java).single()
+    private fun fetch(waiting: List<Pending>): Pair<Int, Int> {
+        val needed = waiting.flatMap { t -> listOf(t.currency, t.local).filter { it != RateTable.BASE }.map { it to t.date } }.toSet()
+        val missing = (needed - system.run { db -> rates.daysStored(db, needed.map { it.first }.toSet(), needed.map { it.second }.toSet()) })
+            .groupBy({ it.second }, { it.first }).toSortedMap()
+        if (missing.isEmpty()) return 0 to 0
+        if (missing.size > MAX_DATES_ONE_BY_ONE) {
+            val stored = store(provider.between(missing.firstKey().minusDays(DAYS_BEFORE), missing.lastKey(), missing.values.flatten().toSet()))
+            if (stored > 0) return stored to missing.size
         }
-        if (recent > 0) return true
-        return store(provider.latest(listOf(currency))) > 0
+        var stored = 0
+        val dates = missing.entries.take(MAX_DATES_PER_RUN)
+        for ((date, currencies) in dates) stored += store(provider.on(date, currencies))
+        return stored to dates.size
+    }
+
+    private fun fillOne(transaction: Pending): Boolean =
+        system.run { db ->
+            val rate = rates.inForce(db, transaction.currency, transaction.local, transaction.date) ?: return@run false
+            db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))").param(transaction.userId.toString()).query { _, _ -> 0 }.list()
+            db.sql("update app.transaction set local_rate = ? where id = ? and local_rate is null").params(rate, transaction.id).update() == 1
+        }
+
+    private fun pending(db: JdbcClient, userId: UUID?): List<Pending> =
+        db.sql(
+            """
+            select t.id, t.user_id, t.currency, u.local_currency, (app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone) at time zone 'UTC')::date as day
+            from app.transaction t join app.app_user u on u.id = t.user_id
+            where t.local_rate is null and (?::uuid is null or t.user_id = ?::uuid) order by t.recorded_at limit ?
+            """,
+        ).params(userId?.toString(), userId?.toString(), MAX_TRANSACTIONS_PER_RUN).query { rs, _ ->
+            Pending(rs.getObject("id", UUID::class.java), rs.getObject("user_id", UUID::class.java), rs.getString("currency").trim(), rs.getString("local_currency").trim(), rs.getObject("day", LocalDate::class.java))
+        }.list()
+
+    /**
+     * FR-CUR-003: makes sure [currency] has a rate from the last [MAX_AGE_DAYS] days and the history the devices keep,
+     * which the provider gives in one answer. False when no rate can be obtained.
+     */
+    fun ensureHistory(currency: String, today: LocalDate): Boolean {
+        if (currency == RateTable.BASE) return true
+        val since = today.minusDays(HISTORY_DAYS)
+        fun recent(days: ClosedRange<LocalDate>?) = days != null && !days.endInclusive.isBefore(today.minusDays(MAX_AGE_DAYS))
+        fun span() = system.run { db -> rates.span(db, currency, since) }
+        val days = span()
+        // Rates of the first days of that time may not exist: a month of margin saves asking again.
+        if (recent(days) && !days!!.start.isAfter(since.plusDays(HISTORY_MARGIN_DAYS))) return true
+        store(provider.between(since, today, listOf(currency)))
+        return recent(span()) || store(provider.latest(listOf(currency))) > 0
     }
 
     /**
@@ -114,7 +110,7 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
      * the stored rates are now that fresh, false when the provider could not answer.
      */
     fun refreshNow(currencies: List<String>): Boolean {
-        val wanted = currencies.filter { it != "USD" }.distinct()
+        val wanted = currencies.filter { it != RateTable.BASE }.distinct()
         if (wanted.isEmpty()) return true
         val fresh = system.run { db ->
             db.sql(
@@ -125,26 +121,38 @@ class RatesJob(private val provider: RateProvider, private val system: SystemDat
         return store(provider.latest(wanted)) > 0
     }
 
-    private fun store(rates: List<ProviderRate>): Int {
-        if (rates.isEmpty()) return 0
-        return system.run { db ->
-            rates.sumOf { rate ->
-                db.sql(
-                    """
-                    insert into app.exchange_rate (rate_date, currency, units_per_usd, source) values (?, ?, ?, ?)
-                    on conflict (rate_date, currency) do update
-                      set units_per_usd = excluded.units_per_usd, source = excluded.source, fetched_at = now()
-                    """,
-                ).params(rate.date, rate.currency, rate.unitsPerUsd, rate.source).update()
-            }
-        }
-    }
+    private fun store(given: List<ProviderRate>): Int = if (given.isEmpty()) 0 else system.run { db -> rates.store(db, given) }
 
     companion object {
-        const val RATE_SCALE = 12
+        /** The days of rates a device downloads for a currency it does not have yet. */
+        const val HISTORY_DAYS = 400L
+        const val HISTORY_MARGIN_DAYS = 30L
         const val MAX_AGE_DAYS = 7L
         const val MIN_REFRESH_MINUTES = 60
         const val MAX_DATES_PER_RUN = 60
+        const val MAX_DATES_ONE_BY_ONE = 5
+
+        /** A time starting on a holiday needs the rates of the business day before it. */
+        const val DAYS_BEFORE = 7L
         const val MAX_TRANSACTIONS_PER_RUN = 5_000
+    }
+}
+
+/** FR-CUR-007: the local currency of [userId] is another one; some transactions may still lack their rate to it. */
+data class LocalCurrencyChanged(val userId: UUID)
+
+/** Asks for the missing rates as soon as the change is saved, instead of waiting for the next run of the job. */
+@Component
+class LocalCurrencyRates(private val job: RatesJob) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: LocalCurrencyChanged) {
+        try {
+            job.fill(event.userId)
+        } catch (e: RuntimeException) {
+            // The change is saved: the next run of the job tries again.
+            log.warn("rates of the new local currency not filled error={}", e.javaClass.simpleName)
+        }
     }
 }

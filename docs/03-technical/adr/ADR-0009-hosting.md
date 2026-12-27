@@ -1,6 +1,6 @@
 # ADR-0009 — Hosting for the beta
 
-- **Status:** accepted
+- **Status:** accepted; the hosting of the backend is superseded by ADR-0040 (Render)
 - **Date:** 2026-12-07
 - **Deciders:** product owner
 

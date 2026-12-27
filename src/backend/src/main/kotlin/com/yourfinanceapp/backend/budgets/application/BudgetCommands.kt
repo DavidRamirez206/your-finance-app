@@ -7,15 +7,17 @@ import com.yourfinanceapp.backend.common.commands.CommandObserver
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.payloadOf
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
-import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.budget.BudgetAlertState
 import com.yourfinanceapp.rules.budget.BudgetPeriod
 import com.yourfinanceapp.rules.budget.BudgetScope
 import com.yourfinanceapp.rules.budget.BudgetTransaction
 import com.yourfinanceapp.rules.budget.Budgets
+import com.yourfinanceapp.rules.group.SharedExpenses
+import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.NotificationType
@@ -54,8 +56,8 @@ data class BudgetIdPayload(val id: UUID)
  * alert turned on while its condition already holds does not notify (BR-NOT-006).
  */
 @Component
-class BudgetWatcher(private val ledger: TransactionLedger, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "ConfirmOccurrence", "UpdateAccount")
+class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
+    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 
@@ -65,8 +67,10 @@ class BudgetWatcher(private val ledger: TransactionLedger, private val notifier:
     )
 
     private data class Expense(
-        val id: String, val type: String, val origin: String, val amount: Long, val currency: String, val recordedAt: Instant, val category: String?,
-        val parent: String?, val account: String?, val excluded: Boolean,
+        val id: String, val type: String, val origin: String, val amount: Long, val currency: String, val happenedAt: Instant, val category: String?,
+        val parent: String?, val account: String?, val excluded: Boolean, val original: OriginalAmount?,
+        /** BR-GRP-006: what others owe of it, which the user did not spend. */
+        val othersPart: Long,
     )
 
     fun evaluate(db: JdbcClient, userId: UUID, now: Instant, notify: Boolean, only: UUID? = null) {
@@ -85,17 +89,27 @@ class BudgetWatcher(private val ledger: TransactionLedger, private val notifier:
         // BR-ACC-023: only what the user recorded; the oldest period any budget can be in starts within a year.
         val expenses = db.sql(
             """
-            select t.id::text, t.type, t.origin, t.amount_minor, t.currency, t.recorded_at, t.category_id::text, c.parent_id::text, t.account_id::text,
-                   coalesce(a.excluded_from_statistics, false)
+            select t.id::text, t.type, t.origin, t.amount_minor, t.currency, app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone), t.category_id::text, c.parent_id::text, t.account_id::text,
+                   coalesce(a.excluded_from_statistics, false), t.original_amount_minor, t.original_currency,
+                   -- BR-TRX-031: what came back was not spent.
+                   t.refunded_minor + coalesce((select sum(d.shared_minor) from app.debt d where d.shared_transaction_id = t.id), 0)
             from app.transaction t
             left join app.category c on c.id = t.category_id
             left join app.account a on a.id = t.account_id and a.user_id = app.current_user_id()
             where t.user_id = app.current_user_id() and not t.deleted and t.type = 'expense'
+            union all
+            -- BR-GRP-006: the parts of the expenses others paid are the user's own.
+            select d.id::text, 'expense', 'manual', d.shared_minor, d.currency, d.shared_at, d.shared_category_id::text, c.parent_id::text, d.account_id::text,
+                   coalesce(a.excluded_from_statistics, false), null, null, 0
+            from app.debt d
+            left join app.category c on c.id = d.shared_category_id
+            left join app.account a on a.id = d.account_id and a.user_id = app.current_user_id()
+            where d.user_id = app.current_user_id() and d.kind = 'borrowed' and d.shared_minor > 0
             """,
         ).query { rs, _ ->
             Expense(
                 rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5).trim(), rs.getTimestamp(6).toInstant(), rs.getString(7),
-                rs.getString(8), rs.getString(9), rs.getBoolean(10),
+                rs.getString(8), rs.getString(9), rs.getBoolean(10), OriginalAmount.of(rs.getObject(11) as Long?, rs.getString(12)), rs.getLong(13),
             )
         }.list()
         val tags = db.sql("select transaction_id::text, tag_id::text from app.transaction_tag where user_id = app.current_user_id()")
@@ -106,12 +120,13 @@ class BudgetWatcher(private val ledger: TransactionLedger, private val notifier:
             val scope = BudgetScope(ids("budget_category", "category_id"), ids("budget_account", "account_id"), ids("budget_tag", "tag_id"))
             val period = Budgets.currentPeriod(budget.period, today, monthStartDay, budget.start, budget.end)
             val counted = expenses.mapNotNull { expense ->
-                val date = expense.recordedAt.atZone(zone).toLocalDate()
+                val date = expense.happenedAt.atZone(zone).toLocalDate()
                 // An expense without a known rate to the budget's currency does not count yet.
-                val rate = ledger.rate(db, expense.currency, budget.currency, date) ?: return@mapNotNull null
+                val rate = OriginalAmount.exactRate(expense.amount, expense.original, budget.currency)
+                    ?: rates.rate(db, expense.currency, budget.currency, date) ?: return@mapNotNull null
                 BudgetTransaction(
                     TransactionType.fromCode(expense.type), TransactionOrigin.fromCode(expense.origin), deleted = false,
-                    accountExcludedFromStatistics = expense.excluded, date = date, amountMinor = expense.amount, rateToBudgetCurrency = rate,
+                    accountExcludedFromStatistics = expense.excluded, date = date, amountMinor = SharedExpenses.ownPart(expense.amount, expense.othersPart), rateToBudgetCurrency = rate,
                     categoryId = expense.category, parentCategoryId = expense.parent, accountId = expense.account, tagIds = tags[expense.id].orEmpty().toSet(),
                 )
             }

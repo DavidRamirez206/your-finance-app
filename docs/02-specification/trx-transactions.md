@@ -28,22 +28,25 @@ Monetary amounts in examples use "1,234.56" notation.
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
 | type | Kind of transaction | enum | yes | income, expense, transfer | — | user |
-| amount | Amount in the (source) account's currency | money | yes | > 0, ≤ 999,999,999.99, two decimals (BR-TRX-001) | — | user |
+| amount | Amount in the (source) account's currency | money | yes | > 0, ≤ 999,999,999.99, two decimals (BR-TRX-001) | — | user; computed when it was typed in another currency (BR-TRX-027) |
+| originalAmount | Amount typed, when its currency is not the account's | money | with originalCurrency | income, expense and debt transactions; BR-TRX-001 | none | user |
+| originalCurrency | Currency of originalAmount | currency code | with originalAmount | one of the user's, ≠ the account's (BR-TRX-027) | none | user |
 | account | Account of an income or expense | reference | income, expense | type allowed by BR-TRX-003 | — | user |
 | sourceAccount | Account money leaves (transfer) | reference | transfer | ≠ destinationAccount (BR-TRX-004) | — | user |
 | destinationAccount | Account money enters (transfer) | reference | transfer | ≠ sourceAccount | — | user |
-| destinationAmount | Amount credited when currencies differ | money | cross-currency transfer | > 0, ≤ 999,999,999.99 | amount × current rate | user |
+| destinationAmount | Amount credited when currencies differ | money | cross-currency transfer | > 0, ≤ 999,999,999.99 | amount × rate of the day | system |
 | effectiveRate | destinationAmount ÷ amount | decimal | cross-currency transfer | — | — | system |
 | category | Category or subcategory | reference | income, expense | type matches (BR-CAT-008); none for transfers (BR-TRX-024) | — | user |
 | note | Free text | text | no | ≤ 500 characters (BR-XCT-004) | empty | user |
 | tags | Tags | references | no | 0–3, distinct (BR-TRX-006) | none | user |
 | counterparty | Payer (income) or payee (expense) | reference | no | — | none | user |
-| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026 | credit card on credit card accounts | user / system |
+| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
 | warrantyMonths | Warranty | integer | no | expense only; none or 1–120 (BR-WAR-001) | none | user |
 | grossAmount | Gross amount of an income | money | no | income only; ≥ amount, ≤ 999,999,999.99 (BR-TRX-023) | none | user |
 | installments | Number of installments | integer | card expense, cash advance | 1–48 (BR-TRX-022) | 1 | user |
 | origin | Where it came from | enum | yes | manual, planned payment, installment, debt | manual | system |
 | recordedAt | When it was recorded | datetime | yes | UTC; never set by the user (BR-TRX-007, BR-XCT-007) | — | system |
+| occurredOn | Day it happened, if it was another one | date | no | 0–30 days before recording (BR-TRX-030) | none | user |
 | receivedAt | When the server accepted it | datetime | yes once synced | UTC | — | server |
 | sequence | Recording order per account | integer | yes | strictly increasing per account | — | system |
 | localRate | Rate to local currency on the transaction date | decimal | when currency ≠ local | BR-CUR-002 | — | system |
@@ -102,6 +105,8 @@ When online, Pending → Active happens immediately and the user does not see th
 - BR-TRX-010 — Full edits and deletions only on a transaction that is the latest of every account it affects.
 - BR-TRX-013 — Deleted transactions are kept but have no effect anywhere.
 - BR-TRX-026 — Payment method "credit card" ⇔ expense on a credit card account.
+- BR-TRX-028 — Payment method "debit card" ⇒ expense on a savings or checking account.
+- BR-TRX-027 — originalAmount and originalCurrency are both present or both absent, and originalCurrency is never the account's.
 - Each account's balance equals its initial balance plus the effects of its non-deleted transactions.
 
 ## 5. Events and notifications
@@ -131,15 +136,17 @@ a group (later release) are read-only for other members.
 - The user has at least one account of a type allowed for income (BR-TRX-003).
 
 **Main flow**
-1. The user enters the amount (FR-TRX-004), chooses the account (FR-TRX-011), the category (FR-CAT-007) and the payment method (FR-TRX-008), and optionally note, tags, payer and gross amount.
-2. The system validates required data and bounds (BR-TRX-001, BR-TRX-002, BR-TRX-003).
-3. The system asks to confirm (BR-XCT-010); the user confirms.
-4. The system assigns recordedAt and sequence (BR-TRX-007) and adds the amount to the account.
+1. The user enters the amount (FR-TRX-004) in the account's currency or in another of theirs, chooses the account (FR-TRX-011), the category (FR-CAT-007) and the payment method (FR-TRX-008), and optionally note, tags, payer and gross amount.
+2. When the amount is in another currency, the system computes what the account receives with the rate of the day and shows it with that rate (BR-TRX-027).
+3. The system validates required data and bounds (BR-TRX-001, BR-TRX-002, BR-TRX-003).
+4. The system asks to confirm (BR-XCT-010); the user confirms.
+5. The system assigns recordedAt and sequence (BR-TRX-007) and adds the amount to the account.
 
 **Alternative and error flows**
 - **A1 — Missing data** (BR-TRX-002): the system rejects and indicates the missing fields.
 - **A2 — Amount out of bounds** (BR-TRX-001): the amount is rejected.
 - **A3 — Cancel** (BR-XCT-010): after confirming the cancellation nothing is saved.
+- **A4 — No stored rate, or less than 0.01 in the account's currency** (BR-TRX-027): rejected, telling the user why.
 
 **Postconditions**
 - The income is the latest transaction of its account; the balance increased by the amount.
@@ -149,6 +156,7 @@ a group (later release) are read-only for other members.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-TRX-001 |
+| currency of the amount | currency code | yes | user's currencies; the account's with a gross amount | the account's | BR-TRX-027 |
 | account | reference | yes | general, cash, checking, savings, bonus, insurance, investment, loan, mortgage | — | BR-TRX-003 |
 | category | reference | yes | income category or subcategory | — | BR-TRX-002, BR-CAT-008 |
 | paymentMethod | enum | yes | cash, bank transfer | — | BR-TRX-005 |
@@ -180,12 +188,16 @@ a group (later release) are read-only for other members.
   Given a user who entered an income
   When they cancel and confirm the cancellation
   Then no transaction is recorded and balances are unchanged
+- **AC-TRX-001-07 — Paid in another currency (BR-TRX-027)**
+  Given "Checking" in COP with 0.00 and a rate of the day of 1 USD = 4,100.00 COP
+  When the user records an income of 100.00 USD to "Checking"
+  Then 410,000.00 COP is shown before confirming, "Checking" has 410,000.00 and the income keeps 100.00 USD
 
 **Edge cases**
 - Income into a loan or mortgage reduces its debt (balance rises toward 0); it is still an income in statistics. Paying a loan should be a transfer instead; this is not enforced.
 - Hidden categories are not offered (BR-CAT-006).
 
-**Traceability:** FR-TRX-001 · BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-XCT-010 · DEC-007, DEC-010, DEC-011, DEC-030 · SRC L95-119
+**Traceability:** FR-TRX-001 · BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-027, BR-XCT-010 · DEC-007, DEC-010, DEC-011, DEC-030, DEC-227 · SRC L95-119
 
 ### FR-TRX-002 — Record an expense
 
@@ -197,14 +209,14 @@ a group (later release) are read-only for other members.
 - The user has at least one account of a type allowed for expenses.
 
 **Main flow**
-1. The user enters amount, account, category and payment method, and optional details (note, tags, payee, warranty; installments on credit cards, FR-TRX-028).
-2. The system validates (BR-TRX-001, BR-TRX-002, BR-TRX-003) and checks the account's bound after the expense (BR-TRX-008, BR-ACC-004, BR-ACC-005).
+1. The user enters amount, in the account's currency or in another of theirs, account, category and payment method, and optional details (note, tags, payee, warranty; installments on credit cards, FR-TRX-028). An amount in another currency is computed and shown as in FR-TRX-001 (BR-TRX-027).
+2. The system validates (BR-TRX-001, BR-TRX-002, BR-TRX-003) and checks the account's bound after the expense, in the account's currency (BR-TRX-008, BR-ACC-004, BR-ACC-005).
 3. The system asks to confirm; the user confirms.
 4. The system assigns recordedAt and sequence (BR-TRX-007) and subtracts the amount.
 
 **Alternative and error flows**
 - **A1 — Insufficient balance** (BR-ACC-004, BR-ACC-005): the system rejects, showing the account's available balance (or available credit).
-- **A2 — Missing data** (BR-TRX-002), **A3 — Amount out of bounds** (BR-TRX-001), **A4 — Cancel** (BR-XCT-010): as in FR-TRX-001.
+- **A2 — Missing data** (BR-TRX-002), **A3 — Amount out of bounds** (BR-TRX-001), **A4 — Cancel** (BR-XCT-010), **A5 — No stored rate** (BR-TRX-027): as in FR-TRX-001.
 
 **Postconditions**
 - The expense is the latest transaction of its account.
@@ -214,9 +226,10 @@ a group (later release) are read-only for other members.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | amount | money | yes | 0.01–999,999,999.99; balance bound | — | BR-TRX-001, BR-ACC-004 |
-| account | reference | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | — | BR-TRX-003 |
+| currency of the amount | currency code | yes | user's currencies | the account's | BR-TRX-027 |
+| account | reference | yes | general, cash, checking, credit card, savings, bonus, insurance, investment, loan, mortgage | the last one used | BR-TRX-003, BR-TRX-029 |
 | category | reference | yes | expense category or subcategory | — | BR-TRX-002 |
-| paymentMethod | enum | yes | cash, bank transfer, debit card, credit card, mobile payment, web payment | — | BR-TRX-005, BR-TRX-026 |
+| paymentMethod | enum | yes | the ones of the account (FR-TRX-008) | its debit card, when it has one | BR-TRX-005, BR-TRX-026, BR-TRX-028 |
 
 **Acceptance criteria**
 
@@ -260,12 +273,24 @@ a group (later release) are read-only for other members.
   Given a user who entered an expense
   When they cancel and confirm the cancellation
   Then nothing is recorded
+- **AC-TRX-002-11 — Local currency from an account in another (BR-TRX-027, BR-CUR-002)**
+  Given local currency COP, "Dollars" with 100.00 USD and a rate of the day of 1 USD = 4,100.00 COP
+  When the user records an expense of 13,000.00 COP from "Dollars"
+  Then "Dollars" has 96.83 USD, the expense is 3.17 USD and keeps 13,000.00 COP, and it counts as 13,000.00 COP in every total
+- **AC-TRX-002-12 — Bound checked in the account's currency (BR-TRX-027, BR-ACC-004)**
+  Given "Dollars" with 10.00 USD and a rate of the day of 1 USD = 4,100.00 COP
+  When an expense of 50,000.00 COP (12.20 USD) from "Dollars" is attempted
+  Then it is rejected and the available 10.00 USD is shown
+- **AC-TRX-002-13 — Usual account (BR-TRX-029)**
+  Given a last expense from "Savings" paid by bank transfer
+  When the user starts a new expense
+  Then it already has "Savings" and bank transfer, and only the amount and the category are missing; started from "Wallet", it keeps "Wallet"
 
 **Edge cases**
 - Offline expense accepted on the device but rejected later because another device spent the money first → Failed (BR-XCT-008).
 - Expense in a credit card account sets the payment method to credit card (BR-TRX-026; FR-TRX-008).
 
-**Traceability:** FR-TRX-002 · BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-ACC-004, BR-ACC-005, BR-XCT-010 · DEC-001, DEC-011, DEC-030 · SRC L95-119, L128-130
+**Traceability:** FR-TRX-002 · BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-TRX-027, BR-ACC-004, BR-ACC-005, BR-XCT-010 · DEC-001, DEC-011, DEC-030, DEC-227 · SRC L95-119, L128-130
 
 ### FR-TRX-003 — Record a transfer
 
@@ -278,7 +303,7 @@ a group (later release) are read-only for other members.
 
 **Main flow**
 1. The user enters amount, source and destination accounts and payment method, and optionally note and tags.
-2. If currencies differ, the system proposes the destination amount with the current rate; the user may change it (FR-CUR-005).
+2. If currencies differ, the system computes the destination amount with the rate of the day and shows it with that rate (FR-CUR-005).
 3. The system validates (BR-TRX-001, BR-TRX-002, BR-TRX-004) and checks the source account's bound (BR-TRX-008, BR-ACC-004, BR-ACC-005).
 4. The system asks to confirm; the user confirms.
 5. The system records the transfer once, with one recordedAt (BR-TRX-007) and a sequence in each account; it debits the source and credits the destination in one operation.
@@ -298,7 +323,7 @@ a group (later release) are read-only for other members.
 | amount | money | yes | 0.01–999,999,999.99; source bound | — | BR-TRX-001, BR-ACC-004 |
 | sourceAccount | reference | yes | any type | — | BR-TRX-003 |
 | destinationAccount | reference | yes | any type, ≠ source | — | BR-TRX-004 |
-| destinationAmount | money | cross-currency | 0.01–999,999,999.99 | amount × rate | FR-CUR-005 |
+| destinationAmount | money | computed when currencies differ | 0.01–999,999,999.99 | amount × rate | FR-CUR-005 |
 | paymentMethod | enum | yes | cash, bank transfer | — | BR-TRX-005 |
 
 **Acceptance criteria**
@@ -315,10 +340,10 @@ a group (later release) are read-only for other members.
   Given "Checking" 100,000.00 and "Savings" 9,000,000.00
   When the user transfers 100,000.01 from "Checking" to "Savings"
   Then it is rejected
-- **AC-TRX-003-04 — Cross-currency with adjusted amount (FR-CUR-005)**
-  Given "Dollars" 500.00 USD, "Checking" in COP and a current rate of 4,000.00
-  When the user transfers 100.00 USD from "Dollars" to "Checking", the system proposes 400,000.00 and the user changes it to 395,000.00
-  Then "Dollars" decreases by 100.00, "Checking" increases by 395,000.00 and the effective rate stored is 3,950.00
+- **AC-TRX-003-04 — Between currencies (FR-CUR-005)**
+  Given "Dollars" 500.00 USD, "Checking" in COP and a rate of the day of 4,000.00
+  When the user transfers 100.00 USD from "Dollars" to "Checking"
+  Then 400,000.00 COP is shown before confirming, "Dollars" decreases by 100.00, "Checking" increases by 400,000.00 and the effective rate stored is 4,000.00
 - **AC-TRX-003-05 — Paying a credit card (BR-TRX-003)**
   Given "Checking" 1,000,000.00 and "Visa" −600,000.00
   When the user transfers 600,000.00 from "Checking" to "Visa"
@@ -519,7 +544,7 @@ a group (later release) are read-only for other members.
 
 ### FR-TRX-008 — Payment method
 
-**Description:** Every transaction has a payment method from those allowed for its type; on credit card accounts it is always "credit card".
+**Description:** Every transaction has a payment method from those its type and its account allow; on credit card accounts it is always "credit card", and an account with a debit card suggests it for its expenses.
 
 **Actor:** user / system · **Trigger:** recording a transaction
 
@@ -527,12 +552,14 @@ a group (later release) are read-only for other members.
 - None.
 
 **Main flow**
-1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026).
-2. On a credit card expense, the system sets "credit card" and does not allow changing it.
-3. The user picks a method in every other case.
+1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026, BR-TRX-028).
+2. When there is only one, the system sets it and does not allow changing it.
+3. On an expense of an account with a debit card, the system suggests the card.
+4. The user picks a method in every other case, or another one than the suggested.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
+- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of a savings or checking account the user can register it without leaving what they are recording (FR-ACC-022).
 
 **Postconditions**
 - The method is stored.
@@ -541,16 +568,16 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| paymentMethod | enum | yes | income/transfer: cash, bank transfer; expense: cash, bank transfer, debit card, credit card, mobile payment, web payment | credit card on credit card accounts | BR-TRX-005, BR-TRX-026 |
+| paymentMethod | enum | yes | income/transfer: cash, bank transfer; expense: cash, bank transfer, debit card, credit card, mobile payment, web payment; offered per account | the only one of the account, or its debit card for an expense | BR-TRX-005, BR-TRX-026, BR-TRX-028 |
 
 **Acceptance criteria**
 
 - **AC-TRX-008-01 — Methods follow the account (BR-TRX-005, DEC-178)**
   Given a user recording an income or an expense
-  When the account is a cash account, a checking account or, for an expense, a credit card
-  Then the payment method is set to cash, bank transfer or credit card and cannot be changed; on any other account only cash and bank transfer are offered
+  When the account is a cash account, a checking account without a debit card or, for an expense, a credit card
+  Then the payment method is set to cash, bank transfer or credit card and cannot be changed; on any other account without a debit card only cash and bank transfer are offered
 - **AC-TRX-008-02 — Methods for expense (BR-TRX-005, DEC-178)**
-  Given a user recording an expense on a savings account
+  Given a user recording an expense on a savings account without a debit card
   When they choose the payment method
   Then cash and bank transfer are offered, and credit card is not (BR-TRX-026)
 - **AC-TRX-008-03 — Fixed on credit card accounts (BR-TRX-026)**
@@ -561,11 +588,19 @@ a group (later release) are read-only for other members.
   Given a user recording any transaction
   When they choose the payment method
   Then "promise of payment" is not offered
+- **AC-TRX-008-05 — The debit card of the account (BR-TRX-028)**
+  Given the savings account "Bank", first without a debit card and then with "Visa debit"
+  When the user records an expense on "Bank"
+  Then without the card they can register it there, and with it "debit card" is offered and already chosen; the user can still pick cash or bank transfer, and an income or a transfer does not offer it
+- **AC-TRX-008-06 — The method of what is edited (BR-TRX-005)**
+  Given an expense of "Bank" paid by debit card, and "Bank" no longer with a card
+  When the user edits the expense
+  Then its method is still debit card and can stay; moving it to another account offers only the methods of that account
 
 **Edge cases**
-- Changing the account of a draft expense from "Visa" to "Wallet" clears the method so the user picks again.
+- Changing the account of a draft expense from "Visa" to "Bank" clears the method the first one set, so the user picks again; a method the user picked stays while the new account offers it.
 
-**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026 · DEC-042, DEC-049 · SRC L117
+**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235 · SRC L117
 
 ### FR-TRX-009 — Warranty period
 
@@ -614,7 +649,7 @@ a group (later release) are read-only for other members.
 
 ### FR-TRX-010 — Date and time set by the system
 
-**Description:** The system timestamps every transaction; the user never sets or edits it.
+**Description:** The system timestamps every transaction; the user never sets or edits that timestamp. The user can say that it happened on an earlier day.
 
 **Actor:** system · **Trigger:** recording a transaction
 
@@ -625,9 +660,11 @@ a group (later release) are read-only for other members.
 1. Online: the system uses the server clock at recording.
 2. Offline: the device uses its clock corrected by the last measured server offset (BR-XCT-007).
 3. The timestamp is stored in UTC and never changes, even when the transaction is edited (BR-TRX-007).
+4. If the user says the day it happened, the system keeps it beside the timestamp and uses it for the history, the statistics, the budgets, the rate, the installments and the warranty (BR-TRX-030).
 
 **Alternative and error flows**
 - **A1 — Implausible offline time** (BR-XCT-007): the upload fails and goes to failed-upload handling.
+- **A2 — Day out of range** (BR-TRX-030): the transaction is not saved.
 
 **Postconditions**
 - recordedAt fixes the transaction's place in each account's order.
@@ -636,7 +673,7 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| — | — | — | — | — | BR-TRX-007 |
+| occurredOn | date | no | from 30 days before recording to the day of recording | the day of recording | BR-TRX-030 |
 
 **Acceptance criteria**
 
@@ -648,11 +685,27 @@ a group (later release) are read-only for other members.
   Given a device whose clock is 2 minutes ahead of the server, measured at its last contact
   When an expense is recorded offline at device time 10:02
   Then its recordedAt is 10:00 in the same time zone
+- **AC-TRX-010-03 — Day range (BR-TRX-030)**
+  Given a user recording an expense on 2026-12-19 in their time zone
+  When they say it happened on 2026-11-19, 2026-11-18 or 2026-12-20
+  Then the first is accepted and the other two are rejected; 2026-12-19 is the same as saying nothing
+- **AC-TRX-010-04 — The last one recorded is still the latest (BR-TRX-030)**
+  Given an account with an expense recorded today
+  When the user records another that happened 5 days ago
+  Then the second one is the latest of the account: it can be edited in every field and deleted, and the first cannot
+- **AC-TRX-010-05 — Day out of range refused (BR-TRX-030)**
+  Given an account with 1,000.00
+  When the user records an expense that happens tomorrow or happened 31 days ago
+  Then it is rejected and the balance is still 1,000.00
+- **AC-TRX-010-06 — Its place in the history (BR-TRX-030, BR-TRX-017)**
+  Given an account that held 100,000.00 and an expense of 30,000.00 today
+  When the user records an expense of 10,000.00 that happened 3 days ago
+  Then the history lists it below the other, with a running balance of 90,000.00, and today's shows 60,000.00
 
 **Edge cases**
 - Device time zone changes do not change stored times, only their display (BR-XCT-013).
 
-**Traceability:** FR-TRX-010 · BR-TRX-007, BR-XCT-007 · DEC-010, DEC-059 · SRC L116
+**Traceability:** FR-TRX-010 · BR-TRX-007, BR-TRX-030, BR-XCT-007 · DEC-010, DEC-059, DEC-258 · SRC L116
 
 ### FR-TRX-011 — Choose the account
 
@@ -671,7 +724,7 @@ a group (later release) are read-only for other members.
 - **A1 — No allowed account**: the system offers to create one (FR-ACC-001).
 
 **Postconditions**
-- The chosen account determines the amount's currency.
+- The chosen account determines the amount's currency until the user picks another (BR-TRX-027).
 
 **Data and validations**
 
@@ -747,7 +800,7 @@ a group (later release) are read-only for other members.
 
 **Main flow**
 1. The system lists non-deleted transactions in BR-TRX-025 order, applying the current filters (FR-TRX-017 to FR-TRX-023).
-2. Each item shows category (or "Transfer"), account(s), note, amount, date and, if enabled, running balance.
+2. Each item shows category (or "Transfer"), account(s), note, amount, date and, if enabled, running balance. An amount typed in another currency shows both amounts (BR-TRX-027), a transfer between currencies shows what left and what arrived, and an amount in another currency than the local one shows its local value (FR-CUR-006).
 3. As the user reaches the end of the loaded items, the system loads the next page.
 
 **Alternative and error flows**
@@ -780,6 +833,14 @@ a group (later release) are read-only for other members.
   Given a debt loan without category and an expense in "Groceries"
   When the user opens the history and searches "groceries"
   Then the loan is listed in the history without a category and the search lists only the expense
+- **AC-TRX-013-05 — Amount typed in another currency (BR-TRX-027)**
+  Given local currency COP, an expense of 10.00 USD recorded in "Checking" as 40,000.00 COP, and an expense of 25.00 USD in "Dollars" at 1 USD = 4,000.00 COP
+  When the history is opened
+  Then the first shows 40,000.00 COP and 10.00 USD, and the second 25.00 USD and its value of 100,000.00 COP
+- **AC-TRX-013-06 — A transfer seen from one account (BR-TRX-017)**
+  Given a transfer of 100.00 USD from "Dollars" that delivered 400,000.00 COP to "Checking"
+  When the transactions of "Checking" are listed
+  Then it shows as 400,000.00 COP that entered, with 100.00 USD beside it, and its running balance is in COP
 
 **Edge cases**
 - Pending (not yet uploaded) transactions are listed and marked as pending (FR-XCT-006).
@@ -787,7 +848,7 @@ a group (later release) are read-only for other members.
 **Assumptions**
 - Page size is a technical choice (phase 4).
 
-**Traceability:** FR-TRX-013 · BR-TRX-025 · SRC L63-66, L194
+**Traceability:** FR-TRX-013 · BR-TRX-017, BR-TRX-025, BR-TRX-027 · DEC-227 · SRC L63-66, L194
 
 ### FR-TRX-014 — Search transactions
 
@@ -1295,7 +1356,7 @@ a group (later release) are read-only for other members.
 
 **Main flow**
 1. The user changes any fields (type, amount, accounts, category, details).
-2. The system validates them as for a new transaction.
+2. The system validates them as for a new transaction. An amount in another currency is computed with the rate of the transaction's date, and only when the amount, its currency or the account changes (BR-TRX-027).
 3. If amount, type or accounts changed, the system reverts the original effect on every account and applies the new effect, checking every bound on the result (BR-TRX-012, BR-TRX-008); a new account must also have no newer transaction.
 4. The system asks to confirm (BR-XCT-010); the user confirms; the change is saved in one operation.
 
@@ -1343,6 +1404,10 @@ a group (later release) are read-only for other members.
   Given a full edit in progress
   When the user cancels and confirms the cancellation
   Then the transaction is unchanged
+- **AC-TRX-025-08 — Another field of an amount in another currency (BR-TRX-027)**
+  Given an expense of 10.00 USD recorded as 40,000.00 COP, and a rate that is now 1 USD = 5,000.00 COP
+  When the user changes only its note and confirms
+  Then the expense is still 40,000.00 COP and 10.00 USD
 
 **Edge cases**
 - Changing an expense on "Visa" with installments: amount and installments change the plan only if no installment was confirmed; otherwise not the latest anyway.
@@ -1526,8 +1591,8 @@ a group (later release) are read-only for other members.
 - The source account is a credit card with rate data.
 
 **Main flow**
-1. The system asks for the number of installments (default 1, BR-TRX-022).
-2. The system checks the card's available credit (BR-ACC-004) and records the transfer.
+1. The system asks for the number of installments (default 1, BR-TRX-022) and, with more than one, shows the first, the last and the interest in total, or that the card has no rate.
+2. The system checks the card's available credit (BR-ACC-004) and records the transfer with its automatic description (DEC-174).
 3. With more than one installment, the system generates the plan (FR-ACC-014).
 
 **Alternative and error flows**
@@ -1553,8 +1618,228 @@ a group (later release) are read-only for other members.
   Given "Visa" with balance −1,800,000.00 and credit limit 2,000,000.00
   When the user tries a cash advance of 200,000.01
   Then it is rejected
+- **AC-TRX-029-03 — What it will cost, before recording it (BR-ACC-013, DEC-230)**
+  Given "Visa" at monthly 3% for cash advances, on December 10, 2026
+  When the user fills in a cash advance of 500,000.00 in 2 installments
+  Then, before confirming, they see that the card lends the money, a first installment of 265,000.00 on January 10, 2027, a last one of 257,500.00 on February 10, 2027 and 22,500.00 of interest in total
+- **AC-TRX-029-04 — Its description (DEC-174)**
+  Given the note "For the trip" in a cash advance of 500,000.00 from "Visa"
+  When it is recorded
+  Then its note is the automatic description of the advance, and "For the trip" on the next line
+- **AC-TRX-029-05 — One installment (BR-TRX-032, DEC-271)**
+  Given "Visa" at monthly 3% for cash advances
+  When the user records a cash advance of 300,000.00 in 1 installment
+  Then one installment of 309,000.00 is planned, 9,000.00 of it interest
 
 **Edge cases**
 - A transfer from a credit card to another credit card is also a cash advance.
 
-**Traceability:** FR-TRX-029 · BR-TRX-022, BR-ACC-004 · DEC-044, DEC-046 · SRC L192
+**Traceability:** FR-TRX-029 · BR-TRX-022, BR-TRX-032, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230, DEC-271 · SRC L192
+
+### FR-TRX-030 — Repeat a transaction
+
+**Description:** A frequent transaction is recorded again without filling it again.
+
+**Actor:** user · **Trigger:** repeating a transaction they recorded by hand or that came from a planned payment
+
+**Main flow**
+1. The system proposes a new transaction with the data of the chosen one.
+2. The user changes what they want and records it (FR-TRX-001 to FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Account or category not offered** (BR-ACC-026, BR-CAT-006): it comes empty and the user chooses another.
+
+**Postconditions**
+- A new transaction exists; the first one did not change.
+
+**Acceptance criteria**
+
+- **AC-TRX-030-01 — Same data, today (BR-TRX-007, BR-TRX-030)**
+  Given an expense of 10.00 with a note and a tag that happened on 2026-12-04
+  When the user repeats it on 2026-12-20
+  Then a new expense is proposed with the same amount, account, category, note and tag, which happens on 2026-12-20
+
+**Traceability:** FR-TRX-030 · BR-TRX-007, BR-TRX-030 · DEC-259
+
+### FR-TRX-031 — Record money that comes back from an expense
+
+**Description:** A purchase is returned, or the card gives part of it back, and the expense counts for less.
+
+**Actor:** user · **Trigger:** recording a refund or a cashback from an expense
+
+**Preconditions**
+- The expense was recorded by the user, by hand or from a planned payment, and is not deleted.
+
+**Main flow**
+1. The user gives the amount and, for a credit card account, whether it is a refund or cashback.
+2. The system records it with the present timestamp as money that enters the account of the expense, with the category and the note of the expense.
+3. The system keeps in the expense how much came back; statistics, budgets and group budgets count the rest.
+4. With pending installments, the system calculates them again on the same dates for the pending principal minus the amount.
+
+**Alternative and error flows**
+- **A1 — More than what is left** (BR-TRX-031): nothing is recorded.
+- **A2 — All of it already came back** (BR-TRX-031): nothing is recorded.
+- **A3 — Not an expense of the user, or one divided with others** (BR-TRX-031): nothing is recorded.
+- **A4 — Disabled account** (BR-ACC-026): nothing is recorded.
+- **A5 — Dividing an expense with a refund** (BR-TRX-031): it is not divided.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01 to what has not come back | none | BR-TRX-031 |
+| cashback | yes/no | no | credit card accounts | no | BR-TRX-031 |
+
+**Postconditions**
+- The balance of the account goes up by the amount; the refund is its latest transaction.
+
+**Acceptance criteria**
+
+- **AC-TRX-031-01 — A part comes back (BR-TRX-031)**
+  Given an account with 500,000.00 and an expense of 100,000.00 on it
+  When 40,000.00 are refunded
+  Then the account holds 440,000.00, the expense keeps 40,000.00 as refunded and the refund has its category and note
+- **AC-TRX-031-02 — Order of recording (BR-TRX-009, BR-TRX-010, BR-TRX-031)**
+  Given that expense and its refund
+  When the user edits every field of the expense, or deletes it
+  Then it is refused, because the refund is the latest transaction of the account
+  And after deleting the refund the expense can be deleted
+- **AC-TRX-031-03 — Limit (BR-TRX-031)**
+  Given an expense of 100,000.00 with 40,000.00 refunded
+  When 60,000.01 are refunded
+  Then it is refused; 60,000.00 are accepted, and nothing more after that
+- **AC-TRX-031-04 — What cannot be refunded (BR-TRX-031)**
+  Given an income, a debt movement and an expense divided with another person
+  When a refund of each one is recorded
+  Then the three are refused; and an expense with a refund cannot be divided
+- **AC-TRX-031-05 — Card purchase in installments (BR-TRX-031, BR-ACC-013)**
+  Given a purchase of 1,200,000.00 in 3 installments at 2 % a month with none paid
+  When 600,000.00 are refunded
+  Then the 3 installments keep their dates with 200,000.00 of principal each and 12,000.00, 8,000.00 and 4,000.00 of interest
+  And deleting the refund returns the installments as they were
+- **AC-TRX-031-06 — Refund already spent (BR-ACC-004, BR-TRX-010)**
+  Given a refund whose money was spent after it
+  When the user deletes the refund
+  Then it is refused until the later expense is deleted
+- **AC-TRX-031-07 — What was really spent (BR-TRX-031, BR-BUD-004)**
+  Given an expense of 100,000.00 with 40,000.00 refunded
+  When spending, income and budgets are calculated
+  Then the spending is 60,000.00 on the day of the expense and there is no income
+- **AC-TRX-031-08 — The category stays an expense one (BR-TRX-031, BR-CAT-011)**
+  Given a category used only by an expense with a refund
+  When the user edits the category keeping its type
+  Then it is accepted
+
+**Edge cases**
+- With some installments already paid, a full refund ends the pending ones and what was paid stays in the balance of the card, in favor of the user.
+- A refund recorded after other transactions of the account is still the latest one: it is a new transaction.
+
+**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-BUD-004 · DEC-263
+
+### FR-TRX-032 — Interest of a card purchase
+
+**Description:** Installments offered at 0 % by the shop or the bank, and cards that charge interest even in one installment.
+
+**Actor:** user · **Trigger:** recording or editing a credit card purchase
+
+**Main flow**
+1. The system proposes that a purchase in several installments has interest and one in a single installment does not.
+2. The user can say the opposite.
+3. The system creates its installments with the interest of the card or with principal only; a purchase in one installment without interest has no plan.
+
+**Alternative and error flows**
+- **A1 — Not a card purchase** (BR-TRX-032): the transaction is not saved.
+
+**Postconditions**
+- The plan of a purchase without interest has rate 0.
+
+**Acceptance criteria**
+
+- **AC-TRX-032-01 — Principal only (BR-TRX-032)**
+  Given a card at 2 % a month
+  When a purchase of 1,200,000.00 is recorded in 3 installments free of interest
+  Then there are 3 installments of 400,000.00 with no interest
+  And edited to have interest, the first one has 24,000.00
+- **AC-TRX-032-02 — Only card purchases (BR-TRX-032)**
+  Given a cash advance in 6 installments
+  When it is marked as free of interest
+  Then it is refused
+- **AC-TRX-032-03 — One installment with interest (BR-TRX-032)**
+  Given a card at 2 % a month
+  When a purchase of 1,200,000.00 is recorded on 2026-01-15 in 1 installment with interest
+  Then one installment of 1,224,000.00 is planned for 2026-02-15
+  And edited to have no interest, it has none
+
+**Traceability:** FR-TRX-032 · BR-TRX-032, BR-ACC-013, BR-TRX-022 · DEC-264, DEC-271
+
+### FR-TRX-033 — Cost of a transfer
+
+**Description:** What the bank charges for a transfer is recorded with it.
+
+**Actor:** user · **Trigger:** recording a transfer or a cash advance
+
+**Main flow**
+1. The user gives the transfer and, optionally, its cost.
+2. The system records the cost as an expense of the source account and then the transfer.
+
+**Alternative and error flows**
+- **A1 — The account does not cover both** (BR-ACC-004): nothing is recorded.
+- **A2 — Joint account** (BR-TRX-033): the cost is not asked.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| cost | money | no | 0.01–999,999,999.00 | none | BR-TRX-033 |
+
+**Postconditions**
+- The transfer is the latest transaction of its accounts.
+
+**Acceptance criteria**
+
+- **AC-TRX-033-01 — Both at once (BR-TRX-033, BR-TRX-009)**
+  Given "Savings" with 50,000.00 and "Wallet" with 0.00
+  When 10,000.00 are transferred with a cost of 200.00
+  Then "Savings" has 39,800.00 and "Wallet" 10,000.00, the transfer is the latest of both, and taking it back leaves 50,000.00 and 0.00
+- **AC-TRX-033-02 — All or nothing (BR-ACC-004)**
+  Given "Savings" with 10,000.00
+  When 10,000.00 are transferred with a cost of 200.00
+  Then it is refused and no movement is recorded
+- **AC-TRX-033-03 — Cash advance (BR-TRX-026)**
+  Given a credit card with nothing owed
+  When an advance of 20,000.00 is taken with a cost of 500.00
+  Then the card owes 20,500.00, and the cost is an expense paid with the card
+
+**Traceability:** FR-TRX-033 · BR-TRX-033, BR-TRX-003, BR-TRX-009, BR-TRX-026, BR-ACC-004 · DEC-269
+
+### FR-TRX-034 — Cashback of a credit card
+
+**Description:** What the bank gives back for the purchases of the month lowers what the card owes.
+
+**Actor:** user · **Trigger:** the statement of the card has a credit for cashback
+
+**Main flow**
+1. The user gives the amount on the card.
+2. The system records it as an income of the card, its newest transaction (BR-TRX-034).
+
+**Alternative and error flows**
+- **A1 — Not a credit card, or an amount out of range** (BR-TRX-034, BR-TRX-001): rejected.
+- **A2 — Disabled account** (BR-ACC-026): rejected.
+
+**Data**
+
+| Field | Type | Required | Validation | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.99 | — | BR-TRX-001 |
+
+**Postconditions**
+- The card owes that much less.
+
+**Acceptance criteria**
+
+- **AC-TRX-034-01 — Lowers what is owed (BR-TRX-034)**
+  Given a credit card that owes 300,000.00
+  When a cashback of 35,000.00 is recorded
+  Then the card owes 265,000.00 and the cashback is an income in "Refunds"; deleting it while it is the latest leaves 300,000.00, and any other income on the card is still rejected
+
+**Traceability:** FR-TRX-034 · BR-TRX-034, BR-TRX-003, BR-TRX-009, BR-ACC-026 · DEC-273

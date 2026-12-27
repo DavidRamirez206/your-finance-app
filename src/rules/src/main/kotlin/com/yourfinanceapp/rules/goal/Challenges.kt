@@ -1,5 +1,7 @@
 package com.yourfinanceapp.rules.goal
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import com.yourfinanceapp.rules.RuleResult
 import java.time.LocalDate
 
@@ -18,6 +20,9 @@ object Challenges {
 
     /** 2 to 10 people counting the creator. */
     const val MAX_FRIENDS = 9
+
+    private const val SHARE_DECIMALS = 12
+    private val HUNDRED = BigDecimal(100)
 
     /** BR-GOL-007: the trimmed name, 1 to 30 characters. */
     fun checkName(name: String): RuleResult<String> {
@@ -54,11 +59,27 @@ object Challenges {
     fun checkLeave(isCreator: Boolean): RuleResult<Unit> =
         if (isCreator) RuleResult.rejected(RULE, "creator_cancels") else RuleResult.ok(Unit)
 
-    /** BR-GOL-008: the percentage reached, a whole number rounded down, from 0 to 100. */
-    fun percent(savedMinor: Long, targetMinor: Long): Int {
+    /** BR-GOL-003: the percentage a goal has reached, a whole number rounded down, from 0 to 100. */
+    fun percent(savedMinor: Long, targetMinor: Long): Int = progress(savedMinor, targetMinor, BigDecimal.ZERO)
+
+    /** BR-GOL-008: the part of the target already saved, from 0 to 1, kept when a person joins a challenge. */
+    fun share(savedMinor: Long, targetMinor: Long): BigDecimal {
         require(targetMinor > 0) { "BR-GOL-001: a goal target is greater than 0" }
-        if (savedMinor <= 0) return 0
-        return (savedMinor.toBigInteger() * 100.toBigInteger() / targetMinor.toBigInteger()).min(100.toBigInteger()).toInt()
+        return savedMinor.coerceIn(0, targetMinor).toBigDecimal().divide(targetMinor.toBigDecimal(), SHARE_DECIMALS, RoundingMode.HALF_UP)
+    }
+
+    /**
+     * BR-GOL-008: of what was missing when the person joined, with [startShare] saved, the percentage saved since
+     * then: a whole number rounded down, from 0 to 100. So whoever joins with a goal almost reached starts at 0 too.
+     */
+    fun progress(savedMinor: Long, targetMinor: Long, startShare: BigDecimal): Int {
+        if (savedMinor >= targetMinor) return 100
+        val missing = BigDecimal.ONE - startShare
+        if (missing.signum() <= 0) return 0
+        // Only a reached goal is 100: a cent less is 99.
+        val advanced = (share(savedMinor, targetMinor) - startShare).max(BigDecimal.ZERO)
+        // The shares are rounded: six decimals give back an exact half or third before rounding down.
+        return (advanced * HUNDRED).divide(missing, 6, RoundingMode.HALF_UP).setScale(0, RoundingMode.DOWN).toInt().coerceAtMost(99)
     }
 
     /** BR-GOL-008: highest percentage first; the same percentage shares the place (1, 1, 3). */

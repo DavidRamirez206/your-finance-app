@@ -43,10 +43,7 @@ enum class NotificationType(
 
     // BR-NOT-008 (DEC-119): friend requests received and accepted.
     FRIENDS("friends", NotificationTiming.EVENT),
-    WARRANTIES("warranties", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)), // DEC-152
-
-    // DEC-156: chat messages arrive as push only; other chat notices also go to the list.
-    CHAT("chat", NotificationTiming.EVENT);
+    WARRANTIES("warranties", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)); // DEC-152
 
     val scheduled: Boolean get() = timing == NotificationTiming.SCHEDULED
 

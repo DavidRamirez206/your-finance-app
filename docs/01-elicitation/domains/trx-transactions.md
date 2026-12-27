@@ -14,24 +14,24 @@ upload in XCT.
 
 ### FR-TRX-001 — Record an income
 
-- **Statement:** The user can record an income with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009 and FR-TRX-012. The system asks for confirmation before saving.
-- **Source:** SRC L95-119; DEC-030
+- **Statement:** The user can record an income with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009 and FR-TRX-012. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
+- **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-027, BR-TRX-029, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 - **Notes:** Transactions have no status field (DEC-030).
 
 ### FR-TRX-002 — Record an expense
 
-- **Statement:** The user can record an expense with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009. The system asks for confirmation before saving.
-- **Source:** SRC L95-119; DEC-030
+- **Statement:** The user can record an expense with an amount, an account and a category, plus the optional details in FR-TRX-005 to FR-TRX-009. The amount can be typed in any of the user's currencies. The system asks for confirmation before saving.
+- **Source:** SRC L95-119; DEC-030, DEC-227
 - **Status:** confirmed
-- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-ACC-004, BR-ACC-005, BR-XCT-010
+- **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-003, BR-TRX-007, BR-TRX-008, BR-TRX-027, BR-TRX-029, BR-ACC-004, BR-ACC-005, BR-XCT-010
 - **Screen notes:** UI-TRX-004, UI-TRX-005, UI-HOM-008
 
 ### FR-TRX-003 — Record a transfer
 
-- **Statement:** The user can record a transfer of an amount from one account to another, plus the optional note, tags and payment method. The system asks for confirmation before saving.
+- **Statement:** The user can record a transfer of an amount from one account to another, with its payment method, plus the optional note and tags. The system asks for confirmation before saving.
 - **Source:** SRC L99, L109; DEC-030
 - **Status:** confirmed
 - **Rules:** BR-TRX-001, BR-TRX-002, BR-TRX-004, BR-TRX-007, BR-TRX-008, BR-TRX-024, BR-ACC-004, BR-ACC-005, BR-XCT-010
@@ -72,10 +72,10 @@ upload in XCT.
 
 ### FR-TRX-008 — Payment method
 
-- **Statement:** The user must set the payment method of every transaction, from the methods allowed for its type.
-- **Source:** SRC L117; DEC-042, DEC-049
+- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it.
+- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235
 - **Status:** confirmed
-- **Rules:** BR-TRX-005, BR-TRX-026
+- **Rules:** BR-TRX-005, BR-TRX-026, BR-TRX-028
 
 ### FR-TRX-009 — Warranty period
 
@@ -88,10 +88,10 @@ upload in XCT.
 
 ### FR-TRX-010 — Date and time set by the system
 
-- **Statement:** The system shall set the date and time of every transaction when it is recorded; the user never enters or changes them.
-- **Source:** SRC L116; DEC-010
+- **Statement:** The system shall set the date and time of recording of every transaction; the user never enters or changes them. The user can say that a transaction happened on an earlier day; when nothing is said, it happened when it was recorded.
+- **Source:** SRC L116; DEC-010, DEC-258
 - **Status:** confirmed
-- **Rules:** BR-TRX-007
+- **Rules:** BR-TRX-007, BR-TRX-030
 
 ### FR-TRX-011 — Choose the account
 
@@ -230,11 +230,48 @@ upload in XCT.
 
 ### FR-TRX-029 — Cash advance with installments
 
-- **Statement:** The user can record a cash advance as a transfer from a credit card account to another account, setting the number of installments; with more than one, the system generates the installment plan.
-- **Source:** SRC L192; DEC-044, DEC-046
+- **Statement:** The user can record a cash advance as a transfer from a credit card account to another account, setting the number of installments; with more than one, the system generates the installment plan and shows it before the user confirms.
+- **Source:** SRC L192; DEC-044, DEC-046, DEC-174, DEC-230
 - **Status:** confirmed
 - **Rules:** BR-TRX-022, BR-ACC-004
 - **Depends on:** FR-ACC-014
+
+### FR-TRX-030 — Repeat a transaction
+
+- **Statement:** The user can start a new transaction with the data of one they recorded: type, amount, accounts, category, note, tags, payer or payee and payment method. It is a new transaction of the moment it is recorded and does not change the first one. An account or a category that is no longer offered is chosen again.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Rules:** BR-TRX-007, BR-TRX-030
+
+### FR-TRX-031 — Record money that comes back from an expense
+
+- **Statement:** The user can record that all or part of an expense they recorded was refunded, or that the credit card gave cashback for it.
+- **Source:** DEC-263
+- **Status:** confirmed
+- **Rules:** BR-TRX-031, BR-TRX-009, BR-ACC-026
+
+### FR-TRX-032 — Interest of a card purchase
+
+- **Statement:** The user can say, in each credit card purchase, whether it has interest.
+- **Source:** DEC-264, DEC-271
+- **Status:** confirmed
+- **Rules:** BR-TRX-032
+- **Depends on:** FR-TRX-028
+
+### FR-TRX-033 — Cost of a transfer
+
+- **Statement:** The user can give, with a new transfer or cash advance, what was charged for making it, and the system shall record it as an expense.
+- **Source:** DEC-269
+- **Status:** confirmed
+- **Rules:** BR-TRX-033, BR-TRX-009
+- **Depends on:** FR-TRX-003
+
+### FR-TRX-034 — Cashback of a credit card
+
+- **Statement:** The user can record what the bank credited to a credit card as cashback for its purchases.
+- **Source:** DEC-273
+- **Status:** confirmed
+- **Rules:** BR-TRX-034, BR-TRX-009, BR-ACC-026
 
 ## Business rules
 
@@ -256,9 +293,9 @@ upload in XCT.
 
 ### BR-TRX-003 — Account types per transaction type
 
-- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side.
+- **Rule:** Income accepts general, cash, checking, savings, bonus, insurance, investment, loan and mortgage accounts. Expense accepts general, cash, checking, credit card, savings, bonus, insurance, investment, loan and mortgage accounts. A transfer accepts any account type on either side. The money that comes back from an expense goes to the account of the expense, credit cards included, and is not an income (BR-TRX-031). The only income of a credit card is its cashback (BR-TRX-034).
 - **On violation:** Disallowed accounts are not offered.
-- **Source:** SRC L103; DEC-011
+- **Source:** SRC L103; DEC-011, DEC-273
 - **Status:** assumed
 - **Assumption:** The income and expense lists are decided; allowing every type in transfers is a team proposal (paying a credit card or a loan is a transfer to it).
 - **Applies to:** FR-ACC-002, FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-011, FR-PLN-001
@@ -273,9 +310,9 @@ upload in XCT.
 
 ### BR-TRX-005 — Payment methods per transaction type
 
-- **Rule:** Income and transfer accept cash and bank transfer. Expense accepts cash, bank transfer, debit card, credit card, mobile payment and web payment.
+- **Rule:** Income and transfer accept cash and bank transfer. Expense accepts cash, bank transfer, debit card, credit card, mobile payment and web payment. Of those, the account of an income or an expense decides which ones are offered: a cash account, cash; a checking account, bank transfer; a credit card account, credit card (BR-TRX-026); any other account, cash and bank transfer. An account with a debit card offers it too for an expense (BR-TRX-028). A transaction being edited can keep the method it has while it stays in its account.
 - **On violation:** Disallowed methods are not offered.
-- **Source:** SRC L117; DEC-042
+- **Source:** SRC L117; DEC-042, DEC-178, DEC-235
 - **Status:** confirmed
 - **Applies to:** FR-TRX-008, FR-PLN-001
 
@@ -306,7 +343,7 @@ upload in XCT.
 
 ### BR-TRX-009 — Latest transaction of an account
 
-- **Rule:** The transactions of an account are ordered by timestamp and, for equal timestamps, by recording order. The latest transaction of an account is its last non-deleted transaction in that order. A transfer belongs to the order of both its accounts and can be the latest of one, both or neither.
+- **Rule:** The transactions of an account are ordered by timestamp and, for equal timestamps, by recording order. The latest transaction of an account is its last non-deleted transaction in that order. A transfer belongs to the order of both its accounts and can be the latest of one, both or neither. The order is that of recording, kept by the system, never the day the user says it happened (BR-TRX-030). A transaction paid by debit card is of the account the card takes the money from; a credit card has its own balance and its own latest transaction.
 - **On violation:** —
 - **Source:** SRC L125-128; DEC-002
 - **Status:** confirmed
@@ -372,7 +409,7 @@ upload in XCT.
 
 ### BR-TRX-017 — Running balance
 
-- **Rule:** The running balance of a transaction is the balance of its account right after it, following BR-TRX-009's order. For a transfer, it is shown for the account the history is filtered by, or for the source account when no account filter applies.
+- **Rule:** The running balance of a transaction is the balance of its account right after it, following the order in which they happened (BR-TRX-030). For a transfer, it is shown for the account the history is filtered by, or for the source account when no account filter applies.
 - **On violation:** —
 - **Source:** SRC L64
 - **Status:** assumed
@@ -454,6 +491,73 @@ upload in XCT.
 - **Source:** SRC L117, L192; DEC-049
 - **Status:** confirmed
 - **Applies to:** FR-TRX-008, FR-TRX-028, FR-PLN-001
+
+### BR-TRX-027 — Amount typed in another currency
+
+- **Rule:** The amount of an income or an expense can be typed in any of the user's currencies. The transaction is recorded in the account's currency, with the amount computed from the rate stored for the day (BR-CUR-005) and within the bounds of the account, and it keeps the amount typed and its currency, both bound by BR-TRX-001. Nothing more is kept when what was typed is already in the account's currency. A transfer has no typed currency of its own (FR-CUR-005), and an income with a gross amount is typed in the account's currency.
+- **On violation:** Without a stored rate between the two currencies the transaction cannot be saved, and the user is told which rate is missing.
+- **Source:** DEC-173, DEC-179, DEC-227
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-025, FR-PLN-005, FR-DBT-001, FR-DBT-002, FR-DBT-004
+
+### BR-TRX-028 — Debit card payment method
+
+- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed.
+- **On violation:** The transaction is not saved and the user is told which accounts pay by debit card.
+- **Source:** DEC-235, DEC-247
+- **Status:** confirmed
+- **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
+
+### BR-TRX-029 — Usual account and payment method
+
+- **Rule:** A new income or expense that is not started from an account begins with the account of the last one of its type that the user recorded by hand, without counting charges and fees (BR-TRX-033), while that account can still be used for it. From that same account, an expense or income begins with the payment method of that last one, unless the account suggests its debit card (BR-TRX-028). The user can change both.
+- **On violation:** —
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002
+
+### BR-TRX-030 — Day a transaction happened
+
+- **Rule:** The day a transaction happened is optional: from 30 days before the day it is recorded up to that day, both included, in the time zone it is recorded in; without it, it happened when it was recorded. It gives the transaction its place in the history, the running balance, the statistics, the budgets and the charts, its exchange rate, the start of its installments and the start of its warranty. It never changes the timestamp of BR-TRX-007 nor the order of BR-TRX-009: the latest transaction of an account is the last one recorded, whatever its day, and the balance is checked as it is now.
+- **On violation:** the transaction is not saved; the user is told which days can be chosen.
+- **Source:** DEC-258
+- **Status:** confirmed
+- **Applies to:** FR-TRX-001, FR-TRX-002, FR-TRX-003, FR-TRX-010, FR-TRX-025
+
+### BR-TRX-031 — Money that comes back from an expense
+
+- **Rule:** A refund or a cashback belongs to one expense recorded by the user, by hand or from a planned payment. It goes to the account the expense left, credit cards included, in its currency, from 0.01 up to what has not come back yet; an expense can have several. It is recorded with the timestamp of its recording, so it becomes the latest transaction of the account (BR-TRX-009): the expense can be edited in every field or deleted only after its refunds are deleted, and a refund can be deleted only while it is the latest. A refund is never edited: its category and note are those of its expense and follow it. The expense counts for what did not come back, on the day it happened, in statistics, budgets and group budgets, and the refund is not income. The pending installments of a credit card purchase are calculated again on the same dates for the pending principal minus the refund, and deleting the refund returns them. An expense divided with other people cannot be refunded, nor an expense with a refund divided.
+- **On violation:** nothing is recorded; the user is told which of these cases it is.
+- **Source:** DEC-263
+- **Status:** assumed
+- **Assumption:** The product owner approved the refund and the cashback; the treatment of the pending installments and of divided expenses is a team proposal.
+- **Applies to:** FR-TRX-031, FR-TRX-025, FR-TRX-026, FR-TRX-027
+
+### BR-TRX-032 — Interest of a card movement
+
+- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it: it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
+- **On violation:** The transaction is not saved.
+- **Source:** DEC-264, DEC-271
+- **Status:** confirmed
+- **Applies to:** FR-TRX-032, FR-TRX-028
+
+### BR-TRX-033 — How the cost of a transfer is recorded
+
+- **Rule:** The cost is optional, from 0.01, in the currency of the source account. It is an expense on that account, on the day and with the note of the transfer, in the category of charges and fees, and with one installment on a credit card. Both movements are recorded or none is. The cost is recorded first, so the transfer is the latest transaction of its accounts and can be edited or deleted; taking the transfer back right after recording it takes back both, and later each one is deleted on its own, the transfer first. A transfer with a joint account has no cost field.
+- **On violation:** Nothing is recorded, and the user is told why.
+- **Source:** DEC-269
+- **Status:** assumed
+- **Assumption:** The product owner approved the field; the category, the order and leaving joint accounts out are team proposals.
+- **Applies to:** FR-TRX-033
+
+### BR-TRX-034 — How the cashback of a card is recorded
+
+- **Rule:** From 0.01 to the most a transaction can be (BR-TRX-001), in the currency of the card, on a credit card only. It is an income in "Refunds", now, as the newest transaction of the card; what the card owes and what its statement asks for are lowered, and the balance can end in favor of the user. Its amount is not edited: it is deleted while it is the latest and recorded again. Its note, category and tags can change. The cashback of one purchase is recorded in that purchase instead (BR-TRX-031) and is not an income.
+- **On violation:** Nothing is recorded, and the user is told why.
+- **Source:** DEC-273
+- **Status:** assumed
+- **Assumption:** The product owner approved recording it; that it counts as income, its category and that it is not edited are team proposals.
+- **Applies to:** FR-TRX-034
 
 ## NFR candidates
 

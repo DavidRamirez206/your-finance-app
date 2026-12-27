@@ -6,8 +6,8 @@
 ### UI-AUT-001 — Login and registration
 
 - **Where:** Login and registration screens.
-- **Detail:** The login screen offers switching the language to Spanish before logging in. Registration asks for the password twice. Login offers "forgot password". Opening the app shows an animated intro in the style of Duolingo (see UI-XCT-004).
-- **Source:** SRC L444-448, DEC-163
+- **Detail:** Before logging in, and in every step of the registration, the languages are at the top, each by its own name and with the current one marked; one touch changes it (DEC-228). Registration asks for the password twice. Login offers "forgot password". Opening the app shows an animated intro in the style of Duolingo (see UI-XCT-004).
+- **Source:** SRC L444-448; DEC-163, DEC-228
 - **Related:** FR-AUT-001, FR-AUT-004, FR-AUT-011, BR-AUT-003
 - **Layout (DEC-163):** Registration in three steps with a progress bar: names; email and password twice; country and local currency. Country from every country, searchable, the device's country preselected; local currency from the offered currencies, searchable, suggested by the country. The animated intro waits for the logos (phase 6, step 15).
 

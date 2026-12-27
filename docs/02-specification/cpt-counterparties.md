@@ -80,6 +80,10 @@ Each user's counterparties are private; a linked user is not told they were link
   When the last name is empty
   Then it is rejected
 - **Withdrawn: AC-CPT-001-03** — Unknown username (DEC-108: a counterparty links a friend chosen from the friends list, never a typed username)
+- **AC-CPT-001-05 — A company (BR-CPT-001)**
+  Given a user recording an expense
+  When they register the company "Éxito" and confirm
+  Then "Éxito" is set as payee, with no last name asked for
 - **AC-CPT-001-04 — Confirmation (BR-XCT-010)**
   Given a counterparty filled in
   When the user declines the confirmation
@@ -165,6 +169,10 @@ Each user's counterparties are private; a linked user is not told they were link
   Given "Ana Pérez" linked to a user
   When the user clears the username and confirms
   Then the counterparty has no link
+- **AC-CPT-003-04 — From person to company (BR-CPT-001)**
+  Given "Netflix Colombia" registered as a person
+  When the user makes it the company "Netflix" and confirms
+  Then its records show "Netflix"; one linked to a friend is refused
 - **AC-CPT-003-03 — Cancel (BR-XCT-010)**
   Given an edit in progress
   When the user cancels and confirms

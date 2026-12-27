@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications.application
 
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.money.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -16,7 +17,7 @@ data class Reader(val language: String, val hideAmounts: Boolean, val numberForm
     val spanish get() = language == "es"
 
     /** The amount with its currency symbol, or null when amounts are hidden. */
-    fun money(minor: Long, symbol: String): String? = if (hideAmounts) null else "$symbol ${numberFormat.format(minor)}"
+    fun money(minor: Long, symbol: String, currency: String): String? = if (hideAmounts) null else "$symbol ${numberFormat.amount(minor, currency)}"
 
     fun date(date: LocalDate): String =
         if (spanish) date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))) else date.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))
@@ -66,6 +67,11 @@ object NotificationTexts {
     fun jointAccountTransaction(reader: Reader, member: String, account: String): NotificationText =
         if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account")
         else NotificationText("Transaction in $account", "$member recorded a transaction in $account")
+
+    /** DEC-254: [member] recorded an income in the joint account [account]; [amount] is null when the reader hides amounts. */
+    fun jointAccountIncome(reader: Reader, member: String, amount: String?, account: String): NotificationText =
+        if (reader.spanish) NotificationText("Ingreso en $account", if (amount != null) "$member registró un ingreso de $amount en $account" else "$member registró un ingreso en $account")
+        else NotificationText("Income in $account", if (amount != null) "$member recorded an income of $amount in $account" else "$member recorded an income in $account")
 
     /**
      * BR-ACC-019: [member] spent ([spent]) or withdrew money from the joint account [account]; [amount] is
@@ -167,9 +173,10 @@ object NotificationTexts {
                 "declined" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; se eliminó con su movimiento")
                 "declined_kept" -> NotificationText("Deuda rechazada", "$person rechazó la deuda; la conservas como deuda normal, sin vínculo")
                 "repaid" -> NotificationText("Abono para confirmar", "$person registró un abono$sum. Confírmalo o recházalo")
-                "confirmed" -> NotificationText("Abono confirmado", "$person confirmó tu abono$sum")
-                "rejected" -> NotificationText("Abono rechazado", "$person rechazó tu abono; se eliminó su movimiento")
-                "rejected_kept" -> NotificationText("Abono rechazado", "$person rechazó tu abono; quedó como un gasto tuyo sin categoría. Corrígelo")
+                "collected" -> NotificationText("Abono para confirmar", "$person registró que le pagaste$sum. Confírmalo o recházalo")
+                "confirmed" -> NotificationText("Abono confirmado", "$person confirmó el abono$sum")
+                "rejected" -> NotificationText("Abono rechazado", "$person rechazó el abono; se eliminó su movimiento")
+                "rejected_kept" -> NotificationText("Abono rechazado", "$person rechazó el abono; quedó como un movimiento tuyo sin categoría. Corrígelo")
                 "proposed" -> NotificationText("Cambio propuesto", "$person propone un cambio en la deuda")
                 "change_accepted" -> NotificationText("Cambio aceptado", "$person aceptó el cambio de la deuda")
                 else -> NotificationText("Cambio rechazado", "$person rechazó el cambio de la deuda")
@@ -181,9 +188,10 @@ object NotificationTexts {
                 "declined" -> NotificationText("Debt declined", "$person declined the debt; it was deleted with its movement")
                 "declined_kept" -> NotificationText("Debt declined", "$person declined the debt; you keep it as an ordinary debt, unlinked")
                 "repaid" -> NotificationText("Repayment to confirm", "$person recorded a repayment$sum. Confirm or reject it")
-                "confirmed" -> NotificationText("Repayment confirmed", "$person confirmed your repayment$sum")
-                "rejected" -> NotificationText("Repayment rejected", "$person rejected your repayment; its movement was deleted")
-                "rejected_kept" -> NotificationText("Repayment rejected", "$person rejected your repayment; it stayed as an expense of yours without a category. Correct it")
+                "collected" -> NotificationText("Repayment to confirm", "$person recorded that you paid them$sum. Confirm or reject it")
+                "confirmed" -> NotificationText("Repayment confirmed", "$person confirmed the repayment$sum")
+                "rejected" -> NotificationText("Repayment rejected", "$person rejected the repayment; its movement was deleted")
+                "rejected_kept" -> NotificationText("Repayment rejected", "$person rejected the repayment; it stayed as a transaction of yours without a category. Correct it")
                 "proposed" -> NotificationText("Change proposed", "$person proposes a change to the debt")
                 "change_accepted" -> NotificationText("Change accepted", "$person accepted the change to the debt")
                 else -> NotificationText("Change declined", "$person declined the change to the debt")
@@ -269,10 +277,6 @@ object NotificationTexts {
     fun challengeCancelled(reader: Reader, challenge: String): NotificationText =
         if (reader.spanish) NotificationText("Reto cancelado", "Se canceló el reto $challenge") else NotificationText("Challenge cancelled", "The challenge $challenge was cancelled")
 
-    /** BR-CHT-005, DEC-156: [person] added the reader to the group chat [chat]. */
-    fun addedToGroupChat(reader: Reader, person: String, chat: String): NotificationText =
-        if (reader.spanish) NotificationText("Chat de grupo", "$person te añadió a $chat") else NotificationText("Group chat", "$person added you to $chat")
-
     /** BR-SOC-003: a friend request arrived from [person]. */
     fun friendRequestReceived(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Solicitud de amistad", "$person quiere ser tu amigo") else NotificationText("Friend request", "$person wants to be your friend")
@@ -289,18 +293,19 @@ object NotificationTexts {
             NotificationText("Record your day", "You have not recorded any transaction today")
         }
 
-    /** FR-PLN-006: [income] for a planned income. */
-    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, income: Boolean): NotificationText {
+    /** FR-PLN-006: a planned income or transfer is expected; a payment is due. */
+    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType): NotificationText {
+        val payment = type == TransactionType.EXPENSE
         val day = reader.date(dueDate)
         return if (reader.spanish) {
             NotificationText(
-                if (income) "Ingreso planificado" else "Pago planificado",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "previsto para el $day" else "vence el $day"),
+                when (type) { TransactionType.INCOME -> "Ingreso planificado"; TransactionType.TRANSFER -> "Transferencia planificada"; else -> "Pago planificado" },
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "vence el $day" else if (type == TransactionType.TRANSFER) "prevista para el $day" else "previsto para el $day"),
             )
         } else {
             NotificationText(
-                if (income) "Planned income" else "Planned payment",
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (income) "expected on $day" else "due on $day"),
+                when (type) { TransactionType.INCOME -> "Planned income"; TransactionType.TRANSFER -> "Planned transfer"; else -> "Planned payment" },
+                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "due on $day" else "expected on $day"),
             )
         }
     }

@@ -22,8 +22,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-002 — Account types
 
-- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage.
-- **Source:** SRC L47
+- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. The system shall say what each type is for. A debit card is not a type of account (FR-ACC-022).
+- **Source:** SRC L47; DEC-235
 - **Status:** confirmed
 - **Rules:** BR-TRX-003
 
@@ -92,8 +92,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-011 — Credit card data
 
-- **Statement:** A credit card account also records its credit limit, interest rate and rate type. The user is told to check the rate and rate type with their bank if unsure.
-- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-044
+- **Statement:** A credit card account also records its credit limit, interest rate and rate type and, when it is another one, the rate of its cash advances. The user is told to check the rate and rate type with their bank if unsure.
+- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-044, DEC-173, DEC-230
 - **Status:** confirmed
 - **Rules:** BR-ACC-010, BR-ACC-012
 - **Depends on:** FR-XCT-008
@@ -140,7 +140,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-017 — Record transactions in a joint account
 
-- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is posted in the membership chat and notified to the other members.
+- **Statement:** A member of a joint account can record in it incomes, expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is added to its activity (FR-SHR-007) and notified to the other members.
 - **Source:** DEC-104, DEC-105, DEC-117, DEC-121
 - **Status:** confirmed
 - **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021
@@ -173,6 +173,82 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Rules:** BR-SHR-001, BR-SHR-004, BR-ACC-009
 
+### FR-ACC-022 — Cards
+
+- **Statement:** The user can register debit cards, each with its name and the savings or checking account it spends from, change both and delete the card, after confirming. The user can say from which savings or checking account each of their credit cards is paid, or from none.
+- **Source:** SRC L117; DEC-235, DEC-247
+- **Status:** confirmed
+- **Rules:** BR-ACC-027, BR-TRX-028, BR-XCT-010
+- **Screen notes:** UI-ACC-002, UI-ACC-004, UI-ACC-005, UI-TRX-004
+
+### FR-ACC-023 — What a credit card owes and its payment
+
+- **Statement:** The user can see what each of their credit cards owes, separating what is paid by installments from the rest, and pay the rest from another account with the amount and the account already proposed. Paying a card is a transfer: it is never an expense, because what was bought with the card already is.
+- **Source:** SRC L192-193; DEC-236
+- **Status:** confirmed
+- **Rules:** BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003
+- **Depends on:** FR-TRX-003, FR-PLN-005
+- **Screen notes:** UI-ACC-001, UI-TRX-004
+
+### FR-ACC-024 — Paying installments ahead
+
+- **Statement:** The user can pay ahead part or all of the pending installments of a credit card purchase, a loan, a mortgage or a bank loan, choosing whether fewer installments are left or each one is lower, after seeing how many are left, the next one and the interest saved with each choice.
+- **Source:** DEC-241
+- **Status:** confirmed
+- **Rules:** BR-ACC-029, BR-ACC-004, BR-ACC-016, BR-DBT-015, BR-STA-002
+- **Depends on:** FR-PLN-005
+- **Screen notes:** UI-PLN-003
+
+### FR-ACC-025 — Handling fee of a card
+
+- **Statement:** The user can say that a debit or credit card has a handling fee, when creating it or later, with its amount, the date of its first payment and how often it is charged, change it and remove it, after confirming.
+- **Source:** DEC-248
+- **Status:** confirmed
+- **Rules:** BR-ACC-030, BR-PLN-002, BR-XCT-010
+- **Depends on:** FR-ACC-022, FR-PLN-001
+- **Screen notes:** UI-ACC-002, UI-ACC-005
+
+### FR-ACC-026 — Paying what is owed of a handling fee
+
+- **Statement:** The user can see how many charges of the handling fee of a card are owed and how much they add up to, and pay them together after confirming. The system shall never pay one by itself.
+- **Source:** DEC-248
+- **Status:** confirmed
+- **Rules:** BR-ACC-031, BR-ACC-004, BR-PLN-010
+- **Depends on:** FR-ACC-025, FR-PLN-005
+- **Screen notes:** UI-ACC-005
+
+### FR-ACC-027 — Pockets of an account
+
+- **Statement:** The user can create, rename and delete pockets inside an account, each with a name, a color and an icon, after confirming, and see what each one holds and what is left available.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Rules:** BR-ACC-032, BR-XCT-010
+- **Screen notes:** UI-ACC-006
+
+### FR-ACC-028 — Put money in a pocket and take it out
+
+- **Statement:** The user can put available money of the account in a pocket and take it out, after confirming, and see each time it was done with its date and amount.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Rules:** BR-ACC-032, BR-TRX-001
+- **Depends on:** FR-ACC-027
+- **Screen notes:** UI-ACC-006
+
+### FR-ACC-029 — Adjust the balance
+
+- **Statement:** The user can write what an account really holds, or what is really owed in one of debt, and the system shall propose the transaction that is missing, for the difference, which the user completes and records like any other.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Rules:** BR-ACC-033, BR-TRX-003, BR-ACC-004
+
+### FR-ACC-030 — Statement of a credit card
+
+- **Statement:** The user can give a credit card the day of the month its statement is cut and the day it is paid, and see what the last statement still asks for, until when, and when the next one is cut.
+- **Source:** DEC-268
+- **Status:** confirmed
+- **Rules:** BR-ACC-034, BR-ACC-028
+- **Depends on:** FR-ACC-001, FR-ACC-023
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -203,7 +279,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-004 — Balances cannot go negative, except on debt-type accounts
 
-- **Rule:** No operation may leave a general, cash, checking, savings, bonus, insurance or investment account with a balance below 0. A credit card balance cannot go below −(credit limit). Loan and mortgage balances have no lower bound.
+- **Rule:** No operation may leave a general, cash, checking, savings, bonus, insurance or investment account with a balance below 0. A credit card balance cannot go below −(credit limit). Loan and mortgage balances have no lower bound. What the pockets of an account hold is not used either (BR-ACC-032).
 - **On violation:** The operation is rejected and the account and its available balance are indicated.
 - **Source:** SRC L128; DEC-001
 - **Status:** confirmed
@@ -281,11 +357,11 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Constant-principal plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). With n = 1 there is no interest. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The first installment falls due one month after the purchase or advance.
+- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance.
 - **On violation:** —
 - **Source:** SRC L192; DEC-046
 - **Status:** assumed
-- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals (credit card billing cycles are not modeled).
+- **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014
 
 ### BR-ACC-014 — Fixed-installment plan for loans and mortgages
@@ -325,23 +401,23 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-018 — Which accounts can be joint
 
-- **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004).
+- **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004). An account with pockets is not joint (BR-ACC-032).
 - **On violation:** Sharing is not offered.
-- **Source:** DEC-104, DEC-122
+- **Source:** DEC-104, DEC-122, DEC-253
 - **Status:** confirmed
 - **Applies to:** FR-ACC-016
 
 ### BR-ACC-019 — Money in and out of a joint account
 
-- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the membership chat ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
-- **On violation:** An income in a joint account is not recorded.
-- **Source:** DEC-105, DEC-117, DEC-121
+- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account by a transfer from a member's own account or by an income a member records in it, which is an income of theirs (DEC-254); the other members are told. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the activity (FR-SHR-007) ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
+- **On violation:** —
+- **Source:** DEC-105, DEC-117, DEC-254
 - **Status:** confirmed
 - **Applies to:** FR-ACC-017
 
 ### BR-ACC-020 — Joint account writes are online and serialized
 
-- **Rule:** Recording, editing or deleting a transaction of a joint account, transfers from or to it and confirming planned payments charged to it included, needs a connection: it goes straight to the server and is shown as saved only when the server confirms it. Offline, the account shows its last copy and recording is refused with a notice. The server takes the joint account's lock in the fixed order of shared things and applies the latest-transaction rule; when another member recorded first, the request is rejected with a clear message and the device refreshes the account.
+- **Rule:** Recording, editing or deleting a transaction of a joint account, transfers from or to it and confirming planned payments charged to it included, and disabling or deleting the account (DEC-220), needs a connection: it goes straight to the server and is shown as saved only when the server confirms it. Offline, the account shows its last copy and recording is refused with a notice. The server takes the joint account's lock in the fixed order of shared things and applies the latest-transaction rule; when another member recorded first, the request is rejected with a clear message and the device refreshes the account.
 - **On violation:** Nothing is recorded.
 - **Source:** DEC-104
 - **Status:** confirmed
@@ -394,6 +470,70 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-137, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-ACC-021, FR-SHR-003
+
+### BR-ACC-027 — Cards and their account
+
+- **Rule:** A debit card always has an account, of type savings or checking and enabled, and a name of 1 to 30 characters, spaces counted. A user without such an account cannot create one. An account can have several. The card has no balance: what is paid with it leaves its account. A credit card has the name, debt and limit of its own record and can have no account, or the savings or checking account it is paid from. An account with cards cannot change to a type that has none. Deleting an account deletes its debit cards and leaves its credit cards without account. Deleting a debit card changes no transaction; a credit card is deleted with its own record. The debit card of a disabled account does not change, except to move to another account (DEC-195).
+- **On violation:** The card is not saved and the user is told why.
+- **Source:** DEC-235, DEC-247
+- **Status:** confirmed
+- **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-010, FR-ACC-022
+
+### BR-ACC-028 — What a card owes and who pays it
+
+- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer. The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. For a credit card with the account it is paid from (FR-ACC-022), that account takes the place of the one that paid last. The amount is proposed only when the account is in the currency of the card. The user can change both.
+- **On violation:** —
+- **Source:** DEC-236
+- **Status:** confirmed
+- **Applies to:** FR-ACC-023, FR-PLN-005
+
+### BR-ACC-029 — Installments paid ahead
+
+- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts.
+- **On violation:** Nothing is recorded, and the user is told whether nothing is pending, there are overdue installments, or the amount is above what is pending.
+- **Source:** DEC-241
+- **Status:** confirmed
+- **Applies to:** FR-ACC-024
+
+### BR-ACC-030 — Handling fee
+
+- **Rule:** A card has at most one handling fee: an amount from 0.01 to 999,999,999.00, an expense that repeats every month, every 3 months or every year without an end, whose first payment is today or later on a day from 1 to 28, which every month has. It is charged to the account of a debit card, or to the credit card itself, in the currency of that account. It follows its debit card to another account of the same currency; the card cannot move to an account of another currency, nor its account change its currency, while there is a fee. Removing the fee, or its card, removes the charges that are owed and to come; the expenses already recorded stay.
+- **On violation:** Nothing is saved and the user is told why.
+- **Source:** DEC-248
+- **Status:** confirmed; the days 1 to 28 and one fee for each card are `assumed`
+- **Applies to:** FR-ACC-022, FR-ACC-025
+
+### BR-ACC-031 — What is owed of a handling fee
+
+- **Rule:** Every charge whose date is today or earlier and was neither paid nor skipped is owed, and what is owed is their sum, with the amount the fee has now. Paying it records one expense for each charge, the oldest first, while the balance of the account, or what is left of the limit of a credit card, covers it whole. The first charge that is not covered stops the ones after it, which go on being owed.
+- **On violation:** When not even the oldest one is covered nothing is recorded, and the user is told.
+- **Source:** DEC-248
+- **Status:** confirmed; that a charge is not paid in part is `assumed` (Q-ACC-006)
+- **Applies to:** FR-ACC-026
+
+### BR-ACC-032 — Pockets
+
+- **Rule:** Only cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Deleting a pocket leaves its money available and deletes its history; one that a goal saves in is not deleted. The pockets go with their account.
+- **On violation:** The operation is refused; when the balance is enough but the money is in pockets, the user is told to take it out first.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Applies to:** FR-ACC-027, FR-ACC-028, FR-TRX-002, FR-TRX-003
+
+### BR-ACC-033 — Balance adjustment
+
+- **Rule:** A balance is never overwritten: the difference between what the account really holds and what the system has is an expense when there is less money, or more is owed, and an income when there is more money or less is owed. It needs a category and follows every rule of its type. In a credit card that owes less nothing is proposed, because it takes no incomes (BR-TRX-003): what lowers it is a payment or a refund.
+- **On violation:** nothing is proposed; the user is told that the balance is already that one, or that a payment of the card is missing.
+- **Source:** DEC-259
+- **Status:** confirmed
+- **Applies to:** FR-ACC-029
+
+### BR-ACC-034 — Billing cycle of a credit card
+
+- **Rule:** The cut-off day and the payment day are whole numbers from 1 to 31, both given or none; a month without that day uses its last one. What happens on a day enters the statement cut on that day or the first one after it, which is paid until the first payment day after the cut. The installments of a purchase or a cash advance fall due on the payment day of its statement and of each following month; without the days, the first falls due one month after the purchase. Changing the days affects only plans created afterwards (as BR-ACC-015). Of what is paid by a transfer (BR-ACC-028), the last statement holds what was not charged after its cut, so a payment covers the oldest first; that amount is the one proposed to pay while it is above 0.
+- **On violation:** The card is not saved and the user is told whether one of the days is missing or out of range.
+- **Source:** DEC-268
+- **Status:** confirmed; paying the oldest first and one purchase not changing its dates are `assumed`
+- **Applies to:** FR-ACC-030, FR-ACC-014, FR-ACC-023
 
 ## NFR candidates
 

@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 
-/** Joint accounts (FR-ACC-016 to FR-ACC-021, ADR-0027) and their membership chat events (FR-CHT-003). */
+/** Joint accounts (FR-ACC-016 to FR-ACC-021, ADR-0027) and their activity (FR-SHR-007). */
 class JointAccountsIT : IntegrationTest() {
     private var clock: Instant = Instant.now().minusSeconds(3_600)
 
@@ -97,8 +97,8 @@ class JointAccountsIT : IntegrationTest() {
         TestDatabase.queryAsOwner("select coalesce(string_agg(body, '|' order by created_at), '') from app.notification where user_id = '${user.id}' and type = '$type'")
             .split('|').filter { it.isNotEmpty() }
 
-    /** The events of the account's membership chat, as `event amount author`. */
-    private fun chat(account: UUID): List<String> =
+    /** The entries of the account's activity, as `event amount author`. */
+    private fun activity(account: UUID): List<String> =
         TestDatabase.queryAsOwner(
             """
             select coalesce(string_agg(m.event || ' ' || coalesce(m.amount_minor::text, '-') || ' ' || coalesce(m.author_name, '-'), '|' order by m.received_at, m.version), '')
@@ -128,7 +128,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(9_880_000, seen.path("balance_minor").asLong())
         assertEquals(12, rows(luis, "transaction").count { it.path("account_id").asText() == house.toString() })
         assertEquals(12, rows(luis, "account_entry").count { it.path("account_id").asText() == house.toString() })
-        assertEquals(listOf("joined - Ana Pérez"), chat(house))
+        assertEquals(listOf("joined - Ana Pérez"), activity(house))
     }
 
     @Test
@@ -176,10 +176,10 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(ana.id.toString(), row.path("author_id").asText())
         assertEquals("joint", row.path("access").asText())
         assertEquals("joint", rows(luis, "account").single { it.path("id").asText() == house.toString() }.path("access").asText())
-        // FR-NOT-006: the others are told; AC-CHT-003-03: money coming in is not posted.
+        // FR-NOT-006: the others are told; BR-SHR-010: money coming in is not in the activity.
         assertEquals(listOf("Ana Pérez recorded a transaction in House"), notices(luis))
         assertEquals(emptyList(), notices(ana))
-        assertEquals(listOf("joined - Ana Pérez"), chat(house))
+        assertEquals(listOf("joined - Ana Pérez"), activity(house))
     }
 
     @Test
@@ -215,26 +215,48 @@ class JointAccountsIT : IntegrationTest() {
         share(ana, house, marta)
         ok(online(ana, house, "RecordTransaction", expense(ana, house, 12_000_000)))
         assertEquals(38_000_000, balance(luis, house))
-        assertEquals("spent 12000000 Ana Pérez", chat(house).last())
+        assertEquals("spent 12000000 Ana Pérez", activity(house).last())
         for (other in listOf(luis, marta)) assertTrue(notices(other).single().startsWith("Ana Pérez spent "), notices(other).toString())
         assertEquals(emptyList(), notices(ana))
     }
 
     @Test
-    fun `AC-CHT-003-04 a withdrawal to one's own account is posted`() {
+    fun `BR-SHR-010 a withdrawal to one's own account is in the activity`() {
         val (ana, luis, house) = house(50_000_000)
         val wallet = account(ana, "Wallet")
         ok(online(ana, house, "RecordTransaction", transfer(house, wallet, 5_000_000)))
-        assertEquals("withdrew 5000000 Ana Pérez", chat(house).last())
+        assertEquals("withdrew 5000000 Ana Pérez", activity(house).last())
         assertTrue(notices(luis).single().contains("withdrew"))
     }
 
     @Test
-    fun `AC-ACC-017-07 no income in a joint account`() {
-        val (ana, _, house) = house()
-        val salary = category(ana, "income_salary")
-        assertEquals("BR-ACC-019", rule(online(ana, house, "RecordTransaction", expense(ana, house, 5_000_000, UUID.randomUUID(), "type" to "income", "categoryId" to salary))))
-        assertEquals(0, balance(ana, house))
+    fun `AC-ACC-017-07 an income goes straight into a joint account, and the others are told`() {
+        val (ana, luis, house) = house()
+        val salary = category(luis, "income_salary")
+        ok(online(luis, house, "RecordTransaction", expense(luis, house, 5_000_000, UUID.randomUUID(), "type" to "income", "categoryId" to salary)))
+        assertEquals(5_000_000, balance(ana, house))
+        assertTrue(notices(ana).single().contains("recorded an income"), notices(ana).toString())
+        // Money coming in is not in the activity, as a transfer in (BR-ACC-019).
+        assertTrue(activity(house).none { "5000000" in it })
+        // Offline it is refused, as everything in a joint account.
+        assertEquals("BR-ACC-020", rule(command(luis, "RecordTransaction", expense(luis, house, 1, UUID.randomUUID(), "type" to "income", "categoryId" to salary), recordedAt = tick())))
+    }
+
+    @Test
+    fun `AC-GRP-008-03 an expense of a joint account of another person is split only by its owner`() {
+        val (ana, luis, house) = house(50_000_000)
+        fun split(user: TestUser, spent: UUID, other: TestUser) = command(user, "ProposeSplit", mapOf("id" to UUID.randomUUID(), "transactionId" to spent, "mode" to "equal",
+            "shares" to listOf(mapOf("userId" to user.id), mapOf("userId" to other.id))), recordedAt = tick())
+        val hers = UUID.randomUUID(); val his = UUID.randomUUID(); val person = UUID.randomUUID()
+        ok(online(luis, house, "RecordTransaction", expense(luis, house, 1_000_000, his)))
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 1_000_000, hers)))
+        ok(command(luis, "CreateCounterparty", mapOf("id" to person, "firstName" to "Marta", "lastName" to "G"), recordedAt = tick()))
+        val alone = split(luis, his, ana)
+        assertEquals("BR-GRP-003", rule(alone))
+        assertEquals("error.br_grp_003.joint_account", alone.body.path("messageKey").asText())
+        val part = mapOf("id" to UUID.randomUUID(), "transactionId" to his, "counterpartyId" to person, "amountMinor" to 1_000, "dueDate" to java.time.LocalDate.now().plusDays(30).toString())
+        assertEquals("error.br_grp_003.joint_account", command(luis, "ShareWithPerson", part, recordedAt = tick()).also { rule(it) }.body.path("messageKey").asText())
+        ok(split(ana, hers, luis))
     }
 
     @Test
@@ -242,7 +264,7 @@ class JointAccountsIT : IntegrationTest() {
         val (ana, luis, house) = house(10_000_000)
         val bank = account(luis, "Bank")
         assertEquals("BR-ACC-004", rule(online(luis, house, "RecordTransaction", transfer(house, bank, 15_000_000))))
-        assertEquals(listOf("joined - Ana Pérez"), chat(house))
+        assertEquals(listOf("joined - Ana Pérez"), activity(house))
         assertEquals(emptyList(), notices(ana))
     }
 
@@ -298,6 +320,8 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("Market", row.path("category").path("name").asText())
         assertEquals("cat_food_groceries", row.path("category").path("icon").asText())
         assertEquals(0, row.path("tag_ids").size())
+        // The rate it keeps is to the author's local currency: it says nothing to the reader (BR-CUR-002).
+        assertTrue(row.path("local_rate").isNull, row.toString())
         assertTrue(row.path("counterparty_id").isNull)
         // Ana still sees her own tag.
         assertEquals(listOf(weekly.toString()), rows(ana, "transaction").single { it.path("id").asText() == id.toString() }.path("tag_ids").map { it.asText() })
@@ -355,7 +379,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(luis.id.toString(), rows(luis, "account").single { it.path("id").asText() == house.toString() }.path("user_id").asText())
         assertTrue(house.toString() in gone(ana, "account"))
         assertEquals(10_001_000, balance(luis, house))
-        assertEquals("left - Ana Pérez", chat(house).last())
+        assertEquals("left - Ana Pérez", activity(house).last())
         // Marta stays a member; Luis owns and edits it.
         ok(online(marta, house, "RecordTransaction", expense(marta, house, 1_000)))
         val payload = mapOf("id" to house, "name" to "Home", "description" to "x", "type" to "checking", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 10_000_000)
@@ -387,7 +411,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(1, rows(ana, "account_entry").size)
         // Ordinary again: written through the outbox.
         ok(command(ana, "RecordTransaction", expense(ana, house, 1_000), recordedAt = tick()))
-        assertEquals("left - Ana Pérez", chat(house).last())
+        assertEquals("left - Ana Pérez", activity(house).last())
     }
 
     @Test
@@ -444,7 +468,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("BR-ACC-020", rule(command(luis, "ConfirmOccurrence", confirm, recordedAt = tick())))
         ok(online(luis, house, "ConfirmOccurrence", confirm))
         assertEquals(995_000, balance(ana, house))
-        assertEquals("spent 5000 Ana Pérez", chat(house).last())
+        assertEquals("spent 5000 Ana Pérez", activity(house).last())
         // Only Luis has the planned payment and its reminders.
         assertEquals(0, count("select count(*) from app.planned_payment where user_id = '${ana.id}'"))
     }
@@ -479,7 +503,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals(0, count("select count(*) from app.occurrence where planned_payment_id = '$confirmed' and state = 'pending'"))
         assertEquals(0, count("select count(*) from app.budget_account where budget_id = '$budget'"))
         assertTrue(house.toString() in gone(luis, "account"))
-        assertEquals("left - Ana Pérez", chat(house).last())
+        assertEquals("left - Ana Pérez", activity(house).last())
     }
 
     @Test
@@ -523,16 +547,16 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-SHR-006 the owner deletes the profile and the joint account passes on`() {
+    fun `AC-SHR-007-03 BR-SHR-006 the owner deletes the profile and the joint account passes on`() {
         val (ana, luis, house) = house(20_000_000)
         ok(online(ana, house, "RecordTransaction", expense(ana, house, 1_000)))
         deleteData(ana, "profile")
         assertEquals(luis.id.toString(), TestDatabase.queryAsOwner("select user_id from app.account where id = '$house'"))
         assertEquals(19_999_000, balance(luis, house))
         assertEquals(1, rows(luis, "transaction").count { it.path("author_id").isNull })
-        // BR-CHT-006: the deleted user's events stay, without their name.
+        // BR-SHR-010: the deleted user's events stay, without their name.
         // Luis joined and keeps his name; Ana's outflow stays without hers.
-        assertEquals(listOf("joined - Ana Pérez", "spent 1000 -"), chat(house))
+        assertEquals(listOf("joined - Ana Pérez", "spent 1000 -"), activity(house))
     }
 
     private fun deleteData(user: TestUser, scope: String) {
@@ -543,7 +567,32 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-CHT-003-01 only members see the chat, and leaving hides it`() {
+    fun `AC-SHR-007-01 AC-SOC-006-02 joining, spending and leaving are in the activity, and a block changes nothing in it`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val house = account(ana, "House", 10_000_000)
+        // Marta stays: an account back to one person is ordinary again and shows no activity (BR-ACC-025).
+        share(ana, house, registerUser(), luis)
+        assertEquals(204, call(ana, put("/v1/blocks/${luis.id}")).status)
+        ok(online(luis, house, "RecordTransaction", expense(luis, house, 4_000_000)))
+        assertEquals(3, rows(ana, "membership").count { it.path("thing_id").asText() == house.toString() })
+        assertEquals(204, call(luis, delete("/v1/memberships/account/$house")).status)
+        val seen = rows(ana, "chat_message").sortedBy { it.path("position").asLong() }
+        assertEquals(listOf("joined", "joined", "spent", "left"), seen.map { it.path("event").asText() })
+        assertEquals(4_000_000L, seen[2].path("amount_minor").asLong())
+        assertTrue(seen.all { it.path("body").isNull })
+    }
+
+    @Test
+    fun `AC-NOT-006-04 joint account activity stays on with sharing notifications off`() {
+        val (ana, luis, house) = house(10_000_000)
+        ok(command(luis, "UpdateNotificationPreferences", mapOf("preferences" to mapOf("sharing" to false))))
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 4_000_000)))
+        assertEquals(1, notices(luis).size)
+    }
+
+    @Test
+    fun `AC-SHR-007-02 only members read the activity, and leaving hides it`() {
         val (ana, luis, house) = house(1_000_000)
         val marta = registerUser()
         ok(online(ana, house, "RecordTransaction", expense(ana, house, 1_000)))
@@ -587,7 +636,7 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
-    fun `FR-SHR-003 a member's departure is in the chat, and the owner of an ordinary account keeps it`() {
+    fun `FR-SHR-003 a member's departure is in the activity, and the owner of an ordinary account keeps it`() {
         val (ana, luis, house) = house()
         assertNull(rows(ana, "membership").firstOrNull { it.path("thing_id").asText() != house.toString() })
         assertEquals(204, call(ana, delete("/v1/memberships/account/$house/members/${luis.id}")).status)
@@ -617,7 +666,7 @@ class JointAccountsIT : IntegrationTest() {
         assertEquals("BR-ACC-020", rule(command(ana, "ConfirmOccurrence", confirm, recordedAt = tick())))
         ok(online(ana, house, "ConfirmOccurrence", confirm))
         assertTrue(balance(luis, house) < 500_000_000)
-        assertEquals(listOf("withdrew", "spent"), chat(house).takeLast(2).map { it.substringBefore(' ') })
+        assertEquals(listOf("withdrew", "spent"), activity(house).takeLast(2).map { it.substringBefore(' ') })
         assertEquals(2, notices(luis).size)
     }
 
@@ -735,5 +784,16 @@ class JointAccountsIT : IntegrationTest() {
         ok(online(luis, house, "RecordTransaction", transfer(bank, house, 1_000)))
         assertEquals(204, call(luis, delete("/v1/memberships/account/$house")).status)
         assertEquals(0L, count("select count(*) from app.membership where thing_id = '$house'"))
+    }
+
+    @Test
+    fun `AC-SOC-005-02 once the friendship ends neither can invite the other`() {
+        val (ana, luis, _) = house(10_000_000)
+        assertEquals(204, call(ana, delete("/v1/friends/${luis.id}")).status)
+        listOf(ana to luis, luis to ana).forEach { (from, to) ->
+            val mine = account(from, "Savings", 1_000_000)
+            val refusal = call(from, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to mine, "userIds" to listOf(to.id)))
+            assertEquals("error.br_shr_003.not_friend", json(refusal).path("messageKey").asText())
+        }
     }
 }

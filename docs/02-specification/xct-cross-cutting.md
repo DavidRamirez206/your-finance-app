@@ -155,6 +155,7 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Alternative and error flows**
 - **A1 — Cancel an edit**: confirming the cancellation discards every unsaved change.
+- **A2 — A new transaction** (BR-XCT-010): it is recorded without a confirmation; for 10 seconds the user can take it back, which deletes it.
 
 **Postconditions**
 - No partial saves.
@@ -176,15 +177,23 @@ The queue and its contents belong to the device and user that made the changes.
   When the user cancels and confirms the cancellation
   Then the account keeps all its previous values
 - **AC-XCT-002-03 — Settings applied at once (BR-XCT-010, DEC-166)**
-  Given the notification settings, the advanced settings, the language choice and the side menu
+  Given the notification settings, the advanced settings, the language choice, the appearance and the feminine theme
   When the user turns a notification type off, chooses another number format or language, or switches dark mode, the feminine theme or hide amounts
   Then the change is saved at once, without a confirmation
 - **AC-XCT-002-04 — Any other setting asks to confirm (BR-XCT-010, DEC-166)**
   Given the reminder time of the planned payments, the month start day, the optional emails, the app lock or the profile icon
   When the user changes one of them and declines the confirmation
   Then nothing is saved
+- **AC-XCT-002-05 — A new transaction taken back (BR-XCT-010, DEC-265)**
+  Given a new expense filled in
+  When the user saves it and takes it back
+  Then it was recorded without a confirmation, it is deleted and the balance is the one before it
+- **AC-XCT-002-06 — Something newer stops it (BR-XCT-010, BR-TRX-010)**
+  Given an expense just recorded and another one recorded after it in the same account
+  When the user takes the first one back
+  Then it is refused and both stay
 
-**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166 · SRC L32, L60, L114
+**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265 · SRC L32, L60, L114
 
 ### FR-XCT-003 — Search while typing
 
@@ -563,7 +572,6 @@ The queue and its contents belong to the device and user that made the changes.
 | person names | text | — | 50 | — | BR-XCT-004 |
 | notes and descriptions | text | — | 500 | — | BR-XCT-004 |
 | search queries | text | — | 100 | — | BR-XCT-004 |
-| chat messages | text | yes | 1,000 | — | BR-CHT-001 |
 | any text | text | — | NFC; code points; allowed characters | — | BR-XCT-018, BR-XCT-019, BR-XCT-020 |
 
 **Acceptance criteria**
@@ -586,7 +594,7 @@ The queue and its contents belong to the device and user that made the changes.
   Then both are stored identically, in NFC, with 4 characters, and the second is a duplicate name of the first
 - **AC-XCT-010-05 — Line breaks (BR-XCT-020)**
   Given a text of two lines
-  When it is saved as a note, a description or a chat message
+  When it is saved as a note or a description
   Then it is accepted with its line break
   And when it is saved as a name, it is refused with the message that a name fits on one line
 - **AC-XCT-010-06 — Code is refused (BR-XCT-018)**
@@ -602,7 +610,7 @@ The queue and its contents belong to the device and user that made the changes.
   When it is saved
   Then it is refused as empty
 - **AC-XCT-010-09 — Length in code points (BR-XCT-019)**
-  Given a chat message of exactly 1,000 code points with emoji
+  Given a note of exactly 500 code points with emoji
   When it is checked
   Then it is accepted, and one more code point is refused
 - **AC-XCT-010-10 — Cut by whole graphemes (BR-XCT-019)**
@@ -703,3 +711,25 @@ The queue and its contents belong to the device and user that made the changes.
   Then the device syncs
 
 **Traceability:** FR-XCT-012 · BR-NOT-008 · DEC-115
+
+### FR-XCT-013 — Lessons about money
+
+**Description:** Short explanations of the ideas behind the app.
+
+**Actor:** user · **Trigger:** opening the lessons
+
+**Preconditions**
+- None.
+
+**Main flow**
+1. The user chooses a lesson and reads its explanation and its example.
+2. The user can go to the part of the app that uses it.
+
+**Acceptance criteria**
+
+- **AC-XCT-013-01 — Read and go**
+  Given the lessons
+  When the user chooses each one
+  Then its explanation and example are shown in the language of the app, one lesson at a time, with a way to the part of the app that uses it
+
+**Traceability:** FR-XCT-013 · DEC-240

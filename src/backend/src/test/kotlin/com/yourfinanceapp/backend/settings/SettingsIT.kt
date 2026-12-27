@@ -98,6 +98,24 @@ class SettingsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-STA-026-04 the limit of small expenses is kept in the profile and goes back to the suggested one`() {
+        val user = registerUser()
+        fun limit() = profileRow(user).let { it.path("small_expense_minor") to it.path("small_expense_currency") }
+        assertEquals(true, limit().first.isNull)
+        assertEquals("accepted", preferences(user, "smallExpenseMinor" to 1_000_000, "smallExpenseCurrency" to "COP").outcome)
+        assertEquals(1_000_000L to "COP", limit().let { it.first.asLong() to it.second.asText() })
+        // Another preference changed alone leaves it as it was.
+        assertEquals("accepted", preferences(user, "hideAmounts" to true).outcome)
+        assertEquals(1_000_000L, limit().first.asLong())
+        assertEquals("BR-STA-017", preferences(user, "smallExpenseMinor" to -1, "smallExpenseCurrency" to "COP").ruleId)
+        assertEquals("BR-STA-017", preferences(user, "smallExpenseMinor" to 100_000_000_000L, "smallExpenseCurrency" to "COP").ruleId)
+        assertEquals("BR-STA-017", preferences(user, "smallExpenseMinor" to 500, "smallExpenseCurrency" to "ZZZ").ruleId)
+        assertEquals("BR-STA-017", preferences(user, "smallExpenseMinor" to 500).ruleId)
+        assertEquals("accepted", preferences(user, "smallExpenseMinor" to 0).outcome)
+        assertEquals(true to true, limit().let { it.first.isNull to it.second.isNull })
+    }
+
+    @Test
     fun `FR-SET-004 FR-SET-005 FR-SET-008 stored and validated`() {
         val user = registerUser()
         assertEquals("accepted", preferences(user, "numberFormat" to "comma_dot", "monthStartDay" to 25, "emailOptOut" to true).outcome)

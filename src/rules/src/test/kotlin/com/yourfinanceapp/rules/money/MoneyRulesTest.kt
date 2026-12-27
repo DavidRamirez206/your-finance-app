@@ -51,6 +51,15 @@ class MoneyRulesTest {
     }
 
     @Test
+    fun `BR-XCT-022 an amount has ever shorter forms, in millions only from a million on`() {
+        assertEquals(listOf("12,345,678.90", "12,345,679", "12.3 M"), NumberFormat.COMMA_DOT.shorter(1_234_567_890, "USD"))
+        assertEquals(listOf("9.999.999.999,99", "10.000.000.000", "10.000,0 M"), NumberFormat.DOT_COMMA.shorter(999_999_999_999, "USD"))
+        assertEquals(listOf("999.999,99", "1.000.000"), NumberFormat.DOT_COMMA.shorter(99_999_999, "USD"))
+        assertEquals(listOf("-1.500.000,50", "-1.500.001", "-1,5 M"), NumberFormat.DOT_COMMA.shorter(-150_000_050, "USD"))
+        assertEquals(listOf("0.00", "0"), NumberFormat.COMMA_DOT.shorter(0, "USD"))
+    }
+
+    @Test
     fun `AC-XCT-001-06 unbalanced parentheses`() {
         assertEquals("BR-XCT-001", rejectedRule(eval("(2 + 3")))
         assertEquals("BR-XCT-001", rejectedRule(eval("2 +")))
@@ -72,7 +81,7 @@ class MoneyRulesTest {
     }
 
     @Test
-    fun `AC-CUR-005-01 proposed converted amount rounds to cents`() {
+    fun `AC-CUR-005-01 the converted amount rounds to cents`() {
         val proposed = Money.toMinor(java.math.BigDecimal("10.00").multiply(java.math.BigDecimal("3987.456")))
         assertEquals(3_987_456L, proposed)
     }
@@ -94,5 +103,19 @@ class MoneyRulesTest {
         // Only the text shown changes.
         assertEquals("1,500,000.50", NumberFormat.COMMA_DOT.format(before))
         assertEquals("1.500.000,50", NumberFormat.DOT_COMMA.format(before))
+    }
+
+    @Test
+    fun `BR-XCT-023 the cents nobody uses are left out while they are zero`() {
+        assertEquals("4.100", NumberFormat.DOT_COMMA.rate(java.math.BigDecimal("4100.00"), "COP"))
+        assertEquals("4.100,25", NumberFormat.DOT_COMMA.rate(java.math.BigDecimal("4100.25"), "cop"))
+        assertEquals("1.10", NumberFormat.COMMA_DOT.rate(java.math.BigDecimal("1.10"), "USD"))
+        assertEquals("1.500.000 COP", NumberFormat.DOT_COMMA.money(150_000_000, "COP"))
+        assertEquals("-1.500 COP", NumberFormat.DOT_COMMA.money(-150_000, "COP"))
+        assertEquals("0 COP", NumberFormat.COMMA_DOT.money(0, "COP"))
+        // Interest leaves cents, and they are never hidden.
+        assertEquals("1.234,56 COP", NumberFormat.DOT_COMMA.money(123_456, "COP"))
+        assertEquals("1,500.00 USD", NumberFormat.COMMA_DOT.money(150_000, "USD"))
+        assertEquals(listOf("12.000.000", "12,0 M"), NumberFormat.DOT_COMMA.shorter(1_200_000_000, "COP"))
     }
 }

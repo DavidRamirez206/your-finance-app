@@ -96,6 +96,54 @@ class TransactionCommandsIT : IntegrationTest() {
 
     // ---- FR-TRX-001: income ----
 
+    private fun original(user: TestUser, id: UUID): Pair<Long?, String?> = column(user, id, "original_amount_minor", Long::class.javaObjectType) to column(user, id, "original_currency", String::class.java)?.trim()
+
+    @Test
+    fun `AC-TRX-001-07 an income typed in another currency is recorded in the account's and keeps what was typed`() {
+        val user = registerUser()
+        val bank = account(user, "Bancolombia", "checking")
+        // 100.00 USD at 4,100.00 COP, converted on the device.
+        val (id, answer) = income(user, bank, 41_000_000, extra = mapOf("originalAmountMinor" to 10_000, "originalCurrency" to "usd"))
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        assertEquals(41_000_000L, balance(user, bank))
+        assertEquals("COP", column(user, id, "currency", String::class.java)!!.trim())
+        assertEquals(10_000L to "USD", original(user, id))
+    }
+
+    @Test
+    fun `AC-TRX-002-11 an expense typed in the local currency from an account in another is worth exactly that`() {
+        val user = registerUser()
+        val dollars = account(user, "Dollars", "cash", 10_000, "USD")
+        // 13,000.00 COP at 4,100.00 are 3.17 USD, which at that rate would come back as 12,997.00.
+        val (id, answer) = expense(user, dollars, 317, extra = mapOf("originalAmountMinor" to 1_300_000, "originalCurrency" to "COP"))
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+        assertEquals(9_683L, balance(user, dollars))
+        val rate = column(user, id, "local_rate", java.math.BigDecimal::class.java)!!
+        assertEquals(1_300_000L, com.yourfinanceapp.rules.currency.Conversion.convert(317, rate))
+        // Edited into the account's own currency, nothing more is kept.
+        val edited = command(user, "EditTransaction", expensePayload(user, id, dollars, 400) + mapOf("originalAmountMinor" to 400, "originalCurrency" to "USD"), recordedAt = tick())
+        assertEquals("accepted", edited.outcome, edited.body.toString())
+        assertEquals(null to null, original(user, id))
+    }
+
+    @Test
+    fun `BR-TRX-027 what was typed needs its currency, one the app offers, and never a transfer`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", balance = 1_000_000)
+        val bank = account(user, "Bank", "checking", 1_000_000)
+        assertEquals("BR-TRX-027", expense(user, wallet, 1_000, extra = mapOf("originalAmountMinor" to 100)).second.ruleId)
+        assertEquals("BR-TRX-027", expense(user, wallet, 1_000, extra = mapOf("originalCurrency" to "USD")).second.ruleId)
+        assertEquals("FR-CUR-002", expense(user, wallet, 1_000, extra = mapOf("originalAmountMinor" to 100, "originalCurrency" to "XXX")).second.ruleId)
+        val transfer = command(
+            user, "RecordTransaction",
+            mapOf("id" to UUID.randomUUID(), "type" to "transfer", "amountMinor" to 1_000, "sourceAccountId" to wallet, "destinationAccountId" to bank, "paymentMethod" to "cash",
+                "originalAmountMinor" to 100, "originalCurrency" to "USD"),
+            recordedAt = tick(),
+        )
+        assertEquals("BR-TRX-027", transfer.ruleId)
+        assertEquals(1_000_000L, balance(user, wallet))
+    }
+
     @Test
     fun `AC-TRX-001-01 record an income`() {
         val user = registerUser()
@@ -284,15 +332,15 @@ class TransactionCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-TRX-003-04 cross-currency with adjusted amount`() {
+    fun `AC-TRX-003-04 between currencies`() {
         val user = registerUser()
         val dollars = account(user, "Dollars", "savings", 50_000, currency = "USD")
         val checking = account(user, "Checking", "checking")
-        val (id, answer) = transfer(user, dollars, checking, 10_000, extra = mapOf("destinationAmountMinor" to 39_500_000))
+        val (id, answer) = transfer(user, dollars, checking, 10_000, extra = mapOf("destinationAmountMinor" to 40_000_000))
         accepted(answer)
         assertEquals(40_000L, balance(user, dollars))
-        assertEquals(39_500_000L, balance(user, checking))
-        assertEquals(0, BigDecimal("3950").compareTo(column(user, id, "effective_rate", BigDecimal::class.java)))
+        assertEquals(40_000_000L, balance(user, checking))
+        assertEquals(0, BigDecimal("4000").compareTo(column(user, id, "effective_rate", BigDecimal::class.java)))
         assertEquals("USD", column(user, id, "currency", String::class.java)!!.trim())
         // Without the destination amount a cross-currency transfer is incomplete.
         assertEquals("BR-TRX-002", transfer(user, dollars, checking, 10_000).second.ruleId)
@@ -492,6 +540,65 @@ class TransactionCommandsIT : IntegrationTest() {
         val (id, _) = expense(user, wallet, 3_000_000, recordedAt = recordedAt)
         accepted(command(user, "EditTransaction", expensePayload(user, id, wallet, 2_000_000), recordedAt = Instant.parse("2026-03-11T09:00:00Z")))
         assertTrue(asUser(user) { it.sql("select recorded_at = ?::timestamptz from app.transaction where id = ?").params(recordedAt.toString(), id).query(Boolean::class.java).single() })
+    }
+
+    @Test
+    fun `AC-TRX-010-04 the day it happened is kept beside the server's order, which still decides the latest one`() {
+        val user = registerUser()
+        val cash = account(user, "Cash", balance = 100_000)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val (old, _) = expense(user, cash, 10_000)
+        val (dated, answer) = expense(user, cash, 20_000, extra = mapOf("occurredOn" to day.minusDays(5).toString()))
+        accepted(answer)
+        assertEquals(day.minusDays(5), column(user, dated, "occurred_on", LocalDate::class.java))
+        assertEquals(1, asUser(user) { it.sql("select count(*) from app.transaction where id = ? and app.happened_at(occurred_on, recorded_at, recorded_zone)::date <= ?::date").params(dated, day.minusDays(4).toString()).query(Int::class.java).single() })
+        // It was recorded last, so it is the one that can be changed, not the other.
+        assertEquals("BR-TRX-010", command(user, "DeleteTransaction", mapOf("id" to old), recordedAt = tick()).ruleId)
+        val edited = expensePayload(user, dated, cash, 20_000)
+        accepted(command(user, "EditTransaction", edited + ("occurredOn" to day.minusDays(30).toString()), recordedAt = tick()))
+        assertEquals(day.minusDays(30), column(user, dated, "occurred_on", LocalDate::class.java))
+        // Without a day it happened when it was recorded.
+        accepted(command(user, "EditTransaction", edited, recordedAt = tick()))
+        assertNull(column(user, dated, "occurred_on", LocalDate::class.java))
+        assertEquals(70_000L, balance(user, cash))
+    }
+
+    @Test
+    fun `BR-TRX-009 with a card the latest is the last one recorded in its account, whatever its day`() {
+        val user = registerUser()
+        val savings = account(user, "Savings", "savings", balance = 100_000)
+        val card = visa(user)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        fun remove(id: UUID) = command(user, "DeleteTransaction", mapOf("id" to id), recordedAt = tick())
+        val (cash, _) = income(user, savings, 10_000)
+        // Paid by debit card, it is of the account the card takes the money from.
+        val (debit, paid) = expense(user, savings, 20_000, "debit_card", extra = mapOf("occurredOn" to day.minusDays(20).toString()))
+        accepted(paid)
+        assertEquals(debit, latest(user, savings))
+        assertEquals("BR-TRX-010", remove(cash).ruleId)
+        // A credit card has its own balance and its own latest one: it does not touch that of the savings.
+        val (today, _) = expense(user, card, 5_000, "credit_card")
+        val (before, _) = expense(user, card, 6_000, "credit_card", extra = mapOf("occurredOn" to day.minusDays(10).toString()))
+        assertEquals(before, latest(user, card))
+        assertEquals(debit, latest(user, savings))
+        assertEquals("BR-TRX-010", remove(today).ruleId)
+        assertEquals("BR-TRX-010", command(user, "EditTransaction", expensePayload(user, today, card, 1, "credit_card"), recordedAt = tick()).ruleId)
+        // Only when the last one recorded goes does the one recorded before it become the latest.
+        accepted(remove(before))
+        accepted(remove(today))
+        accepted(remove(debit))
+        assertEquals(cash, latest(user, savings))
+    }
+
+    @Test
+    fun `AC-TRX-010-05 a day in the future or more than 30 days ago is refused`() {
+        val user = registerUser()
+        val cash = account(user, "Cash", balance = 100_000)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        for (wrong in listOf(day.plusDays(1), day.minusDays(31))) assertEquals("BR-TRX-030", expense(user, cash, 100, extra = mapOf("occurredOn" to wrong.toString())).second.ruleId)
+        val (id, _) = expense(user, cash, 100)
+        assertEquals("BR-TRX-030", command(user, "EditTransaction", expensePayload(user, id, cash, 100) + ("occurredOn" to day.plusDays(1).toString()), recordedAt = tick()).ruleId)
+        assertEquals(99_900L, balance(user, cash))
     }
 
     @Test

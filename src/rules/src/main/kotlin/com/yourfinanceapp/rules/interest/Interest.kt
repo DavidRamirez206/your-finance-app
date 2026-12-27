@@ -1,5 +1,6 @@
 package com.yourfinanceapp.rules.interest
 
+import com.yourfinanceapp.rules.account.CardCycle
 import com.yourfinanceapp.rules.money.Money
 import java.math.BigDecimal
 import java.math.MathContext
@@ -29,23 +30,33 @@ object Rates {
     }
 }
 
-/** One installment of a plan: due date and its principal and interest in minor units. */
-data class Installment(val number: Int, val dueDate: LocalDate, val principalMinor: Long, val interestMinor: Long) {
-    val amountMinor: Long get() = principalMinor + interestMinor
+/** One installment of a plan: due date and its principal and interest in minor units, and the insurance paid with it (BR-DBT-021). */
+data class Installment(val number: Int, val dueDate: LocalDate, val principalMinor: Long, val interestMinor: Long, val insuranceMinor: Long = 0) {
+    val amountMinor: Long get() = principalMinor + interestMinor + insuranceMinor
 }
 
 object Amortization {
     private fun round(value: BigDecimal): Long = Money.toMinor(value)
 
+    /** BR-ACC-014: what each fixed installment of [principalMinor] pays over [months], principal and interest. */
+    internal fun fixedPayment(principalMinor: Long, months: Int, monthlyRate: BigDecimal): Long {
+        val principal = Money.fromMinor(principalMinor)
+        if (monthlyRate.signum() == 0) return round(principal.divide(BigDecimal(months), MathContext.DECIMAL128))
+        val factor = BigDecimal.ONE.subtract(
+            BigDecimal.ONE.divide(BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128), MathContext.DECIMAL128),
+        )
+        return round(principal.multiply(monthlyRate).divide(factor, MathContext.DECIMAL128))
+    }
+
     /**
      * Credit card purchases and cash advances (BR-ACC-013): installment k repays P ÷ n plus interest on
-     * the outstanding principal before it. With n = 1 there is no plan and no interest. The last
-     * installment absorbs rounding. The first falls due one month after [start].
+     * the outstanding principal before it; which movements in one installment have a plan is said by
+     * [com.yourfinanceapp.rules.ledger.Transactions.hasPlan]. The last installment absorbs rounding. They fall due with the statements of the card (BR-ACC-034), or the first
+     * one month after [start] when its [cycle] is not known.
      */
-    fun constantPrincipal(principalMinor: Long, installments: Int, monthlyRate: BigDecimal, start: LocalDate): List<Installment> {
+    fun constantPrincipal(principalMinor: Long, installments: Int, monthlyRate: BigDecimal, start: LocalDate, cycle: CardCycle? = null): List<Installment> {
         require(principalMinor > 0) { "principal must be positive" }
         require(installments in 1..48) { "BR-TRX-022: 1–48 installments" }
-        if (installments == 1) return emptyList()
         val principal = Money.fromMinor(principalMinor)
         val share = round(principal.divide(BigDecimal(installments), MathContext.DECIMAL128))
         var outstanding = principalMinor
@@ -53,7 +64,7 @@ object Amortization {
             val interest = round(Money.fromMinor(outstanding).multiply(monthlyRate))
             val repaid = if (k == installments) outstanding else share
             outstanding -= repaid
-            Installment(k, start.plusMonths(k.toLong()), repaid, interest)
+            Installment(k, cycle?.dueDate(start, k) ?: start.plusMonths(k.toLong()), repaid, interest)
         }
     }
 
@@ -65,15 +76,7 @@ object Amortization {
     fun fixedInstallment(principalMinor: Long, months: Int, monthlyRate: BigDecimal, start: LocalDate): List<Installment> {
         require(principalMinor > 0) { "principal must be positive" }
         require(months in 1..480) { "term is 1–480 months" }
-        val principal = Money.fromMinor(principalMinor)
-        val payment = if (monthlyRate.signum() == 0) {
-            round(principal.divide(BigDecimal(months), MathContext.DECIMAL128))
-        } else {
-            val factor = BigDecimal.ONE.subtract(
-                BigDecimal.ONE.divide(BigDecimal.ONE.add(monthlyRate).pow(months, MathContext.DECIMAL128), MathContext.DECIMAL128),
-            )
-            round(principal.multiply(monthlyRate).divide(factor, MathContext.DECIMAL128))
-        }
+        val payment = fixedPayment(principalMinor, months, monthlyRate)
         var outstanding = principalMinor
         return (1..months).map { k ->
             val interest = round(Money.fromMinor(outstanding).multiply(monthlyRate))

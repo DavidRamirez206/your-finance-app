@@ -48,6 +48,9 @@ class RateHistory(tables: Map<LocalDate, RateTable>) {
         if (from == to) BigDecimal.ONE else byDate.lastEntry()?.value?.rate(from, to)
 }
 
+/** BR-CUR-007: a rate as it is written: 1 [unit] = [value] [other], [unit] being the currency worth more. */
+data class RateQuote(val unit: String, val other: String, val value: BigDecimal)
+
 /** Conversion arithmetic (BR-CUR-001, BR-CUR-002, BR-XCT-003). */
 object Conversion {
     /** Decimals of the inverse rate shown with a currency (AC-CUR-003-01). */
@@ -67,6 +70,18 @@ object Conversion {
     /** 1 ÷ [rate], rounded to six decimals. */
     fun inverseRate(rate: BigDecimal): BigDecimal =
         BigDecimal.ONE.divide(rate, INVERSE_RATE_DECIMALS, RoundingMode.HALF_UP)
+
+    /**
+     * BR-CUR-007: [rate], in units of [to] per unit of [from], the way people read it: "1 USD = 4,100.00 COP",
+     * never "1 COP = 0.00 USD". Two decimals from 100 on; below, up to four.
+     */
+    fun quote(from: String, to: String, rate: BigDecimal): RateQuote {
+        val (unit, other, value) = if (rate >= BigDecimal.ONE) Triple(from, to, rate) else Triple(to, from, BigDecimal.ONE.divide(rate, MathContext.DECIMAL128))
+        val short = value.setScale(if (value >= HUNDRED) 2 else 4, RoundingMode.HALF_UP).stripTrailingZeros()
+        return RateQuote(unit, other, if (short.scale() < 2) short.setScale(2) else short)
+    }
+
+    private val HUNDRED = BigDecimal(100)
 
     /** Rate implied by the two amounts of a cross-currency transfer (BR-CUR-002). */
     fun effectiveRate(sourceMinor: Long, destinationMinor: Long): BigDecimal {

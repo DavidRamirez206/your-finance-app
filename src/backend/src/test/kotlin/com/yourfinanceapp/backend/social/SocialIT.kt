@@ -235,7 +235,7 @@ class SocialIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-SOC-005 blocking ends friendship, requests and invitations`() {
+    fun `AC-SOC-006-01 blocking ends friendship, requests and invitations`() {
         val ana = registerUser()
         val luis = registerUser()
         val marta = registerUser()
@@ -282,19 +282,6 @@ class SocialIT : IntegrationTest() {
         assertEquals(emptyList(), notifications(luis))
         assertEquals("error.br_soc_006.reason", ruleOf(call(ana, post("/v1/reports"), mapOf("userId" to luis.id, "reason" to "rude"))))
         assertEquals("error.br_soc_006.text", ruleOf(call(ana, post("/v1/reports"), mapOf("userId" to luis.id, "reason" to "other", "text" to "a".repeat(501)))))
-    }
-
-    @Test
-    fun `BR-SOC-007 terms of use accepted with their version`() {
-        val ana = registerUser()
-        val before = json(call(ana, get("/v1/terms")))
-        assertTrue(before.path("mustAccept").asBoolean())
-        assertEquals(1, before.path("currentVersion").asInt())
-        assertEquals("error.br_soc_007.version", ruleOf(call(ana, post("/v1/terms-acceptance"), mapOf("version" to 2))))
-        assertEquals(204, call(ana, post("/v1/terms-acceptance"), mapOf("version" to 1)).status)
-        val after = json(call(ana, get("/v1/terms")))
-        assertFalse(after.path("mustAccept").asBoolean())
-        assertEquals(1, after.path("acceptedVersion").asInt())
     }
 
     @Test

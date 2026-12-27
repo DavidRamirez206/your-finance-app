@@ -51,6 +51,12 @@ class ChallengesIT : IntegrationTest() {
         )))
     }
 
+    /** Changes what a goal without linked accounts has saved. */
+    private fun save(user: TestUser, id: UUID, name: String, saved: Long, target: Long): CommandAnswer = run(user, "UpdateGoal", mapOf(
+        "id" to id, "name" to name, "targetMinor" to target, "currency" to "COP", "manualSavedMinor" to saved,
+        "desiredDate" to today.plusYears(1).toString(), "color" to "#2e7d32", "icon" to "cat_food_groceries", "accountIds" to emptyList<UUID>(),
+    ))
+
     private fun create(user: TestUser, goal: UUID, vararg friends: TestUser, endsOn: LocalDate = today.plusDays(30), id: UUID = UUID.randomUUID()): CommandAnswer =
         run(user, "CreateChallenge", mapOf("id" to id, "name" to " December saving ", "endsOn" to endsOn.toString(), "goalId" to goal, "invitees" to friends.map { it.id }))
 
@@ -80,20 +86,26 @@ class ChallengesIT : IntegrationTest() {
         val luis = registerUser()
         befriend(ana, luis)
         val id = UUID.randomUUID()
-        ok(create(ana, goal(ana, 400_000_00, 1_000_000_00), luis, id = id))
+        val trip = goal(ana, 400_000_00, 1_000_000_00)
+        ok(create(ana, trip, luis, id = id))
         val challenge = rows(ana, "challenge").single()
         assertEquals("December saving", challenge.path("name").asText())
-        assertEquals(listOf(ana.id.toString() to 40), standings(ana, id))
+        assertEquals(listOf(ana.id.toString() to 0), standings(ana, id))
         // Luis is invited and reads the challenge's name in the invitation only.
         assertEquals(1, rows(luis, "invitation").count { it.path("thing_id").asText() == id.toString() })
         assertTrue(rows(luis, "challenge").isEmpty())
-        ok(join(luis, id, goal(luis, 50_000_00, 300_000_00, "Bike")))
-        val expected = listOf(ana.id.toString() to 40, luis.id.toString() to 16)
+        val bike = goal(luis, 50_000_00, 300_000_00, "Bike")
+        ok(join(luis, id, bike))
+        assertEquals(setOf(0), standings(luis, id).map { it.second }.toSet())
+        // Of the 600,000.00 and the 250,000.00 that were missing, each saves 100,000.00: Luis made the bigger effort.
+        ok(save(ana, trip, "Trip", 500_000_00, 1_000_000_00))
+        ok(save(luis, bike, "Bike", 150_000_00, 300_000_00))
+        val expected = listOf(luis.id.toString() to 40, ana.id.toString() to 16)
         assertEquals(expected, standings(ana, id))
         assertEquals(expected, standings(luis, id))
         // Nobody reads the other's goal.
         assertEquals(1, rows(luis, "goal").size)
-        assertFalse(rows(luis, "challenge_entry").any { it.has("target_minor") || it.has("name") })
+        assertFalse(rows(luis, "challenge_entry").any { it.has("target_minor") || it.has("name") || it.has("start_share") })
     }
 
     @Test
@@ -135,13 +147,10 @@ class ChallengesIT : IntegrationTest() {
         ok(create(ana, trip, luis, id = id))
         val bike = goal(luis, 0, 1_000_00, "Bike")
         ok(join(luis, id, bike))
-        ok(run(luis, "UpdateGoal", mapOf(
-            "id" to bike, "name" to "Bike", "targetMinor" to 1_000_00, "currency" to "COP", "manualSavedMinor" to 999_00,
-            "desiredDate" to today.plusYears(1).toString(), "color" to "#2e7d32", "icon" to "cat_food_groceries", "accountIds" to emptyList<UUID>(),
-        )))
-        assertEquals(listOf(luis.id.toString() to 99, ana.id.toString() to 10), standings(ana, id))
+        ok(save(luis, bike, "Bike", 999_00, 1_000_00))
+        assertEquals(listOf(luis.id.toString() to 99, ana.id.toString() to 0), standings(ana, id))
         ok(run(luis, "DeleteGoal", mapOf("id" to bike)))
-        assertEquals(listOf(ana.id.toString() to 10), standings(ana, id))
+        assertEquals(listOf(ana.id.toString() to 0), standings(ana, id))
         assertEquals("0", TestDatabase.queryAsOwner("select count(*) from app.membership where kind = 'challenge' and thing_id = '$id' and user_id = '${luis.id}'"))
     }
 

@@ -51,10 +51,34 @@ data class TransactionDraft(
     val installments: Int = 1,
     /** DEC-190: the operating costs between the gross and the net amount of an income. */
     val operatingCosts: List<OperatingCost> = emptyList(),
+    /** The account's currency, in which the amount is recorded. */
+    val currency: String? = null,
+    /** BR-TRX-027: what the user typed, when it was in another currency. */
+    val original: OriginalAmount? = null,
+    /** BR-TRX-032: the shop or the card charges no interest for these installments. */
+    val interestFree: Boolean = false,
+    /** BR-TRX-032: paid in one installment, and even so with a month of interest; always so in a cash advance. */
+    val interestInOne: Boolean = false,
 )
 
+/** BR-TRX-027: the amount as it was typed, in another currency than the account's. */
+data class OriginalAmount(val amountMinor: Long, val currency: String) {
+    companion object {
+        /** Both or none; an amount without its currency, or the other way round, says nothing. */
+        fun of(amountMinor: Long?, currency: String?): OriginalAmount? =
+            if (amountMinor != null && currency != null) OriginalAmount(amountMinor, currency.trim().uppercase()) else null
+
+        /**
+         * BR-CUR-002: the rate to [target] of a transaction of [amountMinor] that was typed in [target] itself: the one that
+         * gives back exactly what was typed. Null for any other, which uses the rate of its date.
+         */
+        fun exactRate(amountMinor: Long, original: OriginalAmount?, target: String): java.math.BigDecimal? =
+            original?.takeIf { it.currency == target }?.let { com.yourfinanceapp.rules.currency.Conversion.effectiveRate(amountMinor, it.amountMinor) }
+    }
+}
+
 /** One operating cost of an income (DEC-190): a concept and its amount. */
-data class OperatingCost(val concept: String, val amountMinor: Long)
+data class OperatingCost(val concept: String, val amountMinor: Long) : java.io.Serializable
 
 /** DEC-190: gross income = net amount + operating costs. */
 object OperatingCosts {
@@ -86,7 +110,7 @@ enum class AccountRole { ACCOUNT, SOURCE, DESTINATION }
 
 data class AccountEffect(val role: AccountRole, val deltaMinor: Long)
 
-/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026). */
+/** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 to BR-TRX-028). */
 object Transactions {
     const val MAX_TAGS = 3
     const val MAX_INSTALLMENTS = 48
@@ -95,18 +119,24 @@ object Transactions {
      * BR-TRX-005, BR-TRX-026 and DEC-178: the methods offered for a transaction of [type] on an account (the
      * source account of a transfer) of [accountType]. A cash account pays in cash, a checking account by
      * bank transfer, a credit card expense by credit card; on any other account the user chooses cash or
-     * bank transfer.
+     * bank transfer. An expense on an account with a [debitCard] can be paid with it too (BR-TRX-028).
      */
-    fun paymentMethods(type: TransactionType, accountType: AccountType?): List<PaymentMethod> =
-        forcedMethod(type, accountType)?.let(::listOf) ?: listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER).filter { it.allowedFor(type) }
+    fun paymentMethods(type: TransactionType, accountType: AccountType?, debitCard: Boolean = false): List<PaymentMethod> {
+        forcedMethod(type, accountType, debitCard)?.let { return listOf(it) }
+        val transferOnly = accountType == AccountType.CHECKING
+        return listOfNotNull(PaymentMethod.CASH.takeUnless { transferOnly }, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD.takeIf { debitCard && paysWithDebitCard(type, accountType) })
+    }
 
     /** DEC-178: the method an account sets by itself, or null when the user chooses it. */
-    fun forcedMethod(type: TransactionType, accountType: AccountType?): PaymentMethod? = when {
+    fun forcedMethod(type: TransactionType, accountType: AccountType?, debitCard: Boolean = false): PaymentMethod? = when {
         accountType == AccountType.CASH -> PaymentMethod.CASH
-        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER
+        accountType == AccountType.CHECKING -> PaymentMethod.BANK_TRANSFER.takeUnless { debitCard && paysWithDebitCard(type, accountType) }
         type == TransactionType.EXPENSE && accountType == AccountType.CREDIT_CARD -> PaymentMethod.CREDIT_CARD
         else -> null
     }
+
+    /** BR-TRX-028: whether a transaction of [type] on an account of [accountType] may be paid by debit card. */
+    fun paysWithDebitCard(type: TransactionType, accountType: AccountType?): Boolean = type == TransactionType.EXPENSE && accountType?.acceptsDebitCard == true
 
     /** BR-TRX-003: whether an account of this type can be chosen for an income or an expense. */
     fun accepts(accountType: AccountType, type: TransactionType): Boolean = when (type) {
@@ -121,6 +151,12 @@ object Transactions {
         TransactionType.TRANSFER -> draft.sourceType == AccountType.CREDIT_CARD
         TransactionType.INCOME -> false
     }
+
+    /** BR-TRX-032: only a purchase; a cash advance always has interest. */
+    fun allowsInterestFree(draft: TransactionDraft): Boolean = draft.type == TransactionType.EXPENSE && draft.accountType == AccountType.CREDIT_CARD
+
+    /** BR-ACC-013: what is paid in several installments has a plan, and what is paid in one, only when it has interest. */
+    fun hasPlan(installments: Int, interestInOne: Boolean): Boolean = installments > 1 || interestInOne
 
     /** FR-TRX-029: a transfer out of a credit card is a cash advance. */
     fun isCashAdvance(draft: TransactionDraft): Boolean =
@@ -137,6 +173,20 @@ object Transactions {
         if (installments in 1..MAX_INSTALLMENTS) RuleResult.ok(installments) else RuleResult.rejected("BR-TRX-022", "1 to $MAX_INSTALLMENTS installments")
 
     /**
+     * BR-TRX-027: an income or an expense keeps the amount typed in another currency; one typed in the account's own
+     * keeps nothing more. A gross amount and its costs are always in the account's currency.
+     */
+    private fun checkOriginal(draft: TransactionDraft): RuleResult<OriginalAmount?> {
+        val original = draft.original?.takeIf { it.currency != draft.currency } ?: return RuleResult.ok(null)
+        if (draft.type == TransactionType.TRANSFER) return RuleResult.rejected("BR-TRX-027", "a transfer has no other currency than its accounts'")
+        if (draft.grossAmountMinor != null) return RuleResult.rejected("BR-TRX-027", "a gross amount is in the account's currency")
+        return when (val amount = Money.checkAmount(original.amountMinor)) {
+            is RuleResult.Rejected -> amount
+            is RuleResult.Ok -> RuleResult.ok(original)
+        }
+    }
+
+    /**
      * Checks a whole transaction and returns it as it is stored: note trimmed, tags distinct, the
      * payment method of a credit card expense set by the system.
      */
@@ -144,8 +194,8 @@ object Transactions {
         val type = draft.type
         Money.checkAmount(draft.amountMinor).let { if (it is RuleResult.Rejected) return it }
 
-        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too).
-        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType)
+        // DEC-178: a cash or checking account sets the method by itself (a credit card expense, below, too), unless it was paid by debit card.
+        var method = forcedMethod(type, if (type == TransactionType.TRANSFER) draft.sourceType else draft.accountType, debitCard = draft.paymentMethod == PaymentMethod.DEBIT_CARD)
             ?.takeIf { it != PaymentMethod.CREDIT_CARD } ?: draft.paymentMethod
         if (type == TransactionType.TRANSFER) {
             if (draft.sourceType == null || draft.destinationType == null) return RuleResult.rejected("BR-TRX-002", "source and destination accounts are required")
@@ -162,6 +212,9 @@ object Transactions {
             if (onCard && method == null) method = PaymentMethod.CREDIT_CARD
             if (method != null && onCard != (method == PaymentMethod.CREDIT_CARD)) {
                 return RuleResult.rejected("BR-TRX-026", "credit card method only and always on credit card accounts")
+            }
+            if (method == PaymentMethod.DEBIT_CARD && type == TransactionType.EXPENSE && !account.acceptsDebitCard) {
+                return RuleResult.rejected("BR-TRX-028", "a debit card pays from a savings or checking account")
             }
         }
         if (method == null) return RuleResult.rejected("BR-TRX-002", "the payment method is required")
@@ -195,8 +248,17 @@ object Transactions {
         if (draft.installments > 1 && !asksInstallments(draft)) {
             return RuleResult.rejected("BR-TRX-022", "installments only on credit card expenses and cash advances")
         }
+        if (draft.interestFree && !allowsInterestFree(draft)) return RuleResult.rejected("BR-TRX-032", "purchase_only")
+        if (draft.interestInOne && !asksInstallments(draft)) return RuleResult.rejected("BR-TRX-032", "card_only")
 
-        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount))
+        val original = when (val result = checkOriginal(draft)) {
+            is RuleResult.Rejected -> return result
+            is RuleResult.Ok -> result.value
+        }
+
+        return RuleResult.ok(draft.copy(paymentMethod = method, note = note, tagIds = tags, destinationAmountMinor = destinationAmount, original = original,
+            interestFree = draft.interestFree && draft.installments > 1,
+            interestInOne = draft.installments == 1 && (draft.interestInOne || isCashAdvance(draft))))
     }
 
     /** What a checked transaction does to the balance of each account it affects. */

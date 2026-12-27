@@ -13,7 +13,7 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-001 — Record money lent
 
-- **Statement:** The user can record money lent to a counterparty, with the account the money leaves, the amount, the currency and a due date, after confirming.
+- **Statement:** The user can record money lent to a counterparty, with the account the money leaves, the amount, the currency and, if they want, a due date and a monthly interest, after confirming.
 - **Source:** SRC L190-191
 - **Status:** confirmed
 - **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-006, BR-DBT-007, BR-DBT-009, BR-XCT-010
@@ -22,7 +22,7 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-002 — Record money borrowed from a person
 
-- **Statement:** The user can record money borrowed from a counterparty, with the account the money enters, the amount, the currency and a due date, after confirming.
+- **Statement:** The user can record money borrowed from a counterparty, with the account the money enters, the amount, the currency and, if they want, a due date and a monthly interest, after confirming.
 - **Source:** SRC L190-192
 - **Status:** confirmed
 - **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-005, BR-DBT-007, BR-DBT-009, BR-XCT-010
@@ -31,7 +31,7 @@ loan and credit card interest is in ACC.
 ### FR-DBT-003 — Borrow through a bank loan or a credit card
 
 - **Statement:** When borrowing from a bank loan or a credit card, the user chooses an existing loan or credit card account, or creates that account within the same flow and then continues. The loan or card balance decreases and the money enters the chosen account; the system generates the installment plan. No debt record is created (BR-DBT-011).
-- **Source:** SRC L192; DEC-037, DEC-046, DEC-090
+- **Source:** SRC L192; DEC-037, DEC-046, DEC-090, DEC-230
 - **Status:** confirmed
 - **Rules:** BR-DBT-001, BR-DBT-006, BR-DBT-011, BR-ACC-004
 - **Depends on:** FR-ACC-001, FR-ACC-014, FR-ACC-015
@@ -97,8 +97,8 @@ loan and credit card interest is in ACC.
 
 ### FR-DBT-012 — Repay a linked debt
 
-- **Statement:** The borrower can record a repayment of a linked debt from one of their accounts; the lender confirms it by choosing the account where it arrives, or rejects it.
-- **Source:** DEC-113
+- **Statement:** The borrower can record a repayment of a linked debt from one of their accounts, and the lender can record that they were paid into one of theirs; the other person confirms it by choosing their account, or rejects it.
+- **Source:** DEC-113, DEC-252
 - **Status:** confirmed
 - **Rules:** BR-DBT-014
 
@@ -121,6 +121,44 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-209
 - **Status:** withdrawn — covered by FR-GRP-006 (DEC-209)
 
+### FR-DBT-016 — Settle what two people owe each other
+
+- **Statement:** When the user owes a person and that person owes them in the same currency, the user can see the net amount and settle both sides with one payment of it, or only cancel what is owed both ways and leave the rest pending.
+- **Source:** DEC-255
+- **Status:** confirmed
+- **Rules:** BR-DBT-017, BR-XCT-010
+- **Screen notes:** UI-DBT-002
+
+### FR-DBT-017 — Monthly interest of a debt
+
+- **Statement:** The user can say what percentage a debt with a person or a company costs each month. The system shall calculate the interest of a month while it is typed and, on request, that of the next 6 months. The user can record the interest of a month as a transaction.
+- **Source:** DEC-260
+- **Status:** confirmed
+- **Rules:** BR-DBT-018
+
+### FR-DBT-018 — Forgive a debt
+
+- **Statement:** Whoever lent can give up what is still owed, and whoever borrowed can say that it was given up, after confirming. It can be undone.
+- **Source:** DEC-260
+- **Status:** confirmed
+- **Rules:** BR-DBT-019, BR-XCT-010
+
+### FR-DBT-019 — Debts that already existed
+
+- **Statement:** The user can record a debt with a person, a company or a bank as one that already existed, with what is still owed today, and delete it while it has no records.
+- **Source:** DEC-270
+- **Status:** confirmed
+- **Rules:** BR-DBT-020, BR-DBT-001
+- **Depends on:** FR-DBT-001, FR-DBT-002, FR-DBT-003
+
+### FR-DBT-020 — Monthly insurance of a bank loan
+
+- **Statement:** The user can give what the bank charges each month for the insurance of a loan.
+- **Source:** DEC-272
+- **Status:** confirmed
+- **Rules:** BR-DBT-021
+- **Depends on:** FR-DBT-003, FR-PLN-005
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -141,9 +179,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-003 — Debt currency
 
-- **Rule:** A debt has a currency, by default the currency of the account chosen at creation. Every record is expressed in that currency; if the account's currency differs, the amount is converted as in cross-currency transfers (FR-CUR-005).
+- **Rule:** A debt has a currency, by default the currency of the account chosen at creation. Every record is expressed in that currency; if the account's currency differs, the amount in the account is computed as in cross-currency transfers (FR-CUR-005), not typed, and its transaction keeps the amount of the debt (BR-TRX-027).
 - **On violation:** —
-- **Source:** SRC L188; DEC-036
+- **Source:** SRC L188; DEC-036, DEC-227
 - **Status:** confirmed
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004
 
@@ -158,9 +196,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-005 — Due dates
 
-- **Rule:** The due date is required and cannot be earlier than the creation date. An extension must set a date later than the current due date.
+- **Rule:** The due date is optional: a debt without one is never overdue and gives no notice. It is required only in a debt shared with a friend (BR-DBT-012) and in a part of a shared expense (BR-DBT-016). It cannot be earlier than the creation date, except in a debt that already existed (BR-DBT-020). An extension must set a date later than the current due date; a debt without one can take any from that day on.
 - **On violation:** The date is rejected.
-- **Source:** SRC L191; DEC-036
+- **Source:** SRC L191; DEC-036, DEC-260, DEC-270
 - **Status:** assumed
 - **Assumption:** Date bounds are team proposals.
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-007
@@ -192,7 +230,7 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-009 — Required data of a debt
 
-- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001), currency and due date are required.
+- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required.
 - **On violation:** The debt is not saved.
 - **Source:** SRC L191
 - **Status:** confirmed
@@ -209,17 +247,17 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-011 — Bank borrowing is followed through its account
 
-- **Rule:** Borrowing through a bank loan is a transfer from the loan account to the receiving account that generates the loan's fixed-installment plan for that amount over the loan's term; borrowing through a credit card is a cash advance with installments (FR-TRX-029). Neither creates a debt record, and the debt lists show debts with persons only.
+- **Rule:** Borrowing through a bank loan is a transfer from the loan account to the receiving account that generates the loan's fixed-installment plan for that amount over the loan's term; borrowing through a credit card is a cash advance with installments (FR-TRX-029). Neither creates a debt record, and the debt lists show debts with persons only; beside them, the user sees what is owed on each credit card.
 - **On violation:** —
-- **Source:** DEC-090
+- **Source:** DEC-090, DEC-230
 - **Status:** confirmed
 - **Applies to:** FR-DBT-003, FR-DBT-005, FR-DBT-006
 
 ### BR-DBT-012 — Linked debts
 
-- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty. The debt keeps its currency; accounts in another currency convert at the rate of the day, editable, and the friend gets the currency when they do not have it (DEC-143).
+- **Rule:** A linked debt joins the lent debt of one user with the borrowed debt of a friend. Each records the movement in their own accounts, with their own category and note. Both see the amount, currency, due date, the repayments and the pending balance. Ending the friendship does not unlink it. When one of them deletes their data or profile, the other's debt stays as an ordinary debt with an unlinked counterparty. The debt keeps its currency; accounts in another currency convert at the rate of the day, editable, and the friend gets the currency when they do not have it (DEC-143). The debts that an accepted share of a split creates are a linked debt too, already accepted (DEC-219).
 - **On violation:** —
-- **Source:** DEC-113, DEC-106, DEC-143
+- **Source:** DEC-113, DEC-106, DEC-143, DEC-219
 - **Status:** confirmed
 - **Applies to:** FR-DBT-010 to FR-DBT-013
 
@@ -233,9 +271,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-014 — Repayments of a linked debt
 
-- **Rule:** The borrower records a repayment from their own account; it needs a connection. It counts as a repayment for both from that moment. The lender confirms it by choosing the account where it arrived, which records the lender's movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005). A rejected repayment whose movement is still the latest of the borrower's account is deleted; otherwise it stays as the borrower's ordinary expense marked "Rejected repayment", without a category, and the borrower is told (DEC-141).
+- **Rule:** The borrower records a repayment from their own account, or the lender records one into theirs (DEC-252); it needs a connection. It counts as a repayment for both from that moment. The person who did not record it confirms it by choosing the account where it arrived or the one it left, which records their movement, or rejects it, which reverts the repayment for both. A repayment cannot exceed the pending balance (BR-DBT-005). A rejected repayment whose movement is still the latest of its account is deleted; otherwise it stays as an ordinary expense of the borrower, or income of the lender, marked "Rejected repayment", without a category, and whoever recorded it is told (DEC-141).
 - **On violation:** The repayment is not recorded.
-- **Source:** DEC-113, DEC-141
+- **Source:** DEC-113, DEC-141, DEC-252
 - **Status:** confirmed
 - **Applies to:** FR-DBT-012
 
@@ -245,6 +283,30 @@ loan and credit card interest is in ACC.
 - **On violation:** —
 - **Source:** DEC-209
 - **Status:** withdrawn — covered by BR-GRP-003 (DEC-209)
+
+### BR-DBT-017 — Net between two people
+
+- **Rule:** The net of a person is what they owe the user less what the user owes them, for each currency, counting active debts with people; bank loans and credit cards are left out. It exists only while there is something on both sides. Settling records a repayment of each debt in one account of the user in that currency, first those that bring money in and, in each side, those due first: all that is pending when the net is paid, or on each side the smaller of the two totals when only what is owed both ways is cancelled. The balance of the account changes by the net, or not at all. Linked debts among them follow BR-DBT-014: they need a connection and the other person confirms each repayment. Without linked debts all the repayments are recorded or none is; with them, what was recorded before a refusal stays and the user is told.
+- **On violation:** Nothing is recorded.
+- **Source:** DEC-255
+- **Status:** confirmed
+- **Applies to:** FR-DBT-016
+
+### BR-DBT-020 — Debts that already existed
+
+- **Rule:** The amount is what is still owed on the day it is recorded. The money that moved then is put into the account, or taken out of it, by the system in the same step as the movement of the debt: both cancel each other, so the balance does not change, whatever the account holds, no transaction is recorded, statistics count nothing and the latest transaction of the account stays the same. Its due date can be past, and one that is past already gives no notice. A bank loan has as its term the months left and its first installment one month after it is recorded. The debt has no note or tags and is not shared with a friend. It is deleted by itself, with its installments, while it has no records.
+- **On violation:** The debt is not saved, or not deleted, and the user is told why.
+- **Source:** DEC-270
+- **Status:** confirmed; the past due date, the first installment and not sharing it are `assumed`
+- **Applies to:** FR-DBT-019
+
+### BR-DBT-021 — Insurance of a bank loan
+
+- **Rule:** Optional, only in a bank loan, from 0.01 to the most a transaction can be (BR-TRX-001), the same every month. It is added to each installment and does not lower what is owed. Paying an installment records it as an expense in "Insurance", with the repayment and the interest: all of them or none, and they are deleted together (BR-PLN-013). Paying ahead (BR-ACC-029) leaves it as it is in each installment that remains.
+- **On violation:** The loan is not recorded.
+- **Source:** DEC-272
+- **Status:** confirmed; that it is the same every month is `assumed`
+- **Applies to:** FR-DBT-020
 
 ## NFR candidates
 
@@ -263,8 +325,26 @@ None found in the source for this domain.
 
 ### BR-DBT-015 — Terms of a bank loan
 
-- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense.
+- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense, and its insurance as another (BR-DBT-021); deleting them makes the installment pending and its principal owed again. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
 - **On violation:** The loan is not recorded.
-- **Source:** DEC-172, D44, D46
+- **Source:** DEC-172, DEC-272, D44, D46
 - **Status:** confirmed
 - **Applies to:** FR-DBT-003
+
+### BR-DBT-018 — Monthly interest
+
+- **Rule:** From 0.01 to 100 % a month, with two decimals. Each month costs that percentage of what is still owed, and interest never earns interest. The months fall on the day the debt was created, or on the last one of a month without it. Interest does not change what is owed: when it is paid, it is an expense for whoever borrowed and an income for whoever lent. A bank loan has its own terms (BR-DBT-015) and a debt shared with a friend has no interest.
+- **On violation:** The debt is not saved.
+- **Source:** DEC-260
+- **Status:** assumed
+- **Assumption:** Simple interest over what is owed, and that it is recorded apart from the debt, are team proposals; the monthly percentage and the 6 months are from the product owner.
+- **Applies to:** FR-DBT-017
+
+### BR-DBT-019 — Forgiven debts
+
+- **Rule:** What is still owed becomes 0, the debt closes and keeps how much was forgiven. No account changes, and it counts neither as an expense nor as an income. Undoing it makes that amount owed again. A bank loan, a debt shared with a friend and a part of a shared expense are not forgiven this way (BR-DBT-013, FR-GRP-008).
+- **On violation:** The debt does not change.
+- **Source:** DEC-260
+- **Status:** assumed
+- **Assumption:** That a forgiven debt does not count as an expense follows from "debts neither create nor destroy wealth" (SRC L193).
+- **Applies to:** FR-DBT-018

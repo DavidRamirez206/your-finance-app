@@ -58,12 +58,4 @@ class SocialTest {
         assertEquals("BR-SOC-006" to "text", detail(Reports.check("spam", "a".repeat(501))))
         assertIs<RuleResult.Ok<Report>>(Reports.check("spam", "a".repeat(500)))
     }
-
-    @Test
-    fun `AC-SOC-008-02 new version`() {
-        assertTrue(TermsOfUse.mustAccept(null, 1))
-        assertFalse(TermsOfUse.mustAccept(1, 1))
-        assertTrue(TermsOfUse.mustAccept(1, 2))
-        assertEquals("BR-SOC-007" to "version", detail(TermsOfUse.checkAcceptance(1, 2)))
-    }
 }

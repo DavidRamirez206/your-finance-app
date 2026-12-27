@@ -8,7 +8,18 @@ import com.yourfinanceapp.rules.text.TextLimits
 
 /** The names of a counterparty, trimmed (BR-CPT-001). */
 data class CounterpartyNames(val firstName: String, val lastName: String) {
-    val fullName: String get() = "$firstName $lastName"
+    val fullName: String get() = "$firstName $lastName".trim()
+}
+
+/** What a counterparty is (BR-CPT-001): only a person has a last name. A bank lends (DEC-172) and is not offered to pay or be paid. */
+enum class CounterpartyKind(val code: String) {
+    PERSON("person"),
+    COMPANY("company"),
+    BANK("bank");
+
+    companion object {
+        fun ofOrNull(code: String?): CounterpartyKind? = entries.firstOrNull { it.code == code }
+    }
 }
 
 /** What references a counterparty and is not deleted (BR-CPT-004, DEC-093). */
@@ -22,11 +33,27 @@ data class CounterpartyItem(val id: String, val firstName: String, val lastName:
 /** Counterparties: payers, payees and debt parties (FR-CPT-001 to FR-CPT-005). */
 object Counterparties {
     /** BR-CPT-001: first and last name, each 1–50 characters with spaces counted, after trimming. */
+    fun check(kind: CounterpartyKind, firstName: String?, lastName: String?): RuleResult<CounterpartyNames> = when (kind) {
+        CounterpartyKind.PERSON -> checkNames(firstName, lastName)
+        CounterpartyKind.COMPANY -> checkOnlyName(firstName, "company_name")
+        CounterpartyKind.BANK -> checkBankName(firstName)
+    }
+
     /** DEC-172: a bank has one name, 1 to 50 characters, and no last name. */
-    fun checkBankName(name: String?): RuleResult<CounterpartyNames> =
+    fun checkBankName(name: String?): RuleResult<CounterpartyNames> = checkOnlyName(name, "bank_name")
+
+    /** BR-CPT-001: one can turn from person into company and back, unless it is a friend of the user, who is a person. A bank stays one. */
+    fun checkKind(current: CounterpartyKind, next: CounterpartyKind, linked: Boolean): RuleResult<Unit> = when {
+        current == next -> RuleResult.ok(Unit)
+        current == CounterpartyKind.BANK || next == CounterpartyKind.BANK -> RuleResult.rejected("BR-CPT-001", "kind")
+        linked -> RuleResult.rejected("BR-CPT-001", "linked")
+        else -> RuleResult.ok(Unit)
+    }
+
+    private fun checkOnlyName(name: String?, field: String): RuleResult<CounterpartyNames> =
         when (val r = TextLimits.checkRequired(name.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
             is RuleResult.Ok -> RuleResult.ok(CounterpartyNames(r.value, ""))
-            is RuleResult.Rejected -> if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "bank_name ${r.violation.detail}")
+            is RuleResult.Rejected -> if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "$field ${r.violation.detail}")
         }
 
     fun checkNames(firstName: String?, lastName: String?): RuleResult<CounterpartyNames> {
@@ -52,9 +79,9 @@ object Counterparties {
     fun checkDelete(references: CounterpartyReferences): RuleResult<Unit> =
         if (references.none) RuleResult.ok(Unit) else RuleResult.rejected("BR-CPT-004", "in_use")
 
-    /** FR-CPT-002, BR-CPT-002: one registry, by last name and then first name, ignoring case and accents. */
+    /** FR-CPT-002, BR-CPT-002: one registry, by last name and then first name, a company by its name, ignoring case and accents. */
     fun sorted(items: List<CounterpartyItem>): List<CounterpartyItem> =
-        items.sortedWith(compareBy({ TextKey.of(it.lastName) }, { TextKey.of(it.firstName) }, { it.id }))
+        items.sortedWith(compareBy({ TextKey.of(it.lastName.ifEmpty { it.firstName }) }, { TextKey.of(it.firstName) }, { it.id }))
 
     /** FR-CPT-002, BR-XCT-012: search by any of the names. */
     fun search(items: List<CounterpartyItem>, query: String): List<CounterpartyItem> =

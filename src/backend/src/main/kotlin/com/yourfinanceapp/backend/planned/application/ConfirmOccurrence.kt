@@ -21,19 +21,26 @@ import org.springframework.stereotype.Component
 
 /**
  * The occurrence to confirm. For a planned payment: the id of the transaction and, optionally, the amount
- * in the account's currency; required when it differs from the planned currency (BR-PLN-010). For an
- * installment: the account that pays, the ids of the two transactions and, when the paying account has
+ * in the account's currency; required when it differs from the planned currency (BR-PLN-010), with the
+ * amount in that one in [originalAmountMinor] when the user adjusted it. For an installment: the account that pays, the ids of the two transactions and, when the paying account has
  * another currency, the amounts taken from it for the principal and for the interest.
  */
 data class ConfirmOccurrencePayload(
     val occurrenceId: UUID,
     val transactionId: UUID? = null,
     val amountMinor: Long? = null,
+    val originalAmountMinor: Long? = null,
     val payingAccountId: UUID? = null,
     val transferId: UUID? = null,
     val interestId: UUID? = null,
+    /** BR-DBT-021: the expense of the insurance of a bank loan; required when its installment has it. */
+    val insuranceId: UUID? = null,
     val paidPrincipalMinor: Long? = null,
     val paidInterestMinor: Long? = null,
+    /** BR-PLN-018: how it is paid from the chosen [payingAccountId]; null as it was planned. */
+    val paymentMethod: String? = null,
+    /** BR-PLN-019: what reaches the destination of a planned transfer in another currency. */
+    val destinationAmountMinor: Long? = null,
 )
 
 /**
@@ -50,7 +57,7 @@ class ConfirmOccurrenceHandler(
 ) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
-    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String, val debtId: UUID?)
+    private class Pending(val state: String, val principalMinor: Long, val interestMinor: Long, val insuranceMinor: Long, val planId: UUID, val debtAccountId: UUID, val planStatus: String, val debtId: UUID?)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, ConfirmOccurrencePayload::class.java)
@@ -63,8 +70,9 @@ class ConfirmOccurrenceHandler(
     }
 
     /**
-     * FR-PLN-005: records the planned income or expense now (BR-TRX-007), with every rule of a new
-     * transaction (BR-PLN-007), origin "planned payment" (BR-TRX-015), and completes the horizon (ADR-0024).
+     * FR-PLN-005: records the planned income, expense or transfer now (BR-TRX-007), with every rule of a new
+     * transaction (BR-PLN-007), origin "planned payment" (BR-TRX-015), and completes the horizon (ADR-0024). It is
+     * charged to the planned account unless the user chose another one (BR-PLN-018).
      */
     private fun confirmPlanned(context: CommandContext, payload: ConfirmOccurrencePayload, payment: StoredPlanned): Map<String, Any?> {
         val db = context.db
@@ -73,22 +81,32 @@ class ConfirmOccurrenceHandler(
         if (state != "pending") throw CommandRejected("FR-PLN-005", "not_pending")
         val recordedAt = context.request.recordedAt
         // BR-ACC-022: a planned payment charged to a joint account is confirmed online by the member who made it.
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(payment.accountId))
-        val accounts = ledger.lockAccounts(db, listOf(payment.accountId), context.online)
+        val accountId = payload.payingAccountId ?: payment.accountId
+        val transfer = payment.type == TransactionType.TRANSFER.code
+        val involved = listOfNotNull(accountId, payment.destinationAccountId).distinct()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, involved)
+        val accounts = ledger.lockAccounts(db, involved, context.online)
         joint.requireAccount(context, accounts.keys)
-        val amount = PlannedConfirmation.amount(accounts.getValue(payment.accountId).currency == payment.currency, payment.amountMinor, payload.amountMinor).orReject()
+        val account = accounts[accountId] ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (accountId != payment.accountId) PlannedConfirmation.checkAccount(payment.cardId != null, transfer, account.type).orReject()
+        val planned = payload.originalAmountMinor ?: payment.amountMinor
+        val amount = PlannedConfirmation.amount(account.currency == payment.currency, planned, payload.amountMinor).orReject()
         val prepared = ledger.prepare(
             db,
             TransactionPayload(
-                id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = payment.accountId,
+                id = transactionId, type = payment.type, amountMinor = amount.paidMinor, accountId = accountId.takeUnless { transfer },
+                sourceAccountId = accountId.takeIf { transfer }, destinationAccountId = payment.destinationAccountId, destinationAmountMinor = payload.destinationAmountMinor,
                 categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
-                tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payment.paymentMethod,
+                tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payload.paymentMethod ?: payment.paymentMethod,
+                // BR-PLN-010, BR-TRX-027: paid in the account's currency, it keeps the amount in the planned one.
+                originalAmountMinor = planned.takeUnless { transfer }, originalCurrency = payment.currency.takeUnless { transfer },
             ),
             accounts,
         )
-        joint.checkRecord(prepared.type, payment.accountId, accounts)
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
         ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)
+        // BR-ACC-013: a planned transfer out of a credit card is a cash advance too.
+        ledger.replacePlan(db, context.userId, prepared, recordedAt, context.request.recordedZone)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
         val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, emptyMap(), prepared.deltas)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")
@@ -103,7 +121,8 @@ class ConfirmOccurrenceHandler(
 
     /**
      * DEC-172, BR-DBT-015: the principal is a repayment of the bank loan from the paying account, recorded as a
-     * debt record; the interest an expense in "Loans, interest". Both or none.
+     * debt record; the interest an expense in "Loans, interest" and its insurance another one in "Insurance" (BR-DBT-021).
+     * All or none.
      */
     private fun confirmLoanInstallment(context: CommandContext, payload: ConfirmOccurrencePayload, occurrence: Pending, payingAccountId: UUID, recordId: UUID, interestId: UUID): Map<String, Any?> {
         val db = context.db
@@ -119,20 +138,23 @@ class ConfirmOccurrenceHandler(
         db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
             .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId).update()
         debts.save(db, debtId, next)
-        if (occurrence.interestMinor > 0) {
+        fun charge(id: UUID, amountMinor: Long, categoryKey: String) {
+            // Read again: what was recorded before changed the balance and the sequence of the paying account.
             val accounts = ledger.lockAccounts(db, listOf(payingAccountId), context.online)
             val methods = Transactions.paymentMethods(TransactionType.EXPENSE, accounts.getValue(payingAccountId).type)
             val method = methods.firstOrNull { it == PaymentMethod.BANK_TRANSFER } ?: methods.first()
-            val category = db.sql("select id from app.category where default_key = ?").param(InstallmentPlans.INTEREST_CATEGORY)
+            val category = db.sql("select id from app.category where default_key = ?").param(categoryKey)
                 .query(UUID::class.java).list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
-            val interest = ledger.prepare(
+            val expense = ledger.prepare(
                 db,
-                TransactionPayload(id = interestId, type = TransactionType.EXPENSE.code, amountMinor = occurrence.interestMinor, accountId = payingAccountId, categoryId = category, paymentMethod = method.code),
+                TransactionPayload(id = id, type = TransactionType.EXPENSE.code, amountMinor = amountMinor, accountId = payingAccountId, categoryId = category, paymentMethod = method.code),
                 accounts,
             )
-            ledger.insert(db, context.userId, interest, context.request.recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
-            balances += ledger.replaceEffects(db, context.userId, interestId, context.request.recordedAt, accounts, emptyMap(), interest.deltas)
+            ledger.insert(db, context.userId, expense, context.request.recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+            balances += ledger.replaceEffects(db, context.userId, id, context.request.recordedAt, accounts, emptyMap(), expense.deltas)
         }
+        if (occurrence.interestMinor > 0) charge(interestId, occurrence.interestMinor, InstallmentPlans.INTEREST_CATEGORY)
+        if (occurrence.insuranceMinor > 0) charge(payload.insuranceId ?: throw CommandRejected("BR-XCT-008", "insurance_id"), occurrence.insuranceMinor, InstallmentPlans.INSURANCE_CATEGORY)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ? where id = ?").params(recordId, payload.occurrenceId).update()
         db.sql(
             """
@@ -156,14 +178,14 @@ class ConfirmOccurrenceHandler(
         val interestId = payload.interestId ?: throw CommandRejected("BR-XCT-008", "interest_id")
         val occurrence = db.sql(
             """
-            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status, p.debt_id
+            select o.state, o.principal_minor, o.interest_minor, p.id, p.account_id, p.status, p.debt_id, o.insurance_minor
             from app.occurrence o
             join app.planned_payment pp on pp.id = o.planned_payment_id
             join app.installment_plan p on p.id = pp.installment_plan_id
             where o.id = ? for update of o
             """,
         ).param(payload.occurrenceId).query { rs, _ ->
-            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6), rs.getObject(7, UUID::class.java))
+            Pending(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(8), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java), rs.getString(6), rs.getObject(7, UUID::class.java))
         }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (occurrence.state != "pending" || occurrence.planStatus != "active") throw CommandRejected("FR-PLN-005", "not_pending")
 
@@ -178,7 +200,8 @@ class ConfirmOccurrenceHandler(
         joint.requireAccount(context, accounts.keys)
         val paying = accounts.getValue(payingAccountId)
         // BR-PLN-010: in another currency the device sends the converted amounts, as in a transfer between currencies.
-        val sameCurrency = paying.currency == accounts.getValue(occurrence.debtAccountId).currency
+        val debtCurrency = accounts.getValue(occurrence.debtAccountId).currency
+        val sameCurrency = paying.currency == debtCurrency
         val paid = InstallmentPayment.amounts(sameCurrency, occurrence.principalMinor, occurrence.interestMinor, payload.paidPrincipalMinor, payload.paidInterestMinor).orReject()
 
         val transfer = ledger.prepare(
@@ -207,6 +230,7 @@ class ConfirmOccurrenceHandler(
                 TransactionPayload(
                     id = interestId, type = TransactionType.EXPENSE.code, amountMinor = paid.interestMinor,
                     accountId = payingAccountId, categoryId = category, paymentMethod = method.code,
+                    originalAmountMinor = occurrence.interestMinor, originalCurrency = debtCurrency,
                 ),
                 accounts,
             )

@@ -17,9 +17,18 @@ class RecurrenceRulesTest {
         val warn = assertIs<RuleResult.Ok<Boolean>>(Recurrences.check(recurrence, today)).value
         assertEquals(true, warn)
         assertEquals(
-            listOf(d("2026-01-31"), d("2026-03-31"), d("2026-05-31"), d("2026-07-31")),
+            listOf(d("2026-01-31"), d("2026-02-28"), d("2026-03-31"), d("2026-04-30")),
             Recurrences.occurrences(recurrence, d("2026-01-31")).take(4),
         )
+    }
+
+    @Test
+    fun `AC-PLN-001-11 day 29 is the 28th only in a February without it`() {
+        val recurrence = Recurrence(Repeat.MonthlyByDay(1, 29), End.Never)
+        assertEquals(listOf(d("2027-01-29"), d("2027-02-28"), d("2027-03-29")), Recurrences.occurrences(recurrence, d("2027-01-29")).take(3))
+        assertEquals(listOf(d("2028-01-29"), d("2028-02-29"), d("2028-03-29")), Recurrences.occurrences(recurrence, d("2028-01-29")).take(3))
+        // A payment that starts on the last day of a short month counts it.
+        assertEquals(listOf(d("2027-02-28"), d("2027-03-31")), Recurrences.occurrences(Recurrence(Repeat.MonthlyByDay(1, 31), End.Never), d("2027-02-28")).take(2))
     }
 
     @Test

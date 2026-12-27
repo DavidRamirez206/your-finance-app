@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-A planned payment is an expected income or expense, one-time or recurring. Its recurrence produces
+A planned payment is an expected income, expense or transfer between accounts, one-time or recurring. Its recurrence produces
 occurrences; each occurrence stays pending until the user confirms it (creating a transaction) or skips
 it. Installment plans from ACC produce planned payments too, with fixed amounts and schedule.
 
@@ -19,19 +19,20 @@ Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (
 |---|---|---|---|---|---|---|
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
-| type | income or expense | enum | yes | — | — | user |
+| type | income, expense or transfer | enum | yes | — | — | user |
 | name | Name | text | yes | 1–30 | — | user |
 | description | Description | text | no | ≤ 500 | empty | user |
-| category | Category | reference | yes | matches type (BR-CAT-008) | — | user |
+| category | Category | reference | yes, except a transfer | matches type (BR-CAT-008) | — | user |
 | account | Account | reference | yes | type allowed (BR-TRX-003) | — | user |
+| destinationAccount | Where a planned transfer goes | reference | transfers | another account (BR-PLN-019) | — | user |
 | amount | Amount | money | yes | BR-TRX-001 | — | user |
 | currency | Currency | currency code | yes | user's currencies | account currency | user |
-| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026 | — | user |
+| paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
 | counterparty | Payer / payee | reference | no | — | none | user |
 | tags | Tags | references | no | 0–3 | none | user |
 | frequency | one-time or recurring | enum | yes | — | one-time | user |
 | paymentDate | First (or only) due date | date | yes | ≥ creation day (BR-PLN-002) | — | user |
-| reminder | Reminder offset | enum | yes | BR-PLN-006 | none | user |
+| reminder | Reminder offset | enum | yes | BR-PLN-006 | on the due date | user |
 | recurrence | Recurrence rule | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | user |
 | installmentPlan | Installment plan that generated it | reference | no | set by ACC (BR-PLN-011) | none | system |
 
@@ -120,9 +121,10 @@ Private to the owner.
 |---|---|---|---|---|---|
 | name | text | yes | 1–30 | — | BR-PLN-001 |
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-PLN-001 |
+| currency | currency code | yes | user's currencies; the account's when split among its members (BR-PLN-015) | the account's | BR-PLN-010 |
 | account, category, paymentMethod | references / enum | yes | by type | — | BR-PLN-003 |
 | paymentDate | date | yes | ≥ today | — | BR-PLN-002 |
-| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | none | BR-PLN-006 |
+| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | on the due date | BR-PLN-006 |
 | recurrence | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | BR-PLN-004 |
 
 **Acceptance criteria**
@@ -142,7 +144,7 @@ Private to the owner.
 - **AC-PLN-001-04 — Monthly on day 31 (BR-PLN-004)**
   Given payment date 2026-01-31, monthly every 1 month on day 31
   When occurrences are generated
-  Then the first four are 2026-01-31, 2026-03-31, 2026-05-31 and 2026-07-31, and the user was warned that months without day 31 are skipped
+  Then the first four are 2026-01-31, 2026-02-28, 2026-03-31 and 2026-04-30, and the user was told that months without day 31 are paid on their last day
 - **AC-PLN-001-05 — Ends after a count (BR-PLN-005)**
   Given weekly every 2 weeks on Monday and Thursday from Monday 2026-03-09, ending after 3 occurrences
   When occurrences are generated
@@ -159,6 +161,18 @@ Private to the owner.
   Given a planned payment filled in
   When the user declines the confirmation
   Then nothing is created
+- **AC-PLN-001-09 — Planned in another currency (BR-PLN-010)**
+  Given "Checking" in COP and a rate of the day of 1 USD = 4,000.00 COP
+  When the user plans "Hosting" at 100.00 USD from "Checking"
+  Then 400,000.00 COP is shown as what it would be today, and the planned payment is 100.00 USD
+- **AC-PLN-001-10 — A payment saved before the last-day rule (BR-PLN-004)**
+  Given a payment of every 31st whose occurrences are 2026-03-31, 2026-05-31 and 2026-07-31
+  When its occurrences are completed on 2026-06-10
+  Then 2026-06-30 and 2026-08-31 are added, 2026-04-30 is not, and one that ends after 3 occurrences gets none
+- **AC-PLN-001-11 — Monthly on day 29 (BR-PLN-004)**
+  Given a payment of every 29th from 2027-01-29, and another from 2028-01-29
+  When occurrences are generated
+  Then the first falls on 2027-02-28 and 2027-03-29, and the second on 2028-02-29 and 2028-03-29
 
 **Edge cases**
 - Monthly by ordinal: "second Tuesday" from 2026-03-10 gives 2026-03-10, 2026-04-14, 2026-05-12.
@@ -167,7 +181,7 @@ Private to the owner.
 **Assumptions**
 - Optional fields and lengths (BR-PLN-001) are team proposals.
 
-**Traceability:** FR-PLN-001 · BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-XCT-010 · SRC L229-258
+**Traceability:** FR-PLN-001 · BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-PLN-010, BR-XCT-010 · DEC-227 · SRC L229-258
 
 ### FR-PLN-002 — List and search planned payments
 
@@ -314,22 +328,25 @@ Private to the owner.
 - The occurrence is pending.
 
 **Main flow**
-1. The system proposes the planned data; the user may adjust the amount (not for installments) and, for installments, picks the paying account (BR-ACC-016).
-2. The system validates as a new transaction (BR-PLN-007), converting currency if needed (BR-PLN-010).
-3. On confirmation it records the transaction (origin planned payment, BR-TRX-015) and marks the occurrence confirmed.
+1. The system proposes the planned data; the user may adjust the amount, in the currency it was planned in (not for installments), and, for installments, picks the paying account (BR-ACC-016).
+2. When the account is in another currency, the system computes what is recorded in it with the rate of the day and shows it with that rate; for an installment, the principal and the interest separately (BR-PLN-010).
+3. The system validates as a new transaction (BR-PLN-007).
+4. On confirmation it records the transaction (origin planned payment, BR-TRX-015) and marks the occurrence confirmed.
 
 **Alternative and error flows**
 - **A1 — Insufficient balance** (BR-PLN-007): rejected; the occurrence stays pending.
+- **A2 — No stored rate, or less than 0.01 in the account's currency** (BR-TRX-027): rejected; the occurrence stays pending.
+- **A3 — No account that can pay an installment**: the user is told that they need one.
 
 **Postconditions**
-- The transaction is the latest of its account and follows every transaction rule.
+- The transaction is the latest of its account and follows every transaction rule. In an account of another currency it keeps the confirmed amount and its currency (BR-TRX-027).
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | amount | money | yes | 0.01–999,999,999.99 | planned amount | BR-PLN-007 |
-| payingAccount | reference | installments | allowed for transfers | — | BR-ACC-016 |
+| payingAccount | reference | installments | allowed for transfers | the planned one, except for installments | BR-ACC-016, BR-PLN-018 |
 
 **Acceptance criteria**
 
@@ -372,11 +389,15 @@ Private to the owner.
 - **AC-PLN-005-10 — Installment paid from an account in another currency (BR-PLN-010)**
   Given the first installment of AC-ACC-014-01 (principal 400,000.00 COP, interest 24,000.00 COP), the account "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
   When the user confirms it from "Dollars"
-  Then 100.00 USD and 6.00 USD are proposed and can be adjusted; accepting them leaves "Dollars" with 894.00 USD and lowers the debt of the card by 400,000.00 COP
+  Then 106.00 USD (100.00 of principal and 6.00 of interest) is shown before confirming, "Dollars" has 894.00 USD and the debt of the card goes down by 400,000.00 COP
 - **AC-PLN-005-11 — Planned amount in another currency (BR-PLN-010)**
   Given "Hosting" planned at 100.00 USD from "Checking" in COP with 1,000,000.00 and a rate of 4,000 COP per USD
   When the user confirms it
-  Then 400,000.00 COP is proposed and can be adjusted; accepting it leaves "Checking" with 600,000.00 and keeps the rate used
+  Then 400,000.00 COP is shown before confirming, "Checking" has 600,000.00 and the transaction keeps 100.00 USD
+- **AC-PLN-005-12 — Adjusted in its own currency (BR-PLN-010, BR-TRX-027)**
+  Given the "Hosting" of AC-PLN-005-11
+  When the user confirms it at 110.00 USD
+  Then an expense of 440,000.00 COP that keeps 110.00 USD is recorded and "Checking" has 560,000.00
 
 **Edge cases**
 - Deleting the created transaction returns the occurrence to pending.
@@ -385,7 +406,7 @@ Private to the owner.
 **Assumptions**
 - Adjusting the amount at confirmation is a team proposal.
 
-**Traceability:** FR-PLN-005 · BR-PLN-007, BR-ACC-016, BR-TRX-015 · DEC-021, DEC-046
+**Traceability:** FR-PLN-005 · BR-PLN-007, BR-PLN-010, BR-ACC-016, BR-TRX-015, BR-TRX-027 · DEC-021, DEC-046, DEC-227
 
 ### FR-PLN-006 — Reminders
 
@@ -409,7 +430,7 @@ Private to the owner.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| reminder | enum | yes | BR-PLN-006 | none | BR-PLN-006 |
+| reminder | enum | yes | BR-PLN-006 | on the due date | BR-PLN-006 |
 
 **Acceptance criteria**
 
@@ -425,6 +446,14 @@ Private to the owner.
   Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
   When 2026-03-29 07:00 arrives
   Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
+- **AC-PLN-006-04 — Paid from the reminder (BR-NOT-009)**
+  Given the reminder of an occurrence of the user alone
+  When the user chooses to pay it on the notification
+  Then the app opens on the confirmation of that occurrence, and it stays pending until they confirm
+- **AC-PLN-006-05 — Skipped from the reminder (BR-NOT-009)**
+  Given that reminder
+  When the user chooses to skip it on the notification
+  Then the app asks first and skips it only when confirmed; if it was answered meanwhile, the user is told and nothing changes
 
 **Edge cases**
 - Reminder "none": nothing is sent.
@@ -433,7 +462,7 @@ Private to the owner.
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009 · DEC-085, DEC-086, DEC-266 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 
@@ -485,7 +514,7 @@ Private to the owner.
   Then they start 2026-07-01, 2028-07-01
 
 **Edge cases**
-- Yearly on February 29 → only leap years (consistent with skipping missing days).
+- Yearly on February 29 → February 28 in the years without it (DEC-257).
 
 **Traceability:** FR-PLN-007 · BR-PLN-004, BR-PLN-005 · SRC L241-257
 
@@ -524,6 +553,10 @@ Private to the owner.
   Given a planned payment ending after 3 occurrences, with the first confirmed and the second skipped
   When occurrences are listed
   Then only one more occurrence remains
+- **AC-PLN-008-03 — A shared one needs a connection (BR-PLN-012, BR-PLN-017)**
+  Given Ana owns the shared fixed expense "Rent" and has no connection
+  When Ana skips April
+  Then it is refused, April is still pending and nothing waits to be uploaded
 
 **Edge cases**
 - Skipping an installment: the plan completes when its last installment is confirmed or skipped; skipped installments are not re-planned.
@@ -531,7 +564,7 @@ Private to the owner.
 **Assumptions**
 - Counting skipped occurrences toward the end is a team proposal.
 
-**Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050
+**Traceability:** FR-PLN-008 · BR-PLN-012 · DEC-050, DEC-220
 
 ### FR-PLN-009 — Shared fixed expense
 
@@ -567,7 +600,7 @@ Private to the owner.
 - **AC-PLN-009-07 — Any member pays the expense (BR-PLN-016)**
   Given April's "Rent" and "House" with 1,500,000.00
   When Marta records the payment of 1,500,000.00 from "House"
-  Then it is recorded with author Marta, without approval, and the chat of "House" shows the payment
+  Then it is recorded with author Marta, without approval, and the activity of "House" shows the payment
 - **AC-PLN-009-08 — Only the owner changes it (BR-PLN-017)**
   Given "Rent" owned by Ana
   When Luis looks for changing its amount
@@ -579,7 +612,7 @@ Private to the owner.
 - **AC-PLN-009-10 — One payment closes it (BR-PLN-016)**
   Given April's "Rent" with reminders for Ana, Luis and Marta
   When Marta records the payment
-  Then the occurrence is paid for everyone, no other reminder of it is sent, and the chat of "House" shows the payment
+  Then the occurrence is paid for everyone, no other reminder of it is sent, and the activity of "House" shows the payment
 - **AC-PLN-009-11 — In the account's currency, with notice (BR-PLN-015, BR-PLN-017)**
   Given "House" in COP of Ana, Luis and Marta
   When Ana creates "Rent" in USD
@@ -642,3 +675,45 @@ Private to the owner.
   Then Ana and Luis show as paid and Marta as pending
 
 **Traceability:** FR-PLN-011 · BR-PLN-015 · DEC-114
+
+### FR-PLN-012 — Choose the account at confirmation
+
+**Actor:** user · **Trigger:** confirming a pending occurrence
+
+**Main flow**
+1. The system proposes the planned account with its balance; the user may choose another one that accepts it and, when it offers several, the payment method (BR-PLN-018).
+2. The rest is FR-PLN-005.
+
+**Acceptance criteria**
+
+- **AC-PLN-012-01 — Paid from another account (BR-PLN-018)**
+  Given "Electricity" planned at 400,000.00 every month from "Checking" with 10,000.00, and "Savings" with 900,000.00
+  When the user confirms March from "Savings" in cash
+  Then "Savings" has 500,000.00, "Checking" has 10,000.00, the expense is the latest of "Savings" and April is still planned from "Checking"
+- **AC-PLN-012-02 — From an account in another currency (BR-PLN-018, BR-PLN-010)**
+  Given the "Electricity" of AC-PLN-012-01, "Dollars" with 1,000.00 USD and a rate of 4,000 COP per USD
+  When the user confirms April from "Dollars"
+  Then "Dollars" has 900.00 USD and the expense keeps 400,000.00 COP; without the converted amount it is rejected
+
+**Traceability:** FR-PLN-012 · BR-PLN-018, BR-PLN-010, BR-TRX-009 · DEC-261
+
+### FR-PLN-013 — Planned transfer
+
+**Actor:** user · **Trigger:** planning a transfer
+
+**Acceptance criteria**
+
+- **AC-PLN-013-01 — Every month to savings (BR-PLN-019)**
+  Given "Savings" planned at 200,000.00 every month from "Checking" with 1,000,000.00 to "Savings account" with 0.00
+  When the user confirms March
+  Then a transfer of 200,000.00 without category is recorded, "Checking" has 800,000.00 and "Savings account" 200,000.00; deleting it while it is the latest of both gives the money back and March is pending again
+- **AC-PLN-013-02 — What it cannot be (BR-PLN-019)**
+  Given a credit card "Visa" and "Checking" in COP
+  When the user plans a transfer from "Visa", from "Checking" to itself, from "Checking" in USD, without a destination or with a category
+  Then none is saved; from "Checking" to "Visa" it is
+- **AC-PLN-013-03 — To an account in another currency (BR-PLN-019, FR-CUR-005)**
+  Given a transfer of 200,000.00 COP planned from "Checking" to "Dollars" and a rate of 4,000 COP per USD
+  When the user confirms it
+  Then 50.00 USD is shown before confirming and arrives at "Dollars"; without it, it is rejected
+
+**Traceability:** FR-PLN-013 · BR-PLN-019, BR-PLN-018, BR-ACC-009 · DEC-262

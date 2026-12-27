@@ -21,8 +21,8 @@ BUD, GOL); the image rendering is in XCT.
 
 ### FR-HOM-002 — Fixed dashboard cards
 
-- **Statement:** The home always starts with the net worth card, followed by the gauges card, the accounts card and the latest transactions card. These four cards cannot be removed or moved (DEC-168, DEC-185).
-- **Source:** SRC L123; DEC-039
+- **Statement:** The home always starts with the net worth card, followed by the accounts card, the gauges card and the latest transactions card. These four cards cannot be removed or moved (DEC-168, DEC-185, DEC-243).
+- **Source:** SRC L123; DEC-039, DEC-243
 - **Status:** confirmed
 - **Screen notes:** UI-HOM-002
 
@@ -126,6 +126,21 @@ BUD, GOL); the image rendering is in XCT.
 - **Screen notes:** UI-HOM-007
 - **Depends on:** FR-STA-022
 
+### FR-HOM-015 — Widgets
+
+- **Statement:** The user can place widgets on the home screen of their phone that show the available money with the income and expenses of the current month; the income and expenses of the week, the month or the year; a budget; a goal; or the planned payments due in the next 30 days; and that start recording an expense, an income or a transfer.
+- **Source:** DEC-239, DEC-246
+- **Status:** confirmed
+- **Rules:** BR-HOM-007
+- **Screen notes:** UI-HOM-009
+
+### FR-HOM-016 — First steps
+
+- **Statement:** The system shall guide a new user through four first steps on the home: adding an account, recording a transaction, planning a payment and creating a budget. Each is marked as done once the user has one; the guide ends when all four are done or the user hides it on that device.
+- **Source:** DEC-240
+- **Status:** confirmed
+- **Screen notes:** UI-HOM-010
+
 ## Business rules
 
 ### BR-HOM-001 — Accounts on the accounts card
@@ -139,9 +154,9 @@ BUD, GOL); the image rendering is in XCT.
 
 ### BR-HOM-002 — Card period options
 
-- **Rule:** Card periods are: today, this week, this month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years. Calendar periods follow BR-TRX-020 and the month start day. The default is "this month".
+- **Rule:** Card periods are: today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years. Calendar periods follow BR-TRX-020 and the month start day; last month is the whole month before the current one. The upcoming planned payments card, which looks forward, does not offer last month. The default is "this month".
 - **On violation:** —
-- **Source:** SRC L90, L93
+- **Source:** SRC L90, L93; DEC-233 (last month)
 - **Status:** assumed
 - **Assumption:** The options are listed for the spending breakdown card (SRC L90) and reused for the planned payments card; the default is a team proposal.
 - **Applies to:** FR-HOM-009, FR-HOM-011, FR-HOM-012
@@ -179,6 +194,14 @@ BUD, GOL); the image rendering is in XCT.
 - **Status:** assumed
 - **Assumption:** The source requires the order to be kept; storing it in the profile follows the multi-device decision.
 - **Applies to:** FR-HOM-006, FR-HOM-008, FR-HOM-012
+
+### BR-HOM-007 — What a widget may show
+
+- **Rule:** A widget shows no figure while amounts are hidden (BR-SET-002), while the app lock is on (BR-SET-005), while the user covers them from a widget, or without a signed-in user. With the app lock on, the names of budgets, goals and payments are not shown either. A widget never uncovers what the app hides. Recording from a widget waits until the app is unlocked and the user signed in, and follows the same validations and confirmation as inside the app.
+- **On violation:** —
+- **Source:** DEC-239
+- **Status:** confirmed
+- **Applies to:** FR-HOM-015
 
 ## NFR candidates
 

@@ -12,10 +12,10 @@ is in HOM.
 
 ### FR-GOL-001 — Create a goal
 
-- **Statement:** The user can create a goal with name, description, target amount, currency, amount already saved, desired date, color, icon and linked savings accounts, after confirming.
-- **Source:** SRC L162-172; DEC-025
+- **Statement:** The user can create a goal with name, description, target amount, currency, amount already saved, desired date, color, icon and linked savings accounts or pockets, after confirming.
+- **Source:** SRC L162-172; DEC-025, DEC-253
 - **Status:** confirmed
-- **Rules:** BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-XCT-010
+- **Rules:** BR-GOL-001, BR-GOL-002, BR-GOL-009, BR-GOL-004, BR-XCT-010
 - **Screen notes:** UI-GOL-001
 
 ### FR-GOL-002 — List goals
@@ -86,8 +86,8 @@ is in HOM.
 
 ### FR-GOL-011 — Challenge standings
 
-- **Statement:** The system shall show everyone in a challenge each person's name, photo and percentage reached of their goal, from highest to lowest, and close the challenge on its end date notifying everyone of the result.
-- **Source:** DEC-210
+- **Statement:** The system shall show everyone in a challenge each person's name, photo and percentage saved since they joined of what they were missing, from highest to lowest, and close the challenge on its end date notifying everyone of the result.
+- **Source:** DEC-210, DEC-242
 - **Status:** assumed
 - **Rules:** BR-GOL-008
 
@@ -119,7 +119,7 @@ is in HOM.
 
 ### BR-GOL-003 — Amount already saved
 
-- **Rule:** With linked accounts, the amount already saved is the sum of their balances converted to the goal's currency with the latest rate (BR-CUR-006) and cannot be typed. Without linked accounts, the user enters it (default 0.00).
+- **Rule:** With linked accounts or pockets, the amount already saved is the sum of their balances and of what the pockets hold, converted to the goal's currency with the latest rate (BR-CUR-006) and cannot be typed. Without them, the user enters it (default 0.00).
 - **On violation:** —
 - **Source:** SRC L169; DEC-025, DEC-047, DEC-051
 - **Status:** confirmed
@@ -160,11 +160,19 @@ is in HOM.
 
 ### BR-GOL-008 — Standings of a challenge
 
-- **Rule:** A person's progress is the percentage reached of their goal (BR-GOL-003), rounded down to a whole number and at most 100; amounts and goal names are never shown to the others. Once the end date is over (the first day after it) the percentages are kept as they were; the highest wins and ties share the place (1, 1, 3).
+- **Rule:** A person's progress is what their goal (BR-GOL-003) has gained since they joined, as a percentage of what was missing at that moment, rounded down to a whole number, from 0 to 100; only a reached goal is 100. A change of the target is taken into account from then on. Amounts, the starting point and goal names are never shown to the others. Once the end date is over (the first day after it) the percentages are kept as they were; the highest wins and ties share the place (1, 1, 3).
 - **On violation:** —
-- **Source:** DEC-210
+- **Source:** DEC-210, DEC-242
 - **Status:** assumed
 - **Applies to:** FR-GOL-011
+
+### BR-GOL-009 — Pockets of a goal
+
+- **Rule:** A goal can save in any number of pockets, and a pocket saves for at most one goal. A pocket and its account are never linked at once, to the same goal or to different ones: the same money would count twice.
+- **On violation:** The goal is not saved, and what cannot be linked is not offered.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Applies to:** FR-GOL-001, FR-GOL-004
 
 ## NFR candidates
 

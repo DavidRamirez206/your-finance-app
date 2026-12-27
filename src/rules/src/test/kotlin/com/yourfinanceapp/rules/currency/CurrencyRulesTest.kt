@@ -21,9 +21,22 @@ class CurrencyRulesTest {
     }
 
     @Test
-    fun `AC-CUR-005-02 effective rate of an adjusted transfer`() {
-        // 10.00 USD credited as 39,500.00 COP
-        assertRate("3950", Conversion.effectiveRate(sourceMinor = 1_000, destinationMinor = 3_950_000))
+    fun `BR-CUR-007 a rate is written with the currency worth more as the unit`() {
+        fun quote(from: String, to: String, rate: String) = Conversion.quote(from, to, BigDecimal(rate)).let { "1 ${it.unit} = ${it.value} ${it.other}" }
+        assertEquals("1 USD = 4100.00 COP", quote("USD", "COP", "4100"))
+        // The same pair the other way round reads the same, never "1 COP = 0.00 USD".
+        assertEquals("1 USD = 4100.00 COP", quote("COP", "USD", "0.000243902439024390"))
+        // Close to each other: the decimals that make a difference.
+        assertEquals("1 EUR = 1.0837 USD", quote("EUR", "USD", "1.08372"))
+        assertEquals("1 EUR = 1.25 USD", quote("USD", "EUR", "0.8"))
+        assertEquals("1 USD = 17.05 MXN", quote("USD", "MXN", "17.05"))
+        assertEquals("1 USD = 1.00 USD", quote("USD", "USD", "1"))
+    }
+
+    @Test
+    fun `AC-CUR-005-02 effective rate of a transfer`() {
+        // 10.00 USD credited as 39,874.56 COP
+        assertRate("3987.456", Conversion.effectiveRate(sourceMinor = 1_000, destinationMinor = 3_987_456))
     }
 
     @Test

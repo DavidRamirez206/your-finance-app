@@ -128,6 +128,8 @@ transactions are newer on the same account (BR-TRX-010).
 - BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
 - BR-ACC-009 — An account referenced by anything cannot be deleted.
 - BR-ACC-015 — An installment plan's rate never changes after creation.
+- BR-ACC-027 — A debit card always has a savings or checking account and no balance of its own; a credit card may have the one it is paid from.
+- BR-ACC-030 — A card has at most one handling fee, in the currency of the account it is charged to.
 - balance = initialBalance + Σ effects of non-deleted transactions, at all times.
 
 ## 5. Events and notifications
@@ -284,6 +286,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a credit card account "Visa" and a cash account "Wallet"
   When the user records an income
   Then "Wallet" is offered as account and "Visa" is not
+- **AC-ACC-002-03 — Each type says what it is for (DEC-235)**
+  Given a user creating an account
+  When they choose each of the types in turn
+  Then each one says what it is for in its own words; the credit card, that the bank lends the money and what is bought is a debt
 
 **Edge cases**
 - None beyond BR-TRX-003.
@@ -870,9 +876,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 ### FR-ACC-014 — Installment plan for credit card purchases and cash advances
 
-**Description:** A credit card expense or cash advance with more than one installment produces a constant-principal plan whose installments become planned payments.
+**Description:** A credit card expense or cash advance with more than one installment, or with one that has interest, produces a constant-principal plan whose installments become planned payments.
 
-**Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 is accepted (FR-TRX-028, FR-TRX-029)
+**Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 or with interest is accepted (FR-TRX-028, FR-TRX-029)
 
 **Preconditions**
 - The card has a rate and rate type (FR-ACC-011).
@@ -885,7 +891,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 5. When an installment is confirmed, the system records the principal as a transfer from the chosen paying account to the card, and the interest as an expense in "Loans, interest" (BR-ACC-016).
 
 **Alternative and error flows**
-- **A1 — One installment** (BR-ACC-013): no plan; no interest.
+- **A1 — One installment** (BR-ACC-013, BR-TRX-032): no plan and no interest, except in a cash advance and in a purchase the user says has interest: a plan of one installment.
 - **A2 — Origin deleted** (section 3): the plan is cancelled.
 
 **Postconditions**
@@ -1059,9 +1065,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - Connectivity (BR-ACC-020).
 
 **Main flow**
-1. A member transfers money from one of their accounts into the joint account; it goes straight to the server, not to the outbox.
+1. A member transfers money from one of their accounts into the joint account, or records an income in it; it goes straight to the server, not to the outbox.
 2. The device shows it as saved only when the server confirms it; the other members are notified (FR-NOT-006).
-3. An expense or a transfer out is recorded the same way; it posts an event in the account's membership chat and notifies the other members (BR-ACC-019). Nobody approves it.
+3. An expense or a transfer out is recorded the same way; it adds an entry to the account's activity (FR-SHR-007) and notifies the other members (BR-ACC-019). Nobody approves it.
 
 **Alternative and error flows**
 - **A1 — Offline**: recording is refused with a notice; the account shows its last copy.
@@ -1089,17 +1095,17 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - **AC-ACC-017-06 — Outflow recorded directly (BR-ACC-019)**
   Given the joint account "House" of Ana, Luis and Marta with 500,000.00
   When Ana records an expense of 120,000.00 from it
-  Then it is recorded at once with author Ana, the balance is 380,000.00, the membership chat shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
-- **AC-ACC-017-07 — No incomes (BR-ACC-019)**
-  Given the joint account "House"
-  When Ana records an income of 50,000.00 in it
-  Then it is refused; she can transfer it from one of her accounts
+  Then it is recorded at once with author Ana, the balance is 380,000.00, the activity shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
+- **AC-ACC-017-07 — Incomes (BR-ACC-019)**
+  Given the joint account "House" of Ana and Luis
+  When Luis records an income of 50,000.00 in it
+  Then its balance grows, it is an income of Luis and part of his contribution, and Ana is told; without a connection it is refused
 - **AC-ACC-017-08 — Outflow without balance (BR-ACC-004)**
   Given "House" with 100,000.00
   When Luis records a transfer out of 150,000.00
   Then it is refused and nothing is posted or notified
 
-**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-121
+**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-254
 
 ### FR-ACC-018 — Edit or delete a joint account transaction
 
@@ -1209,3 +1215,478 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then she leaves, and "Rent" passes to Luis (AC-PLN-009-12)
 
 **Traceability:** FR-ACC-021 · BR-SHR-001, BR-SHR-004, BR-ACC-009, BR-ACC-026 · DEC-104, DEC-123, DEC-137, DEC-148
+
+### FR-ACC-022 — Cards
+
+**Description:** The user registers a debit card with the account it spends from, changes its name or its account, or deletes it. A credit card is created with its own record (FR-ACC-001) and can have the account it is paid from.
+
+**Actor:** user · **Trigger:** adding a card from the list of accounts, while creating an account, or from an expense or a planned payment of the account; editing a card
+
+**Preconditions**
+- For a debit card, the user has a savings or checking account, their own or joint, that is not disabled.
+
+**Main flow**
+1. The system explains that the card has no money of its own and asks which account it spends from.
+2. The user chooses one of their savings or checking accounts, enters the name of the card and, if it has one, its handling fee (FR-ACC-025).
+3. The system validates the card (BR-ACC-027) and asks the user to confirm (BR-XCT-010).
+4. The user confirms; the card is saved and nothing of the account changes.
+
+**Alternative and error flows**
+- **A1 — There is no savings or checking account:** at step 1 the system says that one is needed and offers creating it; no card can be saved until it exists. Created from the form of a new account, both are saved together (FR-ACC-001).
+- **A2 — From an expense:** the account is the one of the expense, and the payment method becomes "debit card" once the card is saved.
+- **A3 — Without account, without a name or too long** (BR-ACC-027): the card is not saved.
+- **A4 — Cancel** (BR-XCT-010): nothing is saved and what was typed stays.
+- **A5 — Another account:** the card spends from the new one from then on, and its handling fee is charged there (BR-ACC-030).
+- **A6 — Deleting it:** the card goes with its handling fee; the transactions stay as recorded.
+- **A7 — A credit card:** the user chooses the account it is paid from, or none.
+
+**Postconditions**
+- The account offers "debit card" for the expenses of whoever has a card on it (BR-TRX-028).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | debit: yes; credit: no | savings or checking account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
+| name | text | debit: yes | 1–30 characters | — | BR-ACC-027 |
+
+**Acceptance criteria**
+
+- **AC-ACC-022-01 — Registered, changed, moved and deleted (BR-ACC-027)**
+  Given the savings account "Bank" with 500,000.00, the checking account "Payroll" and an expense of 20,000.00 paid with the debit card "Visa debit" of "Bank"
+  When the user renames the card "Mastercard debit", moves it to "Payroll" and deletes it, confirming each time
+  Then each change reaches their other devices, the balance of "Bank" stays at 480,000.00 and the expense keeps its payment method
+- **AC-ACC-022-02 — Only savings and checking accounts (BR-ACC-027)**
+  Given a new account of each type
+  When the user looks for its debit card
+  Then only the savings and the checking accounts offer it, and it is not created with an account changed to another type
+- **AC-ACC-022-03 — Name bounds (BR-ACC-027)**
+  Given a user registering a debit card of "Bank"
+  When its name is empty, only spaces or 31 characters long
+  Then the card is not saved; with 1 to 30 characters it is, without the spaces around it
+- **AC-ACC-022-04 — Creating its account first (A1)**
+  Given a user without savings or checking accounts who adds the debit card "Visa debit"
+  When they ask for a new savings account, complete "Bank" and confirm
+  Then "Bank" exists and "Visa debit" spends from it; before that there was no way to save the card
+- **AC-ACC-022-05 — Apart from the accounts (FR-ACC-007)**
+  Given "Bank" with the debit card "Visa debit", and the credit card "Gold"
+  When the user looks at their accounts or searches "visa"
+  Then the cards are listed apart from the accounts, "Visa debit" with the name of its account, and the search finds it
+- **AC-ACC-022-06 — A debit card always has its account (BR-ACC-027)**
+  Given the debit card "Visa debit" of the savings account "Bank"
+  When the user saves a debit card without an account or on a general account, takes the account away from "Visa debit", or changes "Bank" to the type general
+  Then nothing is saved in any of the cases
+- **AC-ACC-022-07 — A credit card may have none (BR-ACC-027)**
+  Given a credit card without account
+  When the user links it to "Bank" and later deletes "Bank"
+  Then the card had "Bank" as the account it is paid from, and stays, without account
+
+**Edge cases**
+- In a joint account each person registers their own cards; the others do not see them.
+- Two cards can have the same name: a debit card is always seen with its account.
+
+**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-XCT-010 · DEC-195, DEC-235, DEC-247 · SRC L117
+
+### FR-ACC-023 — What a credit card owes and its payment
+
+**Description:** Each credit card says what it owes, how much of it goes by installments, and what is left to pay. The rest is paid by a transfer to the card with the amount and the account proposed.
+
+**Actor:** user · **Trigger:** consulting a credit card account; asking to pay it
+
+**Preconditions**
+- The account is a credit card that owes something.
+
+**Main flow**
+1. The system shows what the card owes and, when it has pending installments, their principal and the rest apart (BR-ACC-028).
+2. The user asks to pay the rest.
+3. The system proposes a transfer to the card for that amount, from the account that paid it last (BR-ACC-028), and says that it is not a new expense.
+4. The user changes what they need and confirms; the transfer is recorded (FR-TRX-003).
+
+**Alternative and error flows**
+- **A1 — Everything in installments:** there is nothing else to pay; the installments are paid from the planned payments (FR-PLN-005).
+- **A2 — The account that paid last is in another currency:** it is proposed without an amount.
+- **A3 — Without an account to propose:** the user chooses or creates it (FR-TRX-003).
+- **A4 — Not enough balance** (BR-ACC-004): the transfer is not recorded.
+
+**Postconditions**
+- The card owes less; income, expenses and budgets do not change (BR-STA-002).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| account | reference | yes | an enabled account that is not a debt account | the one of BR-ACC-028 | BR-TRX-003 |
+| amount | money | yes | 0.01–999,999,999.00 | what is owed outside installments | BR-TRX-001 |
+
+**Acceptance criteria**
+
+- **AC-ACC-023-01 — What it owes (BR-ACC-028)**
+  Given "Visa" with a purchase of 400,000.00 in 4 installments and another of 200,000.00 in one
+  When the user looks at "Visa"
+  Then it owes 600,000.00: 400,000.00 in installments and 200,000.00 to pay
+- **AC-ACC-023-02 — Paying is not an expense (BR-STA-002)**
+  Given "Checking" with 1,000,000.00 and a purchase of 600,000.00 with "Visa" this month
+  When the user pays "Visa" with what is proposed
+  Then "Checking" has 400,000.00, "Visa" owes nothing and the expenses of the month are still 600,000.00
+- **AC-ACC-023-03 — The account that paid it last (BR-ACC-028)**
+  Given "Checking" with 5,000,000.00, "Savings" with 300,000.00 and "Visa", which was last paid from "Savings"
+  When the user pays "Visa", or confirms one of its installments
+  Then "Savings" is proposed while it has enough, and "Checking" when it does not
+- **AC-ACC-023-04 — The first time and other currencies (BR-ACC-028)**
+  Given a card in COP that was never paid
+  When the user pays it
+  Then the first account in COP that has enough is proposed; and once it was paid from an account in USD, that one is proposed, without an amount
+- **AC-ACC-023-05 — Nothing to pay (A1)**
+  Given "Visa" with a single purchase, in 4 installments, and "MasterCard" without purchases
+  When the user looks at them
+  Then "Visa" offers its installments and no other payment, and "MasterCard" owes nothing
+
+**Edge cases**
+- A card paid ahead of its installments owes less than their principal: nothing else is left to pay. A transfer does not change its installments; paying them ahead does (FR-ACC-024).
+- A card created with a debt from before: that debt has no installments, so all of it is to pay.
+
+**Traceability:** FR-ACC-023 · BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003 · DEC-236 · SRC L192-193
+
+### FR-ACC-024 — Paying installments ahead
+
+**Description:** Part or all of the pending installments of a card purchase, a loan, a mortgage or a bank loan is paid before its dates. The user chooses to finish sooner or to pay less in each installment, after seeing what each choice leaves.
+
+**Actor:** user · **Trigger:** asking to pay ahead the installments of a planned payment
+
+**Preconditions**
+- The plan has pending installments and none of them is overdue.
+
+**Main flow**
+1. The system shows the pending principal and how many installments are left.
+2. The user gives an amount. For each choice the system shows the installments left, the next one and the interest saved (BR-ACC-029); "fewer installments" is chosen at first.
+3. The system proposes the account that pays (BR-ACC-028) and, when it is in another currency, shows what leaves it (BR-PLN-010).
+4. The user changes what they need and confirms.
+5. The system records the transfer to the debt, or the repayment of the bank loan, and replaces the pending installments.
+
+**Alternative and error flows**
+- **A1 — Everything pending:** no installments are left, so there is nothing to choose; the system shows the interest saved.
+- **A2 — A single installment pending:** both choices leave the same, so there is nothing to choose.
+- **A3 — An overdue installment** (BR-ACC-029): nothing is recorded; it is paid first (FR-PLN-005).
+- **A4 — More than what is pending** (BR-ACC-029): nothing is recorded.
+- **A5 — Not enough balance** (BR-ACC-004): nothing is recorded.
+- **A6 — Deleting it:** while it is the latest transaction of its accounts (BR-TRX-010), the installments it replaced return.
+- **A7 — Without a connection:** it is recorded on the device and uploaded later (BR-XCT-008); when an account is a joint one, it needs a connection.
+
+**Postconditions**
+- The debt is lower by the whole amount, the pending installments add up to what the plan still owes, and income, expenses and budgets do not change (BR-STA-002).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money, in the currency of the debt | yes | 0.01–pending principal | — | BR-ACC-029 |
+| choice | fewer or lower installments | yes | — | fewer | BR-ACC-029 |
+| account that pays | reference | yes | an enabled account that is not a debt account; for a bank loan, in its currency | the one of BR-ACC-028 | BR-ACC-016, BR-DBT-003 |
+
+**Acceptance criteria**
+
+- **AC-ACC-024-01 — Finishing sooner (BR-ACC-029)**
+  Given a purchase of 1,200,000.00 with "Visa" in 12 installments at 2 % a month, none paid
+  When the user pays 400,000.00 ahead with fewer installments
+  Then 8 installments of 100,000.00 of principal are left on their first dates, the next one with 16,000.00 of interest; 84,000.00 of interest are saved, and the debt is 800,000.00
+- **AC-ACC-024-02 — Paying less in each (BR-ACC-029)**
+  Given the same purchase
+  When the user pays 600,000.00 ahead with lower installments
+  Then 12 installments of 50,000.00 of principal are left, the next one with 12,000.00 of interest, and 78,000.00 are saved
+- **AC-ACC-024-03 — A loan (BR-ACC-029)**
+  Given a loan of 10,000,000.00 in 12 months at 1 % a month, with installments of 888,487.89
+  When the user pays 3,000,000.00 ahead
+  Then with fewer installments 9 are left, of 888,487.89 but the last one, which is not higher; with lower ones 12 are left, those of a loan of 7,000,000.00; and the first choice saves more interest
+- **AC-ACC-024-04 — Everything (A1)**
+  Given the purchase of AC-ACC-024-01
+  When the user pays 1,200,000.00 ahead
+  Then no installments are left and all their interest, 156,000.00, is saved
+- **AC-ACC-024-05 — What cannot be paid ahead (A3, A4, A5)**
+  Given a plan
+  When the user pays ahead with an overdue installment, with none pending, more than what is pending, or more than the account has
+  Then nothing is recorded and the installments do not change
+- **AC-ACC-024-06 — Deleting it (A6)**
+  Given a payment ahead that is the latest transaction of its accounts
+  When the user deletes it
+  Then both accounts, the installments and their amounts are as before it
+- **AC-ACC-024-07 — From another currency (BR-PLN-010)**
+  Given "Visa" in COP and "Dollars" in USD
+  When the user pays installments of "Visa" ahead from "Dollars"
+  Then the converted amount leaves "Dollars" and the debt goes down by the amount in COP
+- **AC-ACC-024-08 — A bank loan (BR-DBT-015)**
+  Given a bank loan with 12 pending installments
+  When the user asks to pay it from their debts
+  Then its installments are offered; and paying half of it ahead with fewer installments leaves half of the debt, due with its last installment, until that payment is deleted
+- **AC-ACC-024-09 — Seeing before choosing (A1, A4)**
+  Given a plan with pending installments
+  When the user gives an amount
+  Then what each choice leaves is shown; with everything pending no choice is asked, and an amount above it is said before confirming
+
+**Edge cases**
+- A transfer to the card or loan made without this flow lowers the debt and does not change the installments; the system says so before recording it.
+- A plan recorded before this requirement needs a connection once, to receive its rate.
+
+**Traceability:** FR-ACC-024 · BR-ACC-004, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-DBT-015, BR-PLN-010, BR-STA-002, BR-TRX-010 · DEC-241 · Q-ACC-005
+
+### FR-ACC-025 — Handling fee of a card
+
+**Description:** The user says that a card has a handling fee and the system reminds each charge. It is a planned payment of the card (FR-PLN-001).
+
+**Actor:** user · **Trigger:** creating a card; asking for the fee of a card
+
+**Preconditions**
+- The card exists or is being created.
+
+**Main flow**
+1. The user says that the card has a handling fee and enters its amount, the date of its first payment and how often it is charged.
+2. The system validates them (BR-ACC-030) and asks the user to confirm (BR-XCT-010).
+3. The user confirms; the charges to come are among the planned payments. Nothing is paid.
+
+**Alternative and error flows**
+- **A1 — Not valid** (BR-ACC-030, BR-PLN-002): nothing is saved, neither the card when it is new.
+- **A2 — Changing it:** the new amount applies to every charge not paid yet.
+- **A3 — Removing it:** the charges owed and to come go; what was paid stays.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01–999,999,999.00 | — | BR-ACC-030 |
+| first payment | date | yes | today or later, day 1–28 | today, or the 1st of next month after day 28 | BR-ACC-030, BR-PLN-002 |
+| frequency | enum | yes | every month, every 3 months, every year | every month | BR-ACC-030 |
+
+**Acceptance criteria**
+
+- **AC-ACC-025-01 — Charged where the card spends (BR-ACC-030)**
+  Given the debit card "Visa debit" of "Bank"
+  When the user gives it a fee of 15,000.00 from 2026-03-15 every month, and later moves the card to "Payroll", in the same currency
+  Then the balance of "Bank" does not change, the fee is among the planned payments, and after the move it is charged to "Payroll"
+- **AC-ACC-025-02 — Paying one (FR-PLN-005)**
+  Given that fee and "Bank" with 500,000.00
+  When the user confirms the first charge and then deletes the card
+  Then the balance is 485,000.00, the expense stays, and no charge is left
+- **AC-ACC-025-03 — With a new debit card**
+  Given a user creating a debit card
+  When they say it has a fee without an amount, and then with 15,000.00 every 3 months
+  Then the first time nothing is saved, and the second the card and its fee are
+- **AC-ACC-025-04 — With a new credit card**
+  Given a user creating a credit card
+  When they choose the account it is paid from and a fee of 20,000.00
+  Then the card has both, and its fee is charged to the card itself
+
+**Traceability:** FR-ACC-025 · BR-ACC-030, BR-PLN-002, BR-XCT-010 · DEC-248
+
+### FR-ACC-026 — Paying what is owed of a handling fee
+
+**Description:** The charges not paid add up; the user pays them together, as far as the money goes.
+
+**Actor:** user · **Trigger:** looking at a card with charges owed
+
+**Preconditions**
+- The card has a handling fee with a charge dated today or earlier that was neither paid nor skipped.
+
+**Main flow**
+1. The system shows how many charges are owed, their sum and how many the money covers (BR-ACC-031).
+2. The user asks to pay and confirms.
+3. The system records one expense for each covered charge, the oldest first.
+
+**Alternative and error flows**
+- **A1 — Not enough for all:** the covered ones are paid, the user is told that the rest is still owed.
+- **A2 — Not enough for the oldest** (BR-ACC-031): nothing is recorded.
+
+**Acceptance criteria**
+
+- **AC-ACC-026-01 — It adds up (BR-ACC-031)**
+  Given a fee of 15,000.00 every month and an account without money
+  When three charges pass
+  Then 45,000.00 are owed and none was paid by itself
+- **AC-ACC-026-02 — The oldest first (BR-ACC-031)**
+  Given three charges of 15,000.00 owed and 32,000.00 in the account
+  When the user pays what is owed
+  Then the two oldest are paid whole and the third is still owed
+- **AC-ACC-026-03 — Seen and paid in the card**
+  Given the case of AC-ACC-026-02
+  When the user looks at the card and pays
+  Then they see the three charges and that the money covers two, and after paying, that one is left and the balance is 2,000.00
+- **AC-ACC-026-04 — A credit card (BR-ACC-031)**
+  Given a credit card with a limit of 20,000.00, no debt and two charges of 15,000.00 owed
+  When the user pays what is owed
+  Then one is paid, the card owes 15,000.00, and the other is still owed
+
+**Traceability:** FR-ACC-026 · BR-ACC-004, BR-ACC-031, BR-PLN-010 · DEC-248 · Q-ACC-006
+
+### FR-ACC-027 — Pockets of an account
+
+**Description:** Money of an account set aside under a name.
+
+**Actor:** user · **Trigger:** looking at an account
+
+**Preconditions**
+- The account is cash, checking or savings, enabled and not joint.
+
+**Main flow**
+1. The user gives a name, a color and an icon, and confirms.
+2. The system creates the pocket, empty.
+3. The user can change its data or delete it, after confirming.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30, unique in the account | — | BR-ACC-032 |
+| color | color | yes | — | that of the account | BR-ACC-032 |
+| icon | icon | yes | from the catalog | — | BR-ACC-032 |
+
+**Acceptance criteria**
+
+- **AC-ACC-027-01 — Create, change and delete (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and the pocket "Trip" with 200,000.00
+  When the user renames it to "Beach" and later deletes it
+  Then every device of theirs shows it, and with it deleted the 500,000.00 are available
+- **AC-ACC-027-02 — Which accounts and how many (BR-ACC-032)**
+  Given an investment account, a joint account and an account with 10 pockets
+  When the user creates a pocket in each
+  Then the three are refused, each with its reason
+- **AC-ACC-027-03 — Names (BR-ACC-032)**
+  Given the pocket "Trip"
+  When the user creates "trip" in the same account
+  Then it is refused; in another account it is accepted
+- **AC-ACC-027-04 — Seen in the account**
+  Given "Nequi" with 500,000.00 and 200,000.00 in "Trip"
+  When the user opens the account
+  Then they see the balance, 300,000.00 available, 200,000.00 in pockets and the pocket with its amount
+- **AC-ACC-027-05 — The account keeps what they need (BR-ACC-032)**
+  Given an account without transactions, with 500,000.00 and 200,000.00 in a pocket
+  When the user changes it to investment, changes its currency or lowers its initial balance to 199,999.99
+  Then it is refused; deleting the account deletes its pockets
+
+**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253
+
+### FR-ACC-028 — Put money in a pocket and take it out
+
+**Description:** Moves money between what is available and a pocket of the same account.
+
+**Actor:** user · **Trigger:** choosing a pocket
+
+**Main flow**
+1. The user types an amount and confirms.
+2. The system changes what the pocket holds and keeps the date and the amount. The balance of the account does not change and no transaction is recorded.
+
+**Acceptance criteria**
+
+- **AC-ACC-028-01 — Put in (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and nothing set aside
+  When the user puts 200,000.00 in "Trip"
+  Then the balance is 500,000.00, 300,000.00 are available and the history has 200,000.00 with its date; 500,000.01 is refused
+- **AC-ACC-028-02 — Take out (BR-ACC-032)**
+  Given "Trip" with 200,000.00
+  When the user takes out 50,000.00
+  Then it holds 150,000.00; taking out 150,000.01 is refused
+- **AC-ACC-028-03 — It is not spent (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and 200,000.00 in "Trip"
+  When the user records an expense or a transfer of 300,000.01, or lowers or deletes the income the money came from
+  Then it is refused, saying that the money is in pockets; with 500,000.01 the balance is not enough (BR-ACC-004)
+- **AC-ACC-028-04 — What is available**
+  Given the same account
+  When the home and the widget show the available money
+  Then they count 300,000.00, and the net worth 500,000.00
+- **AC-ACC-028-05 — A rejected repayment (BR-DBT-014)**
+  Given a repayment Ana recorded, whose 50,000.00 are already in a pocket
+  When Luis rejects it
+  Then the debt is pending again and the money stays as an income of Ana marked "Rejected repayment"
+
+**Traceability:** FR-ACC-028 · BR-ACC-032, BR-ACC-004 · DEC-253
+
+### FR-ACC-029 — Adjust the balance
+
+**Description:** When the bank says another figure, the user writes it and records what is missing.
+
+**Actor:** user · **Trigger:** adjusting the balance of an enabled account
+
+**Main flow**
+1. The user writes what the account really holds or, in an account of debt, what is really owed.
+2. The system says which transaction is missing and for how much (BR-ACC-033).
+3. The user completes it, at least with its category, and records it (FR-TRX-001, FR-TRX-002).
+
+**Alternative and error flows**
+- **A1 — Same balance** (BR-ACC-033): nothing is missing.
+- **A2 — A credit card owes less** (BR-ACC-033): the user is told to record the payment.
+
+**Postconditions**
+- The balance is the one written, once the transaction is recorded.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| realBalance | money | yes | 0–999,999,999.99 | none | BR-ACC-033 |
+
+**Acceptance criteria**
+
+- **AC-ACC-029-01 — Less money than it says (BR-ACC-033)**
+  Given a savings account with 500,000.00
+  When the user writes that it holds 488,000.00
+  Then an expense of 12,000.00 is proposed; with 503,000.00 it would be an income of 3,000.00
+- **AC-ACC-029-02 — Accounts of debt (BR-ACC-033)**
+  Given a credit card that owes 10,000.00
+  When the user writes that 10,500.00 are owed
+  Then an expense of 500.00 is proposed
+- **AC-ACC-029-03 — Nothing to propose (BR-ACC-033)**
+  Given a credit card that owes 10,000.00
+  When the user writes that 9,000.00 are owed, or 10,000.00
+  Then nothing is proposed and the user is told why
+
+**Traceability:** FR-ACC-029 · BR-ACC-033, BR-TRX-003, BR-ACC-004 · DEC-259
+
+### FR-ACC-030 — Statement of a credit card
+
+**Description:** The card follows the cut-off and payment days of the bank.
+
+**Actor:** user · **Trigger:** creating or editing a credit card, or opening one that owes something
+
+**Preconditions**
+- The account is a credit card.
+
+**Main flow**
+1. The user gives the cut-off day and the payment day of the card.
+2. The installments of each new purchase or cash advance fall due on the payment day of its statement and of the following months.
+3. The system shows what the last statement still asks for, until when it is paid and when the next one is cut.
+
+**Alternative and error flows**
+- **A1 — No days**: the first installment falls due one month after the purchase and no statement is shown.
+- **A2 — One day alone, or out of range** (BR-ACC-034): the card is not saved.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| cut-off day | integer | with the payment day | 1–31 | none | BR-ACC-034 |
+| payment day | integer | with the cut-off day | 1–31 | none | BR-ACC-034 |
+
+**Postconditions**
+- Plans that already existed keep their dates.
+
+**Acceptance criteria**
+
+- **AC-ACC-030-01 — Which statement (BR-ACC-034)**
+  Given a card cut on day 15 and paid on day 5
+  When a purchase in 3 installments is made on 2026-01-15 and another on 2026-01-16
+  Then the first one falls due on 2026-02-05, 2026-03-05 and 2026-04-05, and the second starts on 2026-03-05
+- **AC-ACC-030-02 — Months without the day (BR-ACC-034)**
+  Given a card cut on day 10 and paid on day 30
+  When a purchase in 3 installments is made on 2026-02-01
+  Then they fall due on 2026-02-28, 2026-03-30 and 2026-04-30
+- **AC-ACC-030-03 — What the statement asks for (BR-ACC-034, BR-ACC-028)**
+  Given that first card, which owes 1,000,000.00 without installments, 400,000.00 of them bought after the last cut
+  When the user opens it on 2026-01-20
+  Then the last statement asks for 600,000.00 until 2026-02-05, the next cut is on 2026-02-15, and 600,000.00 is proposed to pay
+- **AC-ACC-030-04 — Both or none (BR-ACC-034)**
+  Given a new credit card
+  When the user gives only the cut-off day, or a day 0 or 32
+  Then it is not saved; without any of the two it is
+
+**Edge cases**
+- On the day of the cut, its statement is still open.
+- A statement that was not paid in time is shown as due; the app calculates no late interest.
+
+**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268

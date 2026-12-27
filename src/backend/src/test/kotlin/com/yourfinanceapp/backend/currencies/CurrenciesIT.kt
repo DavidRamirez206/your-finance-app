@@ -120,8 +120,84 @@ class CurrenciesIT : IntegrationTest() {
     fun `AC-CUR-007-01 records untouched when the local currency changes`() {
         val user = registerUser()
         assertEquals("FR-CUR-002", command(user, "UpdatePreferences", mapOf("localCurrency" to "EUR"), recordedAt = today).ruleId)
+        val wallet = account(user, "Wallet", "COP", 10_000_000)
+        val lunch = expense(user, wallet, 4_000_000, "2026-03-09T15:00:00Z")
         assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "USD"), recordedAt = today).outcome)
         assertEquals("USD", currencies(user).path("localCurrency").asText())
+        assertEquals(4_000_000L to "COP", asUser(user) { it.sql("select amount_minor, currency from app.transaction where id = ?").param(lunch).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.single() })
+        assertEquals(6_000_000L, asUser(user) { it.sql("select balance_minor from app.account where id = ?").param(wallet).query(Long::class.java).single() })
+    }
+
+    private fun account(user: TestUser, name: String, currency: String, balance: Long): UUID = UUID.randomUUID().also { id ->
+        val answer = command(user, "CreateAccount", mapOf("id" to id, "name" to name, "description" to name, "type" to "savings", "currency" to currency, "color" to "#2E7D32", "initialBalanceMinor" to balance))
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+    }
+
+    private fun expense(user: TestUser, accountId: UUID, amount: Long, at: String, original: Pair<Long, String>? = null): UUID = UUID.randomUUID().also { id ->
+        val category = asUser(user) { it.sql("select id from app.category where default_key = 'food_drinks_groceries'").query(UUID::class.java).single() }
+        val answer = command(
+            user, "RecordTransaction",
+            mapOf("id" to id, "type" to "expense", "amountMinor" to amount, "accountId" to accountId, "categoryId" to category, "paymentMethod" to "cash",
+                "originalAmountMinor" to original?.first, "originalCurrency" to original?.second),
+            recordedAt = Instant.parse(at),
+        )
+        assertEquals("accepted", answer.outcome, answer.body.toString())
+    }
+
+    private fun localRate(user: TestUser, id: UUID): java.math.BigDecimal? =
+        asUser(user) { it.sql("select local_rate from app.transaction where id = ?").param(id).query { rs, _ -> rs.getBigDecimal(1) }.list()[0] }
+
+    private fun assertWorth(expectedMinor: Long, amountMinor: Long, rate: java.math.BigDecimal?) =
+        assertEquals(expectedMinor, com.yourfinanceapp.rules.currency.Conversion.convert(amountMinor, rate!!))
+
+    @Test
+    fun `AC-CUR-007-02 after changing the local currency each transaction is worth its date's rate in the new one`() {
+        com.yourfinanceapp.backend.support.TestDatabase.asOwner("delete from app.exchange_rate")
+        val user = registerUser()
+        provider.reset()
+        provider.publish("2026-01-10", "COP" to "4000", "EUR" to "0.8")
+        provider.publish("2026-03-09", "COP" to "4500", "EUR" to "0.9")
+        assertEquals("accepted", add(user, "EUR").outcome)
+        assertEquals("accepted", add(user, "COP").outcome)
+        val wallet = account(user, "Wallet", "COP", 100_000_000)
+        val january = expense(user, wallet, 4_000_000, "2026-01-10T15:00:00Z")
+        // Typed in dollars from the account in pesos: once dollars are the local currency, it is worth what was typed.
+        val typed = expense(user, wallet, 4_111_111, "2026-01-10T16:00:00Z", original = 1_000L to "USD")
+        assertWorth(4_000_000, 4_000_000, localRate(user, january))
+        assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "USD"), recordedAt = today).outcome)
+        // 40,000.00 COP of 2026-01-10 at 1 USD = 4,000.00 COP.
+        assertWorth(1_000, 4_000_000, localRate(user, january))
+        assertWorth(1_000, 4_111_111, localRate(user, typed))
+        // And to a third currency: 40,000.00 COP = 10.00 USD = 8.00 EUR that day.
+        assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "EUR"), recordedAt = today).outcome)
+        assertWorth(800, 4_000_000, localRate(user, january))
+    }
+
+    @Test
+    fun `FR-CUR-007 the rates missing for the new local currency are asked for at once`() {
+        com.yourfinanceapp.backend.support.TestDatabase.asOwner("delete from app.exchange_rate")
+        val user = registerUser()
+        asUser(user) { it.sql("insert into app.user_currency (user_id, code) values (?, 'EUR')").param(user.id).update() }
+        val wallet = account(user, "Wallet", "COP", 100_000_000)
+        val lunch = expense(user, wallet, 4_000_000, "2026-03-09T15:00:00Z")
+        // Nothing stored yet: the provider is asked when the change is saved, without waiting for the job.
+        assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "EUR"), recordedAt = today).outcome)
+        // 1 USD = 4,000.00 COP = 0.90909090 EUR.
+        assertWorth(909, 4_000_000, localRate(user, lunch))
+        // Choosing the same one again changes nothing.
+        val before = provider.requestedDates.size
+        assertEquals("accepted", command(user, "UpdatePreferences", mapOf("localCurrency" to "EUR"), recordedAt = today).outcome)
+        assertEquals(before, provider.requestedDates.size)
+    }
+
+    @Test
+    fun `FR-CUR-003 adding a currency brings its rates of the last months too`() {
+        val user = registerUser()
+        provider.publish("2026-01-05", "GBP" to "0.75")
+        provider.publish("2026-03-06", "GBP" to "0.76")
+        assertEquals("accepted", add(user, "GBP").outcome)
+        val days = currencies(user, "2025-06-01").path("rates").filter { it.path("currency").asText() == "GBP" }.map { it.path("date").asText() }
+        assertEquals(listOf("2026-01-05", "2026-03-06"), days)
     }
 
     @Test

@@ -16,3 +16,10 @@
 - **Detail:** Planned payments and app usage reminder show their time (09:00 and 20:00 by default); choosing it offers the 24 hours, 00:00 to 23:00. Event types show no time.
 - **Source:** DEC-085, DEC-086
 - **Related:** FR-NOT-003, BR-NOT-005, BR-NOT-006
+
+### UI-NOT-003 — Answers on a reminder
+
+- **Where:** The notification of the device for a planned payment.
+- **Detail:** Two buttons: "Pay" ("Received" for an income) and "Skip". The first opens the sheet that confirms the payment and the second its question.
+- **Source:** DEC-266
+- **Related:** FR-PLN-006, BR-NOT-009

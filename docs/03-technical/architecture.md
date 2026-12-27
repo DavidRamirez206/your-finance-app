@@ -9,7 +9,7 @@
 flowchart LR
     user([App user])
     app[YourFinanceApp<br/>Android app]
-    backend[YourFinanceApp backend<br/>Cloud Run]
+    backend[YourFinanceApp backend<br/>Render]
     db[(PostgreSQL<br/>Supabase)]
     files[(Profile photos<br/>Supabase Storage)]
     auth[Firebase Authentication]
@@ -62,18 +62,14 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `GET /v1/users?q=&page=` | User search: public fields, 20 per page, 30 per minute (FR-SOC-001). ADR-0030 |
 | `GET /v1/users/{id}` | Public profile with the personal streak (FR-SOC-002, FR-STK-001). |
 | `POST /v1/friend-requests`, `POST /v1/friend-requests/{id}/answer`, `DELETE /v1/friend-requests/{id}`, `DELETE /v1/friends/{id}` | Friends (FR-SOC-003 to FR-SOC-005). |
-| `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports`, `POST /v1/terms-acceptance` | Safety (FR-SOC-006 to FR-SOC-008). |
+| `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports` | Safety (FR-SOC-006, FR-SOC-007). |
 | `POST /v1/invitations`, `POST /v1/invitations/{id}/answer`, `DELETE /v1/invitations/{id}` | Invite friends to any shared thing (`kind`, `thingId`, `userIds`; all or none), answer, cancel (FR-SHR-001, FR-SHR-002). Online only. ADR-0030 |
 | `DELETE /v1/memberships/{kind}/{thingId}`, `DELETE /v1/memberships/{kind}/{thingId}/members/{userId}` | Leave a shared thing, with succession; the owner removes a member (FR-SHR-003, BR-SHR-004). Online only. ADR-0030 |
 | `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction` or `ConfirmOccurrence`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
 | `PUT /v1/joint-accounts/{id}/alerts` | A member who is not the owner sets their own balance alerts on the joint account (FR-ACC-020) |
-| `POST /v1/chat/direct` | The one-to-one chat with a friend, created once (FR-CHT-001, BR-CHT-004). Online |
-| `POST /v1/chat/groups`, `PUT /v1/chat/groups/{id}/name`, `POST /v1/chat/groups/{id}/people`, `DELETE /v1/chat/groups/{id}/people/{userId}` | Free group chats: friends of the manager, at most 10 people, succession to the longest-standing member, deleted when nobody is left (FR-CHT-002, BR-CHT-005). Online |
-| `POST /v1/chat/messages` | A message with the id the device made: the same id again answers with the stored message (BR-CHT-007). The server gives it its time and place (`position`). Beyond 30 messages in any 60 seconds it answers `429` with `details.retryAfterSeconds` and the device sends it by itself then (BR-CHT-002). Written offline, it waits on the device and goes in the order written, each on its own (FR-CHT-007, DEC-155). In the same transaction `pg_notify('chat', '<chat id>:<message id>')`; after commit, a high-priority push of type `chat` (collapse key: the chat) to participants without that chat open, unless they turned chat notifications off (DEC-156). ADR-0028 |
-| `PUT /v1/chat/messages/{id}`, `DELETE /v1/chat/messages/{id}` | Edit or delete during 15 minutes after the server received it, by the server's clock (BR-CHT-003). A deleted message keeps its text hidden on the server; the change feed sends it without text. Online |
 | `DELETE /v1/devices/{installationId}` | Signing out forgets this installation for the signed-in user, so its pushes stop (DEC-159) |
-| `POST /v1/streak/opened`, `GET /v1/streak`, `GET /v1/chat/{id}/streak` | Streaks (FR-STK-001, FR-STK-002, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. Streaks are computed when read, by the server's clock; the chat streak only for the two people of a one-to-one chat. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
-| `GET /v1/chat/socket` (WebSocket) | Signed in with the `Authorization` header. The device sends `{"type":"show","conversationId":…}` for the chat on screen, `ping` every 30 seconds and `hide`; the server answers `refused` for a chat the user does not see and sends `{"type":"message","message":{…}}` with each message of the chat shown. Presence lives in `chat_presence`, refreshed every 30 seconds and ignored after 60, and each instance deletes its own on start (DEC-157), so no instance pushes a message to someone who has that chat open. One `LISTEN chat` connection per instance (FR-CHT-006, DEC-118). ADR-0028 |
+| `POST /v1/streak/opened`, `GET /v1/streak` | Personal streak (FR-STK-001, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. The streak is computed when read, by the server's clock. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
+| `GET /v1/chat/socket` (WebSocket) | The live connection of an open app (ADR-0039), signed in with the `Authorization` header; the device sends `ping` every 30 seconds. After a change commits, the server sends a notice without data and the device downloads the change feed. The path keeps its first name for the versions already installed; there is no chat (DEC-217) |
 | `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
 | `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
@@ -91,7 +87,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `Create/Update/Delete` Category, Tag, Counterparty; `SetCategoryVisibility` | CAT, TAG, CPT. `UpdateCategory` carries no name for a default category (BR-CAT-007). A counterparty is in use only by references that are not deleted (DEC-093) |
 | `CreateDebt`, `AddDebtRecord`, `ExtendDebtDueDate`, `DeleteDebtMovement` | DBT. Debt movements are changed only through these commands; `ReclassifyTransaction` changes their note and tags. `CreateDebt` with `linked` offers a lent debt to the friend its counterparty is linked to (FR-DBT-010); in a linked debt only the borrower records repayments, nothing increases it and its movements are not deleted (Q-DBT-005) |
 | `AnswerLinkedDebt`, `AnswerLinkedRepayment`, `ProposeLinkedChange`, `AnswerLinkedChange` | FR-DBT-011 to FR-DBT-013. The friend accepts a linked debt into one of their accounts (any currency, DEC-143) or declines it; the lender confirms a repayment into one of their accounts or rejects it; either proposes an adjustment of the amount or a new due date, which the other answers (DEC-142). What changes the other person's own accounts (a declined debt, DEC-124; a rejected repayment, DEC-141) runs in that person's transaction after commit. Online only (BR-XCT-009) |
-| `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence` | PLN |
+| `Create/Update/Delete PlannedPayment`, `ConfirmOccurrence`, `SkipOccurrence`, `PrepayOccurrences` | PLN |
 | `CreateBudget`, `UpdateBudget`, `DeleteBudget` | BUD. The payload carries the budget's data and its scope (`categoryIds`, `accountIds`, `tagIds`); the change feed sends the scope with the budget. Its alerts are evaluated after every command that changes transactions, and every hour for the projection (FR-BUD-006); saving a budget only records where it stands, without notifying (BR-BUD-008). Only the user's own transactions count (BR-ACC-023) |
 | `CreateGoal`, `UpdateGoal`, `DeleteGoal` | GOL. The payload carries the goal's data and its linked savings accounts (`accountIds`); the change feed sends them with the goal. After every command that changes balances, a goal that reaches its target notifies once (FR-GOL-006). A goal linked to a joint account is a shared goal: the command takes the account's lock, only the owner changes or deletes it, the other members are told of each change, and reaching it notifies every member (BR-GOL-005, BR-GOL-006) |
 | `AddCurrency`, `RemoveCurrency` | FR-CUR-002, FR-CUR-003 (online only: adding loads the currency's rate) |
@@ -158,7 +154,14 @@ Transaction commands:
   by debts, planned payments or installments are changed through the commands of those features and are
   rejected here with `BR-XCT-008` (`derived`).
 - `local_rate` is the rate to the local currency of the latest stored date not after the transaction's
-  date, or null while no rate is stored; the daily job fills it later (section 4.4).
+  date, or null while the rates of that date are not known; the daily job fills it later (section 4.4). An
+  amount typed in the local currency (`original_amount_minor`, `original_currency`) keeps instead the rate
+  that gives back exactly what was typed (BR-CUR-002, BR-TRX-027).
+- What is recorded in the account is computed by the device with its stored rate and sent with what was
+  typed: the user confirmed that amount, so the server checks its bounds and never replaces it.
+- `UpdatePreferences` with another `localCurrency`, one of the user's, gives every transaction its rate to
+  the new currency in the same transaction; the ones whose rates are not stored are asked to the provider
+  right after the commit, and by the daily job if that fails (FR-CUR-007).
 
 Amounts are integer minor units (ADR-0003); codes are those of the database catalogs (`savings`,
 `credit_card`, `namv`…).
@@ -230,6 +233,18 @@ the occurrence to pending, when together they are the latest of every account th
 The device creates the same planned payment and occurrences offline, with the same ids, and the
 server's rows replace them on download.
 
+Installments are paid ahead with `PrepayOccurrences` `{plannedPaymentId, transactionId, payingAccountId, amountMinor,
+mode, paidMinor?}` (BR-ACC-029), where `mode` is `fewer` or `lower` and `paidMinor` is what leaves an account in
+another currency. The transfer has origin `installment` without `origin_ref`; for a bank loan it is a debt record. The
+occurrences replaced are kept as text in `transaction.prepaid_plan`, and `DeleteTransaction` or `DeleteDebtMovement`
+restores them. The planned payment of a plan travels in the change feed with `plan_rate` and `plan_method`, so the
+device calculates the same offline.
+
+Cards are written with `CreateCard`, `UpdateCard` `{id, name, accountId}` and `DeleteCard` `{id}` (BR-ACC-027). The card
+of a credit card is created and deleted by the database with its account, under the same id, and only its `accountId`
+is updated. The handling fee is a planned payment sent with `cardId` (BR-ACC-030): `UpdateCard` moves it to the new
+account of a debit card, and paying what is owed is one `ConfirmOccurrence` for each charge (BR-ACC-031).
+
 Any other planned payment is confirmed with `{occurrenceId, transactionId, amountMinor?}`: the backend
 records an income or expense with origin `planned_payment` and the occurrence as `origin_ref`; the
 amount is required when the account's currency differs from the planned one, and the occurrence keeps
@@ -267,13 +282,14 @@ priority, `collapse_key` = the user's id, valid for 12 hours. It is not a notifi
 stops it and nothing reaches the inbox (BR-NOT-008). The app answers it with its usual download; it also
 downloads when opened, after uploading its outbox and every 12 hours, and never polls. Today the social
 events use it (requests sent, answered or cancelled, friendships ended, blocks, public profile changes,
-deleted profiles); sharing, joint accounts and chat join with their domains. A notice lost because the
+deleted profiles); sharing and joint accounts join with their domains. A notice lost because the
 instance stopped right after the commit is repaired by the next opening or the 12-hour sync.
 
 The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
 It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
 under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the
-provider for the rates in force on their date when that date has none stored, and sets `local_rate`
+provider for the rates in force on their date when that date has none stored (up to 5 days one by one,
+more in one question for the whole time between them), and sets `local_rate`
 to the rate of that date (BR-CUR-002). Filling a rate changes the transaction's version, so devices
 download it. A transaction whose date the provider cannot answer stays waiting for the next run.
 

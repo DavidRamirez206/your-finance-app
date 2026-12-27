@@ -6,16 +6,16 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo and account type. Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
-- **Source:** SRC L18-20
-- **Related:** FR-ACC-008, BR-ACC-017
+- **Detail:** A horizontal container with name, logo, and account type. "Adjust balance" asks what the account really holds and says which movement is missing (FR-ACC-029). An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005) and "Record cashback", which asks for the amount the bank credited (DEC-273). A credit card that owes something has next a container with what it owes and, when part of it goes by installments, both parts; a button to pay the rest, another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). With the days of the card, it also has what the last statement still asks for, until when it is paid, in red once it is late, and the next cut-off (DEC-268). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Source:** SRC L18-20; DEC-235, DEC-236, DEC-268, DEC-273
+- **Related:** FR-ACC-008, FR-ACC-023, BR-ACC-017
 
 ### UI-ACC-002 — New account form
 
 - **Where:** New account screen.
-- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). Every item of every section has a short description of what it represents.
-- **Source:** SRC L22-26, L49-58
-- **Related:** FR-ACC-001, FR-XCT-008
+- **Detail:** Divided into sections: main (name, description, initial balance, currency, color, type), notifications (two switches), actions (exclude from statistics switch). No type comes chosen, and the picker of any other color opens only when asked (DEC-259). Every item of every section has a short description of what it represents; under the types, what the chosen one is for. A new savings or checking account has a section to create its debit card with it: a switch, its name and its handling fee. A credit card asks, optionally, for its cut-off and payment days (DEC-268), and has a section with the account it is paid from and, when it is new, its handling fee: a switch, the amount, the first payment and how often. In a new account, "Debit card" is beside the types and opens a sheet that explains what it is and asks for its name and for its account: one of the user's, or a new one that opens in this form with the card in it (DEC-247). Without a savings or checking account the sheet says that one is needed first and has no way to save.
+- **Source:** SRC L22-26, L49-58; DEC-235, DEC-247, DEC-248, DEC-268
+- **Related:** FR-ACC-001, FR-ACC-022, FR-ACC-025, FR-XCT-008
 
 ### UI-ACC-003 — Custom color picker
 
@@ -28,6 +28,20 @@
 ### UI-ACC-004 — Account list and selection
 
 - **Where:** Accounts list reached from the accounts card or the navigation.
-- **Detail:** Lists every account with its icon, with a search option; from the accounts card, it allows choosing the accounts shown on the home.
-- **Source:** SRC L13, L80, L185
+- **Detail:** Lists every account with its icon and its type under "Accounts" and, apart, the cards under "Cards": the debit ones with their account and what is owed of their fee, the credit ones with what they owe, and a way to add each kind. The search finds both; from the accounts card, it allows choosing the accounts shown on the home.
+- **Source:** SRC L13, L80, L185; DEC-235, DEC-247
 - **Related:** FR-ACC-007, FR-HOM-008
+
+### UI-ACC-005 — Debit card and handling fee
+
+- **Where:** Detail of a debit card, and detail of a credit card for the container of the fee.
+- **Detail:** The name of the card, its account with its balance and a link to it. A container with the handling fee: how often, its amount, the next date and, when some is owed, how many charges, their sum in large figures, how many of them the money covers and a button to pay them; a sentence says that what is not paid adds up. From it the fee is changed, removed, or its payments are seen, where one can be skipped. Without a fee, what it is and a button to add it. At the bottom, edit and delete the card.
+- **Source:** DEC-247, DEC-248
+- **Related:** FR-ACC-022, FR-ACC-025, FR-ACC-026
+
+### UI-ACC-006 — Pockets
+
+- **Where:** Detail of a cash, checking or savings account.
+- **Detail:** Under the balance, how much is available and how much is in pockets. A container with each pocket: icon in its color, name and what it holds, and a button to add another; without any, what they are for. Choosing one opens it: what it holds, buttons to put money in and take it out, its history with dates, and edit and delete. When an amount does not fit because the money is in pockets, the message says to take it out first.
+- **Source:** DEC-253
+- **Related:** FR-ACC-027, FR-ACC-028, FR-GOL-001

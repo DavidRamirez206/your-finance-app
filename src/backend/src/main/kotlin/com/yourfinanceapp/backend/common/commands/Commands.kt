@@ -85,3 +85,9 @@ fun <T> RuleResult<T>.orReject(): T = when (this) {
     is RuleResult.Ok -> value
     is RuleResult.Rejected -> throw CommandRejected(violation.ruleId)
 }
+
+/** Like [orReject], when the rule can stop for several reasons and each has its own text: its detail is the message key. */
+fun <T> RuleResult<T>.orRejectWithReason(): T = when (this) {
+    is RuleResult.Ok -> value
+    is RuleResult.Rejected -> throw CommandRejected(violation.ruleId, violation.detail)
+}

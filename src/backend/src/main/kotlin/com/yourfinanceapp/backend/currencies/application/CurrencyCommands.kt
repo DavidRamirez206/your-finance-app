@@ -9,8 +9,8 @@ import java.time.ZoneId
 import org.springframework.stereotype.Component
 
 /**
- * FR-CUR-002, FR-CUR-003: adds a currency the provider offers; adding it again changes nothing. Its rate
- * is obtained at once; without one the currency is not added.
+ * FR-CUR-002, FR-CUR-003: adds a currency the provider offers; adding it again changes nothing. Its rates,
+ * today's and those of the last months, are obtained at once; without any the currency is not added.
  */
 @Component
 class AddCurrencyHandler(private val ledger: TransactionLedger, private val rates: RatesJob) : CommandHandler {
@@ -22,7 +22,7 @@ class AddCurrencyHandler(private val ledger: TransactionLedger, private val rate
         val offered = db.sql("select has_rates from app.currency where code = ?").param(code).query(Boolean::class.java).list().firstOrNull()
         if (offered != true) throw CommandRejected("FR-CUR-002", "not_offered")
         val today = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
-        if (!rates.ensureLatest(code, today)) throw CommandRejected("FR-CUR-003", "provider_unavailable")
+        if (!rates.ensureHistory(code, today)) throw CommandRejected("FR-CUR-003", "provider_unavailable")
         val added = db.sql("insert into app.user_currency (user_id, code) values (?, ?) on conflict do nothing").params(context.userId, code).update()
         return mapOf("code" to code, "added" to (added == 1))
     }

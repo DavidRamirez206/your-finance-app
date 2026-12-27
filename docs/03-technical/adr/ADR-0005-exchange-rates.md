@@ -67,13 +67,17 @@ Option 2, used only by the backend:
   nothing the backend asks for the previous days, up to 7.
 - Only the backend calls the provider. The device downloads the offered currencies, the user's ones and
   their stored rates with `GET /v1/currencies` after every download of changes, asking again from the
-  latest day it holds, and converts with them while offline (BR-CUR-005). Proposed amounts in another
-  currency (transfers, confirmations of planned payments and installments) use the stored rate in force
-  on the day, and the day of that rate travels with the proposal.
+  latest day it holds, and converts with them while offline (BR-CUR-005). Every amount typed in another
+  currency (transactions, transfers, debts, confirmations of planned payments and installments) is
+  converted with the stored rate in force on the day, shown with that rate and its day (DEC-227). While a
+  currency of the user has no rate on the device, everything is asked again, so its past days arrive too.
 - A transaction's `local_rate` is stored when the command arrives only if rates of its date or later are
   already stored; otherwise the daily job fills it in, so the rate of an earlier day is never kept as final.
-- `AddCurrency` obtains a rate from the last 7 days before adding the currency; without one the currency is
-  not added (FR-CUR-003 A1).
+- `AddCurrency` obtains the rates of the last 400 days, the time a device keeps, in one question
+  (`/rates?base=USD&quotes=<currency>&from=YYYY-MM-DD&to=YYYY-MM-DD`) before adding the currency; without a
+  rate from the last 7 days the currency is not added (FR-CUR-003 A1).
+- A request to the provider gives up after 5 seconds without a connection or 10 without an answer, so a slow
+  provider never holds a user's command.
 
 ## References
 

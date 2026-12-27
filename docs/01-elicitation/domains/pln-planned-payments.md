@@ -5,7 +5,7 @@
 
 ## Scope
 
-One-time and recurring expected income and expenses, their recurrence rules, reminders, and turning
+One-time and recurring expected income, expenses and transfers between accounts, their recurrence rules, reminders, and turning
 occurrences into transactions by confirming them. Installment plans (ACC) produce planned payments too.
 
 ## Functional requirements
@@ -42,18 +42,19 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-005 — Confirm an occurrence
 
-- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation.
-- **Source:** DEC-021
+- **Statement:** The user can confirm a due occurrence of a planned payment, which creates the corresponding transaction with the planned data. The amount can be adjusted at confirmation, in the currency it was planned in, and the account can be another one (FR-PLN-012); the installment of a card, an advance or a loan is paid from the account the user chooses.
+- **Source:** DEC-021, DEC-046, DEC-227
 - **Status:** assumed
 - **Assumption:** Confirmation is decided; adjusting the amount at confirmation is a team proposal (real bills often differ from the planned amount).
-- **Rules:** BR-PLN-007, BR-ACC-016, BR-TRX-015
+- **Rules:** BR-PLN-007, BR-PLN-010, BR-ACC-016, BR-TRX-015, BR-TRX-027
+- **Screen notes:** UI-PLN-002
 
 ### FR-PLN-006 — Reminders
 
-- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the planned-payment reminder time of the notification settings.
-- **Source:** SRC L240; DEC-085
+- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the planned-payment reminder time of the notification settings, and let them start paying or skipping it from the reminder.
+- **Source:** SRC L240; DEC-085, DEC-266
 - **Status:** confirmed
-- **Rules:** BR-PLN-006, BR-NOT-005
+- **Rules:** BR-PLN-006, BR-NOT-005, BR-NOT-009
 - **Depends on:** FR-NOT-003
 
 ### FR-PLN-007 — Recurrence
@@ -67,7 +68,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 ### FR-PLN-008 — Skip an occurrence
 
 - **Statement:** The user can skip a due occurrence without creating a transaction.
-- **Source:** DEC-021, DEC-050
+- **Source:** DEC-021, DEC-050, DEC-220
 - **Status:** confirmed
 - **Rules:** BR-PLN-012
 
@@ -92,11 +93,27 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Status:** confirmed
 - **Rules:** BR-PLN-015
 
+### FR-PLN-012 — Choose the account at confirmation
+
+- **Statement:** The user can choose, when confirming an occurrence, an account other than the planned one, and how it is paid there.
+- **Source:** DEC-261
+- **Status:** confirmed
+- **Rules:** BR-PLN-018, BR-PLN-010, BR-TRX-009
+- **Screen notes:** UI-PLN-002
+
+### FR-PLN-013 — Planned transfer
+
+- **Statement:** The user can plan a transfer between two accounts, one-time or recurring, with the same dates, reminders, confirmation and skipping as any planned payment.
+- **Source:** DEC-262
+- **Status:** confirmed
+- **Rules:** BR-PLN-019, BR-PLN-002, BR-PLN-004 to BR-PLN-009
+- **Screen notes:** UI-PLN-001, UI-PLN-002
+
 ## Business rules
 
 ### BR-PLN-001 — Required data and limits
 
-- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional. The only planned transfers are the shares of shared fixed expenses (DEC-144).
+- **Rule:** Name (1–30 characters), category, account, amount (BR-TRX-001), currency, payment method, frequency and payment date are required. Description (up to 500 characters), payer or payee, and tags (up to 3) are optional. A planned transfer has its own data (BR-PLN-019).
 - **On violation:** The planned payment is not saved.
 - **Source:** SRC L229-258; DEC-023
 - **Status:** assumed
@@ -121,9 +138,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-004 — Recurrence rules
 
-- **Rule:** Daily: every N days. Weekly: every N weeks, on one or more weekdays (at least one; default the payment date's weekday). Monthly: every N months, either on day D (1–31) or on the first, second, third or fourth given weekday of the month. Yearly: every N years. N is 1–99. In monthly-by-day, months without day D are skipped, and the user is warned of this when choosing D > 28.
+- **Rule:** Daily: every N days. Weekly: every N weeks, on one or more weekdays (at least one; default the payment date's weekday). Monthly: every N months, either on day D (1–31) or on the first, second, third or fourth given weekday of the month. Yearly: every N years. N is 1–99. In monthly-by-day, a month without day D uses its last day, and the user is told of this when choosing D > 28; a yearly payment of February 29 falls on February 28 in the years without it.
 - **On violation:** The recurrence is not saved.
-- **Source:** SRC L242-254
+- **Source:** SRC L242-254; DEC-257 (replaces the skipped months of SRC L251)
 - **Status:** confirmed
 - **Notes:** The weekday default is a team proposal.
 - **Applies to:** FR-PLN-001, FR-PLN-007
@@ -172,16 +189,15 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-010 — Currency different from the account
 
-- **Rule:** If the planned payment's currency differs from the account's, the amount is converted at confirmation as in cross-currency transfers (FR-CUR-005).
+- **Rule:** The currency of a planned payment is any of the user's, by default the account's. When they differ, the amount is converted at confirmation as in cross-currency transfers (FR-CUR-005), and the transaction keeps the planned amount and its currency (BR-TRX-027).
 - **On violation:** —
-- **Source:** SRC L235
-- **Status:** assumed
-- **Assumption:** The source asks for a currency separate from the account without explaining why.
+- **Source:** SRC L235; DEC-227
+- **Status:** confirmed
 - **Applies to:** FR-PLN-005
 
 ### BR-PLN-011 — Installment planned payments
 
-- **Rule:** Planned payments generated by an installment plan show principal and interest, cannot have their amount, account or schedule edited, and disappear when the purchase that generated them is deleted.
+- **Rule:** Planned payments generated by an installment plan show principal and interest, cannot have their amount, account or schedule edited, change only when they are paid ahead (BR-ACC-029), and disappear when the purchase that generated them is deleted.
 - **On violation:** —
 - **Source:** DEC-046
 - **Status:** assumed
@@ -190,7 +206,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-013 — Deleting a confirmed installment
 
-- **Rule:** The principal transfer and the interest expense of a confirmed installment are deleted together, never one alone: deleting either deletes both and returns the occurrence to pending. The deletion is allowed only when the two, taken together, are the latest non-deleted transactions of every account they affect; on the paying account the pair counts as one. Note, category and tags of each can still be changed (BR-TRX-011); no other field can, also while the pair is the latest of its accounts: to pay from another account the pair is deleted and the installment confirmed again.
+- **Rule:** The principal, the interest expense and, in a bank loan, the insurance expense (BR-DBT-021) of a confirmed installment are deleted together, never one alone: deleting any deletes all and returns the occurrence to pending; in a bank loan the principal is owed again. The deletion is allowed only when all of them, taken together, are the latest non-deleted transactions of every account they affect; on the paying account the pair counts as one. Note, category and tags of each can still be changed (BR-TRX-011); no other field can, also while the pair is the latest of its accounts: to pay from another account the pair is deleted and the installment confirmed again.
 - **On violation:** The deletion, or the change of another field, is rejected and nothing changes.
 - **Source:** DEC-080, DEC-083
 - **Status:** assumed
@@ -208,9 +224,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-012 — Skipped occurrences
 
-- **Rule:** A skipped occurrence is kept as skipped, creates no transaction and is no longer pending. Skipping asks for confirmation. The remaining occurrences, and an end "after N occurrences", count skipped ones as used.
+- **Rule:** A skipped occurrence is kept as skipped, creates no transaction and is no longer pending. Skipping asks for confirmation. The remaining occurrences, and an end "after N occurrences", count skipped ones as used. Only the owner of a shared fixed expense skips one of its occurrences, for every member, and it is an online write (DEC-220).
 - **On violation:** —
-- **Source:** DEC-050
+- **Source:** DEC-050, DEC-220
 - **Status:** assumed
 - **Assumption:** Skipping is decided; counting skipped occurrences toward "after N occurrences" is a team proposal.
 - **Applies to:** FR-PLN-008
@@ -225,7 +241,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-016 — Payments of the plan
 
-- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and posts its event in the membership chat. The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145). The payment reminder always falls on the payment date (DEC-146). Without a category of the expense, whoever records the payment, the owner included, chooses one of their own (DEC-148).
+- **Rule:** The plan takes effect when it is saved; nobody approves it. Any member of the joint account can record the payment of an occurrence from the joint account; it is an ordinary outflow (BR-ACC-019) and adds its entry to the activity (FR-SHR-007). The owner sets a default category of theirs; another member recording the payment chooses one of theirs, remembered for them. The payment's reminder reaches every member; the first payment closes the occurrence and cancels the others' reminders (DEC-145). The payment reminder always falls on the payment date (DEC-146). Without a category of the expense, whoever records the payment, the owner included, chooses one of their own (DEC-148).
 - **On violation:** —
 - **Source:** DEC-114, DEC-117, DEC-126, DEC-145, DEC-146, DEC-148
 - **Status:** confirmed
@@ -238,6 +254,23 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Source:** DEC-114, DEC-146, DEC-148
 - **Status:** confirmed
 - **Applies to:** FR-PLN-009
+
+### BR-PLN-018 — Another account at confirmation
+
+- **Rule:** The account proposed is the planned one. The user can choose any other enabled account that accepts the type of the planned payment (BR-TRX-003), or, for a transfer, one that follows BR-PLN-019. The planned payment keeps its own account for the next occurrences. The payment method stays as planned when the chosen account offers it; otherwise it is the only one it offers, its debit card or a bank transfer, in that order, and the user can change it. In an account of another currency BR-PLN-010 applies. The transaction becomes the latest of the chosen account, by order of recording (BR-TRX-009). The handling fee of a card is always charged where the card says (BR-ACC-030); shared fixed expenses follow BR-PLN-016.
+- **On violation:** The confirmation is rejected and the occurrence stays pending.
+- **Source:** DEC-261
+- **Status:** confirmed
+- **Applies to:** FR-PLN-012
+
+### BR-PLN-019 — Planned transfer
+
+- **Rule:** It has a source account and a different destination account, and neither category, payer or payee nor split. The source is not a credit card, a loan or a mortgage; the destination can be one, which pays it. The amount is in the currency of the source; when the destination uses another one, what arrives is calculated at confirmation (FR-CUR-005). It is paid in cash from or to a cash account (from a checking account, by bank transfer), and by bank transfer otherwise. It is neither an income nor an expense, so it counts in no statistic. An account that a planned transfer goes to counts as used (BR-ACC-009), and disabling it ends the transfer as it ends any planned payment of the account.
+- **On violation:** The planned transfer is not saved.
+- **Source:** DEC-262
+- **Status:** assumed
+- **Assumption:** That a card cannot be the source is a team proposal: it would be a cash advance, which asks for installments each time (FR-TRX-029).
+- **Applies to:** FR-PLN-013
 
 ## NFR candidates
 

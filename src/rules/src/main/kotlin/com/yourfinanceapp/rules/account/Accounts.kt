@@ -26,6 +26,9 @@ data class AccountDefinition(
     val maxAlertThresholdMinor: Long? = null,
     /** DEC-173: the rate of a credit card's cash advances, 1 to 100 %, of the card's rate type. */
     val cashAdvanceRate: BigDecimal? = null,
+    /** BR-ACC-034: the days a credit card is cut and paid on; both or none. */
+    val cutoffDay: Int? = null,
+    val paymentDay: Int? = null,
 )
 
 /** Validation of account data. */
@@ -58,9 +61,9 @@ object Accounts {
 
     /**
      * Checks every field (BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-ACC-006, BR-ACC-007, BR-ACC-010,
-     * BR-ACC-011) and returns the definition as it is stored: texts trimmed, the color in uppercase, the
-     * minimum threshold defaulted, and no credit data on types that do not use it. Uniqueness of the
-     * name needs the user's other accounts and is checked by the caller.
+     * BR-ACC-011, BR-ACC-027) and returns the definition as it is stored: texts trimmed, the color in uppercase,
+     * the minimum threshold defaulted, and no credit data nor debit card on types that do not use them.
+     * Uniqueness of the name needs the user's other accounts and is checked by the caller.
      */
     fun check(definition: AccountDefinition): RuleResult<AccountDefinition> {
         val name = TextLimits.checkRequired(definition.name, TextLimits.NAME, "BR-ACC-001")
@@ -87,6 +90,8 @@ object Accounts {
             definition.cashAdvanceRate?.let { advance ->
                 if (advance < BigDecimal.ONE || !rateInRange(advance)) return RuleResult.rejected("BR-ACC-010", "cash advance rate must be between 1 and 100 with two decimals")
             }
+            val cycle = CardCycle.check(definition.cutoffDay, definition.paymentDay)
+            if (cycle is RuleResult.Rejected) return cycle
         } else if (type == AccountType.LOAN || type == AccountType.MORTGAGE) {
             rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-011", "interest rate required")
             if (!rateInRange(rate)) return RuleResult.rejected("BR-ACC-011", "interest rate must be between 0 and 100 with two decimals")
@@ -121,6 +126,8 @@ object Accounts {
                 creditLimitMinor = creditLimit,
                 interestRate = rate,
                 cashAdvanceRate = definition.cashAdvanceRate.takeIf { type == AccountType.CREDIT_CARD },
+                cutoffDay = definition.cutoffDay.takeIf { type == AccountType.CREDIT_CARD },
+                paymentDay = definition.paymentDay.takeIf { type == AccountType.CREDIT_CARD },
                 rateType = rateType,
                 termMonths = term,
                 minAlertThresholdMinor = minThreshold,

@@ -43,8 +43,8 @@ data class LinkedDebtNews(val linkId: UUID, val to: UUID, val from: UUID, val wh
 /** DEC-124: the friend declined; the lender's side is settled in the lender's own transaction after commit. */
 data class LinkedDebtDeclined(val lenderId: UUID, val lenderDebtId: UUID, val borrowerId: UUID)
 
-/** DEC-141: the lender rejected a repayment; the borrower's side is settled in the borrower's own transaction. */
-data class RepaymentRejected(val borrowerId: UUID, val borrowerRecordId: UUID, val lenderId: UUID)
+/** DEC-141, DEC-252: a repayment was rejected; the side of whoever recorded it is settled in their own transaction. */
+data class RepaymentRejected(val authorId: UUID, val recordId: UUID, val rejectedBy: UUID)
 
 data class AnswerLinkPayload(
     val linkId: UUID,
@@ -93,20 +93,20 @@ class LinkedDebtSupport(private val events: ApplicationEventPublisher) {
         publish(LinkedDebtNews(payload.id, friend, context.userId, "offered", payload.amountMinor, currency))
     }
 
-    /** BR-DBT-014: only the borrower records repayments of a linked debt; its amount changes by adjustments (DEC-142). */
+    /** BR-DBT-014: either of them records a repayment of a linked debt; its amount changes by adjustments (DEC-142). */
     fun checkRecord(link: Link, action: DebtAction) {
         if (action == DebtAction.INCREASE) throw CommandRejected(LinkedDebts.CHANGE_RULE, "adjust")
         if (link.borrowerDebtId == null) throw CommandRejected(LinkedDebts.LINK_RULE, "pending")
     }
 
-    /** BR-DBT-014: a repayment counts for both at once and waits for the lender. */
+    /** BR-DBT-014, DEC-252: a repayment counts for both at once and waits for the person who did not record it. */
     fun repaid(db: JdbcClient, link: Link, recordId: UUID, amountMinor: Long) {
         val me = db.sql("select app.current_user_id()").query(UUID::class.java).single()
-        if (me != link.borrowerId) throw CommandRejected(LinkedDebts.REPAY_RULE, "borrower_repays")
-        db.sql("insert into app.debt_link_event (id, link_id, kind, author_id, amount_minor, borrower_record_id) values (?, ?, 'repayment', ?, ?, ?)")
+        val borrower = me == link.borrowerId
+        db.sql("insert into app.debt_link_event (id, link_id, kind, author_id, amount_minor, ${if (borrower) "borrower_record_id" else "lender_record_id"}) values (?, ?, 'repayment', ?, ?, ?)")
             .params(UUID.randomUUID(), link.id, me, amountMinor, recordId).update()
-        db.sql("select app.link_outstanding(?, ?, ?)").params(link.id, link.lenderDebtId, -amountMinor).query { _, _ -> 0 }.list()
-        publish(LinkedDebtNews(link.id, link.lenderId, me, "repaid", amountMinor, link.currency))
+        db.sql("select app.link_outstanding(?, ?, ?)").params(link.id, if (borrower) link.lenderDebtId else link.borrowerDebtId, -amountMinor).query { _, _ -> 0 }.list()
+        publish(LinkedDebtNews(link.id, if (borrower) link.lenderId else link.borrowerId, me, if (borrower) "repaid" else "collected", amountMinor, link.currency))
     }
 }
 
@@ -138,7 +138,7 @@ class AnswerLinkedDebtHandler(private val ledger: TransactionLedger, private val
         val account = movements.lockAccount(db, accountId)
         val accountAmount = movements.accountAmount(link.currency, account, link.amountMinor, payload.accountAmountMinor)
         val delta = Debts.accountDelta(DebtKind.BORROWED, DebtMovement.CREATE, accountAmount)
-        val balances = movements.record(context, transactionId, debtId, account, delta, counterparty, payload.note, emptyList())
+        val balances = movements.record(context, transactionId, debtId, account, delta, counterparty, payload.note, emptyList(), movements.original(link.currency, account, link.amountMinor))
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id)
@@ -151,7 +151,10 @@ class AnswerLinkedDebtHandler(private val ledger: TransactionLedger, private val
     }
 }
 
-/** FR-DBT-012, BR-DBT-014, DEC-141: the lender confirms a repayment into one of their accounts, or rejects it. */
+/**
+ * FR-DBT-012, BR-DBT-014, DEC-141, DEC-252: whoever did not record a repayment confirms it with the account where it arrived, or
+ * the one it left, or rejects it.
+ */
 @Component
 class AnswerLinkedRepaymentHandler(private val ledger: TransactionLedger, private val movements: DebtMovements, private val links: LinkedDebtSupport) : CommandHandler {
     override val type = "AnswerLinkedRepayment"
@@ -159,32 +162,35 @@ class AnswerLinkedRepaymentHandler(private val ledger: TransactionLedger, privat
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, AnswerRepaymentPayload::class.java)
         val db = context.db
-        data class Event(val link: UUID, val amount: Long, val pending: Boolean, val record: UUID?)
-        val event = db.sql("select link_id, amount_minor, state = 'pending', borrower_record_id from app.debt_link_event where id = ? and kind = 'repayment' for update")
-            .param(payload.eventId).query { rs, _ -> Event(rs.getObject(1, UUID::class.java), rs.getLong(2), rs.getBoolean(3), rs.getObject(4, UUID::class.java)) }
+        data class Event(val link: UUID, val amount: Long, val pending: Boolean, val borrowerRecord: UUID?, val lenderRecord: UUID?)
+        val event = db.sql("select link_id, amount_minor, state = 'pending', borrower_record_id, lender_record_id from app.debt_link_event where id = ? and kind = 'repayment' for update")
+            .param(payload.eventId).query { rs, _ -> Event(rs.getObject(1, UUID::class.java), rs.getLong(2), rs.getBoolean(3), rs.getObject(4, UUID::class.java), rs.getObject(5, UUID::class.java)) }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         val link = links.link(db, event.link)
-        if (link.lenderId != context.userId) throw CommandRejected("BR-XCT-008", "not_found")
+        val byLender = event.lenderRecord != null
+        val lender = link.lenderId == context.userId
+        if (byLender == lender) throw CommandRejected(LinkedDebts.REPAY_RULE, "own_repayment")
         LinkedDebts.checkRepaymentAnswer(event.pending).orReject()
+        val mine = if (lender) link.lenderDebtId else link.borrowerDebtId!!
         if (payload.confirm) {
             val accountId = payload.accountId ?: throw CommandRejected("BR-DBT-009", "account required")
             val transactionId = payload.transactionId ?: throw CommandRejected("BR-XCT-008", "transaction_id")
             val recordId = payload.recordId ?: throw CommandRejected("BR-XCT-008", "record_id")
             val account = movements.lockAccount(db, accountId)
             val accountAmount = movements.accountAmount(link.currency, account, event.amount, payload.accountAmountMinor)
-            val delta = Debts.accountDelta(DebtKind.LENT, DebtMovement.REPAY, accountAmount)
-            val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(link.lenderDebtId).query(UUID::class.java).single()
-            val balances = movements.record(context, transactionId, link.lenderDebtId, account, delta, counterparty, null, emptyList())
-            // The pending balance already counted it when the borrower recorded it.
+            val delta = Debts.accountDelta(if (lender) DebtKind.LENT else DebtKind.BORROWED, DebtMovement.REPAY, accountAmount)
+            val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(mine).query(UUID::class.java).single()
+            val balances = movements.record(context, transactionId, mine, account, delta, counterparty, null, emptyList(), movements.original(link.currency, account, event.amount))
+            // The pending balance already counted it when the other person recorded it.
             db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, ?, ?)")
-                .params(recordId, context.userId, link.lenderDebtId, account.id, event.amount, accountAmount.takeIf { link.currency != account.currency }, transactionId).update()
+                .params(recordId, context.userId, mine, account.id, event.amount, accountAmount.takeIf { link.currency != account.currency }, transactionId).update()
             db.sql("update app.debt_link_event set state = 'confirmed', decided_at = now() where id = ?").param(payload.eventId).update()
-            links.publish(LinkedDebtNews(link.id, link.borrowerId, context.userId, "confirmed", event.amount, link.currency))
-            return movements.result(db, link.lenderDebtId, balances)
+            links.publish(LinkedDebtNews(link.id, if (lender) link.borrowerId else link.lenderId, context.userId, "confirmed", event.amount, link.currency))
+            return movements.result(db, mine, balances)
         }
         db.sql("update app.debt_link_event set state = 'rejected', decided_at = now() where id = ?").param(payload.eventId).update()
-        db.sql("select app.link_outstanding(?, ?, ?)").params(link.id, link.lenderDebtId, event.amount).query { _, _ -> 0 }.list()
-        links.publish(RepaymentRejected(link.borrowerId, event.record!!, link.lenderId))
+        db.sql("select app.link_outstanding(?, ?, ?)").params(link.id, mine, event.amount).query { _, _ -> 0 }.list()
+        links.publish(RepaymentRejected(if (lender) link.borrowerId else link.lenderId, (if (lender) event.borrowerRecord else event.lenderRecord)!!, context.userId))
         return emptyMap()
     }
 }
@@ -210,7 +216,7 @@ class ProposeLinkedChangeHandler(private val ledger: TransactionLedger, private 
         if (kind == LinkProposal.ADJUSTMENT) {
             LinkedDebts.adjust(debt.outstandingMinor, payload.amountMinor ?: 0).orReject()
         } else {
-            Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate ?: throw CommandRejected("BR-DBT-005", "due_date")).orReject()
+            Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate ?: throw CommandRejected("BR-DBT-005", "due_date"), movements.today(context.request.recordedAt, context.request.recordedZone)).orReject()
         }
         db.sql("insert into app.debt_link_event (id, link_id, kind, author_id, amount_minor, due_date) values (?, ?, ?, ?, ?, ?)")
             .params(payload.id, link.id, kind.code, context.userId, payload.amountMinor.takeIf { kind == LinkProposal.ADJUSTMENT }, payload.dueDate.takeIf { kind == LinkProposal.DUE_DATE })
@@ -245,6 +251,7 @@ class AnswerLinkedChangeHandler(private val ledger: TransactionLedger, private v
                     LinkedDebts.adjust(outstanding, event.amount!!).orReject()
                     db.sql("select app.link_outstanding(?, ?, ?)").params(link.id, debtId, event.amount).query { _, _ -> 0 }.list()
                 }
+                db.sql("select app.link_adjust_shared(?, ?)").params(link.id, event.amount).query { _, _ -> 0 }.list()
             } else {
                 db.sql("select app.link_due_date(?, ?)").params(link.id, event.due).query { _, _ -> 0 }.list()
             }
@@ -280,7 +287,7 @@ class LinkedDebtObserver(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: LinkedDebtNews) {
         tell(event.to, event.from, Target("debt_link", event.linkId), event.currency) { reader, name, symbol ->
-            NotificationTexts.linkedDebt(reader, name, event.what, event.amountMinor?.let { reader.money(it, symbol) })
+            NotificationTexts.linkedDebt(reader, name, event.what, event.amountMinor?.let { reader.money(it, symbol, event.currency) })
         }
     }
 
@@ -292,7 +299,7 @@ class LinkedDebtObserver(
                 ?: return@runSeparately false
             val old = ledger.currentDeltas(db, transactionId)
             val accounts = ledger.lockAccounts(db, old.keys)
-            val latest = runCatching { ledger.requireLatest(db, transactionId, old.keys) }.isSuccess
+            val latest = ledger.canGo(db, transactionId, accounts, old)
             if (latest) {
                 val recordedAt = db.sql("select recorded_at from app.transaction where id = ?").param(transactionId).query(java.time.OffsetDateTime::class.java).single().toInstant()
                 ledger.replaceEffects(db, event.lenderId, transactionId, recordedAt, accounts, old, emptyMap())
@@ -306,29 +313,29 @@ class LinkedDebtObserver(
         tell(event.lenderId, event.borrowerId, null) { reader, name, _ -> NotificationTexts.linkedDebt(reader, name, if (kept == true) "declined_kept" else "declined", null) }
     }
 
-    /** DEC-141: the repayment stops counting for the borrower; its movement goes, or stays as a "Rejected repayment" expense. */
+    /** DEC-141, DEC-252: the repayment stops counting for whoever recorded it; its movement goes, or stays as a "Rejected repayment" of theirs. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: RepaymentRejected) {
-        val kept = userTransaction.runSeparately(event.borrowerId) { db ->
+        val kept = userTransaction.runSeparately(event.authorId) { db ->
             data class Record(val debt: UUID, val transaction: UUID, val amount: Long)
-            val record = db.sql("select debt_id, transaction_id, amount_minor from app.debt_record where id = ?").param(event.borrowerRecordId)
+            val record = db.sql("select debt_id, transaction_id, amount_minor from app.debt_record where id = ?").param(event.recordId)
                 .query { rs, _ -> Record(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getLong(3)) }.list().firstOrNull()
                 ?: return@runSeparately false
             val debt = movements.lockDebt(db, record.debt)
             val old = ledger.currentDeltas(db, record.transaction)
             val accounts = ledger.lockAccounts(db, old.keys)
-            val latest = runCatching { ledger.requireLatest(db, record.transaction, old.keys) }.isSuccess
-            db.sql("delete from app.debt_record where id = ?").param(event.borrowerRecordId).update()
+            val latest = ledger.canGo(db, record.transaction, accounts, old)
+            db.sql("delete from app.debt_record where id = ?").param(event.recordId).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, DebtAction.REPAY, record.amount))
             if (latest) {
                 val recordedAt = db.sql("select recorded_at from app.transaction where id = ?").param(record.transaction).query(java.time.OffsetDateTime::class.java).single().toInstant()
-                ledger.replaceEffects(db, event.borrowerId, record.transaction, recordedAt, accounts, old, emptyMap())
+                ledger.replaceEffects(db, event.authorId, record.transaction, recordedAt, accounts, old, emptyMap())
                 db.sql("update app.transaction set deleted = true, deleted_at = now() where id = ?").param(record.transaction).update()
             } else {
                 db.sql("update app.transaction set origin = 'manual', origin_ref = null, rejected_repayment = true where id = ?").param(record.transaction).update()
             }
             !latest
         }
-        tell(event.borrowerId, event.lenderId, null) { reader, name, _ -> NotificationTexts.linkedDebt(reader, name, if (kept == true) "rejected_kept" else "rejected", null) }
+        tell(event.authorId, event.rejectedBy, null) { reader, name, _ -> NotificationTexts.linkedDebt(reader, name, if (kept == true) "rejected_kept" else "rejected", null) }
     }
 }

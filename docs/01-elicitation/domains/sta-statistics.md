@@ -77,8 +77,8 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-010 — Cash flow
 
-- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?".
-- **Source:** SRC L205
+- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?". The user can also ask for the detailed cash flow (FR-STA-025).
+- **Source:** SRC L205; DEC-234
 - **Status:** confirmed
 - **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
 
@@ -120,8 +120,8 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-016 — Utilization by credit card
 
-- **Statement:** The system shall show, per credit card, its average and maximum utilization over the chosen period, answering "which cards do I use most?".
-- **Source:** SRC L213
+- **Statement:** The system shall show, per credit card, what is owed on it now of its limit, and its average and maximum utilization over the chosen period, answering "which cards do I use most?".
+- **Source:** SRC L213; DEC-231
 - **Status:** confirmed
 - **Rules:** BR-STA-009
 
@@ -174,6 +174,38 @@ home is in HOM; sharing images in XCT.
 - **Status:** confirmed
 - **Rules:** BR-STA-004
 
+### FR-STA-024 — Where the income comes from
+
+- **Statement:** The system shall show the income of the chosen period by source: each source with its part and the total, grouped by category, by payer or by tag as the user chooses.
+- **Source:** DEC-233
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
+- **Screen notes:** UI-STA-001
+
+### FR-STA-025 — Detailed cash flow
+
+- **Statement:** The user can activate a detailed cash flow for the chosen period: the everyday money at its start, everything that moved it, grouped in operating, investing and financing activities, and the everyday money at its end. It stays active until the user turns it off.
+- **Source:** DEC-234
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-016
+- **Screen notes:** UI-STA-001
+
+### FR-STA-026 — Small expenses
+
+- **Statement:** The user can view, for the chosen period, what their small expenses add up to: the total, how many they are, their part of everything spent, how much of them went to categories of nature want, what they would come to in a year at the same pace, and the amount and number of each category. The user can choose up to which amount an expense is small, and go back to the suggested limit.
+- **Source:** DEC-237
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-017
+- **Screen notes:** UI-STA-001
+
+### FR-STA-027 — Advice from the user's behavior
+
+- **Statement:** The system shall advise the user from what they recorded: what their figures suggest changing or keeping, why, and where to do it, the most pressing first. The user can hide a piece of advice for 30 days and bring back the hidden ones. Before the user records borrowed money, the system shall warn them when their money is not enough or their debts already take too much of their income, without preventing it.
+- **Source:** DEC-238
+- **Status:** confirmed
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-014, BR-STA-018
+- **Screen notes:** UI-STA-002
+
 ## Business rules
 
 ### BR-STA-001 — What statistics include
@@ -186,7 +218,7 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-002 — How transactions are classified
 
-- **Rule:** Transfers (including installment principal and cash advances) are never income or expense; a transfer with an excluded account changes only the included account's balance figures. Debt transactions are never income or expense. Installment interest is an expense. A credit card purchase is an expense when recorded.
+- **Rule:** Transfers (including installment principal and cash advances) are never income or expense; a transfer with an excluded account changes only the included account's balance figures. Debt transactions are never income or expense. Installment interest is an expense. A credit card purchase is an expense when recorded. An expense counts for what did not come back by refunds or cashback, which are not income (BR-TRX-031).
 - **On violation:** —
 - **Source:** SRC L193; DEC-035, DEC-046
 - **Status:** confirmed
@@ -211,9 +243,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-005 — Balance forecast
 
-- **Rule:** Final balance = initial balance (current overall balance) − planned expenses + planned income − expected expenses + expected income, for the next period. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30.
+- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking and savings accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
 - **On violation:** With less than one complete month of history, expected amounts are 0 and the card says the estimate is not yet available.
-- **Source:** SRC L203; DEC-054
+- **Source:** SRC L203; DEC-054, DEC-236
 - **Status:** confirmed
 - **Applies to:** FR-STA-009
 
@@ -244,9 +276,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-009 — Utilization by credit card
 
-- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period. The limit of a day is the one in force at the end of that day: the latest recorded limit change at or before that moment; for days before the first record, the current limit (DEC-164).
+- **Rule:** For each credit card: average and maximum of its end-of-day utilization (debt ÷ limit × 100) over the chosen period. The limit of a day is the one in force at the end of that day: the latest recorded limit change at or before that moment; for days before the first record, the current limit (DEC-164). Its utilization now is what it owes now ÷ its current limit × 100. Each card is measured against its own limit (DEC-231).
 - **On violation:** —
-- **Source:** SRC L213; DEC-164
+- **Source:** SRC L213; DEC-164, DEC-231
 - **Status:** assumed
 - **Assumption:** The source asks for average and maximum without defining them.
 - **Applies to:** FR-STA-016
@@ -307,6 +339,43 @@ home is in HOM; sharing images in XCT.
 - **Source:** DEC-016, DEC-052, DEC-165
 - **Status:** confirmed
 - **Applies to:** FR-STA-021
+
+### BR-STA-016 — Detailed cash flow
+
+- **Rule:** Everyday money is the balance of the accounts included in statistics that are neither insurance, investment, credit card, loan nor mortgage accounts. Each transaction of the user counts by what it added to that money or took from it: income and expenses, by category, are operating activities; lending, being paid back and transfers to or from any other account that is not everyday money are investing activities; borrowing, paying back and transfers to or from credit card, loan and mortgage accounts are financing activities. A transfer between everyday accounts is no activity. Three more lines appear when they are not 0: the balance with which accounts were created in the period, what other members recorded in joint accounts, and the change in the value of other currencies, which is what is left to explain. Start + activities + those lines = end. The start is the balance at the end of the day before the period and the end that of its last day, or of today when the period is still running, each at the rate of its day (BR-CUR-006). Expenses recorded in credit card, loan and mortgage accounts are not part of it and their total is told apart.
+- **On violation:** An account without a rate for those days is left out whole.
+- **Source:** DEC-234
+- **Status:** confirmed
+- **Applies to:** FR-STA-025
+
+### BR-STA-017 — What a small expense is
+
+- **Rule:** A small expense is an expense included in statistics, recorded by hand and not from a planned payment, an installment or a debt, whose amount in local currency does not exceed the limit. The limit is an amount from 0.01 to 999,999,999.99 that the user chooses; it is kept with the currency it was chosen in and is used while that is the local currency. Without a chosen limit, the suggested one is used: the lower median of the expenses recorded by hand in the last 90 days, today included, or of all of them when there are none in those days, rounded up to 1, 2 or 5 followed by zeros. The yearly figure is the total × 365 ÷ the days of the period gone by, counted from the later of its first day and the day of the first transaction of the user, and exists only from 7 days on.
+- **On violation:** A limit outside its bounds is rejected.
+- **Source:** DEC-237
+- **Status:** confirmed
+- **Applies to:** FR-STA-026
+
+### BR-STA-018 — When each piece of advice applies
+
+- **Rule:** The period is the last 90 days, today included, or since the first transaction when it is later. What compares income and expenses waits until the period has 30 days. In this order:
+  1. Borrowing to cover expenses: expenses exceed income and the user borrowed from people, banks or credit cards in the period; mortgages do not count.
+  2. Payments not covered: the planned payments pending up to 30 days from today, overdue ones included, exceed the liquid balance plus the planned income pending up to then.
+  3. Spending more than earned: expenses exceed an income greater than 0, without borrowing.
+  4. Debts that weigh: debt-to-income ratio above 43% (BR-STA-006).
+  5. High credit use: credit utilization above 50% (BR-STA-008).
+  6. Budget exceeded: only the one with the highest percentage used.
+  7. Budget that will be exceeded: at risk (BR-BUD-006), not exceeded and with days left; only the one with the highest percentage used, with what is left ÷ the days after today.
+  8. No cushion: the liquid balance is below the average monthly expenses; the days it covers are liquid balance × 30 ÷ that average, rounded down.
+  9. Income not recorded: there are expenses and no income in the period.
+  10. Many wants: expenses in categories of nature want above 30% of the income, unless 20% or more of the income was kept.
+  11. Small expenses that add up: in the last 30 days they are at least 10% of everything spent (BR-STA-017), unless 20% or more of the income was kept.
+  12. Saving well: 20% or more of the income was kept and none of 1 to 4 applies.
+  Advice hidden on a day returns 30 days later if it still applies. Before borrowing, the first of 1, 3 and 4 that applies is shown, hidden or not.
+- **On violation:** —
+- **Source:** DEC-238, DEC-053
+- **Status:** confirmed
+- **Applies to:** FR-STA-027
 
 ## NFR candidates
 

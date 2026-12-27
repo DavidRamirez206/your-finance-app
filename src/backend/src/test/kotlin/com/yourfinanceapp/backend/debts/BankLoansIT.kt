@@ -77,4 +77,74 @@ class BankLoansIT : IntegrationTest() {
         accepted(ana, "CreateCounterparty", mapOf("id" to id, "firstName" to "Banco Tres", "kind" to "bank", "saved" to false))
         assertEquals(false, one(ana, "select saved from app.counterparty where id = ?", Boolean::class.java, id))
     }
+
+    @Test
+    fun `AC-ACC-024-08 a bank loan paid ahead owes less, ends sooner, and returns when the payment is deleted`() {
+        val ana = registerUser()
+        val account = checking(ana, 0)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Uno"), account).outcome)
+        val payment = one(ana, "select id from app.planned_payment where installment_plan_id is not null", UUID::class.java)
+        fun state() = listOf(
+            one(ana, "select outstanding_minor from app.debt", Long::class.java), one(ana, "select due_date::text from app.debt", String::class.java),
+            one(ana, "select count(*) from app.occurrence where state = 'pending'", Long::class.java), one(ana, "select sum(principal_minor)::bigint from app.occurrence", Long::class.java),
+            one(ana, "select balance_minor from app.account where id = ?", Long::class.java, account), one(ana, "select count(*) from app.debt_record", Long::class.java),
+        )
+        val before = state()
+        val id = UUID.randomUUID()
+        accepted(ana, "PrepayOccurrences", mapOf("plannedPaymentId" to payment, "transactionId" to id, "payingAccountId" to account, "amountMinor" to 600_000_00, "mode" to "fewer"))
+        assertEquals(600_000_00L, one(ana, "select outstanding_minor from app.debt", Long::class.java))
+        assertEquals(600_000_00L, one(ana, "select sum(principal_minor)::bigint from app.occurrence", Long::class.java))
+        assertEquals(one(ana, "select max(due_date)::text from app.occurrence", String::class.java), one(ana, "select due_date::text from app.debt", String::class.java))
+        assertEquals(true, one(ana, "select count(*) < 12 from app.occurrence", Boolean::class.java))
+        accepted(ana, "DeleteDebtMovement", mapOf("transactionId" to id))
+        assertEquals(before, state())
+        // Everything at once closes the debt and its plan.
+        accepted(ana, "PrepayOccurrences", mapOf("plannedPaymentId" to payment, "transactionId" to UUID.randomUUID(), "payingAccountId" to account, "amountMinor" to 1_200_000_00, "mode" to "lower"))
+        assertEquals("closed" to "completed", one(ana, "select status from app.debt", String::class.java) to one(ana, "select status from app.installment_plan", String::class.java))
+    }
+
+    @Test
+    fun `AC-DBT-020-01 the insurance is an expense of its own with each installment, and all of it is undone together`() {
+        val ana = registerUser()
+        val account = checking(ana, 0)
+        assertEquals("BR-DBT-021", loan(ana, bank(ana, "Banco Cero"), account, mapOf("insuranceMinor" to -1)).ruleId)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Uno"), account, mapOf("insuranceMinor" to 15_000_00)).outcome)
+        val first = asUser(ana) { db ->
+            db.sql("select id, principal_minor, interest_minor, insurance_minor from app.occurrence order by due_date limit 1")
+                .query { rs, _ -> listOf(rs.getObject(1, UUID::class.java), rs.getLong(2), rs.getLong(3), rs.getLong(4)) }.single()
+        }
+        assertEquals(15_000_00L, first[3])
+        val total = (1..3).sumOf { first[it] as Long }
+        assertEquals(total, one(ana, "select amount_minor from app.planned_payment where installment_plan_id is not null", Long::class.java))
+        fun state() = listOf(one(ana, "select outstanding_minor from app.debt", Long::class.java), one(ana, "select balance_minor from app.account where id = ?", Long::class.java, account),
+            one(ana, "select count(*) from app.debt_record", Long::class.java), one(ana, "select count(*) from app.occurrence where state = 'pending'", Long::class.java))
+        val before = state()
+        val insurance = UUID.randomUUID()
+        fun payload(more: Map<String, Any?> = emptyMap()) = mapOf("occurrenceId" to first[0], "payingAccountId" to account, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID()) + more
+        assertEquals("BR-XCT-008", command(ana, "ConfirmOccurrence", payload(), recordedAt = tick()).ruleId)
+        assertEquals(before, state())
+        accepted(ana, "ConfirmOccurrence", payload(mapOf("insuranceId" to insurance)))
+        assertEquals(listOf<Any>(1_200_000_00L - first[1] as Long, 1_200_000_00L - total, 1L, 11L), state())
+        assertEquals("financial_expenses_insurance", one(ana, "select c.default_key from app.transaction t join app.category c on c.id = t.category_id where t.id = ?", String::class.java, insurance))
+        // BR-PLN-013: deleting the latest of them undoes the repayment too.
+        accepted(ana, "DeleteTransaction", mapOf("id" to insurance))
+        assertEquals(before, state())
+        assertEquals("active", one(ana, "select status from app.debt", String::class.java))
+        // AC-DBT-020-02: paid ahead, each installment left keeps it.
+        val payment = one(ana, "select id from app.planned_payment where installment_plan_id is not null", UUID::class.java)
+        accepted(ana, "PrepayOccurrences", mapOf("plannedPaymentId" to payment, "transactionId" to UUID.randomUUID(), "payingAccountId" to account, "amountMinor" to 600_000_00, "mode" to "lower"))
+        assertEquals(12L, one(ana, "select count(*) from app.occurrence where state = 'pending' and insurance_minor = 1500000", Long::class.java))
+    }
+
+    @Test
+    fun `BR-PLN-013 deleting the repayment of an installment without interest leaves it pending`() {
+        val ana = registerUser()
+        val account = checking(ana, 0)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Uno"), account, mapOf("interestRate" to "0", "termMonths" to 1)).outcome)
+        val record = UUID.randomUUID()
+        accepted(ana, "ConfirmOccurrence", mapOf("occurrenceId" to one(ana, "select id from app.occurrence", UUID::class.java), "payingAccountId" to account, "transferId" to record, "interestId" to UUID.randomUUID()))
+        assertEquals("closed" to "completed", one(ana, "select status from app.debt", String::class.java) to one(ana, "select status from app.installment_plan", String::class.java))
+        accepted(ana, "DeleteDebtMovement", mapOf("transactionId" to record))
+        assertEquals(Triple("active", "active", "pending"), Triple(one(ana, "select status from app.debt", String::class.java), one(ana, "select status from app.installment_plan", String::class.java), one(ana, "select state from app.occurrence", String::class.java)))
+    }
 }

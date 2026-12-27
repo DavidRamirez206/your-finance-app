@@ -6,6 +6,13 @@
 ### UI-DBT-001 — Debts screen
 
 - **Where:** Debts.
-- **Detail:** A top container swiped left or right between "Active" and "Closed". Active shows the latest 10 debts with a magnifying glass for search and a "view all" option with filters; each debt card has an "Add record" option opening the form: debt action (Repay debt / Increase debt), account, amount (calculator). A floating button offers "I lent" and "I borrowed"; "I borrowed" shows a screen titled "I borrowed from someone" with the choice of a person or "bank loans, credit card".
-- **Source:** SRC L186-192
+- **Detail:** A top container swiped left or right between "Active" and "Closed". Active shows the latest 10 debts with a magnifying glass for search and a "view all" option with filters; each debt card has an "Add record" option opening the form: debt action (Repay debt / Increase debt), account, amount (calculator). A floating button offers "I lent" and "I borrowed"; "I borrowed" shows a screen titled "I borrowed from someone" with the choice of a person or "bank loans, credit card". Each card is offered with its available credit, and a user without cards creates one there (DEC-230). Above the active debts, unless only the ones owed to the user are looked at, what is owed on each credit card, each opening its account (DEC-230). In a debt, its records and the changes of its due date go newest first, five at a time, and can be turned around. The due date says "No due date" until one is chosen. "It has monthly interest" opens the rate and, under it, what each month costs, with "See the next six months". The detail offers "Forgive the debt" and "Record this month's interest" (DEC-260). In the forms of a debt and of a bank loan, "It already existed" says that no balance changes and hides the note; its detail says so too and offers "Delete the debt" (DEC-270). The form of a bank loan has an optional "Monthly insurance", and paying an installment shows it beside the principal and the interest (DEC-272).
+- **Source:** SRC L186-192; DEC-230, DEC-260, DEC-270
 - **Related:** FR-DBT-001, FR-DBT-002, FR-DBT-003, FR-DBT-004, FR-DBT-005, FR-DBT-006
+
+### UI-DBT-002 — Net with a person
+
+- **Where:** Debts, above the active ones, while all kinds are looked at.
+- **Detail:** A container for each person and currency with debts on both sides: what they owe the user, what the user owes them and the net. A button opens a form with the two ways to settle, what each one does, and the account.
+- **Source:** DEC-255
+- **Related:** FR-DBT-016

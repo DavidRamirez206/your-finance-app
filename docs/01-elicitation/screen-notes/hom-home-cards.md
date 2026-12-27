@@ -13,7 +13,7 @@
 ### UI-HOM-002 — Card stack
 
 - **Where:** Home, main section.
-- **Detail:** Cards are stacked one below another: gauges, accounts, then the movable cards; a fixed "Add more cards" option is always last.
+- **Detail:** Cards are stacked one below another: net worth, accounts, gauges, latest transactions, then the movable cards; a fixed "Add more cards" option is always last.
 - **Source:** SRC L9-10, L123
 - **Related:** FR-HOM-002, FR-HOM-003, FR-HOM-004
 
@@ -59,3 +59,17 @@
 - **Detail:** A floating button opens the new transaction screen.
 - **Source:** SRC L95
 - **Related:** FR-TRX-001, FR-TRX-002, FR-TRX-003
+
+### UI-HOM-009 — Widgets
+
+- **Where:** Home screen of the phone; Settings, section "On your phone's home screen".
+- **Detail:** "My money", 4 × 2: an eye that covers the figures, available money in large, a bar with how much of the income was spent, income and expenses of the month side by side, and three buttons with their icon and color: expense, income, transfer. "Record", 4 × 1: only the three buttons. "Cash flow", 4 × 2: arrows between week, month and year, and a bar for each side. "Budgets", 4 × 2: arrows, what is left in large, bar and percentage. "Goals", 2 × 2: ring with the icon and percentage, name and arrows. "Upcoming payments", 4 × 3: as many rows as fit, with icon, name, day and amount, and an option to plan another. All can be resized, use the colors of the theme in use and open their screen when touched outside a button. In Settings, a row that moves sideways shows each one drawn with the user's figures; choosing it asks the phone to add it, and where the phone cannot, a text explains how to do it by hand.
+- **Source:** DEC-239, DEC-246
+- **Related:** FR-HOM-015
+
+### UI-HOM-010 — First steps
+
+- **Where:** Home, above the net worth card.
+- **Detail:** A card with the four steps, each with its reason in one line; the ones done carry a check and lose the reason. A step opens its form; before there is an account, all of them open the account form. A cross hides the card, and a link opens the lessons.
+- **Source:** DEC-240
+- **Related:** FR-HOM-016

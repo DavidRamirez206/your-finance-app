@@ -13,12 +13,12 @@ class InstallmentPaymentTest {
 
     @Test
     fun `AC-PLN-005-10 installment paid from an account in another currency`() {
-        // Proposed with 4,000 COP per USD: 400,000.00 COP -> 100.00 USD and 24,000.00 COP -> 6.00 USD.
+        // At 4,000 COP per USD: 400,000.00 COP -> 100.00 USD and 24,000.00 COP -> 6.00 USD.
         val rate = BigDecimal("0.00025")
         val proposal = PaidAmounts(Conversion.convert(40_000_000, rate), Conversion.convert(2_400_000, rate))
         assertEquals(PaidAmounts(10_000, 600), proposal)
         assertEquals(proposal, paid(InstallmentPayment.amounts(false, 40_000_000, 2_400_000, 10_000, 600)))
-        // The user can adjust them.
+        // Another rate of the day gives other amounts.
         assertEquals(PaidAmounts(10_150, 610), paid(InstallmentPayment.amounts(false, 40_000_000, 2_400_000, 10_150, 610)))
         assertEquals("BR-PLN-010", rule(InstallmentPayment.amounts(false, 40_000_000, 2_400_000, null, null)))
         assertEquals("BR-PLN-010", rule(InstallmentPayment.amounts(false, 40_000_000, 2_400_000, 10_000, null)))

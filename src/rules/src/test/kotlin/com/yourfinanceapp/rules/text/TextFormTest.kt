@@ -31,7 +31,7 @@ class TextFormTest {
     @Test
     fun `AC-XCT-010-05 a line break is allowed in notes and refused in names with its own reason`() {
         assertEquals(TextCases.TWO_LINES, assertIs<RuleResult.Ok<String?>>(TextLimits.checkOptional(TextCases.TWO_LINES, TextLimits.NOTE, "BR-XCT-004")).value)
-        assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired("Tab\tseparated", TextLimits.MESSAGE, "BR-CHT-001", TextKind.NOTE))
+        assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired("Tab\tseparated", TextLimits.NOTE, "BR-XCT-004", TextKind.NOTE))
         assertIs<RuleResult.Ok<*>>(TextLimits.checkOptional("Windows\r\nline", TextLimits.NOTE, "BR-XCT-004"))
         assertEquals("BR-XCT-020" to "line_break", reason(TextLimits.checkRequired(TextCases.TWO_LINES, TextLimits.NAME, "BR-ACC-001")))
         assertEquals("BR-XCT-020" to "line_break", reason(TextLimits.checkOptional("a\tb", TextLimits.NAME, "FR-WAR-005", TextKind.NAME)))
@@ -69,14 +69,14 @@ class TextFormTest {
     }
 
     @Test
-    fun `AC-XCT-010-09 length is counted in code points - exactly 1000 passes, 1001 does not`() {
+    fun `AC-XCT-010-09 length is counted in code points - exactly 500 passes, 501 does not`() {
         assertEquals(5, UserText.length(TextCases.FAMILY))
         assertEquals(8, TextCases.FAMILY.length)
-        val exact = TextCases.ofCodePoints(TextLimits.MESSAGE)
-        assertEquals(1000, UserText.length(exact))
-        assertTrue(exact.length > 1000)
-        assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired(exact, TextLimits.MESSAGE, "BR-CHT-001", TextKind.NOTE))
-        assertEquals("BR-CHT-001" to "at most 1000 characters", reason(TextLimits.checkRequired(exact + "x", TextLimits.MESSAGE, "BR-CHT-001", TextKind.NOTE)))
+        val exact = TextCases.ofCodePoints(TextLimits.NOTE)
+        assertEquals(500, UserText.length(exact))
+        assertTrue(exact.length > 500)
+        assertIs<RuleResult.Ok<*>>(TextLimits.checkRequired(exact, TextLimits.NOTE, "BR-XCT-004", TextKind.NOTE))
+        assertEquals("BR-XCT-004" to "at most 500 characters", reason(TextLimits.checkRequired(exact + "x", TextLimits.NOTE, "BR-XCT-004", TextKind.NOTE)))
         assertEquals("BR-ACC-001" to "at most 30 characters", reason(TextLimits.checkOptional("x".repeat(31), 30, "BR-ACC-001", TextKind.NAME)))
     }
 

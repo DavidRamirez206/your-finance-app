@@ -31,6 +31,8 @@
 | Q-PLN-002 | Remainder of an equal split of a shared fixed expense | minor | client | answered | BR-PLN-015 |
 | Q-PLN-003 | Who records the payment of a shared fixed expense | important | client | answered | BR-PLN-016 |
 | Q-TEC-001 | Telling users when the backend is down or under maintenance | important | team | deferred | NFR-AVAIL-001 |
+| Q-ACC-005 | Paying a card or a loan ahead of its installments | important | client | answered | FR-ACC-024, BR-ACC-029 |
+| Q-ACC-006 | Unpaid handling fees: partial charges and interest | minor | client | open | FR-ACC-026, BR-ACC-031 |
 
 All questions were answered on 2026-12-07 by accepting their recommended defaults (DEC-047 to DEC-059), except Q-SET-002, deferred to user tests once the app is built.
 Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting for the client's review). The questions raised by the sharing decisions were answered on 2026-12-08 (DEC-121 to DEC-126).
@@ -335,6 +337,39 @@ Open: Q-SET-003, partially answered by DEC-127 (draft legal documents waiting fo
 - **Recommended default:** Option 1.
 - **Affects:** FR-ACC-021, BR-ACC-009
 - **Answer:** DEC-123 — it cannot be deleted with transactions; the owner can leave it.
+
+### Q-ACC-005 — Paying a card or a loan ahead of its installments
+
+- **Priority:** important
+- **Audience:** client
+- **Status:** answered
+- **Source:** DEC-236; BR-ACC-013, BR-ACC-014, BR-ACC-016
+- **Context:** Installments are created with the purchase or the loan and paid one by one. Someone can also transfer more to the card or the loan than what has no installments: its debt goes down, but the installments still pending do not change, so confirming them all would pay more than what is owed.
+- **Impact:** upcoming planned payments, the balance forecast and the debt-to-income ratio of whoever pays ahead.
+- **Options:**
+  1. Paying ahead settles the last installments first: the plan gets shorter and each installment stays the same.
+  2. Paying ahead keeps the number of installments and lowers each one, with the interest calculated again.
+  3. The user chooses between both each time, as banks offer.
+- **Recommended default:** Option 3, with option 1 proposed because it saves more interest.
+- **Affects:** FR-ACC-024, BR-ACC-029
+- **Answer:** DEC-241 — option 3.
+- **Affects:** FR-ACC-014, FR-ACC-015, FR-ACC-023, BR-ACC-016
+- **Answer:** —
+
+### Q-ACC-006 — Unpaid handling fees: partial charges and interest
+
+- **Priority:** minor
+- **Audience:** client
+- **Status:** open
+- **Source:** DEC-248
+- **Context:** Bancolombia lists the handling fee among the "charges in process" of an account, a debt that is subtracted from the money when there is some. It does not say whether it takes part of a fee when the account does not have it whole, nor whether what is owed has interest.
+- **Impact:** what is owed after a deposit smaller than one fee.
+- **Options:**
+  1. Each fee is paid whole and has no interest.
+  2. What there is in the account is taken as part of the oldest fee.
+- **Recommended default:** Option 1, which is what is built.
+- **Affects:** FR-ACC-026, BR-ACC-031
+- **Answer:** —
 
 ### Q-DBT-001 — Declining a linked debt whose movement is no longer the latest
 

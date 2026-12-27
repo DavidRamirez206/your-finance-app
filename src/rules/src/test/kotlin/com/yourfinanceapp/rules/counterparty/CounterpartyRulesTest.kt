@@ -69,4 +69,28 @@ class CounterpartyRulesTest {
         assertTrue(Counterparties.checkDelete(CounterpartyReferences(transactions = 0)) is com.yourfinanceapp.rules.RuleResult.Ok)
         assertTrue(Counterparties.checkDelete(CounterpartyReferences(transactions = 1)) is com.yourfinanceapp.rules.RuleResult.Rejected)
     }
+
+    @Test
+    fun `AC-CPT-001-05 a company needs only its name`() {
+        assertEquals(CounterpartyNames("Éxito", ""), (Counterparties.check(CounterpartyKind.COMPANY, " Éxito ", null) as com.yourfinanceapp.rules.RuleResult.Ok).value)
+        assertEquals("Éxito", CounterpartyNames("Éxito", "").fullName)
+        fun detail(kind: CounterpartyKind, name: String) = (Counterparties.check(kind, name, "") as com.yourfinanceapp.rules.RuleResult.Rejected).violation.let { it.ruleId to it.detail }
+        assertEquals("BR-CPT-001" to "company_name required", detail(CounterpartyKind.COMPANY, " "))
+        assertEquals("BR-CPT-001" to "last_name required", detail(CounterpartyKind.PERSON, "Éxito"))
+        assertEquals("BR-CPT-001" to "bank_name required", detail(CounterpartyKind.BANK, ""))
+        // Listed by the name it has, among the last names of the people.
+        val listed = Counterparties.sorted(listOf(CounterpartyItem("1", "Ana", "Pérez"), CounterpartyItem("2", "Netflix", ""), CounterpartyItem("3", "Luis", "Gómez")))
+        assertEquals(listOf("3", "2", "1"), listed.map { it.id })
+    }
+
+    @Test
+    fun `AC-CPT-003-04 a person becomes a company unless a friend is linked, and a bank stays one`() {
+        fun of(from: CounterpartyKind, to: CounterpartyKind, linked: Boolean = false) = (Counterparties.checkKind(from, to, linked) as? com.yourfinanceapp.rules.RuleResult.Rejected)?.violation?.detail
+        assertEquals(null, of(CounterpartyKind.PERSON, CounterpartyKind.COMPANY))
+        assertEquals(null, of(CounterpartyKind.COMPANY, CounterpartyKind.PERSON))
+        assertEquals("linked", of(CounterpartyKind.PERSON, CounterpartyKind.COMPANY, linked = true))
+        assertEquals("kind", of(CounterpartyKind.BANK, CounterpartyKind.COMPANY))
+        assertEquals("kind", of(CounterpartyKind.PERSON, CounterpartyKind.BANK))
+        assertEquals(CounterpartyKind.COMPANY, CounterpartyKind.ofOrNull("company"))
+    }
 }

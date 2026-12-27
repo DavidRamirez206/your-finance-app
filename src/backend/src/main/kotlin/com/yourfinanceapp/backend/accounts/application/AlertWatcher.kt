@@ -52,7 +52,7 @@ class AlertWatcher(private val notifier: Notifier) {
     private fun tell(db: JdbcClient, userId: UUID, accountId: UUID, account: Watched, kind: AlertKind, watched: Long) {
         val symbol = notifier.symbol(db, account.currency)
         notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId)) { reader ->
-            val amount = reader.money(watched, symbol)
+            val amount = reader.money(watched, symbol, account.currency)
             when (kind) {
                 AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)
                 AlertKind.MAXIMUM -> NotificationTexts.maximumBalance(reader, account.name, amount)

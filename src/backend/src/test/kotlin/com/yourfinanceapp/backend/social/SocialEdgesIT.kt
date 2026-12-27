@@ -68,10 +68,4 @@ class SocialEdgesIT : IntegrationTest() {
         assertEquals(204, call(ana, delete("/v1/blocks/${luis.id}")).status)
         assertEquals("0", TestDatabase.queryAsOwner("select count(*) from app.user_report where reporter_id = '${ana.id}'"))
     }
-
-    @Test
-    fun `BR-SOC-007 accepting the terms without saying which version`() {
-        val ana = registerUser()
-        assertEquals("error.br_soc_007.version", key(call(ana, post("/v1/terms-acceptance"), emptyMap<String, Any>())))
-    }
 }

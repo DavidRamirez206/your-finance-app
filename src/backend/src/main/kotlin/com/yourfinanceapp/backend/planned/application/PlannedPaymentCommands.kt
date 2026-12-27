@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.planned.application
 
+import com.yourfinanceapp.backend.cards.application.CardFees
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
@@ -18,15 +19,17 @@ class CreatePlannedPaymentHandler(
     private val ledger: TransactionLedger,
     private val store: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val cards: CardFees,
 ) : CommandHandler {
     override val type = "CreatePlannedPayment"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val raw = ledger.payload(context, PlannedPaymentPayload::class.java)
         val payload = if (raw.split == null) raw else shared.checkPlan(context, raw, null)
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, listOf(payload.accountId))
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, listOf(payload.accountId, payload.destinationAccountId))
         val today = store.today(context)
         val checked = store.check(context.db, payload, today, paymentDateChanged = true)
+        if (payload.cardId != null) cards.checkFee(context.db, payload, payload.cardId, new = true)
         store.write(context.db, context.userId, payload, checked, insert = true)
         val created = store.extend(context.db, context.userId, store.lock(context.db, payload.id), today)
         if (payload.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
@@ -45,6 +48,7 @@ class UpdatePlannedPaymentHandler(
     private val ledger: TransactionLedger,
     private val store: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val cards: CardFees,
 ) : CommandHandler {
     override val type = "UpdatePlannedPayment"
 
@@ -53,7 +57,7 @@ class UpdatePlannedPaymentHandler(
         val db = context.db
         val today = store.today(context)
         val stored = store.lockOwn(db, raw.id, context.userId)
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(raw.accountId))
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, listOf(raw.accountId, raw.destinationAccountId))
         // BR-PLN-017: a shared fixed expense stays one, on its account; a planned payment does not become one.
         val payload = if (stored.split == null && raw.split == null) raw else shared.checkPlan(context, raw, stored)
         val scheduleChanged = payload.paymentDate != stored.paymentDate ||
@@ -65,6 +69,8 @@ class UpdatePlannedPaymentHandler(
             store.updateInstallmentPayment(db, context.userId, payload, stored)
             return mapOf("version" to version(context, payload.id), "occurrences" to 0, "warnMissingDays" to false)
         }
+        // BR-ACC-030: the fee of a card stays one, charged where the card says.
+        if (stored.cardId != null) cards.checkFee(db, payload, stored.cardId, new = false)
         val checked = store.check(db, payload, today, paymentDateChanged = payload.paymentDate != stored.paymentDate)
         store.write(db, context.userId, payload, checked, insert = false)
         val created = if (scheduleChanged) store.extend(db, context.userId, store.lock(db, payload.id), today, regenerate = true) else 0
@@ -115,6 +121,8 @@ class SkipOccurrenceHandler(private val ledger: TransactionLedger, private val s
         val paymentId = db.sql("select planned_payment_id from app.occurrence where id = ?").param(occurrenceId).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         val payment = store.lockOwn(db, paymentId, context.userId)
+        // BR-PLN-012: a date of a shared fixed expense is skipped online, as another member may be paying it.
+        if (payment.split != null) ledger.lockAccounts(db, listOf(payment.accountId), context.online)
         val state = db.sql("select state from app.occurrence where id = ? for update").param(occurrenceId).query(String::class.java).single()
         if (state != "pending") throw CommandRejected("FR-PLN-008", "not_pending")
         db.sql("update app.occurrence set state = 'skipped' where id = ?").param(occurrenceId).update()

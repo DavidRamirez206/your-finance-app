@@ -36,11 +36,9 @@ and the last lines of `scripts/test-server.sh logs`.
 | Area | Checks |
 |---|---|
 | Friends | A searches B, sends a request; B gets the push and accepts; A sees B's public profile with B's streak; block and unblock; report |
-| Chat one to one | A writes, B gets it live with the chat open and as one push per chat in the background; edit and delete within 15 minutes; after 15 minutes refused; chat streak when both write the same day; ending the friendship makes it read only |
-| Group chat | A creates a group with B; B is told; manager renames, adds, removes; A leaves and B manages |
 | Shopping lists | A shares a list with B; both add and check items; contributions; B leaves |
-| Groups | Group with an attached expense split between A and B; B accepts the share (a debt appears); group budget by its owner; alerts to both |
-| Joint accounts | A invites B to an account; B records an expense (A is notified); outflows in the membership chat; B leaves; owner hand-over |
+| Groups | Group with an attached expense split between A and B; B accepts the share (a debt appears, linked for both); B repays and A confirms; group budget by its owner; alerts to both |
+| Joint accounts | A invites B to an account; B records an expense (A is notified); the activity shows it; B leaves; owner hand-over |
 | Shared goals | Goal on the joint account; each member's contribution; reached notice to both |
 | Linked debts | A lends to B as a linked debt; B accepts; B repays, A confirms or rejects; adjustment accepted by both |
 | Shared fixed expenses | Fixed expense on the joint account split between A and B; each pays their share by transfer; the first payment closes the reminder for both |
@@ -50,19 +48,18 @@ and the last lines of `scripts/test-server.sh logs`.
 
 - [ ] Airplane mode: record transactions in order, then reconnect; they upload in order, balances match the server.
 - [ ] A change refused by the server stops the queue and notifies; retry and discard.
-- [ ] Chat message written offline goes once on reconnection; editing offline is refused.
 - [ ] Shared lists, joint accounts and social actions are refused offline at once, nothing queued.
 - [ ] A change made on A's other device (or on the server) arrives through a change notice without opening anything.
 
 ## Jobs
 
 - [ ] Hourly: a planned payment reminder and the usage reminder arrive at the chosen hour.
-- [ ] Daily (12:15 Bogotá): rates stored; occurrences up to 12 months; deleted chat texts older than 30 days erased.
+- [ ] Daily (12:15 Bogotá): rates stored; occurrences up to 12 months.
 
 ## Deletion
 
-- [ ] Delete all data (signing in again within 5 minutes): finances gone, account, friends and chats kept; shared things handed over.
-- [ ] Delete the profile: B sees A's messages as "Deleted user"; A cannot sign in; A's devices get no more pushes.
+- [ ] Delete all data (signing in again within 5 minutes): finances gone, account, friends kept; shared things handed over.
+- [ ] Delete the profile: B sees what A recorded in shared things as "Deleted user"; A cannot sign in; A's devices get no more pushes.
 - [ ] Sign out on the phone and sign in as B there: nothing of A remains (lists, notifications, lock, filters).
 
 ## Release build

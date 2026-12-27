@@ -3,6 +3,8 @@ package com.yourfinanceapp.backend.settings.application
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.currencies.application.LocalCurrencyChanged
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.common.commands.orReject
@@ -11,6 +13,8 @@ import com.yourfinanceapp.rules.settings.AppearanceMode
 import com.yourfinanceapp.rules.settings.DarkIconColors
 import com.yourfinanceapp.rules.settings.MonthStart
 import com.yourfinanceapp.rules.settings.Theme
+import com.yourfinanceapp.rules.statistics.SmallExpenses
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 
 /** Preferences to change; a field left out keeps its value (BR-AUT-010). */
@@ -29,16 +33,24 @@ data class PreferencesPayload(
     val soundsEnabled: Boolean? = null,
     /** DEC-161: the colors of the feminine icons in dark mode. */
     val darkIconColors: String? = null,
+    /** BR-STA-017: up to how much an expense is small, in [smallExpenseCurrency]; 0 goes back to the suggested limit. */
+    val smallExpenseMinor: Long? = null,
+    val smallExpenseCurrency: String? = null,
 )
 
 /**
  * `UpdatePreferences`: the user's language, which names written by the system follow (BR-CAT-007,
  * BR-PLN-014), local currency (FR-CUR-007), appearance mode, theme, hide amounts, number format, month
- * start day and email opt-out (FR-SET-001 to FR-SET-005, FR-SET-008). Stored in the profile, so every
+ * start day, email opt-out (FR-SET-001 to FR-SET-005, FR-SET-008) and limit of the small expenses (FR-STA-026). Stored in the profile, so every
  * device of the user gets them through the change feed (BR-AUT-010).
  */
 @Component
-class UpdatePreferencesHandler(private val ledger: TransactionLedger, private val plans: InstallmentPlans) : CommandHandler {
+class UpdatePreferencesHandler(
+    private val ledger: TransactionLedger,
+    private val plans: InstallmentPlans,
+    private val rates: StoredRates,
+    private val events: ApplicationEventPublisher,
+) : CommandHandler {
     override val type = "UpdatePreferences"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -49,11 +61,16 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
             db.sql("update app.app_user set language = ? where id = ?").params(language, context.userId).update()
             plans.refreshNames(db)
         }
-        // FR-CUR-007: the local currency is one of the user's currencies; no record changes.
+        // FR-CUR-007: the local currency is one of the user's currencies. No record changes, only what each transaction
+        // is worth in the local currency (BR-CUR-002).
         payload.localCurrency?.let { code ->
             val owned = db.sql("select count(*) from app.user_currency where code = ?").param(code).query(Long::class.java).single()
             if (owned == 0L) throw CommandRejected("FR-CUR-002", "not_a_user_currency")
-            db.sql("update app.app_user set local_currency = ? where id = ?").params(code, context.userId).update()
+            if (rates.local(db, context.userId) != code) {
+                db.sql("update app.app_user set local_currency = ? where id = ?").params(code, context.userId).update()
+                rates.refill(db, context.userId, code)
+                events.publishEvent(LocalCurrencyChanged(context.userId))
+            }
         }
         fun set(column: String, value: Any, cast: String = "") =
             db.sql("update app.app_user set $column = ?$cast where id = ?").params(value, context.userId).update()
@@ -77,6 +94,16 @@ class UpdatePreferencesHandler(private val ledger: TransactionLedger, private va
         payload.darkIconColors?.let { code ->
             if (DarkIconColors.entries.none { it.code == code }) throw CommandRejected("DEC-161", "dark_icon_colors")
             set("dark_icon_colors", code, "::app.dark_icon_colors")
+        }
+        payload.smallExpenseMinor?.let { minor ->
+            if (minor == 0L) {
+                db.sql("update app.app_user set small_expense_minor = null, small_expense_currency = null where id = ?").param(context.userId).update()
+            } else {
+                val limit = SmallExpenses.checkLimit(minor).orReject()
+                val known = db.sql("select count(*) from app.currency where code = ?").param(payload.smallExpenseCurrency).query(Long::class.java).single()
+                if (known == 0L) throw CommandRejected("BR-STA-017", "currency")
+                db.sql("update app.app_user set small_expense_minor = ?, small_expense_currency = ? where id = ?").params(limit, payload.smallExpenseCurrency, context.userId).update()
+            }
         }
         return mapOf("version" to db.sql("select version from app.app_user where id = ?").param(context.userId).query(Long::class.java).single())
     }

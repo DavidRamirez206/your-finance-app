@@ -73,7 +73,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `common.changes` | `GET /v1/changes`: the change feed, rows and tombstones after a cursor (ADR-0002) |
 | `common.jobs` | `POST /internal/jobs/hourly` and `POST /internal/jobs/daily`, for the scheduler (ADR-0023) |
 | `common.firebase` | The Firebase Admin app shared by token verification and push delivery |
-| `common.events` | `ChangesForOthers` and `ChangeNotices`: after commit, a data message tells the other affected users' devices to download (ADR-0029) |
+| `common.events` | `ChangesForOthers` and `ChangeNotices`: after commit, a data message tells the other affected users' devices to download (ADR-0029). `LiveSockets`: `/v1/chat/socket`, open while the app is, gets a "changed" notice through `LISTEN/NOTIFY` (ADR-0039); the path keeps its first name |
 | `profile` | `POST /v1/profile` completes a registration, with password or with Google (FR-AUT-001, FR-AUT-015); `GET /v1/profile` |
 | `accounts` | `CreateAccount`, `UpdateAccount`, `DeleteAccount`; minimum and maximum balance alerts, once per crossing (BR-ACC-006, BR-ACC-007) |
 | `transactions` | `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`; the ledger (locks, latest-transaction rule, balances) |
@@ -86,8 +86,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications of the hourly job (FR-PLN-006, FR-NOT-005, BR-NOT-005, BR-NOT-006) |
 | `settings` | `UpdatePreferences`: language, local currency, appearance mode, theme, hide amounts, number format, month start day and email opt-out (BR-AUT-010); automatic names follow the language (BR-PLN-014). `POST /v1/account-deletion`: all data or the profile, only after a sign-in at most 5 minutes old (FR-SET-009, FR-SET-010, BR-SET-008, ADR-0025); the profile's Firebase user is deleted too |
 | `sharing` | Invitations (`POST /v1/invitations`, answer, cancel), leaving and removing members (`DELETE /v1/memberships/…`) of every shared thing, with succession and the hand-over on deletions in the database (FR-SHR-001 to FR-SHR-003, FR-SHR-006, ADR-0030); the invitee and the inviter are notified after commit |
-| `chat` | One-to-one chats between friends, free group chats and the membership chats of shared things: `POST /v1/chat/direct`, `/v1/chat/groups…`, `/v1/chat/messages…` and the socket `/v1/chat/socket`; `LISTEN chat` on one connection per instance, presence in `chat_presence`, and a high-priority push for participants without the chat open (FR-CHT-001 to FR-CHT-007, ADR-0028, DEC-155, DEC-156) |
-| `streaks` | `POST /v1/streak/opened`, `GET /v1/streak`, `GET /v1/chat/{id}/streak`: personal and chat streaks computed when read (FR-STK-001, FR-STK-002, DEC-158) |
+| `streaks` | `POST /v1/streak/opened`, `GET /v1/streak`: the personal streak, computed when read (FR-STK-001, DEC-158) |
 | `social` | User search (`GET /v1/users`, 20 per page, 30 a minute), public profile (`GET /v1/users/{id}`), friend requests (send, answer, cancel), friends, blocks, reports and terms of use (FR-SOC-001 to FR-SOC-008); the receiver is notified after commit by an observer (ADR-0029, BR-NOT-008) |
 | `tags` | `CreateTag`, `UpdateTag`, `DeleteTag` (FR-TAG-001, FR-TAG-003, FR-TAG-004, BR-TAG-001, BR-TAG-002); a refusal names the budgets that use the tag |
 

@@ -50,3 +50,9 @@ is chosen with hosting (ADR-0009).
 - Besides visible notifications, the server sends FCM data messages without text to tell devices that
   something shared changed, collapsed per user; chat messages use high priority, everything else normal
   (ADR-0029, DEC-115). New types: joint account activity, friends and chat (BR-NOT-008).
+
+## Amendment accepted on 2026-12-27 (DEC-266)
+
+- A reminder that can be answered travels as a high-priority data message with its texts and its answers:
+  only the app can add actions to a notification, so the app shows it. Every other notification is still
+  shown by the system.

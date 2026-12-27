@@ -18,6 +18,8 @@ data class StatAccount(
     val rateToLocal: BigDecimal = BigDecimal.ONE,
     val excludedFromStatistics: Boolean = false,
     val creditLimitMinor: Long? = null,
+    /** What its pockets hold (BR-ACC-032): part of the balance, but not available. */
+    val pocketedMinor: Long = 0,
 ) {
     internal val local: BigDecimal get() = Conversion.convertExact(balanceMinor, rateToLocal)
 }
@@ -54,6 +56,10 @@ object Balances {
     /** BR-STA-014: balances of cash, checking and savings accounts. */
     fun liquidMinor(accounts: Collection<StatAccount>): Long =
         Money.toMinor(total(included(accounts).filter { it.type in liquidTypes }))
+
+    /** DEC-253: what can be spent now: the liquid balances less what their pockets hold. */
+    fun availableMinor(accounts: Collection<StatAccount>): Long =
+        Money.toMinor(total(included(accounts).filter { it.type in liquidTypes }.map { it.copy(balanceMinor = it.balanceMinor - it.pocketedMinor) }))
 
     private fun assets(accounts: Collection<StatAccount>, lentOutstandingMinor: Long): BigDecimal =
         total(included(accounts).filter { !it.type.isDebt && it.balanceMinor > 0 }) + Money.fromMinor(lentOutstandingMinor)

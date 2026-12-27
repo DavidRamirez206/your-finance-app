@@ -24,20 +24,22 @@ class NotificationTextsTest {
         return listOf("en", "es").flatMap { language ->
             listOf(false, true).flatMap { hide ->
                 val reader = Reader(language, hide, NumberFormat.entries.first())
-                val amount = reader.money(5_000_000, "$")
+                val amount = reader.money(5_000_000, "$", "USD")
                 listOf(
                     NotificationTexts.minimumBalance(reader, "Wallet", amount, credit = false),
                     NotificationTexts.minimumBalance(reader, "Visa", amount, credit = true),
                     NotificationTexts.maximumBalance(reader, "Savings", amount),
                     NotificationTexts.usageReminder(reader),
-                    NotificationTexts.plannedReminder(reader, "Rent", amount, due, income = false),
-                    NotificationTexts.plannedReminder(reader, "Salary", amount, due, income = true),
+                    NotificationTexts.plannedReminder(reader, "Rent", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.EXPENSE),
+                    NotificationTexts.plannedReminder(reader, "Salary", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.INCOME),
+                    NotificationTexts.plannedReminder(reader, "Savings", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.TRANSFER),
                     NotificationTexts.overdueDebt(reader, "Luis Gómez", amount, due, lent = true),
                     NotificationTexts.overdueDebt(reader, "Ana Pérez", amount, due, lent = false),
                     NotificationTexts.jointAccountTransaction(reader, "Luis", "Home"),
                     NotificationTexts.invitationAccepted(reader, "Luis", "Party"),
                     NotificationTexts.friendRequestReceived(reader, "Luis"),
                     NotificationTexts.friendRequestAccepted(reader, "Luis"),
+                    NotificationTexts.jointAccountIncome(reader, "Luis", amount, "Home"),
                     NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = true),
                     NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = false),
                     NotificationTexts.listItemsChanged(reader, "Luis", "Party"),
@@ -89,8 +91,8 @@ class NotificationTextsTest {
         val es = Reader("es", false, NumberFormat.entries.first())
         assertEquals("Luis invited you to the shopping list Party", NotificationTexts.invitationReceived(en, "Luis", "list", "Party").body)
         assertEquals("Luis te invitó a la cuenta conjunta Casa", NotificationTexts.invitationReceived(es, "Luis", "account", "Casa").body)
-        assertEquals("Luis invited you to share Party", NotificationTexts.invitationReceived(en, "Luis", "chat", "Party").body)
-        assertEquals("Luis te invitó a compartir Casa", NotificationTexts.invitationReceived(es, "Luis", "chat", "Casa").body)
+        assertEquals("Luis invited you to share Party", NotificationTexts.invitationReceived(en, "Luis", "trip", "Party").body)
+        assertEquals("Luis te invitó a compartir Casa", NotificationTexts.invitationReceived(es, "Luis", "trip", "Casa").body)
         assertEquals("Nuevo amigo", NotificationTexts.friendRequestAccepted(es, "Luis").title)
         assertEquals("Movimiento en Casa", NotificationTexts.jointAccountTransaction(es, "Luis", "Casa").title)
     }
@@ -100,8 +102,8 @@ class NotificationTextsTest {
         val en = Reader("en", false, NumberFormat.entries.first())
         val es = Reader("es", false, NumberFormat.entries.first())
         val hidden = Reader("es", true, NumberFormat.entries.first())
-        assertEquals("Ana asks you for $ 50.00 of a shared expense", NotificationTexts.splitProposed(en, "Ana", en.money(5_000, "$"), "Home").body)
-        assertEquals("Ana te pide tu parte de un gasto compartido", NotificationTexts.splitProposed(hidden, "Ana", hidden.money(5_000, "$"), "Casa").body)
+        assertEquals("Ana asks you for $ 50.00 of a shared expense", NotificationTexts.splitProposed(en, "Ana", en.money(5_000, "$", "USD"), "Home").body)
+        assertEquals("Ana te pide tu parte de un gasto compartido", NotificationTexts.splitProposed(hidden, "Ana", hidden.money(5_000, "$", "USD"), "Casa").body)
         assertEquals("Parte aceptada en Casa", NotificationTexts.splitAnswered(es, "Luis", true, "Casa").title)
         assertEquals("Share declined in Home", NotificationTexts.splitAnswered(en, "Luis", false, "Home").title)
         assertEquals("División cancelada en Casa", NotificationTexts.splitCancelled(es, "Ana", "Casa").title)
@@ -124,14 +126,16 @@ class NotificationTextsTest {
         assertEquals("Ana eliminó Casa", NotificationTexts.thingDeleted(es, "Ana", "other", "Casa").body)
         assertEquals("Ya no tienes acceso a Casa", NotificationTexts.accessRemoved(es, "other", "Casa").body)
         assertEquals("You no longer have access to the group Home", NotificationTexts.accessRemoved(en, "group", "Home").body)
-        assertEquals("Luis gastó $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = true).body)
+        assertEquals("Luis registró un ingreso de $ 1.00 en Casa", NotificationTexts.jointAccountIncome(es, "Luis", es.money(100, "$", "USD"), "Casa").body)
+        assertEquals("Luis recorded an income in Home", NotificationTexts.jointAccountIncome(en, "Luis", null, "Home").body)
+        assertEquals("Luis gastó $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$", "USD"), "Casa", spent = true).body)
         assertEquals("Luis withdrew money from Home", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = false).body)
         assertEquals("Luis registró un gasto en Casa", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = true).body)
-        assertEquals("Luis retiró $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = false).body)
-        assertEquals("Luis spent $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = true).body)
+        assertEquals("Luis retiró $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$", "USD"), "Casa", spent = false).body)
+        assertEquals("Luis spent $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$", "USD"), "Home", spent = true).body)
         assertEquals("Luis recorded an expense in Home", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = true).body)
         assertEquals("Luis retiró dinero de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = false).body)
-        assertEquals("Luis withdrew $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$"), "Home", spent = false).body)
+        assertEquals("Luis withdrew $ 1.00 from Home", NotificationTexts.jointAccountOutflow(en, "Luis", en.money(100, "$", "USD"), "Home", spent = false).body)
     }
 
     @Test
@@ -144,13 +148,5 @@ class NotificationTextsTest {
         assertEquals("Garantía por vencer", NotificationTexts.warrantyReminder(es, "Licuadora", day).title)
         assertTrue(NotificationTexts.warrantyReminder(es, "Licuadora", day).body.startsWith("La garantía de Licuadora vence el "))
         assertTrue(NotificationTexts.warrantyReminder(es, null, day).body.startsWith("Una garantía vence el "))
-    }
-
-    @Test
-    fun `BR-CHT-005 being added to a group chat names who added and the chat`() {
-        val en = Reader("en", false, NumberFormat.entries.first())
-        val es = Reader("es", false, NumberFormat.entries.first())
-        assertEquals("Ana added you to Trip", NotificationTexts.addedToGroupChat(en, "Ana", "Trip").body)
-        assertEquals("Ana te añadió a Viaje", NotificationTexts.addedToGroupChat(es, "Ana", "Viaje").body)
     }
 }

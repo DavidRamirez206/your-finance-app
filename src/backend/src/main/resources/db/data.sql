@@ -108,8 +108,10 @@ begin
   perform app.ensure_domain('number_format',    'text', $c$value in ('comma_dot', 'dot_comma')$c$);
   perform app.ensure_domain('rate_type',        'text', $c$value in ('ea', 'mv', 'namv')$c$);
   perform app.ensure_domain('category_type',    'text', $c$value in ('income', 'expense')$c$);
+  -- BR-PLN-019: a planned payment may also be a transfer.
+  perform app.ensure_domain('planned_type',     'text', $c$value in ('income', 'expense', 'transfer')$c$);
   perform app.ensure_domain('category_nature',  'text', $c$value in ('none', 'must', 'need', 'want')$c$);
-  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt')$c$);
+  perform app.ensure_domain('transaction_origin','text', $c$value in ('manual', 'planned_payment', 'installment', 'debt', 'refund', 'cashback', 'card_cashback')$c$);
   perform app.ensure_domain('alert_kind',       'text', $c$value in ('minimum', 'maximum')$c$);
   perform app.ensure_domain('plan_method',      'text', $c$value in ('constant_principal', 'fixed_installment')$c$);
   perform app.ensure_domain('plan_status',      'text', $c$value in ('active', 'completed', 'cancelled')$c$);
@@ -124,7 +126,7 @@ begin
   perform app.ensure_domain('recurrence_end',   'text', $c$value in ('never', 'until_date', 'after_count')$c$);
   perform app.ensure_domain('occurrence_state', 'text', $c$value in ('pending', 'confirmed', 'skipped')$c$);
   perform app.ensure_domain('budget_period',    'text', $c$value in ('weekly', 'monthly', 'yearly', 'one_time')$c$);
-  perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
+  perform app.ensure_domain('card_period',      'text', $c$value in ('today', 'this_week', 'this_month', 'last_month', 'this_year', 'last_7_days', 'last_30_days', 'last_12_weeks', 'last_6_months', 'last_1_year', 'last_5_years', 'next_7_days', 'next_30_days', 'rest_of_month', 'next_month')$c$);
   perform app.ensure_domain('share_kind',       'text', $c$value in ('list', 'group', 'account', 'goal', 'shared_plan', 'challenge')$c$);
   perform app.ensure_domain('invitation_state', 'text', $c$value in ('pending', 'accepted', 'declined', 'cancelled')$c$);
   perform app.ensure_domain('group_role',       'text', $c$value in ('owner', 'member')$c$);
@@ -385,6 +387,15 @@ alter table app.app_user add column if not exists white_text boolean not null de
 alter table app.app_user add column if not exists sounds_enabled boolean not null default true;
 -- DEC-161: the colors of the feminine icons in dark mode, chosen in settings.
 alter table app.app_user add column if not exists dark_icon_colors app.dark_icon_colors not null default 'orchid_lavender';
+-- DEC-237: up to how much an expense is small for the user, in the currency they chose it in; null, the suggested limit.
+alter table app.app_user add column if not exists small_expense_minor app.amount_minor;
+alter table app.app_user add column if not exists small_expense_currency app.currency_code references app.currency (code);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'app_user_small_expense' and conrelid = 'app.app_user'::regclass) then
+    alter table app.app_user add constraint app_user_small_expense check ((small_expense_minor is null) = (small_expense_currency is null));
+  end if;
+end $$;
 comment on column app.app_user.chat_terms_version is 'Version of the terms of use the user accepted (BR-SOC-007); null before accepting any.';
 
 create table if not exists app.user_currency (
@@ -436,6 +447,15 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'category_default_unnamed' and conrelid = 'app.category'::regclass) then
     update app.category set name = null where default_key is not null and name is not null;
     alter table app.category add constraint category_default_unnamed check (default_key is null or name is null);
+  end if;
+end $$;
+-- DEC-232, BR-CAT-011: a category the user created serves for income and expense at once; type is then the one it was
+-- created for. A default category keeps the type of the catalog (BR-CAT-007).
+alter table app.category add column if not exists both_types boolean not null default false;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'category_default_one_type' and conrelid = 'app.category'::regclass) then
+    alter table app.category add constraint category_default_one_type check (default_key is null or not both_types);
   end if;
 end $$;
 comment on table app.category is 'Categories and subcategories of a user (CAT). A default entry has no name: it comes from app.default_category in the user''s language, and its type and nature are those of the catalog (BR-CAT-007); only its icon changes, for this user alone (BR-CAT-009).';
@@ -689,7 +709,7 @@ comment on table app.installment_plan is 'Installments of card purchases, cash a
 create table if not exists app.planned_payment (
   id                  uuid primary key,
   user_id             uuid not null references app.app_user (id) on delete cascade,
-  type                app.category_type not null,
+  type                app.planned_type not null,
   name                app.name_30 not null,
   description         app.note_500,
   category_id         uuid not null,
@@ -767,6 +787,9 @@ create table if not exists app.occurrence (
   constraint occurrence_transaction_fk foreign key (user_id, transaction_id) references app.transaction (user_id, id),
   constraint occurrence_confirmed check ((state = 'confirmed') = (transaction_id is not null))
 );
+
+-- DEC-272, BR-DBT-021: the insurance paid with an installment of a bank loan, an expense of its own.
+alter table app.occurrence add column if not exists insurance_minor app.amount0_minor not null default 0;
 
 -- BR-PLN-010: the rate used when the account that paid has another currency than the planned amount.
 alter table app.occurrence add column if not exists effective_rate app.fx_rate;
@@ -880,6 +903,12 @@ begin
       last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind = 'bank'));
   end if;
 end $$;
+-- DEC-260: a company pays, is paid, lends and borrows like a person, and like a bank has only a name.
+alter table app.counterparty drop constraint if exists counterparty_kind;
+alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank', 'company'));
+alter table app.counterparty drop constraint if exists counterparty_last_name;
+alter table app.counterparty add constraint counterparty_last_name check (
+  last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind in ('bank', 'company')));
 -- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
 alter table app.counterparty add column if not exists saved boolean not null default true;
 alter table app.debt add column if not exists interest_rate app.interest_rate;
@@ -893,6 +922,14 @@ alter table app.debt add constraint debt_source_shape check (
     when 'bank_loan' then kind = 'borrowed' and (counterparty_id is not null or debt_account_id is not null)
     else kind = 'borrowed' and debt_account_id is not null
   end);
+-- DEC-260: a debt with a person or a company may have no due date, its monthly interest rate, and an amount that was forgiven.
+alter table app.debt alter column due_date drop not null;
+alter table app.debt add column if not exists monthly_rate app.interest_rate;
+alter table app.debt add column if not exists forgiven_minor bigint not null default 0 check (forgiven_minor >= 0);
+-- DEC-270, BR-DBT-020: a debt owed before it was recorded: no balance changed for it and it has no movement.
+alter table app.debt add column if not exists existed boolean not null default false;
+comment on column app.debt.monthly_rate is 'Percentage of what is owed that each month costs, simple; null without interest (BR-DBT-018).';
+comment on column app.debt.forgiven_minor is 'What whoever lent gave up; it is not in outstanding_minor (BR-DBT-019).';
 alter table app.installment_plan add column if not exists debt_id uuid;
 do $$
 begin
@@ -902,8 +939,24 @@ begin
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
 alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+-- DEC-268, BR-ACC-034: the days a credit card is cut and paid on, both or none.
+alter table app.account add column if not exists cutoff_day smallint;
+alter table app.account add column if not exists payment_day smallint;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_cycle') then
+    alter table app.account add constraint account_card_cycle check (
+      (cutoff_day is null and payment_day is null)
+      or (type = 'credit_card' and cutoff_day between 1 and 31 and payment_day between 1 and 31 and cutoff_day is not null and payment_day is not null));
+  end if;
+end
+$$;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
+-- DEC-235: where the debit card of an account was kept before cards had a table of their own (app.card, DEC-247). Always null since then.
+alter table app.account add column if not exists debit_card app.name_30;
+alter table app.account drop constraint if exists account_debit_card;
+alter table app.account add constraint account_debit_card check (debit_card is null or type in ('savings', 'checking'));
 
 -- DEC-164: every limit a credit card had, from the moment the user set it (BR-STA-009). The id comes from the
 -- account and the effective time (CreditLimits.changeId), so the device that made the change names it the same.
@@ -1044,6 +1097,11 @@ create table if not exists app.challenge_entry (
   constraint challenge_entry_once unique (challenge_id, user_id)
 );
 comment on table app.challenge_entry is 'Who takes part in a challenge, with which goal and the percentage reached; place once closed (BR-GOL-008).';
+-- DEC-242: the part of the goal already saved on joining; the percentage counts only what is saved after it. The
+-- people of a challenge from before keep 0: their percentage is still that of the whole goal.
+alter table app.challenge_entry add column if not exists start_share numeric(14, 12) not null default 0;
+alter table app.challenge_entry drop constraint if exists challenge_entry_start_share;
+alter table app.challenge_entry add constraint challenge_entry_start_share check (start_share between 0 and 1);
 create index if not exists challenge_entry_goal_idx on app.challenge_entry (goal_id);
 
 -- -----------------------------------------------------------------------------
@@ -1215,6 +1273,10 @@ create table if not exists app.shopping_item (
   updated_at  timestamptz not null default now(),
   version     bigint not null default 0
 );
+
+-- DEC-267: how many of an item (BR-SHP-007), and whether its purchase was recorded as an expense (BR-SHP-008).
+alter table app.shopping_item add column if not exists quantity smallint not null default 1 constraint shopping_item_quantity check (quantity between 1 and 999);
+alter table app.shopping_item add column if not exists recorded boolean not null default false constraint shopping_item_recorded check (bought or not recorded);
 
 -- -----------------------------------------------------------------------------
 -- 14. Group sharing
@@ -1544,6 +1606,129 @@ begin
       check (((origin = 'debt') = (payment_method is null)) or (author_id is null and payment_method is null));
   end if;
 end $$;
+
+-- DEC-247, BR-ACC-027: a card is a thing of its own. A debit card always has the savings or checking account
+-- whose money it spends, and goes with it; a credit card has its debt, limit and rate in the account of type
+-- credit_card with its same id, whose name it uses, and can have the account it is paid from.
+create table if not exists app.card (
+  id                uuid primary key,
+  user_id           uuid not null references app.app_user (id) on delete cascade,
+  kind              text not null check (kind in ('debit', 'credit')),
+  name              app.name_30,
+  account_id        uuid references app.account (id) on delete set null,
+  credit_account_id uuid unique references app.account (id) on delete cascade,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  version           bigint not null default 0,
+  constraint card_debit_name check ((kind = 'debit') = (name is not null)),
+  constraint card_debit_account check (kind = 'credit' or account_id is not null),
+  constraint card_credit_account check ((kind = 'credit') = (credit_account_id is not null) and (credit_account_id is null or credit_account_id = id))
+);
+create index if not exists card_user_idx on app.card (user_id, version);
+create index if not exists card_account_idx on app.card (account_id) where account_id is not null;
+
+-- Every credit card account has its card, and only while it is one.
+create or replace function app.tg_credit_card() returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if new.type = 'credit_card' then
+    insert into app.card (id, user_id, kind, credit_account_id) values (new.id, new.user_id, 'credit', new.id) on conflict (id) do nothing;
+  elsif tg_op = 'UPDATE' then
+    delete from app.card where credit_account_id = new.id;
+  end if;
+  return null;
+end $$;
+create or replace trigger credit_card after insert or update of type on app.account
+  for each row execute function app.tg_credit_card();
+-- The debit cards of an account go with it, also those of the other people of a joint account.
+create or replace function app.tg_account_cards() returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.card where account_id = old.id and kind = 'debit';
+  return old;
+end $$;
+create or replace trigger account_cards before delete on app.account
+  for each row execute function app.tg_account_cards();
+-- Whether a card of anybody is linked to an account of the current user: its type stays one that has cards.
+create or replace function app.account_has_cards(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.card c join app.account a on a.id = c.account_id
+                 where a.id = p_account and a.user_id = app.current_user_id())
+$$;
+-- The version is given here because the trigger that numbers the rows may not exist yet; without it devices would miss them.
+insert into app.card (id, user_id, kind, credit_account_id, version)
+  select id, user_id, 'credit', id, nextval('app.change_seq') from app.account where type = 'credit_card' on conflict (id) do nothing;
+-- The debit cards registered as a name of their account.
+insert into app.card (id, user_id, kind, name, account_id, version)
+  select id, user_id, 'debit', debit_card, id, nextval('app.change_seq') from app.account where debit_card is not null on conflict (id) do nothing;
+update app.account set debit_card = null where debit_card is not null;
+
+-- DEC-253, BR-ACC-032: a pocket is money of an account set aside under a name. The balance of the account still has it; the
+-- server never lets the balance go below what its pockets hold. Only accounts of one person have them.
+create table if not exists app.pocket (
+  id           uuid primary key,
+  user_id      uuid not null references app.app_user (id) on delete cascade,
+  account_id   uuid not null,
+  name         app.name_30 not null,
+  name_key     text generated always as (app.normalize_key(name)) stored,
+  color        app.hex_color not null,
+  icon         app.icon_key not null,
+  amount_minor app.balance_minor not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  version      bigint not null default 0,
+  constraint pocket_user_id_unique unique (user_id, id),
+  constraint pocket_name_unique unique (account_id, name_key),
+  constraint pocket_not_negative check (amount_minor >= 0),
+  constraint pocket_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade
+);
+create index if not exists pocket_user_idx on app.pocket (user_id, version);
+
+-- FR-ACC-028: each time money was put in (positive) or taken out (negative), with what the pocket held then.
+create table if not exists app.pocket_move (
+  id                 uuid primary key,
+  user_id            uuid not null references app.app_user (id) on delete cascade,
+  pocket_id          uuid not null,
+  delta_minor        bigint not null check (delta_minor <> 0),
+  amount_after_minor app.balance_minor not null check (amount_after_minor >= 0),
+  recorded_at        timestamptz not null,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now(),
+  version            bigint not null default 0,
+  constraint pocket_move_pocket_fk foreign key (user_id, pocket_id) references app.pocket (user_id, id) on delete cascade
+);
+create index if not exists pocket_move_user_idx on app.pocket_move (user_id, version);
+create index if not exists pocket_move_pocket_idx on app.pocket_move (pocket_id, recorded_at desc);
+
+-- BR-GOL-009: the pockets that save for a goal; each one for one goal at most.
+create table if not exists app.goal_pocket (
+  user_id   uuid not null,
+  goal_id   uuid not null,
+  pocket_id uuid not null,
+  primary key (goal_id, pocket_id),
+  constraint goal_pocket_one_goal unique (pocket_id),
+  constraint goal_pocket_goal_fk foreign key (user_id, goal_id) references app.goal (user_id, id) on delete cascade,
+  constraint goal_pocket_pocket_fk foreign key (user_id, pocket_id) references app.pocket (user_id, id) on delete cascade
+);
+
+-- DEC-248, BR-ACC-030: the handling fee of a card is a planned payment that says so; one for each card.
+alter table app.planned_payment add column if not exists card_id uuid references app.card (id) on delete cascade;
+create unique index if not exists planned_payment_card_idx on app.planned_payment (card_id) where card_id is not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_card_fee' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_card_fee check (
+      card_id is null or (type = 'expense' and installment_plan_id is null and rec_unit is not null and rec_unit in ('month', 'year')));
+  end if;
+end $$;
+-- Whether a fee is charged to an account of the current user: its currency stays the one of the fee (BR-ACC-030).
+create or replace function app.account_has_card_fee(p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.planned_payment p join app.account a on a.id = p.account_id
+                 where a.id = p_account and a.user_id = app.current_user_id() and p.card_id is not null)
+$$;
 -- Every transaction recorded before joint accounts has its author.
 do $$
 begin
@@ -1751,6 +1936,38 @@ alter table app.split alter column group_id drop not null;
 -- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
 alter table app.split add column if not exists currency app.currency_code;
 update app.split s set currency = t.currency from app.transaction t where t.id = s.transaction_id and s.currency is null;
+
+-- BR-GRP-006, DEC-250: a debt can be a part of a shared expense. The debt of whoever paid says of which expense of theirs
+-- it is a part, and that expense counts without it; the debt of whoever owes it counts as an expense of theirs, on the date
+-- of the expense and in the category they chose. Each one keeps their own side, so neither depends on the other's data.
+alter table app.debt add column if not exists shared_minor bigint;
+alter table app.debt add column if not exists shared_transaction_id uuid;
+alter table app.debt add column if not exists shared_at timestamptz;
+alter table app.debt add column if not exists shared_category_id uuid;
+-- DEC-252: the repayment recorded by the lender, for the borrower to confirm.
+alter table app.debt_link_event add column if not exists lender_record_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'debt_shared' and conrelid = 'app.debt'::regclass) then
+    alter table app.debt add constraint debt_shared check (
+      case when shared_minor is null then shared_transaction_id is null and shared_at is null and shared_category_id is null
+           when kind = 'lent' then shared_minor >= 0 and shared_at is null and shared_category_id is null
+           else shared_minor >= 0 and shared_transaction_id is null and shared_at is not null end);
+    alter table app.debt add constraint debt_shared_transaction_fk foreign key (user_id, shared_transaction_id)
+      references app.transaction (user_id, id) on delete set null (shared_transaction_id);
+    alter table app.debt add constraint debt_shared_category_fk foreign key (user_id, shared_category_id) references app.category (user_id, id);
+    -- The splits accepted before it was so.
+    update app.debt d set shared_minor = d.principal_minor, shared_transaction_id = s.transaction_id
+    from app.split_share sh join app.split s on s.id = sh.split_id
+    where sh.id = d.split_share_id and d.kind = 'lent' and d.user_id = s.user_id and d.shared_minor is null;
+    update app.debt d set shared_minor = d.principal_minor, shared_at = t.recorded_at
+    from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
+    where sh.id = d.split_share_id and d.kind = 'borrowed' and d.user_id = sh.user_id and d.shared_minor is null;
+  end if;
+end $$;
+create index if not exists debt_shared_transaction_idx on app.debt (shared_transaction_id) where shared_transaction_id is not null;
+create index if not exists debt_shared_category_idx on app.debt (shared_category_id) where shared_category_id is not null;
+comment on column app.debt.shared_minor is 'The part of a shared expense this debt is (BR-GRP-006); null on any other debt.';
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
@@ -1784,8 +2001,17 @@ end $$;
 alter table app.planned_payment alter column category_id drop not null;
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'planned_payment_category_needed' and conrelid = 'app.planned_payment'::regclass) then
-    alter table app.planned_payment add constraint planned_payment_category_needed check (category_id is not null or split is not null);
+  -- DEC-262, BR-PLN-019: a planned transfer goes from account_id to destination_account_id and has no category, payer or payee.
+  if exists (select 1 from information_schema.columns where table_schema = 'app' and table_name = 'planned_payment' and column_name = 'type' and domain_name = 'category_type') then
+    alter table app.planned_payment alter column type type app.planned_type;
+  end if;
+  alter table app.planned_payment add column if not exists destination_account_id uuid references app.account (id) on delete cascade;
+  alter table app.planned_payment drop constraint if exists planned_payment_category_needed;
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_shape' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_shape check (
+      case type when 'transfer' then destination_account_id is not null and destination_account_id <> account_id
+                                 and category_id is null and counterparty_id is null and split is null and installment_plan_id is null
+                else destination_account_id is null and (category_id is not null or split is not null) end);
   end if;
   -- Its occurrences follow it to the new owner.
   if not exists (select 1 from pg_constraint where conname = 'occurrence_payment_fk' and conrelid = 'app.occurrence'::regclass and confupdtype = 'c') then
@@ -1823,6 +2049,67 @@ create table if not exists app.share_payment (
 );
 comment on table app.share_payment is 'A member''s confirmed share of an occurrence of a shared fixed expense, with its amount at that time (BR-PLN-015, BR-PLN-017).';
 create index if not exists share_payment_transaction_idx on app.share_payment (transaction_id);
+
+-- DEC-227, BR-TRX-027: what the user typed, when it was in another currency than the account's.
+alter table app.transaction add column if not exists original_amount_minor app.amount_minor;
+alter table app.transaction add column if not exists original_currency app.currency_code references app.currency (code);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_original' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_original check (
+      (original_amount_minor is null) = (original_currency is null)
+      and (original_currency is null or (type <> 'transfer' and original_currency <> currency)));
+  end if;
+end $$;
+
+-- DEC-258, BR-TRX-030: the day a transaction really happened, when it was recorded later; null when it is the day it was
+-- recorded. recorded_at stays the server's order: it alone says which transaction is the latest of an account.
+alter table app.transaction add column if not exists occurred_on date;
+comment on column app.transaction.occurred_on is 'Day it happened, up to 30 days before it was recorded; null: the day it was recorded (BR-TRX-030).';
+create or replace function app.happened_at(p_day date, p_recorded timestamptz, p_zone text)
+returns timestamptz language sql stable set search_path = ''
+as $$ select case when p_day is null then p_recorded else (p_day + (p_recorded at time zone p_zone)::time) at time zone p_zone end $$;
+comment on function app.happened_at(date, timestamptz, text) is 'When a transaction happened, for periods, rates and warranties (BR-TRX-030); the same as OccurredOn.instant of the rules module.';
+
+-- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan).
+alter table app.transaction add column if not exists prepaid_plan text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass
+                 and pg_get_constraintdef(oid) like '%refund%') then
+    alter table app.transaction drop constraint if exists transaction_prepaid_plan;
+    alter table app.transaction add constraint transaction_prepaid_plan check (
+      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 40000));
+  end if;
+end $$;
+
+-- DEC-263, BR-TRX-031: how much of an expense came back, by a refund or as cashback; those are transactions of their own
+-- whose origin_ref is the expense. DEC-264, BR-TRX-032: a card purchase in installments without interest.
+alter table app.transaction add column if not exists refunded_minor app.amount0_minor not null default 0;
+alter table app.transaction add column if not exists interest_free boolean not null default false;
+comment on column app.transaction.refunded_minor is 'Part of an expense that came back to its account; spending counts what is left (BR-TRX-031).';
+comment on column app.transaction.interest_free is 'The installments of the purchase have no interest (BR-TRX-032).';
+create index if not exists transaction_refund_idx on app.transaction (origin_ref) where origin in ('refund', 'cashback');
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_refunded' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_refunded check (
+      refunded_minor <= amount_minor and (refunded_minor = 0 or type = 'expense')
+      and (origin not in ('refund', 'cashback') or (type = 'income' and origin_ref is not null))
+      and (not interest_free or (type = 'expense' and installments > 1)));
+  end if;
+end $$;
+
+-- DEC-271, BR-TRX-032: a card movement paid in one installment that has a month of interest, as every cash advance.
+alter table app.transaction add column if not exists interest_in_one boolean not null default false;
+comment on column app.transaction.interest_in_one is 'Paid in one installment, with a month of interest and a plan of its own (BR-TRX-032).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'transaction_interest_in_one' and conrelid = 'app.transaction'::regclass) then
+    alter table app.transaction add constraint transaction_interest_in_one check (
+      not interest_in_one or (installments = 1 and type in ('expense', 'transfer')));
+  end if;
+end $$;
 
 -- DEC-141: a rejected repayment that stays in the borrower's account as an ordinary expense.
 alter table app.transaction add column if not exists rejected_repayment boolean not null default false;
@@ -1888,6 +2175,7 @@ create index if not exists transaction_note_idx      on app.transaction (user_id
 create index if not exists transaction_tag_tag_idx        on app.transaction_tag (tag_id);
 create index if not exists account_entry_transaction_idx  on app.account_entry (transaction_id);
 create index if not exists account_entry_latest_idx       on app.account_entry (account_id, sequence desc) where not deleted;
+create index if not exists planned_payment_destination_idx on app.planned_payment (destination_account_id) where destination_account_id is not null;
 create index if not exists planned_payment_user_idx       on app.planned_payment (user_id);
 create index if not exists occurrence_due_idx             on app.occurrence (due_date) where state = 'pending';
 create index if not exists debt_user_due_idx              on app.debt (user_id, due_date) where status = 'active';
@@ -2524,6 +2812,7 @@ begin
   where user_id = p_user and p_account in (account_id, source_account_id, destination_account_id);
   delete from app.transaction_tag where transaction_id in (select id from pg_temp.orphaned);
   delete from app.transaction_operating_cost where transaction_id in (select id from pg_temp.orphaned);
+  update app.debt set shared_minor = null, shared_transaction_id = null where shared_transaction_id in (select id from pg_temp.orphaned);
   -- A split of the user's expense goes with the user; the debts it created stay with their people.
   delete from app.split where transaction_id in (select id from pg_temp.orphaned);
   update app.transaction t set
@@ -2544,6 +2833,10 @@ begin
   delete from app.goal_account where user_id = p_user and account_id = p_account;
   delete from app.home_account where user_id = p_user and account_id = p_account;
   delete from app.account_member_setting where user_id = p_user and account_id = p_account;
+  -- A debit card goes with the account it needs; a credit card stays without the account it was paid from (BR-ACC-027).
+  update app.planned_payment set card_id = null where user_id = p_user and account_id = p_account and card_id is not null;
+  delete from app.card where user_id = p_user and account_id = p_account and kind = 'debit';
+  update app.card set account_id = null where user_id = p_user and account_id = p_account;
 end $$;
 
 -- Whether the current user owns p_account: its owner reads every transaction that touches it, also what
@@ -2657,7 +2950,7 @@ create or replace function app.member_planned_payments(p_account uuid)
 returns bigint language sql stable security definer set search_path = ''
 as $$
   select count(*) from app.planned_payment p
-  where p.account_id = p_account and p.user_id <> app.current_user_id()
+  where p_account in (p.account_id, p.destination_account_id) and p.user_id <> app.current_user_id()
     and exists (select 1 from app.account a where a.id = p_account and a.user_id = app.current_user_id())
 $$;
 
@@ -2841,7 +3134,7 @@ begin
     insert into app.grp_activity (group_id, actor_id, kind, target_id)
     select s.group_id, new.user_id, 'repayment', s.id
     from app.debt d join app.split_share sh on sh.id = d.split_share_id join app.split s on s.id = sh.split_id
-    where d.id = new.debt_id;
+    where d.id = new.debt_id and s.group_id is not null;  -- a split between friends has no group (DEC-209)
   end if;
   return null;
 end $$;
@@ -2899,12 +3192,31 @@ begin
   return v_id;
 end $$;
 
+-- BR-GRP-006: how much of an expense others owe already.
+create or replace function app.shared_with_others(p_transaction uuid)
+returns bigint language sql stable security definer set search_path = ''
+as $$ select coalesce(sum(d.shared_minor), 0)::bigint from app.debt d where d.shared_transaction_id = p_transaction $$;
+
+-- BR-GRP-006, DEC-142: an adjustment both accepted is also what each of them spent, when the debt is a part of a shared expense.
+create or replace function app.link_adjust_shared(p_link uuid, p_delta bigint)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not app.is_link_party(p_link) then
+    raise exception 'not a party of the linked debt' using errcode = 'insufficient_privilege';
+  end if;
+  update app.debt d set shared_minor = greatest(0, d.shared_minor + p_delta)
+  from app.debt_link l where l.id = p_link and d.id in (l.lender_debt_id, l.borrower_debt_id) and d.shared_minor is not null;
+end $$;
+
 -- DEC-138: whether the expense of a share of the current user can still become debts: 'deleted' when the
--- payer deleted it, 'payer_account' when the payer can no longer use its account, otherwise 'ok'.
+-- payer deleted it, 'payer_account' when its account is not the payer's own, 'changed' when the
+-- expense is now lower than the parts asked, otherwise 'ok'.
 create or replace function app.split_expense_state(p_share uuid)
 returns text language sql stable security definer set search_path = ''
 as $$
-  select case when t.deleted then 'deleted' when not app.account_usable(s.user_id, t.account_id) then 'payer_account' else 'ok' end
+  select case when t.deleted then 'deleted' when not exists (select 1 from app.account a where a.id = t.account_id and a.user_id = s.user_id) then 'payer_account'
+              when sh.amount_minor + app.shared_with_others(t.id) > t.amount_minor then 'changed' else 'ok' end
   from app.split_share sh join app.split s on s.id = sh.split_id join app.transaction t on t.id = s.transaction_id
   where sh.id = p_share and sh.user_id = app.current_user_id()
 $$;
@@ -2916,8 +3228,10 @@ as $$ select app.linked_counterparty(app.current_user_id(), p_other) where app.c
 
 -- FR-GRP-006, DEC-138: the current user accepts their pending share. Their borrowed debt goes to p_account
 -- with p_due; the payer's lent debt to the expense's account with the same date; both in the expense's
--- currency, which each of them gets when missing, without moving money.
-create or replace function app.accept_split_share(p_share uuid, p_account uuid, p_due date, p_member_debt uuid, p_payer_debt uuid)
+-- currency, which each of them gets when missing, without moving money. The share is an expense of p_category for them, on the
+-- date of the expense, and no longer one of the payer (BR-GRP-006).
+drop function if exists app.accept_split_share(uuid, uuid, date, uuid, uuid);
+create or replace function app.accept_split_share(p_share uuid, p_account uuid, p_due date, p_member_debt uuid, p_payer_debt uuid, p_category uuid)
 returns void language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -2926,8 +3240,10 @@ declare
   v_amount bigint;
   v_currency text;
   v_payer_account uuid;
+  v_expense uuid;
+  v_spent_at timestamptz;
 begin
-  select s.user_id, sh.amount_minor, t.currency, t.account_id into v_payer, v_amount, v_currency, v_payer_account
+  select s.user_id, sh.amount_minor, t.currency, t.account_id, t.id, app.happened_at(t.occurred_on, t.recorded_at, t.recorded_zone) into v_payer, v_amount, v_currency, v_payer_account, v_expense, v_spent_at
   from app.split_share sh
   join app.split s on s.id = sh.split_id
   join app.transaction t on t.id = s.transaction_id
@@ -2938,11 +3254,14 @@ begin
   end if;
   insert into app.user_currency (user_id, code) values (v_member, v_currency), (v_payer, v_currency) on conflict do nothing;
   insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor,
-                        due_date, status, split_share_id)
+                        due_date, status, split_share_id, shared_minor, shared_transaction_id, shared_at, shared_category_id)
   values (p_member_debt, v_member, 'borrowed', 'person', app.linked_counterparty(v_member, v_payer), p_account, v_currency,
-          v_amount, v_amount, p_due, 'active', p_share),
+          v_amount, v_amount, p_due, 'active', p_share, v_amount, null, v_spent_at, p_category),
          (p_payer_debt, v_payer, 'lent', 'person', app.linked_counterparty(v_payer, v_member), v_payer_account, v_currency,
-          v_amount, v_amount, p_due, 'active', p_share);
+          v_amount, v_amount, p_due, 'active', p_share, v_amount, v_expense, null, null);
+  -- DEC-219: both debts are one linked debt, so a repayment reaches the payer, who confirms it.
+  insert into app.debt_link (id, lender_id, borrower_id, lender_debt_id, borrower_debt_id, currency, amount_minor, due_date, state)
+  values (p_payer_debt, v_payer, v_member, p_payer_debt, p_member_debt, v_currency, v_amount, p_due, 'accepted');
   update app.split_share set state = 'accepted', decided_at = now() where id = p_share;
 end $$;
 
@@ -2954,7 +3273,7 @@ returns void language plpgsql security definer set search_path = ''
 as $$
 declare r record;
 begin
-  for r in select id, frequency from app.planned_payment where user_id = p_user and account_id = p_account loop
+  for r in select id, frequency from app.planned_payment where user_id = p_user and p_account in (account_id, destination_account_id) loop
     delete from app.occurrence where planned_payment_id = r.id and state = 'pending';
     if not exists (select 1 from app.occurrence where planned_payment_id = r.id and state = 'confirmed') then
       delete from app.occurrence where planned_payment_id = r.id;
@@ -3067,30 +3386,37 @@ end $$;
 -- -----------------------------------------------------------------------------
 -- 17. Integrity triggers (one rule each)
 -- -----------------------------------------------------------------------------
--- BR-CAT-002, BR-CAT-008: a subcategory's parent is a top-level category of the same type.
+-- BR-CAT-002, BR-CAT-008, BR-CAT-011: a subcategory's parent is a top-level category that serves for the same.
 create or replace function app.tg_check_category_parent()
 returns trigger language plpgsql set search_path = ''
 as $$
 declare v_parent record;
 begin
+  -- What a category serves for is taken along by its subcategories (tg_category_family).
   if new.parent_id is null then
-    if tg_op = 'UPDATE' and old.parent_id is null and new.type <> old.type
-       and exists (select 1 from app.category c where c.parent_id = new.id) then
-      raise exception 'a category with subcategories keeps its type' using errcode = 'check_violation';
-    end if;
     return new;
   end if;
-  select c.parent_id, c.type into v_parent from app.category c where c.id = new.parent_id;
+  select c.parent_id, c.type, c.both_types into v_parent from app.category c where c.id = new.parent_id;
   if v_parent.parent_id is not null then
     raise exception 'subcategories cannot have subcategories (BR-CAT-002)' using errcode = 'check_violation';
   end if;
-  if v_parent.type <> new.type then
+  if v_parent.type <> new.type or v_parent.both_types <> new.both_types then
     raise exception 'a subcategory takes its parent''s type' using errcode = 'check_violation';
   end if;
   if exists (select 1 from app.category c where c.parent_id = new.id) then
     raise exception 'a category with subcategories cannot become a subcategory' using errcode = 'check_violation';
   end if;
   return new;
+end $$;
+
+-- BR-CAT-011: the subcategories of a category serve for the same it does.
+create or replace function app.tg_category_family()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  update app.category c set type = new.type, both_types = new.both_types
+  where c.parent_id = new.id and (c.type <> new.type or c.both_types <> new.both_types);
+  return null;
 end $$;
 
 -- BR-TRX-003, BR-TRX-005, BR-TRX-026, BR-CAT-008: types, payment methods and categories fit together.
@@ -3101,6 +3427,8 @@ declare
   v_method  app.payment_method;
   v_account app.account_type;
   v_category_type text;
+  -- BR-TRX-031: what came back of an expense goes to its account and has its category.
+  v_side text := case when new.origin in ('refund', 'cashback') then 'expense' else new.type end;
 begin
   -- BR-DBT-010: debt movements have no payment method and no category to check.
   if new.origin <> 'debt' then
@@ -3113,14 +3441,22 @@ begin
   end if;
   if new.type <> 'transfer' then
     select t.* into v_account from app.account a join app.account_type t on t.code = a.type where a.id = new.account_id;
-    if (new.type = 'income' and not v_account.accepts_income) or (new.type = 'expense' and not v_account.accepts_expense) then
+    -- BR-TRX-034: the cashback of a card is the only income it takes, and no other account takes it.
+    if new.origin = 'card_cashback' and (new.type <> 'income' or v_account.code <> 'credit_card') then
+      raise exception 'only a credit card takes its cashback (BR-TRX-034)' using errcode = 'check_violation';
+    end if;
+    if (v_side = 'income' and not v_account.accepts_income and new.origin <> 'card_cashback') or (v_side = 'expense' and not v_account.accepts_expense) then
       raise exception 'account type % does not accept %', v_account.code, new.type using errcode = 'check_violation';
     end if;
     if new.origin <> 'debt' and (new.type = 'expense' and v_account.code = 'credit_card') <> (new.payment_method = 'credit_card') then
       raise exception 'credit card payment method only and always on credit card expenses (BR-TRX-026)' using errcode = 'check_violation';
     end if;
-    select c.type into v_category_type from app.category c where c.id = new.category_id;
-    if new.origin <> 'debt' and v_category_type <> new.type then
+    if new.payment_method = 'debit_card' and v_account.code not in ('savings', 'checking') then
+      raise exception 'a debit card pays from a savings or checking account (BR-TRX-028)' using errcode = 'check_violation';
+    end if;
+    -- BR-CAT-011: a category for both types has the type of the record it is in.
+    select case when c.both_types then v_side else c.type end into v_category_type from app.category c where c.id = new.category_id;
+    if new.origin <> 'debt' and v_category_type <> v_side then
       raise exception 'category type must match the transaction type (BR-CAT-008)' using errcode = 'check_violation';
     end if;
   end if;
@@ -3424,7 +3760,9 @@ begin
   for r in
     select * from (values
       ('category', 'user_id', 'none', ''), ('tag', 'user_id', 'none', ''), ('counterparty', 'user_id', 'none', ''),
-      ('account', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
+      ('account', 'user_id', 'none', ''), ('card', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
+      -- The moves of a pocket go with it on the device.
+      ('pocket', 'user_id', 'none', ''),
       -- Transactions are only removed physically when the user deletes all data (FR-SET-009).
       ('transaction', 'user_id', 'none', ''),
       ('planned_payment', 'user_id', 'none', ''), ('occurrence', 'user_id', 'none', ''),
@@ -3467,6 +3805,7 @@ begin
       ('budget_account', 'budget', 'id', 'budget_id'),
       ('budget_tag', 'budget', 'id', 'budget_id'),
       ('goal_account', 'goal', 'id', 'goal_id'),
+      ('goal_pocket', 'goal', 'id', 'goal_id'),
       ('home_card', 'app_user', 'id', 'user_id'),
       ('card_setting', 'app_user', 'id', 'user_id'),
       ('home_account', 'app_user', 'id', 'user_id'),
@@ -3559,8 +3898,10 @@ create or replace trigger check_invitation before insert or update on app.invita
 create or replace trigger record_tombstone after delete on app.invitation
   for each row execute function app.tg_record_pair_tombstone('inviter_id', 'invitee_id');
 
-create or replace trigger check_parent before insert or update of parent_id, type on app.category
+create or replace trigger check_parent before insert or update of parent_id, type, both_types on app.category
   for each row execute function app.tg_check_category_parent();
+create or replace trigger take_family after update of type, both_types on app.category
+  for each row when (new.parent_id is null) execute function app.tg_category_family();
 
 -- BR-CAT-007: a default category keeps the type and nature of the catalog, and stays that default entry.
 create or replace function app.tg_check_category_default()
@@ -3641,8 +3982,8 @@ begin
   for r in
     select * from (values
       ('transaction', '''account_id'', ''source_account_id'', ''destination_account_id'''),
-      ('planned_payment', '''account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
-      ('home_account', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
+      ('planned_payment', '''account_id'', ''destination_account_id'''), ('budget_account', '''account_id'''), ('goal_account', '''account_id'''),
+      ('home_account', '''account_id'''), ('card', '''account_id'''), ('alert_state', '''account_id'''), ('debt', '''account_id'''), ('debt_record', '''account_id''')
     ) as v(table_name, columns)
   loop
     execute format('create or replace trigger check_account_usable before insert or update on app.%I
@@ -3692,7 +4033,7 @@ begin
   end loop;
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
-  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account',
+  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account', 'card', 'pocket', 'pocket_move', 'goal_pocket',
                                'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',
@@ -4169,7 +4510,9 @@ insert into app.card_kind (code, has_period, position) values
   ('recurring_debt_payments', true, 18),
   ('money_flow', true, 19),
   ('income_expense_ledger', true, 20),
-  ('assets', true, 21)
+  ('assets', true, 21),
+  ('income_by_source', true, 22),  -- DEC-233
+  ('small_expenses', true, 23)  -- DEC-237
 on conflict (code) do update set has_period = excluded.has_period, position = excluded.position;
 
 -- 259 icon keys; each also has a feminine resource named <key>_feminine (BR-XCT-015).

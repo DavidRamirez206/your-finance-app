@@ -60,6 +60,17 @@ class FrankfurterRateProviderTest {
     }
 
     @Test
+    fun `ADR-0005 the rates of a whole time are asked in one question by provider`() {
+        server.expect(requestTo("$base&quotes=EUR&from=2026-01-01&to=2026-03-31"))
+            .andRespond(json("""[{"date":"2026-01-02","base":"USD","quote":"EUR","rate":0.91},{"date":"2026-03-31","base":"USD","quote":"EUR","rate":0.92}]"""))
+        server.expect(requestTo("$base&quotes=COP&providers=BANREP&from=2026-01-01&to=2026-03-31"))
+            .andRespond(json("""[{"date":"2026-01-03","base":"USD","quote":"COP","rate":3700}]"""))
+        val rates = provider.between(LocalDate.parse("2026-01-01"), LocalDate.parse("2026-03-31"), listOf("COP", "EUR", "USD"))
+        assertEquals(listOf("COP" to "2026-01-03", "EUR" to "2026-01-02", "EUR" to "2026-03-31"), rates.map { it.currency to it.date.toString() }.sortedBy { it.toString() })
+        server.verify()
+    }
+
+    @Test
     fun `ADR-0005 a provider failure yields no rates instead of an error`() {
         server.expect(requestTo("$base&quotes=EUR")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
         assertTrue(provider.latest(listOf("EUR")).isEmpty())

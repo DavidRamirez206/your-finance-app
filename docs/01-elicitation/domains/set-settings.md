@@ -56,7 +56,7 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 - **Statement:** The user can protect the app with a PIN or, when the device supports it, a fingerprint.
 - **Source:** SRC L425
 - **Status:** confirmed
-- **Rules:** BR-SET-005
+- **Rules:** BR-SET-005, BR-SET-011, BR-SET-012
 
 ### FR-SET-007 — Legal documents
 
@@ -96,11 +96,11 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-001 — Switching appearance preferences
 
-- **Rule:** Changing the appearance mode (or the device's mode while on automatic), theme, hide amounts or language takes effect immediately without losing data being entered or the current position in the app, and is stored as BR-AUT-010 describes.
+- **Rule:** Changing the appearance mode (or the device's mode while on automatic), theme, hide amounts or language takes effect immediately without losing data being entered or the current position in the app, and is stored as BR-AUT-010 describes. Turning the device, the app lock covering the app and the system closing it in the background do not lose data being entered either.
 - **On violation:** —
-- **Source:** SRC L267-269, L448; DEC-009
+- **Source:** SRC L267-269, L448; DEC-009, DEC-223
 - **Status:** confirmed
-- **Applies to:** FR-SET-001, FR-SET-002, FR-SET-003, FR-AUT-011
+- **Applies to:** FR-SET-001, FR-SET-002, FR-SET-003, FR-SET-006, FR-AUT-011
 
 ### BR-SET-002 — Scope of hide amounts
 
@@ -129,11 +129,10 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-005 — App lock
 
-- **Rule:** The PIN has 4 to 6 digits and is set twice to confirm. When the lock is on, the app asks for the PIN or fingerprint at start and after the time the user chose in the background: immediately, 1 minute (default) or 5 minutes (DEC-170). Fingerprint is offered only if the device supports it and always falls back to the PIN. Forgetting the PIN requires logging in again with email and password.
+- **Rule:** The PIN has 4 digits and is set twice to confirm; one of 5 or 6 digits set before DEC-221 keeps working until it is changed. When the lock is on, the app asks for the PIN or fingerprint at start and after the time the user chose in the background: immediately, 1 minute (default) or 5 minutes (DEC-170). Fingerprint is offered only if the device supports it and always falls back to the PIN. Who forgets the PIN signs in again with the same account, with the password or with Google, which turns the lock off without touching any data, or logs out (DEC-221).
 - **On violation:** Access is denied.
-- **Source:** SRC L425
-- **Status:** assumed
-- **Assumption:** The source names PIN and fingerprint only; the details are team proposals.
+- **Source:** SRC L425; DEC-170, DEC-221
+- **Status:** confirmed
 - **Applies to:** FR-SET-006
 
 ### BR-SET-006 — Scope of the opt-out
@@ -146,9 +145,9 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 
 ### BR-SET-007 — What deletion removes
 
-- **Rule:** "Delete all data" removes the inbox notifications, the accounts chosen for the home, the record of uploaded changes, accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences, the added currencies, the home cards and the notification preferences (DEC-095). "Delete profile" removes all of that plus the profile and the profile photo, and ends every session. Shared things are handed over, not destroyed (BR-SHR-006); friends, friend requests, blocks, chats and streaks are removed only with the profile.
+- **Rule:** "Delete all data" removes the inbox notifications, the accounts chosen for the home, the record of uploaded changes, accounts, transactions, categories and tags created by the user (default categories are restored), counterparties, debts, planned payments, budgets, goals, shopping lists and their memberships, warranties, and group participation; it keeps the profile, the profile photo, settings and preferences, the added currencies, the home cards and the notification preferences (DEC-095), and ends the session on the device where it was asked (DEC-222). "Delete profile" removes all of that plus the profile and the profile photo, and ends every session. Shared things are handed over, not destroyed (BR-SHR-006); friends, friend requests, blocks, chats and streaks are removed only with the profile.
 - **On violation:** —
-- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061, DEC-095, DEC-106
+- **Source:** SRC L440-441; DEC-017, DEC-060, DEC-061, DEC-095, DEC-106, DEC-222
 - **Status:** confirmed
 - **Applies to:** FR-SET-009, FR-SET-010
 
@@ -182,6 +181,14 @@ preferences in NOT. Settings also give access to managing accounts, categories, 
 - **Rule:** When the PIN of the app lock stored on the device can no longer be read (its key was invalidated or deleted by the device), the lock stays on and the app asks the user to sign in again, as with a forgotten PIN (BR-SET-005), which turns the lock off. The app never opens without the PIN, the fingerprint or a new sign-in.
 - **On violation:** Access is denied; the user is told that the lock must be set again after signing in.
 - **Source:** DEC-135
+- **Status:** confirmed
+- **Applies to:** FR-SET-006
+
+### BR-SET-012 — Waiting after wrong PINs
+
+- **Rule:** After 5 wrong PINs in a row the next one is accepted only 30 seconds after the last wrong one; from the tenth on, 5 minutes after it. The count is kept on the device when the app closes; a device clock moved back does not shorten the wait. The right PIN, the fingerprint or signing in again start the count over.
+- **On violation:** The PIN is not checked; the user is told how long is left.
+- **Source:** DEC-221
 - **Status:** confirmed
 - **Applies to:** FR-SET-006
 

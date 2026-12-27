@@ -26,6 +26,9 @@ class GroupsIT : IntegrationTest() {
 
     private fun tick(): Instant = clock.plusSeconds(10).also { clock = it }
 
+    /** The day the commands are recorded on: the test clock starts an hour ago, which can be yesterday. */
+    private fun recordingDay(): LocalDate = clock.atZone(java.time.ZoneId.of("America/Bogota")).toLocalDate()
+
     private fun call(user: TestUser, builder: MockHttpServletRequestBuilder, body: Any? = null): MockHttpServletResponse {
         val request = builder.header(FakeTokenVerifier.HEADER, user.firebaseUid)
         if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))
@@ -388,7 +391,7 @@ class GroupsIT : IntegrationTest() {
         ok(split(ana, home, paid, "amounts", listOf(mapOf("userId" to ana.id, "amountMinor" to 10_000_000), mapOf("userId" to luis.id, "amountMinor" to 5_000_000)), id))
         val bank = account(luis, "Bank")
         val due = LocalDate.now().plusDays(15)
-        assertEquals("error.br_dbt_005", refused(accept(luis, home, id, bank, LocalDate.now().minusDays(1))))
+        assertEquals("error.br_dbt_005", refused(accept(luis, home, id, bank, recordingDay().minusDays(1))))
         assertEquals("error.br_xct_008.not_found", refused(accept(luis, home, id, account(ana, "Not his"))))
         // Luis already had Ana as a counterparty linked to her: it is used again.
         val existing = UUID.randomUUID()
@@ -521,6 +524,20 @@ class GroupsIT : IntegrationTest() {
         val debt = UUID.fromString(TestDatabase.queryAsOwner("select id from app.debt where user_id = '${luis.id}'"))
         ok(run(luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to debt, "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to bank, "amountMinor" to 1_000_000)))
         assertEquals("repayment", activity(home).last())
+    }
+
+    @Test
+    fun `AC-GRP-006-11 the repayment of a share waits for the payer`() {
+        val (people, home, paid) = dinner()
+        val (ana, luis) = people
+        val id = UUID.randomUUID()
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        val bank = account(luis, "Bank", 10_000_000)
+        ok(accept(luis, home, id, bank))
+        val debt = UUID.fromString(TestDatabase.queryAsOwner("select id from app.debt where user_id = '${luis.id}'"))
+        assertEquals("accepted ${ana.id} ${luis.id}", TestDatabase.queryAsOwner("select state || ' ' || lender_id || ' ' || borrower_id from app.debt_link where borrower_debt_id = '$debt'"))
+        ok(run(luis, "AddDebtRecord", mapOf("id" to UUID.randomUUID(), "debtId" to debt, "transactionId" to UUID.randomUUID(), "action" to "repay", "accountId" to bank, "amountMinor" to 1_000_000)))
+        assertEquals("repayment pending 1000000", TestDatabase.queryAsOwner("select e.kind || ' ' || e.state || ' ' || e.amount_minor from app.debt_link_event e join app.debt_link l on l.id = e.link_id where l.lender_id = '${ana.id}'"))
     }
 
     private fun budget(user: TestUser, group: UUID, amount: Long, id: UUID = UUID.randomUUID(), exceeded: Boolean = true) =
@@ -730,7 +747,7 @@ class GroupsIT : IntegrationTest() {
         val luis = registerUser()
         val home = group(ana)
         join(ana, home, luis)
-        // Ana pays from Marta's joint account, splits the expense and then leaves the account.
+        // Ana paid from Marta's joint account, and the split was proposed before that was refused (DEC-251).
         val house = account(marta, "House", 1_000_000)
         befriend(marta, ana)
         val sent = call(marta, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to house, "userIds" to listOf(ana.id)))
@@ -742,11 +759,19 @@ class GroupsIT : IntegrationTest() {
         )
         assertEquals(200, call(ana, post("/v1/joint-accounts/$house/transactions"), body).status)
         val id = UUID.randomUUID()
-        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id))
+        assertEquals("error.br_grp_003.joint_account", refused(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id)), id)))
+        TestDatabase.asOwner(
+            """
+            insert into app.split (id, user_id, group_id, transaction_id, mode) values ('$id', '${ana.id}', '$home', '$paid', 'equal');
+            insert into app.split_share (id, split_id, user_id, amount_minor, state, decided_at) values
+              (gen_random_uuid(), '$id', '${ana.id}', 500, 'accepted', now()), (gen_random_uuid(), '$id', '${luis.id}', 500, 'pending', null);
+            """,
+        )
+        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Bank"))))
         // A joint account's expense attached to a group: its other member, who is not in the group, does not learn of the group.
         ok(run(ana, "AttachExpenseToGroup", mapOf("transactionId" to paid, "groupId" to home)))
         assertTrue(rows(marta, "transaction").single { it.path("id").asText() == paid.toString() }.path("group_id").isNull)
         assertEquals(204, call(ana, delete("/v1/memberships/account/$house")).status)
-        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Bank"))))
+        assertEquals("error.br_grp_003.payer_account", refused(accept(luis, home, id, account(luis, "Checking"))))
     }
 }

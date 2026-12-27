@@ -4,10 +4,13 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
+import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.transactions.application.LedgerAccount
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.debt.DebtAction
+import com.yourfinanceapp.rules.debt.DebtInterest
 import com.yourfinanceapp.rules.debt.DebtKind
 import com.yourfinanceapp.rules.debt.DebtMovement
 import com.yourfinanceapp.rules.debt.DebtSource
@@ -17,6 +20,7 @@ import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.rules.debt.LinkedDebts
 import com.yourfinanceapp.rules.debt.DueDates
 import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.money.Money
 import com.yourfinanceapp.rules.text.TextLimits
 import java.time.Instant
@@ -50,6 +54,12 @@ data class CreateDebtPayload(
     val interestRate: java.math.BigDecimal? = null,
     val rateType: String? = null,
     val termMonths: Int? = null,
+    /** BR-DBT-021: what the bank charges each month for the insurance of the loan; 0 without one. */
+    val insuranceMinor: Long = 0,
+    /** BR-DBT-018: what each month costs, in percent; null without interest. */
+    val monthlyRate: java.math.BigDecimal? = null,
+    /** BR-DBT-020: it was owed before the user recorded it: no balance changes and there is no movement. */
+    val existed: Boolean = false,
 )
 
 /** A repayment or an increase of an active debt (FR-DBT-004). */
@@ -67,10 +77,16 @@ data class DebtRecordPayload(
 
 data class ExtendDueDatePayload(val debtId: UUID, val dueDate: LocalDate)
 
+/** FR-DBT-018: gives up what is still owed or, with [undo], takes it back. */
+data class ForgiveDebtPayload(val debtId: UUID, val undo: Boolean = false)
+
+/** FR-DBT-019: deletes a debt that existed before it was recorded. */
+data class DeleteDebtPayload(val debtId: UUID)
+
 data class DebtMovementPayload(val transactionId: UUID)
 
 /** A debt read under a row lock. */
-class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val outstandingMinor: Long, val status: DebtStatus, val dueDate: LocalDate, val originTransactionId: UUID?) {
+class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val outstandingMinor: Long, val status: DebtStatus, val dueDate: LocalDate?, val originTransactionId: UUID?) {
     val state get() = DebtState(outstandingMinor, status)
 }
 
@@ -80,7 +96,7 @@ class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val out
  * account (BR-DBT-006).
  */
 @Component
-class DebtMovements(private val ledger: TransactionLedger) {
+class DebtMovements(private val ledger: TransactionLedger, private val rates: StoredRates) {
     fun lockDebt(db: JdbcClient, id: UUID): StoredDebt =
         db.sql("select kind, currency, outstanding_minor, status, due_date, origin_transaction_id from app.debt where id = ? for update")
             .param(id)
@@ -94,7 +110,11 @@ class DebtMovements(private val ledger: TransactionLedger) {
     fun lockAccount(db: JdbcClient, id: UUID): LedgerAccount =
         ledger.lockAccounts(db, listOf(id))[id] ?: throw CommandRejected("BR-XCT-008", "not_found")
 
-    /** BR-DBT-003: the amount in the account; the device converts with the rate and the user can adjust it. */
+    /** BR-TRX-027: what moved in the debt's currency, kept by the movement of an account in another one. */
+    fun original(debtCurrency: String, account: LedgerAccount, amountMinor: Long): OriginalAmount? =
+        if (debtCurrency == account.currency) null else OriginalAmount(amountMinor, debtCurrency)
+
+    /** BR-DBT-003: the amount in the account, converted by the device with the rate of the day. */
     fun accountAmount(debtCurrency: String, account: LedgerAccount, amountMinor: Long, accountAmountMinor: Long?): Long =
         if (debtCurrency == account.currency) {
             amountMinor
@@ -113,6 +133,8 @@ class DebtMovements(private val ledger: TransactionLedger) {
         counterpartyId: UUID?,
         note: String?,
         tagIds: List<UUID>,
+        /** BR-TRX-027: the debt's own amount, when the account is in another currency. */
+        original: OriginalAmount? = null,
     ): Map<UUID, Long> {
         val db = context.db
         val recordedAt = context.request.recordedAt
@@ -122,17 +144,27 @@ class DebtMovements(private val ledger: TransactionLedger) {
         db.sql(
             """
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, note, counterparty_id, payment_method,
-              recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
-            values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, 'debt', ?)
+              original_amount_minor, original_currency, recorded_at, recorded_zone, received_at, local_rate, origin, origin_ref)
+            values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, 'debt', ?)
             """,
         ).params(
             transactionId, context.userId, if (delta < 0) "expense" else "income", kotlin.math.abs(delta), account.currency, account.id,
-            cleanNote, counterpartyId, recordedAt.atOffset(ZoneOffset.UTC), context.request.recordedZone, context.receivedAt.atOffset(ZoneOffset.UTC),
-            ledger.localRate(db, context.userId, account.currency, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), debtId,
+            cleanNote, counterpartyId, original?.amountMinor, original?.currency,
+            recordedAt.atOffset(ZoneOffset.UTC), context.request.recordedZone, context.receivedAt.atOffset(ZoneOffset.UTC),
+            rates.toLocal(db, context.userId, kotlin.math.abs(delta), account.currency, original, recordedAt.atOffset(ZoneOffset.UTC).toLocalDate()), debtId,
         ).update()
         val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, mapOf(account.id to account), emptyMap(), mapOf(account.id to delta))
         ledger.replaceTags(db, context.userId, transactionId, tagIds.map(UUID::toString))
         return balances
+    }
+
+    /** The repayment or increase that [transactionId] recorded, if any, goes and its debt is as it was before. */
+    fun revertRecordOf(db: JdbcClient, transactionId: UUID) {
+        class Recorded(val id: UUID, val debtId: UUID, val action: DebtAction, val amountMinor: Long)
+        val record = db.sql("select id, debt_id, action, amount_minor from app.debt_record where transaction_id = ?").param(transactionId)
+            .query { rs, _ -> Recorded(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), DebtAction.fromCode(rs.getString(3)), rs.getLong(4)) }.list().firstOrNull() ?: return
+        db.sql("delete from app.debt_record where id = ?").param(record.id).update()
+        save(db, record.debtId, Debts.revertRecord(lockDebt(db, record.debtId).state, record.action, record.amountMinor))
     }
 
     fun save(db: JdbcClient, debtId: UUID, state: DebtState) {
@@ -175,38 +207,45 @@ class CreateDebtHandler(
         val account = movements.lockAccount(db, payload.accountId)
         Debts.checkDefinition(
             kind, source, payload.amountMinor, payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone),
-            hasCounterparty = counterpartyKnown, hasAccount = true,
+            hasCounterparty = counterpartyKnown, hasAccount = true, needsDueDate = payload.linked, existed = payload.existed,
         ).orReject()
+        if (bankLoan && payload.monthlyRate != null) throw CommandRejected(DebtInterest.RULE, "bank")
+        DebtInterest.check(payload.monthlyRate, payload.linked).orReject()
         // Lending from a credit card is a cash advance, recorded as such and then lent from the receiving account.
         if (kind == DebtKind.LENT && account.type == AccountType.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "credit_card")
         val currency = payload.currency?.trim()?.uppercase() ?: account.currency
-        val accountAmount = movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
-        val delta = Debts.accountDelta(kind, DebtMovement.CREATE, accountAmount)
+        // BR-DBT-020: what a debt that existed puts in and takes out is the same amount, whatever it is in the account's currency.
+        val accountAmount = if (payload.existed) payload.amountMinor else movements.accountAmount(currency, account, payload.amountMinor, payload.accountAmountMinor)
+        val delta = Debts.openingDelta(kind, accountAmount, payload.existed)
 
         // BR-DBT-015: a bank loan's installments start one month after today; its due date is the last one.
         val today = movements.today(context.request.recordedAt, context.request.recordedZone)
         val rateType = payload.rateType?.let { code -> com.yourfinanceapp.rules.interest.RateType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-DBT-015", "rate_type") }
-        val schedule = if (bankLoan) Debts.bankLoanPlan(payload.amountMinor, payload.interestRate, rateType, payload.termMonths, today).orReject() else null
+        val schedule = if (bankLoan) Debts.bankLoanPlan(payload.amountMinor, payload.interestRate, rateType, payload.termMonths, today, payload.insuranceMinor).orReject() else null
+        if (!bankLoan) Debts.checkInsurance(false, payload.insuranceMinor).orRejectWithReason()
         if (bankLoan && kind != DebtKind.BORROWED) throw CommandRejected("BR-DBT-009", "money is borrowed from a bank")
         if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
         val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
 
-        val balances = movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds)
+        val balances = if (payload.existed) emptyMap() else movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds,
+            movements.original(currency, account, payload.amountMinor))
         val opened = Debts.open(payload.amountMinor)
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
-              origin_transaction_id, interest_rate, rate_type, term_months)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
-            dueDate, opened.status.code, payload.transactionId, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan },
+            dueDate, opened.status.code, payload.transactionId.takeIf { !payload.existed }, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
+            // Whoever records a debt that is overdue already knows it is.
+            payload.existed, dueDate?.isBefore(today) ?: false,
         ).update()
         if (schedule != null) {
-            // The plan's id comes from the loan's movement, so the device that recorded it names it the same.
+            // The plan's id comes from the loan's movement, or from the debt without one, so the device that recorded it names it the same.
             val bank = db.sql("select first_name from app.counterparty where id = ?").param(payload.counterpartyId).query(String::class.java).single()
-            val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(payload.transactionId)
+            val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(if (payload.existed) payload.id else payload.transactionId)
             plans.create(
                 db, context.userId, planId, account.id, null, bank, payload.amountMinor,
                 com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!),
@@ -248,7 +287,8 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
         val delta = Debts.accountDelta(debt.kind, movement, accountAmount)
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debt.id).query(UUID::class.java).list().firstOrNull()
 
-        val balances = movements.record(context, payload.transactionId, debt.id, account, delta, counterparty, payload.note, payload.tagIds)
+        val balances = movements.record(context, payload.transactionId, debt.id, account, delta, counterparty, payload.note, payload.tagIds,
+            movements.original(debt.currency, account, payload.amountMinor))
         db.sql(
             """
             insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id)
@@ -271,11 +311,56 @@ class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private va
         val db = context.db
         val debt = movements.lockDebt(db, payload.debtId)
         if (debt.status != DebtStatus.ACTIVE) throw CommandRejected("BR-DBT-005", "closed")
-        val dates = Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate).orReject()
-        db.sql("insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (?, ?, ?, ?)")
+        // BR-DBT-013: the date of a linked debt changes only when both agree.
+        val linked = db.sql("select exists (select 1 from app.debt_link where ? in (lender_debt_id, borrower_debt_id))").param(debt.id).query(Boolean::class.java).single()
+        if (linked) throw CommandRejected(LinkedDebts.CHANGE_RULE, "both_agree")
+        val dates = Debts.extendDueDate(DueDates(debt.dueDate), payload.dueDate, movements.today(context.request.recordedAt, context.request.recordedZone)).orReject()
+        // The first date of a debt that had none changes nothing before it.
+        if (debt.dueDate != null) db.sql("insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (?, ?, ?, ?)")
             .params(context.userId, debt.id, debt.dueDate, dates.current).update()
         // FR-DBT-008: a new notification can follow the new date.
         db.sql("update app.debt set due_date = ?, overdue_notified = false where id = ?").params(dates.current, debt.id).update()
+        return movements.result(db, debt.id, emptyMap())
+    }
+}
+
+/** FR-DBT-018, BR-DBT-019: what is still owed is given up, or owed again; no account moves. */
+@Component
+class ForgiveDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "ForgiveDebt"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, ForgiveDebtPayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        data class Facts(val source: String, val linked: Boolean, val part: Boolean, val forgiven: Long)
+        val facts = db.sql(
+            """
+            select source, exists (select 1 from app.debt_link l where d.id in (l.lender_debt_id, l.borrower_debt_id)), shared_minor is not null, forgiven_minor
+            from app.debt d where d.id = ?
+            """,
+        ).param(debt.id).query { rs, _ -> Facts(rs.getString(1), rs.getBoolean(2), rs.getBoolean(3), rs.getLong(4)) }.single()
+        val next = if (payload.undo) Debts.unforgive(debt.state, facts.forgiven).orReject()
+        else Debts.forgive(debt.state, DebtSource.fromCode(facts.source), facts.linked, facts.part).orReject()
+        movements.save(db, debt.id, next)
+        db.sql("update app.debt set forgiven_minor = ? where id = ?").params(if (payload.undo) 0 else facts.forgiven + debt.outstandingMinor, debt.id).update()
+        return movements.result(db, debt.id, emptyMap())
+    }
+}
+
+/** FR-DBT-019, BR-DBT-020: a debt that existed has no movement to delete, so it is deleted itself, with its plan; no account moves. */
+@Component
+class DeleteDebtHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "DeleteDebt"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, DeleteDebtPayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        val existed = db.sql("select existed from app.debt where id = ?").param(debt.id).query(Boolean::class.java).single()
+        val records = db.sql("select count(*) from app.debt_record where debt_id = ?").param(debt.id).query(Int::class.java).single()
+        Debts.checkDelete(existed, records).orReject()
+        db.sql("delete from app.debt where id = ?").param(debt.id).update()
         return movements.result(db, debt.id, emptyMap())
     }
 }
@@ -286,7 +371,11 @@ class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private va
  * records left.
  */
 @Component
-class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+class DeleteDebtMovementHandler(
+    private val ledger: TransactionLedger,
+    private val movements: DebtMovements,
+    private val plans: com.yourfinanceapp.backend.installments.application.InstallmentPlans,
+) : CommandHandler {
     override val type = "DeleteDebtMovement"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -315,6 +404,10 @@ class DeleteDebtMovementHandler(private val ledger: TransactionLedger, private v
         if (record != null) {
             db.sql("delete from app.debt_record where id = ?").param(record.first).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
+            // BR-ACC-029: one that paid installments of a bank loan ahead gives them back.
+            plans.restorePrepaid(db, context.userId, transactionId)
+            // BR-PLN-013: one that paid an installment, without interest or insurance after it, leaves it pending again.
+            plans.reopen(db, transactionId)
         } else {
             db.sql("delete from app.debt where id = ?").param(debt.id).update()
         }

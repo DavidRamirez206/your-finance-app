@@ -77,13 +77,36 @@ enum class LockAfter(val code: String, val duration: Duration) {
 object AppLock {
     /** The app locks again after this long in the background, unless the user chose another time (DEC-170). */
     val LOCK_AFTER: Duration = LockAfter.DEFAULT.duration
-    private val digits = Regex("^[0-9]{4,6}$")
 
-    /** BR-SET-005: 4 to 6 digits, typed twice. */
+    /** DEC-221: the digits of a new PIN. */
+    const val PIN_LENGTH = 4
+
+    /** The longest PIN set before DEC-221; those of 5 and 6 digits keep opening the app until they change. */
+    const val PIN_LONGEST = 6
+    private val digits = Regex("^[0-9]{$PIN_LENGTH}$")
+
+    /** BR-SET-005: 4 digits, typed twice. */
     fun checkPin(pin: String, confirmation: String): RuleResult<String> = when {
-        !digits.matches(pin) -> RuleResult.rejected("BR-SET-005", "4 to 6 digits")
+        !digits.matches(pin) -> RuleResult.rejected("BR-SET-005", "4 digits")
         pin != confirmation -> RuleResult.rejected("BR-SET-005", "mismatch")
         else -> RuleResult.ok(pin)
+    }
+
+    /** BR-SET-012: the wait after [wrongInARow] wrong PINs one after another: none, 30 seconds or 5 minutes. */
+    fun waitAfter(wrongInARow: Int): Duration = when {
+        wrongInARow < 5 -> Duration.ZERO
+        wrongInARow < 10 -> Duration.ofSeconds(30)
+        else -> Duration.ofMinutes(5)
+    }
+
+    /**
+     * BR-SET-012: what is left of that wait at [now], counted from the last wrong PIN. A clock moved back
+     * does not shorten it: the whole wait is left.
+     */
+    fun waitLeft(wrongInARow: Int, lastWrong: Instant?, now: Instant): Duration {
+        val wait = waitAfter(wrongInARow)
+        if (lastWrong == null || now.isBefore(lastWrong)) return wait
+        return wait.minus(Duration.between(lastWrong, now)).takeUnless { it.isNegative } ?: Duration.ZERO
     }
 
     /**

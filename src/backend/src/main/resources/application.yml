@@ -25,6 +25,11 @@ spring:
         logServerErrorDetail: false
   jackson:
     default-property-inclusion: non_null
+  http:
+    client:
+      # The exchange-rate provider: a request never waits for it without end.
+      connect-timeout: 5s
+      read-timeout: 10s
 
 server:
   port: ${PORT:8080}
@@ -54,11 +59,8 @@ yfa:
     mode: ${YFA_AUTH_MODE:firebase}
     # Web API key of the Firebase project, to ask Firebase to send recovery emails (ADR-0026).
     web-api-key: ${FIREBASE_WEB_API_KEY:}
-  chat:
-    # Version of the terms of use in force (BR-SOC-007); raising it asks every user to accept again.
-    terms-version: ${YFA_CHAT_TERMS_VERSION:1}
   photos:
-    # supabase: profile photos in Supabase Storage (ADR-0020). fake: tests only.
+    # supabase: profile photos in Supabase Storage (ADR-0020). local: a folder, only with the profile local. fake: tests only.
     mode: ${YFA_PHOTOS_MODE:supabase}
     supabase-url: ${YFA_SUPABASE_URL:}
     # Secret API key (sb_secret_…), sent only in the apikey header; never a JWT.

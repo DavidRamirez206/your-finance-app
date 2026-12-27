@@ -54,6 +54,33 @@ class TransactionRulesTest {
     }
 
     @Test
+    fun `BR-TRX-027 an expense typed in another currency keeps what was typed`() {
+        val typed = expense().copy(currency = "COP", original = OriginalAmount(1_000, "USD"))
+        assertEquals(OriginalAmount(1_000, "USD"), Transactions.check(typed).getOrThrow().original)
+        // In the account's own currency there is nothing more to keep.
+        assertEquals(null, Transactions.check(typed.copy(original = OriginalAmount(2_500_000, "COP"))).getOrThrow().original)
+        assertEquals("BR-TRX-001", rule(Transactions.check(typed.copy(original = OriginalAmount(0, "USD")))))
+        assertEquals("BR-TRX-001", rule(Transactions.check(typed.copy(original = OriginalAmount(100_000_000_000, "USD")))))
+    }
+
+    @Test
+    fun `BR-TRX-027 neither a transfer nor a gross amount is typed in another currency`() {
+        assertEquals("BR-TRX-027", rule(Transactions.check(transfer().copy(currency = "COP", original = OriginalAmount(1_000, "USD")))))
+        assertEquals("BR-TRX-027", rule(Transactions.check(income().copy(currency = "COP", grossAmountMinor = 200_000_000, original = OriginalAmount(1_000, "USD")))))
+    }
+
+    @Test
+    fun `BR-CUR-002 what is typed in the local currency is worth exactly that`() {
+        // 13,000.00 COP paid from a dollar account that recorded 3.17 USD.
+        val rate = OriginalAmount.exactRate(317, OriginalAmount(1_300_000, "COP"), "COP")!!
+        assertEquals(1_300_000L, com.yourfinanceapp.rules.currency.Conversion.convert(317, rate))
+        assertEquals(null, OriginalAmount.exactRate(317, OriginalAmount(300, "EUR"), "COP"))
+        assertEquals(null, OriginalAmount.exactRate(317, null, "COP"))
+        assertEquals(null, OriginalAmount.of(300, null))
+        assertEquals(OriginalAmount(300, "EUR"), OriginalAmount.of(300, " eur "))
+    }
+
+    @Test
     fun `AC-TRX-002-01 record an expense`() {
         assertEquals(listOf(AccountEffect(AccountRole.ACCOUNT, -2_500_000)), Transactions.effects(Transactions.check(expense()).getOrThrow()))
     }
@@ -85,10 +112,10 @@ class TransactionRulesTest {
     }
 
     @Test
-    fun `AC-TRX-003-04 cross-currency with adjusted amount`() {
-        val draft = transfer(10_000).copy(crossCurrency = true, destinationAmountMinor = 39_500_000)
+    fun `AC-TRX-003-04 between currencies`() {
+        val draft = transfer(10_000).copy(crossCurrency = true, destinationAmountMinor = 40_000_000)
         val effects = Transactions.effects(Transactions.check(draft).getOrThrow())
-        assertEquals(listOf(-10_000L, 39_500_000L), effects.map { it.deltaMinor })
+        assertEquals(listOf(-10_000L, 40_000_000L), effects.map { it.deltaMinor })
         assertEquals("BR-TRX-002", rule(Transactions.check(draft.copy(destinationAmountMinor = null))))
         // BR-TRX-001 applies to the destination amount too.
         assertEquals("BR-TRX-001", rule(Transactions.check(draft.copy(destinationAmountMinor = 100_000_000_000))))
@@ -150,6 +177,35 @@ class TransactionRulesTest {
         assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.CHECKING))
         assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(TransactionType.EXPENSE, AccountType.SAVINGS))
         assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.SAVINGS, method = PaymentMethod.CREDIT_CARD))))
+    }
+
+    @Test
+    fun `AC-TRX-008-05 an account with a debit card pays expenses with it too`() {
+        val expense = TransactionType.EXPENSE
+        assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD), Transactions.paymentMethods(expense, AccountType.SAVINGS, debitCard = true))
+        assertEquals(listOf(PaymentMethod.BANK_TRANSFER, PaymentMethod.DEBIT_CARD), Transactions.paymentMethods(expense, AccountType.CHECKING, debitCard = true))
+        assertNull(Transactions.forcedMethod(expense, AccountType.CHECKING, debitCard = true))
+        // The card pays: it does not receive an income nor makes a transfer.
+        for (type in listOf(TransactionType.INCOME, TransactionType.TRANSFER)) {
+            assertEquals(listOf(PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(type, AccountType.CHECKING, debitCard = true))
+            assertEquals(listOf(PaymentMethod.CASH, PaymentMethod.BANK_TRANSFER), Transactions.paymentMethods(type, AccountType.SAVINGS, debitCard = true))
+        }
+        // Any other account has none.
+        for (other in AccountType.entries.filterNot { it.acceptsDebitCard }) assertFalse(PaymentMethod.DEBIT_CARD in Transactions.paymentMethods(expense, other, debitCard = true), other.code)
+    }
+
+    @Test
+    fun `BR-TRX-028 only an expense of a savings or checking account is paid by debit card`() {
+        for (type in listOf(AccountType.SAVINGS, AccountType.CHECKING)) {
+            assertEquals(PaymentMethod.DEBIT_CARD, Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD)).getOrThrow().paymentMethod)
+        }
+        for (type in listOf(AccountType.GENERAL, AccountType.BONUS, AccountType.INVESTMENT)) {
+            assertEquals("BR-TRX-028", rule(Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD))))
+        }
+        // A cash account keeps paying in cash, and a credit card with credit.
+        assertEquals(PaymentMethod.CASH, Transactions.check(expense(account = AccountType.CASH, method = PaymentMethod.DEBIT_CARD)).getOrThrow().paymentMethod)
+        assertEquals("BR-TRX-026", rule(Transactions.check(expense(account = AccountType.CREDIT_CARD, method = PaymentMethod.DEBIT_CARD))))
+        assertEquals("BR-TRX-005", rule(Transactions.check(income().copy(accountType = AccountType.SAVINGS, paymentMethod = PaymentMethod.DEBIT_CARD))))
     }
 
     @Test

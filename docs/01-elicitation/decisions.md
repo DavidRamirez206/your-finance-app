@@ -1137,7 +1137,7 @@
 - **Date:** 2026-12-08
 - **Decided by:** user (product owner)
 - **Answers:** Q-ACC-001
-- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account.
+- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account. Replaced by DEC-254.
 - **Changes:** BR-ACC-019.
 
 ### DEC-122 — Every account that is not a debt account can be joint
@@ -1896,3 +1896,480 @@
 - **Answers:** —
 - **Decision:** The target audience declared on Google Play is the age groups 13-15, 16-17 and 18 and over. Children of 12 and under are not a target audience, so the Families policy does not apply. The terms of use keep the rule of DEC-127: there is no minimum age, and a minor uses the App with the consent of their parents or legal guardians. The App is not designed to appeal to children. Switching on the social features (DEC-214) requires reviewing this declaration and the content rating.
 - **Changes:** none in requirements; it is recorded in `docs/03-technical/play-data-safety.md`.
+
+### DEC-217 — The app has no chat
+
+- **Date:** 2026-12-23
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users do not write to each other in the app: one-to-one chats, free group chats, messages in the chat of a shared thing, chat streaks, chat notifications and the terms accepted before chatting are withdrawn. Everything else that is shared stays. What the system posted in the chat of a shared thing (a member joined, left, spent or withdrew) becomes the activity of that thing: its members read it and nobody writes in it. A report names a user, no longer a message. The terms of use of the app apply to everyone and need no separate acceptance.
+- **Changes:** every FR-CHT and BR-CHT, FR-STK-002, BR-STK-002, FR-SOC-008 and BR-SOC-007 withdrawn; new FR-SHR-007 and BR-SHR-010; FR-SOC-007, BR-SOC-004, BR-SOC-005, BR-SOC-006, BR-NOT-001 and BR-NOT-008 amended. It replaces DEC-110, DEC-118 (messages), DEC-155 to DEC-157 and DEC-213, and the chat part of DEC-111 and DEC-158.
+
+### DEC-218 — Friends and shared things are part of the app that is published
+
+- **Date:** 2026-12-23
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Friends and everything shared between friends, except the chat (DEC-217), are delivered: invitations, joint accounts, shared shopping lists, groups with their budgets and expenses, shared goals and challenges, shared fixed expenses, and debts between friends. The build for Google Play has them on. The privacy policy, the terms of use and the data safety declaration describe them.
+- **Changes:** replaces DEC-214. None to the requirements of SHR, SOC, GRP, ACC, GOL, DBT and PLN.
+
+### DEC-219 — The debts of an accepted share are a linked debt
+
+- **Date:** 2026-12-23
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** When a friend or a member accepts their share of a split, the borrowed debt and the lent debt it creates are one linked debt, already accepted. The person who owes repays it online and the payer confirms or rejects each repayment; its amount and due date change only when both agree. Shares accepted before this decision stay as two ordinary debts.
+- **Changes:** BR-GRP-003, BR-DBT-012 and DEC-138 (what an accepted share creates); AC-GRP-006-11 (new).
+
+### DEC-220 — What another member can make impossible is an online write
+
+- **Date:** 2026-12-23
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** The owner of a shared fixed expense skips one of its occurrences with a connection, like every other change of it (DEC-147), and the owner of a joint account disables or deletes it with a connection. Queued on the device, the change could arrive after another member paid that occurrence or moved money in the account; the server would refuse it and the owner's later changes would wait behind it.
+- **Changes:** FR-PLN-008, BR-PLN-012, BR-ACC-020; AC-PLN-008-03 (new).
+
+### DEC-221 — PIN of 4 digits, and how to get in without it
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A new PIN has exactly 4 digits. A PIN of 5 or 6 digits set before keeps opening the app until the user changes it. The lock itself offers the way in to who forgot the PIN or whose PIN the device lost: signing in again with the same account (the password, or the Google account for who has no password), which turns the lock off, touches no data and offers to choose a new PIN right away; or logging out, for who does not remember the password either. After 5 wrong PINs in a row the next one waits 30 seconds, and from the tenth on 5 minutes each; the count survives closing the app, a clock moved back does not shorten it, and the right PIN, the fingerprint or signing in again start it over.
+- **Changes:** BR-SET-005 (amended), BR-SET-012 (new); AC-SET-006-01 (rewritten), AC-SET-006-06 to AC-SET-006-08 (new).
+
+### DEC-222 — A deletion ends the session on the device
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** After "delete all data", as after "delete profile", the session on that device ends and everything it kept there goes, as when logging out (DEC-159); the user is told at the sign-in. Signing in again brings what the deletion keeps: the profile and the settings (BR-SET-007). The other devices stay signed in and lose the deleted data at their next sync. What is left on the device after logging out or after a deletion is the language the app was in, which is not data of the account, so the sign-in shows in the language the user reads.
+- **Changes:** BR-SET-007, FR-SET-009, DEC-159 (the language stays); AC-SET-009-03 (new), AC-AUT-006-03 (rewritten).
+
+### DEC-223 — Nothing typed is lost while a form is open
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** What the user typed in a form stays when the device turns, when the app lock covers it and when the system closes the app in the background, as it already did when switching the appearance or the language. Leaving the form still asks before discarding it (BR-XCT-010).
+- **Changes:** BR-SET-001 (extended); AC-SET-001-06 and AC-SET-006-09 (new).
+
+### DEC-224 — A transaction is one single form
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The details of a transaction (note, tags, payer or payee, payment method, warranty, installments and gross amount) are in the same form as its amount, account and category, below them, instead of behind a side tab. The calculator keypad shows while an amount is typed and leaves when anything else is filled in; saving is always at hand. Editing the latest transaction opens the same form.
+- **Changes:** UI-TRX-004, UI-TRX-005 (the tab of SRC L111 goes).
+
+### DEC-225 — Tags are created wherever they are used
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Every place that takes tags works the same way: a transaction, an older transaction being reclassified, a planned payment and a budget show the chosen tags in their color, open the same list and create a new tag there, which stays chosen without leaving the form. Up to three tags as before (BR-TRX-006); a budget takes as many as the user wants.
+- **Changes:** FR-TAG-001, UI-TAG-001; AC-TAG-001-06 (new).
+
+### DEC-226 — Amounts always fit where they are written
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An amount never goes past the place it is written in. Inside a circular chart it is written smaller and, when that is not enough, without decimals or in millions with one decimal ("12.3 M", in either language); the whole amount is always written beside the chart.
+- **Changes:** BR-XCT-022 (new), UI-STA-001.
+
+### DEC-227 — Each account in its currency, each amount in the one the user chooses
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An account has one currency and its balance is in it. The amount of an income, an expense, a debt, a debt record or a planned payment can be typed in any of the user's currencies, and a currency not added yet is added there, without leaving the form. What is recorded in the account is always in the account's currency: the app computes it with the rate stored for the day and shows it, with the rate and its date, before confirming; nobody types it (DEC-179, now also for debts, their records, linked debts and planned payments, which adjusts DEC-143). The transaction keeps what was typed and shows both amounts. What is in another currency than the local one also shows what it is worth in the local currency. An amount typed in the local currency counts in totals exactly as typed. The local currency can be changed in the settings and every total follows it. A rate is always written with the currency worth more as its unit, as in "1 USD = 4,100.00 COP".
+- **Changes:** FR-CUR-002, FR-CUR-005, FR-CUR-007, BR-CUR-002, BR-CUR-005, BR-PLN-010, BR-DBT-003, BR-BUD-005 (amended); BR-CUR-007, BR-TRX-027 (new); UI-CUR-001, UI-TRX-002, UI-TRX-004 (amended), UI-CUR-002, UI-PLN-002 (new); AC-CUR-005-01, AC-CUR-005-02, AC-TRX-003-04, AC-DBT-011-04, AC-PLN-005-10, AC-PLN-005-11 (rewritten); AC-CUR-002-05, AC-CUR-005-03, AC-CUR-006-04, AC-CUR-007-03, AC-CUR-007-04, AC-TRX-001-07, AC-TRX-002-11, AC-TRX-002-12, AC-TRX-013-05, AC-TRX-013-06, AC-TRX-025-08, AC-BUD-003-05, AC-DBT-001-09, AC-PLN-001-09, AC-PLN-005-12 (new).
+
+### DEC-228 — The languages at sight before signing in
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Before signing in, and in every step of the registration, the languages the app speaks are always at sight, each by its own name ("English", "Español") and with the current one marked. Choosing another applies at once and keeps what was typed (BR-SET-001). There is no list to open and no symbol to recognize first.
+- **Changes:** UI-AUT-001.
+
+### DEC-229 — The feminine theme is chosen in the profile
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The feminine or neutral theme, with its variant and its text color, is chosen in the user's profile and no longer in the side menu, which keeps the dark mode and hiding the amounts. It still applies at once.
+- **Changes:** BR-XCT-010 (the list of exceptions names what applies at once, not where it is), UI-XCT-003, UI-SET-001, UI-SET-003.
+
+### DEC-230 — A cash advance explains itself
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cash advance works as before and is easier to follow. A user without credit cards is told so and creates one there; the advance of the new card opens right after. The form says that it is money the card lends, how much of the limit is still available and, before anything is confirmed, what its installments will be: the first, the last, the interest in total and why each one is lower. A purchase with a credit card shows its installments the same way. Without the card's interest rate, the form says where to add it. The rate of a bank is chosen by the words and the letters of its statements, with what it is each month beside it; the rate of the cash advances may be left out, and the advances then use the interest rate of the card (which adjusts DEC-173). The payment method, which is required, is asked beside the account and not among the optional details; for an advance it is proposed from the account that receives the money, cash into a cash account and bank transfer into any other, and the user can change it. The advance keeps its automatic description (DEC-174). Once recorded, the user returns to the debts, where what is owed on each credit card is shown, one step away from its account.
+- **Changes:** FR-TRX-029, FR-DBT-003, FR-ACC-011, BR-DBT-011 (amended); UI-TRX-004, UI-TRX-005, UI-DBT-001 (amended); AC-TRX-029-03, AC-TRX-029-04, AC-DBT-003-04, AC-DBT-003-05 (new).
+
+### DEC-231 — The use of a card is measured against its own limit
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The use of each credit card is drawn from nothing to its whole limit, never against the other cards: a card at 5 % looks almost empty even when it is the most used. Each card says what is owed on it now, of which limit, in its own currency, and below it the average and the highest use of the period.
+- **Changes:** FR-STA-016, BR-STA-009 (amended), UI-STA-001; AC-STA-016-04 (new).
+
+### DEC-232 — A category for expenses, for income or for both, created where it is needed
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The user says what each category they create serves for: expenses, income or both. One for both is a single category: in each record it has the type of that record, and its name is free in both types. What it serves for can be changed later, and its subcategories follow it; a type that some record of the category or of its subcategories has is never left out. The categories of the default catalog keep their type (DEC-176). Where a category is chosen, a missing one is created without leaving the form, with the name already typed, and stays chosen: for an income, the user writes in their own words what it is from. The nature is not asked there for a category only for income, because only the spending statistics use it.
+- **Changes:** FR-CAT-002, FR-CAT-003, FR-CAT-004, FR-CAT-007, FR-CAT-008, BR-CAT-003, BR-CAT-005, BR-CAT-008 (amended); BR-CAT-011 (new); UI-CAT-001, UI-CAT-002 (amended); AC-CAT-002-05, AC-CAT-002-06, AC-CAT-004-06, AC-CAT-004-07, AC-CAT-007-05, AC-CAT-008-03 (new).
+
+### DEC-233 — Where the income comes from, and the month that ended
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A statistics card shows where the income of a period came from: each source with its part and the total, by the category the user chose (which can be in their own words, DEC-232), by who paid it or by tag. It is in the cash flow section and can be added to the home like any other statistics card. Without income in the period it says how to have it. The cards about the past also offer the month before the current one, so that a month can be reviewed whole once it ends; the upcoming planned payments, which look forward, do not. The period chosen on a card in the statistics area is kept, the same on the home (it was lost on leaving, against FR-STA-023 and DEC-153).
+- **Changes:** FR-STA-024 (new); BR-HOM-002, FR-HOM-011 (amended); UI-STA-001; AC-STA-010-03, AC-HOM-012-01 (rewritten); AC-HOM-011-02, AC-HOM-012-03, AC-STA-024-01 to AC-STA-024-06 (new); card catalog (`income_by_source`).
+
+### DEC-234 — A detailed cash flow, as companies report theirs
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cash flow card stays as it is, and the user can activate on it a detailed cash flow, which stays active on that device until they turn it off. It explains how the user's everyday money went from what there was at the start of the period to what there is at its end, in the three groups companies use, each with its meaning in plain words: operating (income and expenses, by category), investing (what was lent and came back, what was moved to investments and other accounts and brought back) and financing (what was borrowed and paid back, cash advances and loans received, cards and loans paid). Everyday money is every account included in statistics, save insurance, investments and the accounts of what is owed. As in a company, a purchase with credit counts when it is paid, and the card says how much was bought that way in the period. What moved the money without being an activity of the user has its own line, only when there is some: the balance of the accounts added in the period, what others recorded in joint accounts and the change in the value of other currencies. The start plus every line is always exactly the end.
+- **Changes:** FR-STA-025, BR-STA-016 (new); FR-STA-010 (amended); UI-STA-001; AC-STA-025-01 to AC-STA-025-07 (new).
+
+### DEC-235 — The debit card belongs to a savings or checking account
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), from the users' feedback; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A debit card is not an account: it has no money of its own and what is bought with it comes out of the savings or checking account it belongs to, so counting it apart would count the same money twice. A savings or checking account can have one debit card, with the name the user recognizes it by, registered, renamed or removed at any time, also when the account already has transactions. Whoever looks for a debit card among the types of account finds it there, is told what it is, and chooses the account it belongs to or creates it with the card already in it. An account with a card offers "debit card" for its expenses and suggests it; an account without one lets the user register it from the expense itself. Removing the card changes nothing recorded, and a transaction paid with it can go on being edited with that method. A credit card is still an account of its own, with its limit, and needs no other account: the bank lends that money. The debit card is offered again as a payment method where DEC-178 had left only cash and bank transfer. Each type of account says in plain words what it is for.
+- **Changes:** BR-TRX-005 (amended, with what DEC-178 decided), FR-ACC-002, FR-TRX-008 (amended); FR-ACC-022, BR-ACC-027, BR-TRX-028 (new); FR-TRX-003 (the payment method of a transfer is required, as BR-TRX-003 says); UI-ACC-001, UI-ACC-002, UI-ACC-004, UI-TRX-004, UI-PLN-001 (amended); AC-ACC-002-03, AC-ACC-022-01 to AC-ACC-022-05, AC-TRX-008-05, AC-TRX-008-06 (new); AC-TRX-008-01, AC-TRX-008-02 (reworded for an account without a card).
+
+### DEC-236 — A purchase with a credit card is one expense
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** What is bought with a credit card and what later leaves an account to pay that card are the same expense, so it counts once, on the day of the purchase and in its category. Paying the card, by its installments or by a transfer, moves money to what is owed. That was already so in income, expenses, budgets and cash flow, but not in the balance forecast: a purchase in installments counted among the usual expenses and again in its planned installments. Now it counts only in its installments, and the forecast starts from the liquid balance, where what cards and loans owe is not subtracted yet. To keep the payment of a card from being recorded as another expense, each card says what it owes and offers to pay it: the transfer opens with the amount left outside installments and with the account that paid the card last, both changeable. The transfer says that it is not a new expense, and the category of loan interest says that only the interest goes there. No account has to be tied to the card: the one that pays it is learned from its last payment.
+- **Changes:** BR-STA-005 (rewritten); FR-ACC-023, BR-ACC-028 (new); UI-ACC-001, UI-TRX-004 (amended); AC-STA-009-01 (figures from the liquid balance); AC-STA-009-03, AC-ACC-023-01 to AC-ACC-023-05 (new); Q-ACC-005 (new).
+
+### DEC-237 — Small everyday expenses
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users asked for a place for the small expenses of each day, such as the bus, a soda or sweets, which go unnoticed one by one. A statistics card adds up the small expenses of the period: how much, how many, which part of everything spent, how much of it went to categories marked as want, what they would come to in a year at that pace, and the categories where they go. An expense is small up to an amount that the user can change; until then it is suggested from their own expenses, so it fits any country and any pocket. The limit is a preference of the user, the same on every device. Only what the user records by hand counts: a planned payment or an installment was decided beforehand. A purchase with a credit card counts on its day, like any other (DEC-236). Recording expenses by reading written sentences or bank messages was discarded by the user, with or without artificial intelligence; linking a bank account is left for a later version.
+- **Changes:** FR-STA-026, BR-STA-017 (new); UI-STA-001 (amended); AC-STA-026-01 to AC-STA-026-07 (new); glossary: small expense.
+
+### DEC-238 — Advice from the user's own figures
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); pieces of advice, thresholds and texts decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users asked for recommendations based on their behavior, such as to stop borrowing when their money is not enough. The system compares the user's own figures with fixed rules, without artificial intelligence and without sending anything: each piece of advice says what happens, the figures that explain it, and leads to where something can be done. The thresholds are those of the gauges (DEC-053) where one exists. The most pressing advice is on the home and all of it is in the statistics area. The user can hide a piece of advice for 30 days on that device. Whoever spends more than they earn, or whose debts take too much of their income, is also warned when about to borrow; the warning never prevents it. It is presented as a guide, not as professional financial advice.
+- **Changes:** FR-STA-027, BR-STA-018, UI-STA-002 (new); UI-HOM-007 (complemented by UI-STA-002); AC-STA-027-01 to AC-STA-027-10 (new); glossary: advice.
+
+### DEC-239 — Widgets on the phone's home screen
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); contents and privacy decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users asked for widgets to record transactions and see their finances without looking for them in the app. There are two: one with the available money, the income and expenses of the current month, and access to record; and a small one only with the access to record. Recording always happens inside the app, with its validations and confirmation. The figures are hidden when the user hides amounts or protects the app with a lock, because anyone who holds the phone sees the widget; without a session there are no figures. They follow the language and the theme of the app.
+- **Changes:** FR-HOM-015, BR-HOM-007, UI-HOM-009, AC-HOM-015-01 to AC-HOM-015-05 (new); glossary: widget; ADR-0041.
+
+### DEC-240 — Plainer words, a guide and lessons
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); words, steps, lessons and the usual account decided by the team as recommended
+- **Answers:** —
+- **Decision:** Users found the app formal and hard to understand, and asked for one that is more intuitive and that teaches.
+  1. The app says in plain words what these documents name with financial terms. The terms of the glossary stay in the documentation:
+
+     | Term of the glossary | English text | Spanish text |
+     |---|---|---|
+     | nature | Importance | Importancia |
+     | payer / payee | Who pays you / Who you pay | Quién te paga / A quién le pagas |
+     | cash flow | Cash flow (DEC-249) | Flujo de caja (DEC-249) |
+     | outlook | What is ahead | Lo que viene |
+     | assets / liabilities | What you own / What you owe | Lo que tienes / Lo que debes |
+     | principal of an installment | Lowers your debt | Baja tu deuda |
+     | credit utilization | Card limit used | Cupo usado de tus tarjetas |
+     | records (menu option) | Transactions | Movimientos |
+
+  2. A new user sees four first steps on the home (account, transaction, planned payment, budget) until they take them or hide them.
+  3. A section explains, with short texts and examples, the ideas behind the app, and leads to where each is used.
+  4. A new income or expense starts with the account and payment method of the last one, so recording takes fewer steps.
+- **Changes:** FR-HOM-016, UI-HOM-010, FR-XCT-013, UI-XCT-011, BR-TRX-029, AC-HOM-016-01, AC-HOM-016-02, AC-XCT-013-01, AC-TRX-002-13 (new); FR-TRX-001 and FR-TRX-002 (rules).
+
+### DEC-241 — Paying installments ahead
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): the user chooses each time between fewer installments and lower ones; details decided by the team as recommended
+- **Answers:** Q-ACC-005
+- **Decision:** Pending installments of a card purchase, a loan, a mortgage or a bank loan can be paid ahead with any amount up to their pending principal.
+  1. The amount goes whole to the debt. The user chooses to finish sooner (proposed, because it saves more interest) or to pay less in each installment, seeing what each choice leaves and saves. Paying everything needs no choice.
+  2. The interest of the next installment is calculated on what is left; the days since the last one are not charged. Banks may charge them, and the app says that its figures can differ.
+  3. Overdue installments are paid first.
+  4. The payment is a transfer, or a repayment of the bank loan: never an expense. It is deleted only while it is the latest transaction of its accounts, and the installments return as they were.
+  5. A bank loan with pending installments is paid from them, so its debt and its installments always match. A transfer to a card or loan beyond what is outside installments does not change them, and the app says so.
+- **Changes:** FR-ACC-024, BR-ACC-029, UI-PLN-003, AC-ACC-024-01 to AC-ACC-024-09 (new); Q-ACC-005 (answered); BR-DBT-015 and BR-PLN-011 (amended).
+
+### DEC-242 — Everyone starts a savings challenge at 0 %
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended, on the user's request to check that shared things work as in real life
+- **Answers:** —
+- **Decision:** With the percentage reached of the whole goal, whoever joined with a goal almost reached won without saving anything. The percentage of a challenge now counts only what is saved after joining, over what was missing at that moment: everyone starts at 0 %, and reaching the goal is 100 %. Taking money out lowers it, never below 0. People already in a challenge when this arrives keep the percentage of their whole goal until it ends.
+- **Changes:** FR-GOL-011 and BR-GOL-008 (amended, they replace that part of DEC-210); AC-GOL-009-01, AC-GOL-010-01, AC-GOL-011-01, AC-GOL-011-02 (figures).
+
+### DEC-243 — The feminine theme in the appearance settings, and the order of the home
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The feminine or neutral theme, with its variant and its text color, is chosen in the appearance settings, with the mode and the sounds, and not in the profile. The fixed cards of the home are, in this order: net worth, accounts, gauges ("Your finances") and latest transactions. The advice, when there is one, goes after the gauges.
+- **Changes:** replaces DEC-229 about where the theme is, and the order of DEC-168; FR-HOM-002, UI-HOM-002, UI-SET-001, UI-SET-003, UI-XCT-003, AC-HOM-002-01.
+
+### DEC-244 — The purchase of a shopping list is recorded as an expense
+
+- **Date:** 2026-12-26
+- **Decided by:** team, as recommended, on the user's request to check that shared things work as in real life
+- **Answers:** —
+- **Decision:** After shopping, the total of what is bought had to be typed again as an expense. From the list, whoever paid records it: a new expense opens with the total of the items bought, the currency of the list and its name as the note, and the person completes and confirms it. The items stay as they are; nothing is recorded for the other members.
+- **Changes:** FR-SHP-010, AC-SHP-010-01, AC-SHP-010-02 (new).
+
+### DEC-245 — Connecting with Google Wallet is left for a later version
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recording payments made with Google Wallet by themselves is an idea for a later version. Today no public way was found for an app to read a person's Wallet payments: what Google offers to other apps is creating passes and loyalty cards. Reading the notifications of Wallet or of a bank is not an alternative: reading messages was discarded by the user (DEC-237).
+- **Changes:** None to the requirements.
+
+### DEC-246 — More widgets, that answer by themselves
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): better organized, more varied, interactive and elegant; contents decided by the team as recommended
+- **Answers:** —
+- **Decision:** There are six widgets instead of two: the money available with the month, recording, income and expenses of the week, the month or the year, budgets, goals, and the payments of the next 30 days. Some things are done on the widget without opening the app: covering the figures on every widget, and moving between periods, budgets or goals. Each widget opens what it shows, and each payment opens its own. Covering only affects the widgets, and a widget never uncovers what the app hides. With the app lock on, the names of budgets, goals and payments are not written either. A widget made smaller keeps what matters most. Nothing is recorded or changed from a widget. The settings show each one with the user's own figures before adding it.
+- **Changes:** extends DEC-239; FR-HOM-015, BR-HOM-007, UI-HOM-009 (amended); AC-HOM-015-06 to AC-HOM-015-11 (new); ADR-0041 (reviewed, same decision).
+
+### DEC-247 — Cards are things of their own
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A card is a thing of its own, apart from the accounts, with an optional relation to an account. A debit card must have the savings or checking account it spends from: without one it cannot be created, and the user is told to create the account first. A credit card needs no account, because the bank lends its money; it can have the savings or checking account it is paid from, which is then proposed to pay it, and its debt, limit and rates stay in its own record. An account can have several debit cards. A card can be moved to another account. In a joint account each person has their own cards, which the others do not see. The cards are listed apart from the accounts. Deleting an account deletes its debit cards and leaves the credit cards paid from it without that account; leaving a joint account does the same with the person's own cards. A transaction still says that it was paid by debit card, not with which one.
+- **Changes:** amends DEC-235 (the card as a name of its account, at most one, and the card of the owner used by every member); FR-ACC-022, BR-ACC-027, BR-ACC-028, UI-ACC-001, UI-ACC-002, UI-ACC-004 (amended); UI-ACC-005 (new); AC-ACC-022-01, AC-ACC-022-02, AC-ACC-022-04, AC-ACC-022-05 (amended); AC-ACC-022-06, AC-ACC-022-07 (new).
+
+### DEC-248 — The handling fee of a card
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A debit or credit card can have a handling fee, which is optional: its amount, the date of its first payment, chosen by the user, and whether it is charged every month, every 3 months or every year. It is never paid by itself. Each charge waits for the user to confirm it, and those that are not paid add up, as banks do with the charges in process of an account without enough money. The user sees how many are owed and how much, and pays them together, one expense for each, the oldest first and as far as the money goes. The fee of a debit card is charged to its account; that of a credit card, to the card, and adds to its debt. It is kept as a planned payment, so it has its reminder, its place in the forecast and in the payments to come, and one charge can be skipped when the bank does not make it. Neither the tax on financial transactions nor interest on what is owed is calculated.
+- **Changes:** FR-ACC-025, FR-ACC-026, BR-ACC-030, BR-ACC-031 (new); AC-ACC-025-01 to AC-ACC-025-04, AC-ACC-026-01 to AC-ACC-026-04 (new); Q-ACC-006 (new).
+
+### DEC-249 — The cash flow is called by its name, with a switch for the detailed one
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The cash flow is called "Cash flow" and "Flujo de caja" again. The detailed cash flow is turned on and off with a switch on its own card, in the statistics and also on the home; the choice is one for both places.
+- **Changes:** amends DEC-234 and DEC-240 (name); FR-STA-025, AC-STA-025-04, UI-STA-001 (amended).
+
+### DEC-250 — Of a shared expense, each person spends only their part
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Until now the whole expense counted as spent by whoever paid it, and nothing by the others. From now on whoever paid counts the expense less the parts others owe, and whoever accepted a part counts it as an expense of theirs, on the date of the expense and in the category they choose when accepting, which can be changed later. It applies to statistics and to personal budgets, also for the splits accepted before. Paying the part back is neither an expense nor an income. In the detailed cash flow the parts of others are money lent. The budgets of a group keep counting the whole expense. An expense others owe a part of, or were asked for, is not lowered below those parts, does not change its currency or type, and is not deleted while somebody owes a part. An adjustment both accept changes the part of both.
+- **Changes:** BR-GRP-006 (new); FR-GRP-006, BR-CAT-004 (amended); AC-GRP-006-12 to AC-GRP-006-16 (new).
+
+### DEC-251 — Splitting with people without the app
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A split can include saved people who do not use the app, together with friends or on their own, up to 9 people besides the user. Their part becomes at once a debt they have with the user, without anyone accepting it and without a connection. The friends see only their own part and the rest. While nothing of it was paid, the user can stop expecting a part: the debt goes and the expense is theirs again. A movement of a debt is not split, and neither is an expense paid from a joint account that belongs to another person, because the debt needs an account of whoever paid.
+- **Changes:** FR-GRP-008, AC-GRP-008-01 to AC-GRP-008-04 (new); BR-GRP-003 (amended).
+
+### DEC-252 — Whoever lent can also record that they were paid
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** In a linked debt either person records a repayment: the borrower, that they paid, or the lender, that they were paid. It counts for both at once and waits for the other person, who confirms it choosing their account or rejects it. Whoever recorded it does not answer it.
+- **Changes:** amends DEC-113 and DEC-141; FR-DBT-012, BR-DBT-014 (amended); AC-DBT-012-07, AC-DBT-012-08 (new).
+
+### DEC-253 — Pockets inside an account
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): money set aside in pockets that is used only after taking it out; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A cash, checking or savings account of one person can have up to 10 pockets, each with a name, a color and an icon. Putting money in a pocket or taking it out does not change the balance of the account and is neither an income nor an expense; each time is kept with its date. What the pockets hold is not available: no expense, transfer or payment uses it, and the user takes it out first. The available money of the home and of the widget leaves it out; the balance, the net worth and the statistics do not. Deleting a pocket makes its money available again. A goal can save in pockets as it does in savings accounts, but not in a pocket and in its whole account at once. A joint account has no pockets in this version, and nothing is paid straight from a pocket.
+- **Changes:** FR-ACC-027, FR-ACC-028, BR-ACC-032, BR-GOL-009, UI-ACC-006, AC-ACC-027-01 to AC-ACC-027-05, AC-ACC-028-01 to AC-ACC-028-05, AC-GOL-001-06 (new); BR-ACC-004, BR-ACC-018, BR-GOL-003, FR-GOL-001 (amended).
+
+### DEC-254 — Incomes straight into a joint account
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), who asked to model what happens in real life; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A salary or a rent often arrives in the account of the house. Any member records an income straight in a joint account, online as everything else in it. It counts as an income of whoever records it and as their contribution to the account, and the other members are told.
+- **Changes:** replaces DEC-121; FR-ACC-017, BR-ACC-019, BR-SHR-007, AC-ACC-017-07 (amended).
+
+### DEC-255 — Settling what two people owe each other
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), who asked to model what happens in real life; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Two friends who owe each other do not pay twice: they pay the difference. The debts with a person who also is owed by the user show the net for each currency, and it is settled with one payment, or only what is owed both ways is cancelled and the rest stays pending. The debts are not merged: each one gets its own repayment, so its history, its part of a shared expense and the statistics stay right, and in the account the two sides add up to the payment that was really made.
+- **Changes:** FR-DBT-016, BR-DBT-017, UI-DBT-002, AC-DBT-016-01 to AC-DBT-016-04 (new).
+
+### DEC-256 — What the app says is what happens
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner), who asked to review the flows and their use; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The transaction history shows the sign of each amount, as the other lists do, and an income has the same color in the lists and in the statistics. A transaction that is not the latest says why only its note, category and tags can change. While the home loads, a figure that is not known yet is a dash and not a zero.
+- **Changes:** UI-TRX-006 (amended). No rule changes.
+
+### DEC-257 — A month without the chosen day is paid on its last day
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A payment planned for a day that a month does not have is due on the last day of that month, and on its own day in every other month: chosen for the 29th, it falls on February 28 when February has 28 days. SRC L251 skipped those months; a rent or an installment is paid all the same. A yearly payment of February 29 follows the same rule. Payments already saved get the dates they lacked from the day this takes effect; past ones are not added.
+- **Changes:** BR-PLN-004, AC-PLN-001-04 (amended); AC-PLN-001-10, AC-PLN-001-11 (new); ADR-0024 (note).
+
+### DEC-258 — The day a transaction happened
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** What was paid yesterday is often written down today. The user can say that a transaction happened on another day, of the last 30; it is optional, and when nothing is said it happened when it was recorded. The system always keeps the date and time of recording, which the user never sets, and it alone says which transaction is the latest of an account: a transaction that happened before does not open the older ones to changes, because a past income that was already spent could leave the account negative (SRC L125-128). Amends DEC-010, which had no other date than the system's.
+- **Changes:** FR-TRX-010, BR-TRX-017, UI-TRX-005 (amended); BR-TRX-030, AC-TRX-010-03 to AC-TRX-010-06 (new).
+
+### DEC-259 — Less work to keep the accounts right
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The user writes what an account really holds and records the difference as one more transaction, with its category. A transaction can be repeated. The history goes by days, each with its total. A movement of a debt says whose it is instead of "Debt". Amounts leave out the cents that nobody uses, in the currencies where that happens, but always store them. A planned payment comes with a reminder on its day, a new account asks for its type instead of proposing "General", and the picker of any other color starts closed.
+- **Changes:** FR-ACC-029, BR-ACC-033, AC-ACC-029-01 to AC-ACC-029-03, FR-TRX-030, AC-TRX-030-01, BR-XCT-023 (new); UI-TRX-002, UI-TRX-006, UI-ACC-001, UI-ACC-002, AC-SET-004-01, FR-PLN-001 (default reminder), spec of FR-PLN-006 (amended).
+
+### DEC-260 — Companies, and debts as they are between people
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Whoever pays or is paid is a person or a company; a company only needs a name. The due date of a debt is optional. A debt can have a monthly interest, calculated while it is typed, with the detail of the next 6 months. A debt can be forgiven without inventing a payment. What was proposed and is not in the user's words: the interest is simple and recorded apart, a forgiven debt does not count as an expense, and it can be undone.
+- **Changes:** FR-DBT-017, FR-DBT-018, BR-DBT-018, BR-DBT-019, AC-CPT-001-05, AC-CPT-003-04, AC-DBT-001-10, AC-DBT-007-03, AC-DBT-017-01, AC-DBT-018-01, AC-DBT-018-02 (new); FR-CPT-001, FR-CPT-003, BR-CPT-001, FR-DBT-001, FR-DBT-002, BR-DBT-005, BR-DBT-009, UI-CPT-001 (amended); AC-DBT-002-03 (withdrawn).
+
+### DEC-261 — The account that really pays
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When an occurrence is confirmed the user can charge it to another account, because the money of the month is not always where it was planned. The planned payment keeps its own account.
+- **Changes:** FR-PLN-012, BR-PLN-018, AC-PLN-012-01, AC-PLN-012-02 (new); FR-PLN-005, UI-PLN-002 (amended).
+
+### DEC-262 — Planned transfers
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A transfer between accounts can be planned too: saving every month, or paying a credit card on its date. Amends DEC-144, which left the shares of a shared fixed expense as the only planned transfers.
+- **Changes:** FR-PLN-013, BR-PLN-019, AC-PLN-013-01 to AC-PLN-013-03 (new); BR-PLN-001, UI-PLN-001, UI-PLN-002 (amended).
+
+### DEC-263 — Refunds and cashback
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When a purchase is returned, all of it or a part, or the card gives cashback for it, the user records it from the expense itself. The money goes back to the same account or card, the expense counts for less, and nothing is an income. The expense and the movement of the return follow the order of recording: the return is the latest transaction of the account, so the expense can no longer be edited nor deleted until the return is deleted.
+- **Changes:** FR-TRX-031, BR-TRX-031, UI-TRX-009, AC-TRX-031-01 to AC-TRX-031-08 (new); BR-TRX-003, BR-BUD-004, BR-STA-002, UI-TRX-006 (amended).
+
+### DEC-264 — Installments without interest
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Some shops and banks sell in installments at 0 %. The user marks the purchase as "without interest" and its installments carry principal only.
+- **Changes:** FR-TRX-032, BR-TRX-032, AC-TRX-032-01, AC-TRX-032-02 (new); BR-ACC-013, UI-TRX-004 (amended).
+
+### DEC-265 — A new transaction is recorded without a question
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Recording a movement is what the user does most, so it no longer asks to confirm: it is recorded at once and can be taken back for a few seconds. Changing or deleting one still asks. Amends SRC L114 for new transactions only.
+- **Changes:** BR-XCT-010, FR-XCT-002, UI-TRX-005 (amended); AC-XCT-002-05, AC-XCT-002-06 (new).
+
+### DEC-266 — A reminder can be answered from its notification
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The reminder of a planned payment offers "Pay" (or "Received" for an income) and "Skip" on the notification itself. Each one leads to its question in the app, behind the app lock when it is on: nothing is recorded from outside the app.
+- **Changes:** BR-NOT-009, UI-NOT-003, AC-PLN-006-04, AC-PLN-006-05 (new); FR-PLN-006, ADR-0012 (amended).
+
+### DEC-267 — Quantity and recorded purchases in shopping lists
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** An item says how many units are bought, and its price is of one. After recording the purchase of a list as an expense, its items stay marked as recorded for everyone on the list, so the same purchase is not recorded twice.
+- **Changes:** BR-SHP-007, BR-SHP-008, AC-SHP-005-02, AC-SHP-010-03, AC-SHP-010-04 (new); FR-SHP-001, FR-SHP-005, FR-SHP-010 (amended).
+
+### DEC-268 — Cut-off and payment days of a credit card
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A credit card can have the day its statement is cut and the day it is paid. With them, its installments are due with its statements and the app says what the last statement still asks for and until when. Both are optional: without them, everything works as before.
+- **Changes:** FR-ACC-030, BR-ACC-034, AC-ACC-030-01 to AC-ACC-030-04 (new); BR-ACC-013, BR-ACC-028, UI-ACC-001, UI-ACC-002 (amended).
+
+### DEC-269 — The cost of a transfer in the same form
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A new transfer can say what the bank charged for it. The app records it apart, as an expense of the source account, so the user does not have to record another movement.
+- **Changes:** FR-TRX-033, BR-TRX-033, AC-TRX-033-01 to AC-TRX-033-03 (new); UI-TRX-004 (amended).
+
+### DEC-270 — Debts that already existed
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** A debt can be recorded as one that already existed. The money moved before the user recorded it, so the system puts it into the account, or takes it out, by itself together with the movement of the debt: the balance stays as it was, even when the account holds less than was lent, and the user sees nothing of it. Later repayments do move the account.
+- **Changes:** FR-DBT-019, BR-DBT-020, AC-DBT-019-01, AC-DBT-019-02 (new); BR-DBT-005, UI-DBT-001 (amended).
+
+### DEC-271 — Interest of a card movement, chosen in each purchase
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Some cards charge interest and others do not, and some shops sell in installments without it. A credit card purchase says whether it has interest: by default it has it in several installments and not in one, and the user can say the opposite in both cases. A cash advance always has interest, also in one installment.
+- **Changes:** AC-TRX-029-05, AC-TRX-032-03 (new); FR-TRX-032, BR-TRX-032, BR-ACC-013, FR-ACC-014, UI-TRX-004 (amended).
+
+### DEC-272 — Monthly insurance of a bank loan
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Banks charge the insurance of a loan every month besides its installment. It is optional when the loan is recorded, and each installment that is paid records it as an expense of its own.
+- **Changes:** FR-DBT-020, BR-DBT-021, AC-DBT-020-01, AC-DBT-020-02 (new); BR-DBT-015, BR-PLN-013, UI-DBT-001 (amended).
+
+### DEC-273 — Monthly cashback of a credit card
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Banks credit the cashback of a card once a month for all its purchases, not only purchase by purchase (DEC-263). The user records it on the card: it lowers what the card owes and counts as income. It is the only income a credit card takes.
+- **Changes:** FR-TRX-034, BR-TRX-034, AC-TRX-034-01 (new); BR-TRX-003, UI-ACC-001 (amended).

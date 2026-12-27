@@ -8,18 +8,8 @@ data class Push(
     val body: String,
     val targetType: String?,
     val targetId: String?,
-)
-
-/**
- * A chat message for the participants without that chat open (FR-CHT-006, DEC-156): a high-priority data
- * message; pushes of one chat replace each other ([conversationId] is the collapse key).
- */
-data class ChatPush(
-    val conversationId: String,
-    val messageId: String,
-    /** The author's name, or the group chat's name with the author's. */
-    val title: String,
-    val body: String,
+    /** BR-NOT-009: what the user can answer from the notification itself, as the app reads it; null for nothing. */
+    val answers: String? = null,
 )
 
 /** Sends pushes to devices (ADR-0012). */
@@ -32,7 +22,4 @@ interface PushSender {
      * same [collapseKey] replace each other while waiting. Returns the tokens that no longer exist.
      */
     fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String>
-
-    /** The only high-priority push (DEC-155): a chat message. Returns the tokens that no longer exist. */
-    fun sendChat(tokens: List<String>, push: ChatPush): Set<String>
 }

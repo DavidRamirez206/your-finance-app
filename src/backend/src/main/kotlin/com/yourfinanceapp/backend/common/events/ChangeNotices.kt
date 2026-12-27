@@ -16,17 +16,17 @@ interface ChangesForOthers {
     val affectedUsers: Set<UUID>
 }
 
+/** ADR-0039: a live connection that hears, at once, that a user has changes to download. */
+interface LiveChanges {
+    fun changed(users: Collection<UUID>)
+}
+
 /**
  * Observer that tells the affected users' devices to download (FR-XCT-012, BR-NOT-008). The message has no
  * text, is not a notification and no preference stops it. It leaves only after the change commits; one
  * that is lost (the instance stops, the push service fails) is repaired by the next opening or by the
  * 12-hour safety sync of the device.
  */
-/** ADR-0039: a live connection that hears, at once, that a user has changes to download. */
-interface LiveChanges {
-    fun changed(users: Collection<UUID>)
-}
-
 @Component
 class ChangeNotices(private val sender: PushSender, private val system: SystemDatabase, private val live: List<LiveChanges> = emptyList()) {
     private val log = LoggerFactory.getLogger(javaClass)

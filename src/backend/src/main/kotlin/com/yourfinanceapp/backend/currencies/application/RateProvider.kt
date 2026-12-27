@@ -16,4 +16,7 @@ interface RateProvider {
 
     /** The rates in force on [date]: those of that day, or of the latest earlier day with rates. */
     fun on(date: LocalDate, currencies: Collection<String>): List<ProviderRate>
+
+    /** Every rate published from [from] to [to], both included, in one answer. */
+    fun between(from: LocalDate, to: LocalDate, currencies: Collection<String>): List<ProviderRate>
 }

@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.planned.application.PlannedPaymentStore
 import com.yourfinanceapp.backend.planned.application.SharedPlanSupport
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.notification.PlannedReminders
 import com.yourfinanceapp.rules.notification.ReminderOffset
@@ -53,7 +54,7 @@ class RemindersJob(
     private data class Due(
         val occurrenceId: UUID,
         val name: String,
-        val income: Boolean,
+        val type: TransactionType,
         val amountMinor: Long,
         val currency: String,
         val dueDate: LocalDate,
@@ -109,7 +110,7 @@ class RemindersJob(
     private fun remindPlanned(db: JdbcClient, userId: UUID, today: LocalDate): Int {
         val due = db.sql(
             """
-            select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor,
+            select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor, o.insurance_minor,
               p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared,
               array_to_string(p.reminders, ',') as reminders
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
@@ -124,15 +125,15 @@ class RemindersJob(
             val isDue = rs.getString("reminders")?.let { list -> PlannedReminders.dueAny(list.split(',').map(ReminderOffset::fromCode), dueDate, state, today) }
                 ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
-            val amount = principal?.let { it + rs.getLong("interest_minor") } ?: rs.getLong("amount_minor")
-            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("type") == "income", amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
+            val amount = principal?.let { it + rs.getLong("interest_minor") + rs.getLong("insurance_minor") } ?: rs.getLong("amount_minor")
+            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), TransactionType.fromCode(rs.getString("type")), amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
         }.list().filterNotNull()
         var sent = 0
         for (occurrence in due) {
             val symbol = notifier.symbol(db, occurrence.currency)
             val key = "${PLANNED.code}:$today:${occurrence.occurrenceId}"
-            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key) { reader ->
-                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol), occurrence.dueDate, occurrence.income)
+            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key, answersOf(occurrence.type, occurrence.shared)) { reader ->
+                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.type)
             }
             if (entry != null) sent++
             // Marked even when the type is off: that day's reminder is over either way. The payment of a shared
@@ -140,6 +141,13 @@ class RemindersJob(
             if (!occurrence.shared) db.sql("update app.occurrence set reminder_sent = true where id = ?").param(occurrence.occurrenceId).update()
         }
         return sent + remindShares(db, userId, today)
+    }
+
+    /** BR-NOT-009: an occurrence of the user alone is paid, or received, or skipped; a share is answered in the app. */
+    private fun answersOf(type: TransactionType, shared: Boolean): String? = when {
+        shared -> null
+        type == TransactionType.INCOME -> "receive,skip"
+        else -> "pay,skip"
     }
 
     /** FR-PLN-010, DEC-144: on the payment date, each member's share they have not confirmed yet, to them only. */
@@ -158,7 +166,7 @@ class RemindersJob(
             val share = shared.shares(db, plan).firstOrNull { it.userId == userId.toString() } ?: continue
             val symbol = notifier.symbol(db, plan.currency)
             val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrenceId), "${PLANNED.code}:share:$today:$occurrenceId") { reader ->
-                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol), today)
+                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol, plan.currency), today)
             }
             if (entry != null) sent++
         }
@@ -170,7 +178,7 @@ class RemindersJob(
         class Overdue(val id: UUID, val kind: String, val person: String, val outstandingMinor: Long, val currency: String, val dueDate: LocalDate)
         val debts = db.sql(
             """
-            select d.id, d.kind, c.first_name || ' ' || c.last_name, d.outstanding_minor, d.currency, d.due_date
+            select d.id, d.kind, btrim(c.first_name || ' ' || c.last_name), d.outstanding_minor, d.currency, d.due_date
             from app.debt d join app.counterparty c on c.id = d.counterparty_id
             where d.status = 'active' and not d.overdue_notified and d.due_date < ?
             order by d.due_date, d.id
@@ -183,7 +191,7 @@ class RemindersJob(
             if (!Debts.evaluateOverdue(debt.dueDate, today, DebtStatus.ACTIVE, overdueNotified = false).notify) continue
             val symbol = notifier.symbol(db, debt.currency)
             val entry = notifier.notify(db, userId, DEBTS, Target("debt", debt.id), "${DEBTS.code}:${debt.dueDate}:${debt.id}") { reader ->
-                NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol), debt.dueDate, lent = debt.kind == "lent")
+                NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol, debt.currency), debt.dueDate, lent = debt.kind == "lent")
             }
             if (entry != null) sent++
             // Marked even when the type is off: that due date's notice is over either way.
@@ -200,7 +208,7 @@ class RemindersJob(
         class Held(val id: UUID, val product: String?, val expiry: LocalDate, val reminded: Int?)
         val held = db.sql(
             """
-            select id, coalesce(warranty_product, note), warranty_months, recorded_at, recorded_zone, warranty_reminded_days from app.transaction
+            select id, coalesce(warranty_product, note), warranty_months, app.happened_at(occurred_on, recorded_at, recorded_zone), recorded_zone, warranty_reminded_days from app.transaction
             where warranty_months is not null and not deleted and user_id = ? and warranty_set_at <= ?
             order by recorded_at, id
             """,

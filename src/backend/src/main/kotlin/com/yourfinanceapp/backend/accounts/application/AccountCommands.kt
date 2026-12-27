@@ -10,11 +10,13 @@ import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
@@ -46,6 +48,9 @@ data class AccountPayload(
     val rateType: String? = null,
     val termMonths: Int? = null,
     val cashAdvanceRate: BigDecimal? = null,
+    /** BR-ACC-034. */
+    val cutoffDay: Int? = null,
+    val paymentDay: Int? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -102,6 +107,8 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
                 maxAlertEnabled = payload.maxAlertEnabled,
                 maxAlertThresholdMinor = payload.maxAlertThresholdMinor,
                 cashAdvanceRate = payload.cashAdvanceRate,
+                cutoffDay = payload.cutoffDay,
+                paymentDay = payload.paymentDay,
             ),
         ).orReject()
     }
@@ -168,14 +175,14 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, cutoff_day, payment_day)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
-            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate,
+            account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
@@ -183,6 +190,9 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
         return support.version(db, payload.id)
     }
 }
+
+/** BR-ACC-027: the types of account that have cards. */
+private val CARD_TYPES = AccountType.entries.filter { it.acceptsDebitCard }.map { it.code }
 
 /** FR-ACC-009: saves the editable data; currency, type and initial balance only while there are no transactions. */
 @Component
@@ -192,22 +202,27 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
     /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
     override fun sharedThings(request: CommandRequest) = support.idIn(request)
 
-    private data class Current(val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?)
+    private data class Current(
+        val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?,
+        val color: String, val disabled: Boolean,
+    )
+
+    private fun holds(db: JdbcClient, function: String, account: UUID) = db.sql("select app.$function(?)").param(account).query(Boolean::class.java).single()
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AccountPayload::class.java)
         val db = context.db
-        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor from app.account where id = ? for update")
+        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor, color, disabled from app.account where id = ? for update")
             .param(payload.id)
-            .query { rs, _ -> Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?) }
+            .query { rs, _ ->
+                Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?, rs.getString(7), rs.getBoolean(8))
+            }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
         if (!current.owned) throw CommandRejected("BR-SHR-001", "not_owner")
         // DEC-195: while disabled only the name and the description change.
-        val disabled = db.sql("select disabled from app.account where id = ?").param(payload.id).query(Boolean::class.java).single()
-        if (disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
-                !payload.color.equals(db.sql("select color from app.account where id = ?").param(payload.id).query(String::class.java).single(), ignoreCase = true) ||
-                payload.creditLimitMinor != current.limitMinor)) throw CommandRejected("BR-ACC-026", "disabled")
+        if (current.disabled && (payload.type != current.type || payload.currency != current.currency || payload.initialBalanceMinor != current.initialBalanceMinor ||
+                !payload.color.equals(current.color, ignoreCase = true) || payload.creditLimitMinor != current.limitMinor)) throw CommandRejected("BR-ACC-026", "disabled")
         // BR-ACC-008: any transaction, even a deleted one, locks currency, type and initial balance.
         val hasTransactions = db.sql("select exists (select 1 from app.account_entry where account_id = ?)")
             .param(payload.id).query(Boolean::class.java).single()
@@ -216,6 +231,15 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
         if (hasTransactions && lockedFieldChanged) throw CommandRejected("BR-ACC-008")
         // DEC-177: a linked goal locks the type and the initial balance too.
         val goalLinked = db.sql("select exists (select 1 from app.goal_account where account_id = ?)").param(payload.id).query(Boolean::class.java).single()
+        // BR-ACC-027, BR-ACC-030: a card needs an account that has cards, and its fee the currency it was set in.
+        if (payload.type != current.type && payload.type !in CARD_TYPES && holds(db, "account_has_cards", payload.id)) throw CommandRejected("BR-ACC-027", "linked")
+        // BR-ACC-032: the pockets keep needing the type, the currency and the money of the account.
+        val (pockets, pocketed) = db.sql("select count(*), coalesce(sum(amount_minor), 0) from app.pocket where account_id = ?").param(payload.id)
+            .query { rs, _ -> rs.getInt(1) to rs.getLong(2) }.single()
+        AccountType.entries.firstOrNull { it.code == payload.type }?.let { type ->
+            Pockets.checkAccountChange(pockets, pocketed, type, payload.currency == current.currency, if (hasTransactions) current.balanceMinor else payload.initialBalanceMinor).orRejectWithReason()
+        }
+        if (payload.currency != current.currency && holds(db, "account_has_card_fee", payload.id)) throw CommandRejected("BR-ACC-030", "currency")
         if (goalLinked && (payload.type != current.type || payload.initialBalanceMinor != current.initialBalanceMinor)) throw CommandRejected("BR-ACC-008", "goal_linked")
         // A locked initial balance is history: it is not checked again against a new credit limit (BR-ACC-003);
         // the current balance is (BR-ACC-004).
@@ -234,14 +258,14 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
               balance_minor = ?, excluded_from_statistics = ?, min_alert_enabled = ?, min_alert_threshold_minor = ?,
               max_alert_enabled = ?, max_alert_threshold_minor = ?, credit_limit_minor = ?, interest_rate = ?, rate_type = ?,
-              term_months = ?, cash_advance_rate = ?
+              term_months = ?, cash_advance_rate = ?, cutoff_day = ?, payment_day = ?
             where id = ?
             """,
         ).params(
             account.name, account.description, account.type.code, payload.currency, account.color, account.initialBalanceMinor,
             balance, payload.excludedFromStatistics, account.minAlertEnabled, account.minAlertThresholdMinor,
             account.maxAlertEnabled, account.maxAlertThresholdMinor, account.creditLimitMinor, account.interestRate,
-            account.rateType?.code, account.termMonths, account.cashAdvanceRate, payload.id,
+            account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay, payload.id,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
@@ -275,18 +299,18 @@ class DeleteAccountHandler(
         if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
 
         fun count(sql: String, vararg params: Any) = db.sql(sql).params(*params).query(Long::class.java).single()
-        fun names(sql: String) = db.sql(sql).param(id).query(String::class.java).list()
+        fun names(sql: String) = db.sql(sql).params(List(sql.count { it == '?' }) { id }).query(String::class.java).list()
 
         val references = linkedMapOf<String, Any?>()
         // Soft-deleted transactions count too, so the stored history never breaks.
         count("select count(*) from app.transaction where ? in (account_id, source_account_id, destination_account_id)", id)
             .takeIf { it > 0 }?.let { references["transactions"] = it }
         // The planned payment of the account's own installment plan goes with the account.
-        names("select name from app.planned_payment where account_id = ? and installment_plan_id is null order by name")
+        names("select name from app.planned_payment where ? in (account_id, destination_account_id) and installment_plan_id is null order by name")
             .takeIf { it.isNotEmpty() }?.let { references["plannedPayments"] = it }
         names("select b.name from app.budget_account ba join app.budget b on b.id = ba.budget_id where ba.account_id = ? order by b.name")
             .takeIf { it.isNotEmpty() }?.let { references["budgets"] = it }
-        names("select g.name from app.goal_account ga join app.goal g on g.id = ga.goal_id where ga.account_id = ? order by g.name")
+        names("select g.name from app.goal g where exists (select 1 from app.goal_account ga where ga.goal_id = g.id and ga.account_id = ?) or exists (select 1 from app.goal_pocket gp join app.pocket p on p.id = gp.pocket_id where gp.goal_id = g.id and p.account_id = ?) order by g.name")
             .takeIf { it.isNotEmpty() }?.let { references["goals"] = it }
         count("select count(*) from app.debt where ? in (account_id, debt_account_id)", id)
             .takeIf { it > 0 }?.let { references["debts"] = it }
@@ -324,14 +348,14 @@ class DisableAccountHandler(private val support: AccountSupport) : CommandHandle
         if (row.second != 0L) throw CommandRejected("BR-ACC-026", "balance_not_zero")
         val deleted = db.sql(
             """
-            delete from app.planned_payment p where p.account_id = ? and p.installment_plan_id is null
+            delete from app.planned_payment p where ? in (p.account_id, p.destination_account_id) and p.installment_plan_id is null
               and not exists (select 1 from app.occurrence o where o.planned_payment_id = p.id and o.state = 'confirmed')
               and not exists (select 1 from app.share_payment s join app.occurrence o on o.id = s.occurrence_id where o.planned_payment_id = p.id)
             """,
         ).param(id).update()
         db.sql(
             """
-            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and p.account_id = ? and o.state = 'pending'
+            delete from app.occurrence o using app.planned_payment p where o.planned_payment_id = p.id and ? in (p.account_id, p.destination_account_id) and o.state = 'pending'
               and not exists (select 1 from app.share_payment s where s.occurrence_id = o.id)
             """,
         ).param(id).update()

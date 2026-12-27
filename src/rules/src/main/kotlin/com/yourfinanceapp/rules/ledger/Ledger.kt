@@ -15,14 +15,21 @@ enum class AccountType(val code: String, val acceptsIncome: Boolean, val accepts
     LOAN("loan", true, true, true),
     MORTGAGE("mortgage", true, true, true);
 
+    /** BR-ACC-027: a debit card takes its money from a savings or checking account. */
+    val acceptsDebitCard: Boolean get() = this == SAVINGS || this == CHECKING
+
+    /** BR-ACC-032: money is set aside in pockets where it is kept to be spent. */
+    val acceptsPockets: Boolean get() = this == SAVINGS || this == CHECKING || this == CASH
+
     companion object {
         fun fromCode(code: String): AccountType = entries.first { it.code == code }
     }
 }
 
-/** What an account allows its balance to reach (BR-ACC-004). */
-data class AccountLimits(val type: AccountType, val creditLimitMinor: Long? = null) {
+/** What an account allows its balance to reach (BR-ACC-004); [pocketedMinor] is what its pockets hold (BR-ACC-032). */
+data class AccountLimits(val type: AccountType, val creditLimitMinor: Long? = null, val pocketedMinor: Long = 0) {
     init {
+        require(pocketedMinor >= 0) { "a pocket never holds less than 0" }
         require(type != AccountType.CREDIT_CARD || creditLimitMinor != null) { "a credit card has a credit limit" }
     }
 
@@ -31,7 +38,7 @@ data class AccountLimits(val type: AccountType, val creditLimitMinor: Long? = nu
         get() = when (type) {
             AccountType.CREDIT_CARD -> -creditLimitMinor!!
             AccountType.LOAN, AccountType.MORTGAGE -> null
-            else -> 0L
+            else -> pocketedMinor
         }
 
     /** Money that can still leave the account; null when unbounded (shown when an operation is rejected). */
@@ -40,10 +47,11 @@ data class AccountLimits(val type: AccountType, val creditLimitMinor: Long? = nu
     /** Checks the balance an operation would leave (BR-ACC-004, BR-TRX-008). */
     fun checkBalance(newBalanceMinor: Long): RuleResult<Long> {
         val floor = floorMinor
-        return if (floor != null && newBalanceMinor < floor) {
-            RuleResult.rejected("BR-ACC-004", "balance would be below the allowed minimum by ${floor - newBalanceMinor}")
-        } else {
-            RuleResult.ok(newBalanceMinor)
+        return when {
+            floor == null || newBalanceMinor >= floor -> RuleResult.ok(newBalanceMinor)
+            // The account has the money, but it is set aside.
+            !type.isDebt && newBalanceMinor >= 0 -> RuleResult.rejected("BR-ACC-032", "in_pockets")
+            else -> RuleResult.rejected("BR-ACC-004", "balance would be below the allowed minimum by ${floor - newBalanceMinor}")
         }
     }
 }

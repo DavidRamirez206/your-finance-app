@@ -76,7 +76,7 @@ class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, PreferencesPayload::class.java)
         val db = context.db
-        val known = db.sql("select code from app.notification_type").query(String::class.java).list().toSet()
+        val known = NotificationType.entries.map { it.code }.toSet()
         if (!known.containsAll(payload.preferences.keys)) throw CommandRejected("BR-NOT-001", "unknown_type")
         for ((code, time) in payload.reminderTimes) {
             val type = NotificationType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-NOT-001", "unknown_type")

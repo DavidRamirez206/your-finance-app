@@ -346,4 +346,37 @@ class ShoppingListsIT : IntegrationTest() {
         assertTrue(push.notices.filter { token in it.tokens }.all { it.collapseKey == luis.id.toString() })
         assertTrue("Ice" in items(luis))
     }
+
+    @Test
+    fun `AC-SHP-005-02 BR-SHP-007 the quantity of an item is kept, and one that does not say it changes nothing`() {
+        val (luis, ana, party) = pair()
+        val eggs = UUID.randomUUID()
+        ok(command(luis, "AddShoppingItem", mapOf("listId" to party, "id" to eggs, "name" to "Eggs", "priceMinor" to 400_000, "quantity" to 3)))
+        assertEquals(3, items(ana).getValue("Eggs").path("quantity").asInt())
+        ok(command(ana, "UpdateShoppingItem", mapOf("listId" to party, "id" to eggs, "name" to "Eggs", "priceMinor" to 450_000)))
+        assertEquals(3, items(luis).getValue("Eggs").path("quantity").asInt())
+        assertEquals("BR-SHP-007", rule(command(ana, "UpdateShoppingItem", mapOf("listId" to party, "id" to eggs, "name" to "Eggs", "priceMinor" to 450_000, "quantity" to 1_000))))
+        ok(add(luis, party, "Ice", 100))
+        assertEquals(1, items(ana).getValue("Ice").path("quantity").asInt())
+    }
+
+    @Test
+    fun `AC-SHP-010-03 BR-SHP-008 the items recorded by one member are recorded for all until they are bought again`() {
+        val (luis, ana, party) = pair()
+        val ice = UUID.randomUUID()
+        val cups = UUID.randomUUID()
+        ok(add(luis, party, "Ice", 800_000, ice))
+        ok(add(luis, party, "Cups", 300_000, cups))
+        ok(command(ana, "CheckShoppingItem", mapOf("listId" to party, "id" to ice, "bought" to true)))
+        // Cups is not bought, so it is not recorded.
+        ok(command(ana, "RecordShoppingItems", mapOf("listId" to party, "ids" to listOf(ice, cups), "recorded" to true)))
+        assertEquals(listOf(true, false), listOf("Ice", "Cups").map { items(luis).getValue(it).path("recorded").asBoolean() })
+        ok(command(luis, "CheckShoppingItem", mapOf("listId" to party, "id" to ice, "bought" to false)))
+        ok(command(luis, "CheckShoppingItem", mapOf("listId" to party, "id" to ice, "bought" to true)))
+        assertEquals(false, items(ana).getValue("Ice").path("recorded").asBoolean())
+        ok(command(luis, "RecordShoppingItems", mapOf("listId" to party, "ids" to listOf(ice), "recorded" to true)))
+        ok(command(luis, "RecordShoppingItems", mapOf("listId" to party, "ids" to listOf(ice), "recorded" to false)))
+        assertEquals(false, items(ana).getValue("Ice").path("recorded").asBoolean())
+        assertEquals("BR-XCT-008", rule(command(registerUser(), "RecordShoppingItems", mapOf("listId" to party, "ids" to listOf(ice), "recorded" to true))))
+    }
 }

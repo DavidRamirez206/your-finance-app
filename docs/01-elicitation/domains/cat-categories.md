@@ -21,24 +21,24 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### FR-CAT-002 — Create a category
 
-- **Statement:** The user can create a category with a name, a type (income or expense), a nature and an icon, after confirming.
-- **Source:** DEC-015
+- **Statement:** The user can create a category with a name, what it serves for (income, expense or both), a nature and an icon, after confirming.
+- **Source:** DEC-015, DEC-232
 - **Status:** confirmed
-- **Rules:** BR-CAT-001, BR-CAT-003, BR-XCT-010
+- **Rules:** BR-CAT-001, BR-CAT-003, BR-CAT-011, BR-XCT-010
 
 ### FR-CAT-003 — Create a subcategory
 
-- **Statement:** The user can create a subcategory under any category, with a name, a nature and an icon; it takes the category's type.
-- **Source:** DEC-015
+- **Statement:** The user can create a subcategory under any category, with a name, a nature and an icon; it serves for the same as its category.
+- **Source:** DEC-015, DEC-232
 - **Status:** confirmed
-- **Rules:** BR-CAT-001, BR-CAT-002, BR-CAT-003, BR-XCT-010
+- **Rules:** BR-CAT-001, BR-CAT-002, BR-CAT-003, BR-CAT-011, BR-XCT-010
 
 ### FR-CAT-004 — Edit a category or subcategory
 
-- **Statement:** The user can edit, after confirming, the name, nature and icon of a category or subcategory they created, and only the icon of a default one; the change affects only that user.
-- **Source:** SRC L279, L283-291; DEC-062, DEC-082
+- **Statement:** The user can edit, after confirming, the name, nature and icon of a category or subcategory they created, and what a category they created serves for; a default one is not edited. The change affects only that user.
+- **Source:** SRC L279, L283-291; DEC-062, DEC-082, DEC-176, DEC-232
 - **Status:** confirmed
-- **Rules:** BR-CAT-003, BR-CAT-007, BR-CAT-009, BR-XCT-010
+- **Rules:** BR-CAT-003, BR-CAT-007, BR-CAT-009, BR-CAT-011, BR-XCT-010
 
 ### FR-CAT-005 — Show or hide a category
 
@@ -56,18 +56,18 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### FR-CAT-007 — Choose a category for a transaction
 
-- **Statement:** When choosing a category, the user sees the most frequently used ones and then all of them, can search, and picks either a category or one of its subcategories.
-- **Source:** SRC L103-107
+- **Statement:** When choosing a category, the user sees the most frequently used ones and then all of them, can search, and picks either a category or one of its subcategories. A missing one can be created there, with the name already typed, and stays chosen without losing what was being recorded.
+- **Source:** SRC L103-107; DEC-232
 - **Status:** confirmed
-- **Rules:** BR-CAT-005, BR-CAT-006, BR-CAT-008, BR-XCT-012
+- **Rules:** BR-CAT-005, BR-CAT-006, BR-CAT-008, BR-CAT-011, BR-XCT-012
 - **Screen notes:** UI-CAT-001
 
 ### FR-CAT-008 — Income and expense categories
 
-- **Statement:** Every category has a type, income or expense, and only categories of the matching type are offered for a transaction or planned payment.
-- **Source:** SRC L399; DEC-015
+- **Statement:** Every category serves for income, for expenses or, when the user created it so, for both, and only categories that serve for the type of a transaction or planned payment are offered for it.
+- **Source:** SRC L399; DEC-015, DEC-232
 - **Status:** confirmed
-- **Rules:** BR-CAT-008
+- **Rules:** BR-CAT-008, BR-CAT-011
 
 ### FR-CAT-009 — Choose a category icon
 
@@ -97,26 +97,26 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### BR-CAT-003 — Category names
 
-- **Rule:** Names have 1–30 characters with spaces counted, and are unique among siblings of the same type (ignoring letter case and accents). Subcategories of different categories may share a name. A default sibling counts with both its English and its Spanish name, whatever language the app is in.
+- **Rule:** Names have 1–30 characters with spaces counted, and are unique among siblings that serve for the same type (ignoring letter case and accents); the name of one for both types is unique in both. Subcategories of different categories may share a name. A default sibling counts with both its English and its Spanish name, whatever language the app is in.
 - **On violation:** The category is not saved.
-- **Source:** DEC-023, DEC-034, DEC-084
+- **Source:** DEC-023, DEC-034, DEC-084, DEC-232
 - **Status:** assumed
 - **Assumption:** Length and uniqueness are team proposals.
 - **Applies to:** FR-CAT-002, FR-CAT-003, FR-CAT-004
 
 ### BR-CAT-004 — Categories in use cannot be deleted
 
-- **Rule:** A category or subcategory cannot be deleted while a transaction (including soft-deleted ones), planned payment or budget references it. A category with subcategories cannot be deleted until its subcategories are deleted.
+- **Rule:** A category or subcategory cannot be deleted while a transaction (including soft-deleted ones), planned payment, budget or part of a shared expense (DEC-250) references it. A category with subcategories cannot be deleted until its subcategories are deleted.
 - **On violation:** Deletion is refused, naming what references it; hiding is suggested.
-- **Source:** DEC-020
+- **Source:** DEC-020, DEC-250
 - **Status:** confirmed
 - **Applies to:** FR-CAT-006
 
 ### BR-CAT-005 — Most frequent categories
 
-- **Rule:** The most frequent list shows up to 5 categories or subcategories of the matching type, the ones most used in the user's transactions of the last 90 days.
+- **Rule:** The most frequent list shows up to 5 categories or subcategories that serve for the type, the ones most used in the user's transactions of that type in the last 90 days.
 - **On violation:** —
-- **Source:** SRC L107
+- **Source:** SRC L107; DEC-232
 - **Status:** assumed
 - **Assumption:** The size and the 90-day window are team proposals.
 - **Applies to:** FR-CAT-007
@@ -140,9 +140,9 @@ deletion, and choosing a category for a transaction. How categories feed statist
 
 ### BR-CAT-008 — Category type matches transaction type
 
-- **Rule:** Income and income planned payments use income categories; expenses, expense planned payments and budgets use expense categories. Transfers have no category (BR-TRX-024).
-- **On violation:** Categories of the other type are not offered.
-- **Source:** DEC-015
+- **Rule:** Income and income planned payments use categories that serve for income; expenses, expense planned payments and budgets use categories that serve for expenses. Transfers have no category (BR-TRX-024).
+- **On violation:** Categories that serve only for the other type are not offered.
+- **Source:** DEC-015, DEC-232
 - **Status:** confirmed
 - **Applies to:** FR-CAT-007, FR-CAT-008
 
@@ -162,6 +162,14 @@ deletion, and choosing a category for a transaction. How categories feed statist
 - **Status:** assumed
 - **Assumption:** "A varied amount" is decided; the minimum numbers and the themes are team proposals.
 - **Applies to:** FR-CAT-009
+
+### BR-CAT-011 — What a category serves for
+
+- **Rule:** A category the user created serves for income, for expenses or for both, and its subcategories for the same. In a record it always has the type of that record. The user can change it at any time, but a type is not left out while a transaction (including soft-deleted ones), a planned payment or a budget of that type uses the category or one of its subcategories; a budget counts as an expense. Default categories keep the type of the catalog.
+- **On violation:** The change is refused and keeping it for both is suggested.
+- **Source:** DEC-232
+- **Status:** confirmed
+- **Applies to:** FR-CAT-002, FR-CAT-003, FR-CAT-004, FR-CAT-008
 
 ## Default catalog
 

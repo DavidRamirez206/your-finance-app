@@ -79,13 +79,22 @@ class AlertEdgesIT : IntegrationTest() {
     }
 
     @Test
-    fun `FR-CUR-003 a currency with a recent rate, or the dollar, needs no call to the provider`() {
+    fun `FR-CUR-003 a currency whose rates are stored, or the dollar, needs no call to the provider`() {
         provider.reset()
         TestDatabase.asOwner("delete from app.exchange_rate where currency = 'JPY'")
-        assertTrue(rates.ensureLatest("USD", LocalDate.of(2026, 3, 10)))
-        TestDatabase.asOwner("insert into app.exchange_rate (rate_date, currency, units_per_usd, source) values (date '2026-03-08', 'JPY', 150, 'test') on conflict do nothing")
-        assertTrue(rates.ensureLatest("JPY", LocalDate.of(2026, 3, 10)))
+        val today = LocalDate.of(2026, 3, 10)
+        assertTrue(rates.ensureHistory("USD", today))
+        fun stored(date: String) =
+            TestDatabase.asOwner("insert into app.exchange_rate (rate_date, currency, units_per_usd, source) values (date '$date', 'JPY', 150, 'test') on conflict do nothing")
+        // A recent rate is enough to use the currency, but its past is asked for once.
+        stored("2026-03-08")
+        assertTrue(rates.ensureHistory("JPY", today))
+        assertEquals(listOf(today.minusDays(RatesJob.HISTORY_DAYS)..today), provider.requestedRanges)
+        // With both ends stored nothing is asked.
+        stored("2025-02-10")
+        assertTrue(rates.ensureHistory("JPY", today))
+        assertEquals(1, provider.requestedRanges.size)
         // Nothing recent and a provider that has nothing: no rate.
-        assertFalse(rates.ensureLatest("JPY", LocalDate.of(2026, 6, 10)))
+        assertFalse(rates.ensureHistory("JPY", LocalDate.of(2026, 6, 10)))
     }
 }

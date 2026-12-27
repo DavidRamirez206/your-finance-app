@@ -19,11 +19,13 @@ import org.springframework.stereotype.Component
 class FakeRateProvider : RateProvider {
     private val byDate = TreeMap<LocalDate, Map<String, BigDecimal>>()
     val requestedDates = mutableListOf<LocalDate>()
+    val requestedRanges = mutableListOf<ClosedRange<LocalDate>>()
     var latestCalls = 0
 
     fun reset() {
         byDate.clear()
         requestedDates.clear()
+        requestedRanges.clear()
         latestCalls = 0
     }
 
@@ -40,6 +42,11 @@ class FakeRateProvider : RateProvider {
     override fun on(date: LocalDate, currencies: Collection<String>): List<ProviderRate> {
         requestedDates += date
         return currencies.mapNotNull { rate(it, date) }
+    }
+
+    override fun between(from: LocalDate, to: LocalDate, currencies: Collection<String>): List<ProviderRate> {
+        requestedRanges += from..to
+        return byDate.subMap(from, true, to, true).keys.flatMap { day -> currencies.mapNotNull { rate(it, day) }.filter { it.date == day } }
     }
 
     /** The rate of [currency] on the latest day not after [date] that has one. */

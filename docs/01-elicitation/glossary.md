@@ -12,6 +12,8 @@
 | cash advance | avance | Transfer from a credit card account to another account; it can be repaid in installments. | SRC L192; DEC-044 | defined |
 | payment method | tipo de pago | How a transaction was paid: cash, bank transfer, debit card, credit card, mobile payment or web payment. | SRC L117; DEC-042 | defined |
 | bank transfer | transferencia bancaria | A payment method. Never shortened to "transfer", which is a transaction type. | SRC L117 | defined |
+| debit card | tarjeta débito | Card that spends the money of the savings or checking account it is linked to, which it always has. It has no balance of its own. | SRC L117; DEC-235, DEC-247 | defined |
+| handling fee | cuota de manejo | What a bank charges for having a debit or credit card, used or not. | DEC-248 | defined |
 | latest transaction (of an account) | último registro (de una cuenta) | The non-deleted transaction of an account with no newer transaction on that account. Only it can be fully edited or deleted. | SRC L125-128; DEC-002 | defined |
 | soft delete | softdelete | Deletion that hides a record from balances, lists and statistics while keeping it stored. | DEC-003 | defined |
 | unsynced transaction | registro no confirmado | Transaction recorded offline and not yet uploaded. | SRC L178; DEC-013 | defined |
@@ -54,7 +56,11 @@
 | payables | dinero por pagar | Money the user owes. | DEC-032 | defined |
 | planned payment | pago planificado | Expected income or expense, one-time or recurring, that becomes a transaction when confirmed. | SRC L229-260; DEC-021 | defined |
 | occurrence | ocurrencia | One due date of a planned payment; pending, confirmed or skipped. | DEC-021, DEC-050 | defined |
+| widget | widget | A piece of the app that the user places on the home screen of their phone. | DEC-239 | defined |
+| advice | consejo | What the user's own figures suggest changing or keeping, with its reason. | DEC-238 | defined |
+| small expense | gasto hormiga | Everyday expense recorded by hand whose amount does not exceed the limit of the user. | DEC-237 | defined |
 | liquid balance | dinero disponible | Balances of cash, checking and savings accounts. | DEC-053 | defined |
+| pocket | bolsillo | Money of an account set aside under a name; it is still in the account and is not available until it is taken out. | DEC-253 | defined |
 | net worth | patrimonio | Assets minus liabilities. | DEC-052 | defined |
 | recurrence | recurrencia | Repetition rule of a planned payment. | SRC L241-257 | defined |
 | budget | presupuesto | Spending limit for a period, scoped by categories, accounts and tags. | SRC L136-160 | defined |
@@ -101,13 +107,11 @@
 | friend request | solicitud de amistad | Request to become friends: pending until accepted, declined or cancelled. | DEC-108 | defined |
 | block | bloquear | Cut every one-to-one contact with another user. | DEC-109 | defined |
 | report | reportar | Tell the product owner about a user or a message, with a reason. | DEC-109 | defined |
-| terms of use | términos de uso | Rules of the chat and of user content, accepted before the chat. Draft until the client approves it. | DEC-109, DEC-127 | defined |
+| terms of use | términos de uso | Rules of the app and of what users share; they apply to everyone. | DEC-109, DEC-127, DEC-217 | defined |
 | public profile | perfil visible | What other users see of a user: photo, names, username and personal streak. | DEC-108 | defined |
-| chat | chat | Messages between users: one-to-one, free group chat or membership chat. | DEC-110 | defined |
-| membership chat | chat de membresía | The chat of a shared thing, with its members and its events. | DEC-110 | defined |
+| activity | actividad | What happened in a shared thing: members joining and leaving, and outflows of a joint account. | DEC-217 | defined |
 | deleted user | usuario eliminado | Author shown for what a user who deleted their profile or data left in shared things. | DEC-104, DEC-110 | defined |
 | personal streak | racha personal | Consecutive days on which the user's app reached the server. | DEC-111 | defined |
-| chat streak | racha de chat | Consecutive days on which two friends both wrote in their one-to-one chat. | DEC-111 | defined |
 | shared goal | meta compartida | Goal set on a joint account. | DEC-112 | defined |
 | linked debt | deuda vinculada | Lent debt of a user joined to the borrowed debt of a friend. | DEC-113 | defined |
 | shared fixed expense | gasto fijo compartido | Planned payment charged to a joint account and split among its members. | DEC-114 | defined |

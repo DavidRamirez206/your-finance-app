@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.common.commands.CommandRequest
 import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.payloadOf
@@ -11,6 +12,8 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
+import com.yourfinanceapp.backend.transactions.application.TransactionLedger
+import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.budget.BudgetPeriod
 import com.yourfinanceapp.rules.budget.Budgets
@@ -21,6 +24,7 @@ import com.yourfinanceapp.rules.group.GroupRole
 import com.yourfinanceapp.rules.group.Groups
 import com.yourfinanceapp.rules.group.ShareRequest
 import com.yourfinanceapp.rules.group.SplitMode
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.sharing.ShareKind
 import com.yourfinanceapp.rules.sharing.Memberships
 import java.math.BigDecimal
@@ -69,6 +73,8 @@ data class AnswerSharePayload(
     val dueDate: LocalDate? = null,
     val debtId: UUID? = null,
     val payerDebtId: UUID? = null,
+    /** BR-GRP-006: what the member spent their part on; null leaves it without a category. */
+    val categoryId: UUID? = null,
 )
 
 data class SplitIdPayload(val id: UUID, val groupId: UUID? = null)
@@ -291,12 +297,16 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
         val payload = support.payload(context, SplitPayload::class.java)
         val db = context.db
         payload.groupId?.let { Groups.checkMember(support.role(db, it)).orReject() }
-        data class Expense(val expense: Boolean, val amount: Long, val currency: String)
-        val expense = db.sql("select type = 'expense' and not deleted, amount_minor, currency from app.transaction where id = ? and user_id = app.current_user_id()")
-            .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim()) }.list().firstOrNull()
+        data class Expense(val expense: Boolean, val amount: Long, val currency: String, val ownAccount: Boolean)
+        val expense = db.sql("select type = 'expense' and origin <> 'debt' and not deleted, amount_minor, currency, exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id()) from app.transaction where id = ? and user_id = app.current_user_id()")
+            .param(payload.transactionId).query { rs, _ -> Expense(rs.getBoolean(1), rs.getLong(2), rs.getString(3).trim(), rs.getBoolean(4)) }.list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         if (!expense.expense) throw CommandRejected("BR-GRP-003", "not_expense")
-        val taken = db.sql("select exists (select 1 from app.split where transaction_id = ?)").param(payload.transactionId).query(Boolean::class.java).single()
+        // The debt of the payer is theirs alone, so it needs an account of theirs.
+        if (!expense.ownAccount) throw CommandRejected("BR-GRP-003", "joint_account")
+        Refunds.checkDivide(db.sql("select refunded_minor from app.transaction where id = ?").param(payload.transactionId).query(Long::class.java).single()).orRejectWithReason()
+        val taken = db.sql("select exists (select 1 from app.split where transaction_id = ?) or app.shared_with_others(?) > 0").params(payload.transactionId, payload.transactionId)
+            .query(Boolean::class.java).single()
         if (taken) throw CommandRejected("BR-GRP-003", "already_split")
         val mode = SplitMode.of(payload.mode ?: SplitMode.EQUAL.code) ?: throw CommandRejected("BR-GRP-003", "mode")
         val others = payload.shares.map { it.userId }.filter { it != context.userId }
@@ -334,7 +344,7 @@ class ProposeSplitHandler(private val support: GroupSupport) : CommandHandler {
  * borrowed debt and the payer's lent debt, with no money moving; the payer is told either way.
  */
 @Component
-class AnswerSplitShareHandler(private val support: GroupSupport, private val debts: DebtMovements) : CommandHandler {
+class AnswerSplitShareHandler(private val support: GroupSupport, private val debts: DebtMovements, private val ledger: TransactionLedger) : CommandHandler {
     override val type = "AnswerSplitShare"
 
     override fun sharedThings(request: CommandRequest) = support.idIn(request, "groupId")
@@ -360,15 +370,18 @@ class AnswerSplitShareHandler(private val support: GroupSupport, private val deb
             when (db.sql("select app.split_expense_state(?)").param(payload.shareId).query(String::class.java).single()) {
                 "deleted" -> throw CommandRejected("BR-GRP-003", "expense_deleted")
                 "payer_account" -> throw CommandRejected("BR-GRP-003", "payer_account")
+                "changed" -> throw CommandRejected("BR-GRP-003", "expense_changed")
             }
             val accountId = payload.accountId ?: throw CommandRejected("BR-DBT-009", "account required")
             val debtId = payload.debtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
             val payerDebtId = payload.payerDebtId ?: throw CommandRejected("BR-XCT-008", "debt_id")
             val today = debts.today(context.request.recordedAt, context.request.recordedZone)
-            Debts.checkDefinition(DebtKind.BORROWED, DebtSource.PERSON, share.amount, payload.dueDate, today, hasCounterparty = true, hasAccount = true).orReject()
+            Debts.checkDefinition(DebtKind.BORROWED, DebtSource.PERSON, share.amount, payload.dueDate, today, hasCounterparty = true, hasAccount = true, needsDueDate = true).orReject()
             val usable = db.sql("select app.account_usable(app.current_user_id(), ?)").param(accountId).query(Boolean::class.java).single()
             if (!usable) throw CommandRejected("BR-XCT-008", "not_found")
-            db.sql("select app.accept_split_share(?, ?, ?, ?, ?)").params(payload.shareId, accountId, payload.dueDate, debtId, payerDebtId)
+            if (payload.categoryId != null) ledger.categoryType(db, payload.categoryId, TransactionType.EXPENSE)
+                .let { if (it != TransactionType.EXPENSE) throw CommandRejected("BR-CAT-008", "type") }
+            db.sql("select app.accept_split_share(?, ?, ?, ?, ?, ?)").params(payload.shareId, accountId, payload.dueDate, debtId, payerDebtId, payload.categoryId)
                 .query { _, _ -> 0 }.list()
         } else {
             db.sql("update app.split_share set state = 'declined', decided_at = now() where id = ?").param(payload.shareId).update()

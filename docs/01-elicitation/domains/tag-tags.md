@@ -12,8 +12,8 @@ scope in BUD.
 
 ### FR-TAG-001 — Create a tag
 
-- **Statement:** The user can create a tag with a name and a color, after confirming.
-- **Source:** SRC L114; DEC-067
+- **Statement:** The user can create a tag with a name and a color, after confirming, also from any form that takes tags: there the new tag stays chosen.
+- **Source:** SRC L114; DEC-067, DEC-225
 - **Status:** confirmed
 - **Rules:** BR-TAG-001, BR-XCT-010, BR-XCT-016
 

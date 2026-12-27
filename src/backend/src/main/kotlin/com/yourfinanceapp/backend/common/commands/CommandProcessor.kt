@@ -119,6 +119,7 @@ class CommandProcessor(
         private val CONSTRAINT_RULES = mapOf(
             "account_name_unique" to ("BR-ACC-001" to "duplicate"),
             "account_balance_bounds" to ("BR-ACC-004" to null),
+            "pocket_name_unique" to ("BR-ACC-032" to "duplicate"),
             "account_currency_fk" to ("FR-CUR-002" to null),
             "category_default_unnamed" to ("BR-CAT-007" to null),
             "category_default_fixed" to ("BR-CAT-007" to null),

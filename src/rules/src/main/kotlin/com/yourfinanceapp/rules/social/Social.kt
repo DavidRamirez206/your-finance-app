@@ -85,11 +85,3 @@ object Reports {
         return RuleResult.ok(Report(checked, trimmed))
     }
 }
-
-/** BR-SOC-007: the chat needs the current version of the terms of use accepted. */
-object TermsOfUse {
-    fun mustAccept(acceptedVersion: Int?, currentVersion: Int): Boolean = acceptedVersion == null || acceptedVersion < currentVersion
-
-    fun checkAcceptance(version: Int, currentVersion: Int): RuleResult<Int> =
-        if (version == currentVersion) RuleResult.ok(version) else RuleResult.rejected("BR-SOC-007", "version")
-}

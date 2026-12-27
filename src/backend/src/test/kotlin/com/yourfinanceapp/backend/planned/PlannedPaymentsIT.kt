@@ -260,8 +260,29 @@ class PlannedPaymentsIT : IntegrationTest() {
         assertEquals(60_000_000L, balance(user, checking))
         // 100.00 USD for 400,000.00 COP.
         assertEquals(0, BigDecimal("0.00025").compareTo(occurrences(user, hosting).single().rate))
+        // The expense keeps what was planned (BR-TRX-027).
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'planned_payment'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(10_000L to "USD", kept)
         // A currency the user does not have is rejected.
         assertEquals("FR-CUR-002", planned(user, checking, "2026-03-10", "2026-03-20", "Gift", 10_000, currency = "JPY").ruleId)
+    }
+
+    @Test
+    fun `AC-PLN-005-12 planned amount adjusted in its own currency`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 100_000_000)
+        val hosting = UUID.randomUUID()
+        created(planned(user, checking, "2026-03-10", "2026-03-20", "Hosting", 10_000, currency = "USD", id = hosting))
+        val occurrence = occurrences(user, hosting).single()
+        fun adjusted(original: Long) = command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence.id, "transactionId" to UUID.randomUUID(), "amountMinor" to 44_000_000, "originalAmountMinor" to original),
+            recordedAt = at("2026-03-20"))
+        assertEquals("BR-TRX-001", adjusted(0).ruleId)
+        // The bill came for 110.00 USD: 440,000.00 COP leave the account and the expense keeps the 110.00 USD.
+        created(adjusted(11_000))
+        assertEquals(56_000_000L, balance(user, checking))
+        assertEquals(0, BigDecimal("0.00025").compareTo(occurrences(user, hosting).single().rate))
+        val kept = asUser(user) { it.sql("select original_amount_minor, original_currency from app.transaction where origin = 'planned_payment'").query { rs, _ -> rs.getLong(1) to rs.getString(2)?.trim() }.single() }
+        assertEquals(11_000L to "USD", kept)
     }
 
     @Test
@@ -277,5 +298,95 @@ class PlannedPaymentsIT : IntegrationTest() {
         // AC-PLN-008-02: the skipped one counts toward the end: one more remains.
         assertEquals(listOf("confirmed", "skipped", "pending"), occurrences(user, water).map { it.state })
         assertEquals(1_000_000_000L - 8_000_000, balance(user, checking))
+    }
+
+    private fun confirmFrom(user: TestUser, occurrence: UUID, day: String, extra: Map<String, Any?>, transaction: UUID = UUID.randomUUID()) =
+        command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence, "transactionId" to transaction) + extra, recordedAt = at(day))
+
+    @Test
+    fun `AC-PLN-012-01 AC-PLN-012-02 a planned payment is charged to the account chosen when it is confirmed`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 1_000_000)
+        val savings = account(user, "Savings", 90_000_000, type = "savings")
+        val dollars = account(user, "Dollars", 100_000, currency = "USD", type = "savings")
+        val id = UUID.randomUUID()
+        created(planned(user, checking, "2026-03-10", "2026-03-20", "Electricity", 40_000_000, monthly, id = id))
+        val (first, second) = occurrences(user, id)
+        val paid = UUID.randomUUID()
+        created(confirmFrom(user, first.id, "2026-03-20", mapOf("payingAccountId" to savings, "paymentMethod" to "cash"), paid))
+        assertEquals(listOf(1_000_000L, 50_000_000L), listOf(balance(user, checking), balance(user, savings)))
+        // The plan keeps its account, and the expense is the latest of the one that paid.
+        assertEquals(checking, asUser(user) { it.sql("select account_id from app.planned_payment where id = ?").param(id).query(UUID::class.java).single() })
+        created(command(user, "DeleteTransaction", mapOf("id" to paid), recordedAt = at("2026-03-21")))
+        assertEquals("pending", occurrences(user, id).first().state)
+        assertEquals(90_000_000L, balance(user, savings))
+        // In another currency, what leaves the account is needed (BR-PLN-010).
+        assertEquals("BR-PLN-010", confirmFrom(user, second.id, "2026-04-20", mapOf("payingAccountId" to dollars)).ruleId)
+        created(confirmFrom(user, second.id, "2026-04-20", mapOf("payingAccountId" to dollars, "amountMinor" to 10_000, "originalAmountMinor" to 40_000_000)))
+        assertEquals(90_000L, balance(user, dollars))
+        assertEquals("BR-XCT-008", confirmFrom(user, first.id, "2026-04-21", mapOf("payingAccountId" to UUID.randomUUID())).ruleId)
+    }
+
+    private fun transfer(user: TestUser, from: UUID, to: UUID?, id: UUID = UUID.randomUUID(), currency: String = "COP", extra: Map<String, Any?> = emptyMap(), command: String = "CreatePlannedPayment") = command(
+        user, command,
+        mapOf("id" to id, "type" to "transfer", "name" to "Savings", "accountId" to from, "destinationAccountId" to to, "amountMinor" to 20_000_000, "currency" to currency,
+            "paymentDate" to "2026-03-20", "reminder" to "same_day", "recurrence" to monthly) + extra,
+        recordedAt = at("2026-03-10"),
+    )
+
+    @Test
+    fun `AC-PLN-013-01 AC-PLN-013-03 a planned transfer moves the money between two accounts when it is confirmed`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 100_000_000)
+        val savings = account(user, "Savings", 0, type = "savings")
+        val dollars = account(user, "Dollars", 0, currency = "USD", type = "savings")
+        val id = UUID.randomUUID()
+        created(transfer(user, checking, savings, id))
+        val (first, second, third) = occurrences(user, id)
+        val moved = UUID.randomUUID()
+        created(confirm(user, first.id, "2026-03-20", transaction = moved))
+        assertEquals(listOf(80_000_000L, 20_000_000L), listOf(balance(user, checking), balance(user, savings)))
+        val stored = asUser(user) { it.sql("select type || ':' || origin || ':' || payment_method || ':' || note from app.transaction where id = ?").param(moved).query(String::class.java).single() }
+        assertEquals("transfer:planned_payment:bank_transfer:Savings", stored)
+        // It can be edited like any other: now it goes to an account in dollars, and what arrives is needed.
+        created(transfer(user, checking, dollars, id, command = "UpdatePlannedPayment"))
+        assertEquals("BR-TRX-002", confirm(user, second.id, "2026-04-20").ruleId)
+        created(confirmFrom(user, second.id, "2026-04-20", mapOf("destinationAmountMinor" to 5_000)))
+        assertEquals(listOf(60_000_000L, 5_000L), listOf(balance(user, checking), balance(user, dollars)))
+        // From another account of the user.
+        created(confirmFrom(user, third.id, "2026-05-20", mapOf("payingAccountId" to savings, "destinationAmountMinor" to 5_000)))
+        assertEquals(0L, balance(user, savings))
+        // BR-ACC-009: the account it goes to is not deleted while it is planned.
+        assertEquals("BR-ACC-009", command(user, "DeleteAccount", mapOf("id" to dollars), recordedAt = at("2026-05-21")).ruleId)
+    }
+
+    @Test
+    fun `AC-PLN-013-02 what a planned transfer cannot be`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 100_000_000)
+        val savings = account(user, "Savings", 0, type = "savings")
+        val card = account(user, "Visa", 0, type = "credit_card", extra = mapOf("creditLimitMinor" to 100_000_000, "interestRate" to "24.00", "rateType" to "namv"))
+        assertEquals("BR-PLN-019", transfer(user, card, savings).ruleId)
+        assertEquals("BR-PLN-019", transfer(user, checking, savings, currency = "USD").ruleId)
+        assertEquals("BR-TRX-002", transfer(user, checking, null).ruleId)
+        assertEquals("BR-TRX-004", transfer(user, checking, checking).ruleId)
+        assertEquals("BR-TRX-024", transfer(user, checking, savings, extra = mapOf("categoryId" to category(user, "housing_rent"))).ruleId)
+        assertEquals("BR-XCT-008", transfer(user, checking, UUID.randomUUID()).ruleId)
+        assertEquals("BR-PLN-019", transfer(user, checking, savings, extra = mapOf("type" to "expense", "categoryId" to category(user, "housing_rent"), "paymentMethod" to "bank_transfer")).ruleId)
+        // To a card it pays it.
+        created(transfer(user, checking, card))
+    }
+
+    @Test
+    fun `BR-PLN-018 the handling fee of a card is charged where the card says`() {
+        val user = registerUser()
+        val checking = account(user, "Checking", 100_000_000)
+        val savings = account(user, "Savings", 100_000_000, type = "savings")
+        val card = UUID.randomUUID()
+        created(command(user, "CreateCard", mapOf("id" to card, "kind" to "debit", "name" to "Debit", "accountId" to checking), recordedAt = at("2026-03-09")))
+        val id = UUID.randomUUID()
+        created(command(user, "CreatePlannedPayment", mapOf("id" to id, "type" to "expense", "name" to "Fee", "categoryId" to category(user, "housing_rent"), "accountId" to checking, "amountMinor" to 1_500_000, "currency" to "COP",
+            "paymentMethod" to "bank_transfer", "paymentDate" to "2026-03-20", "reminder" to "none", "recurrence" to monthly, "cardId" to card), recordedAt = at("2026-03-10")))
+        assertEquals("BR-PLN-018", confirmFrom(user, occurrences(user, id).first().id, "2026-03-20", mapOf("payingAccountId" to savings)).ruleId)
     }
 }
