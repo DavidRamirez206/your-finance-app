@@ -3,14 +3,12 @@ package com.yourfinanceapp.backend.joint.application
 import com.yourfinanceapp.backend.accounts.application.AlertWatcher
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
-import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.backend.transactions.application.JointBalanceChanged
-import com.yourfinanceapp.backend.transactions.application.LedgerAccount
 import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.account.JointActivity
 import com.yourfinanceapp.rules.account.JointEvent
@@ -31,11 +29,13 @@ data class JointAccountMoved(
     val amountMinor: Long,
     val currency: String,
     val others: Set<UUID>,
+    /** The money in was an income recorded in the account, not a transfer (DEC-254). */
+    val income: Boolean = false,
 )
 
 /**
  * What a write through a joint account's endpoint adds to the ledger's steps (ADR-0027): the account of
- * the endpoint is one the transaction touches, no income enters a joint account, and every outflow posts
+ * the endpoint is one the transaction touches, and every outflow posts
  * its entry in the activity and is told to the other members.
  */
 @Component
@@ -45,11 +45,6 @@ class JointAccountWrites(private val events: ApplicationEventPublisher) {
     fun requireAccount(context: CommandContext, affected: Collection<UUID>) {
         val id = context.jointAccountId ?: return
         if (id !in affected) throw CommandRejected("BR-XCT-008", "not_found")
-    }
-
-    /** BR-ACC-019: no income is recorded in a joint account. */
-    fun checkRecord(type: TransactionType, accountId: UUID?, accounts: Map<UUID, LedgerAccount>) {
-        JointAccounts.checkRecord(type, intoJoint = accountId != null && accounts.getValue(accountId).joint).orReject()
     }
 
     /** BR-ACC-019, FR-CHT-003, FR-NOT-006: after recording [transactionId], for each joint account it touches. */
@@ -67,7 +62,7 @@ class JointAccountWrites(private val events: ApplicationEventPublisher) {
             val (joint, currency) = db.sql("select app.is_joint(id), currency from app.account where id = ?").param(accountId)
                 .query { rs, _ -> rs.getBoolean(1) to rs.getString(2).trim() }.single()
             if (!joint) continue
-            val fromJoint = accountId == row.account || accountId == row.source
+            val fromJoint = accountId == row.source || (accountId == row.account && row.type == TransactionType.EXPENSE)
             // The account is one of the transaction's: money leaves it or comes into it.
             val activity = if (fromJoint) JointActivity.OUTFLOW else JointActivity.INFLOW
             val event = JointAccounts.event(row.type, fromJoint)
@@ -78,7 +73,7 @@ class JointAccountWrites(private val events: ApplicationEventPublisher) {
             }
             val others = db.sql("select user_id from app.membership where kind = 'account' and thing_id = ?").param(accountId)
                 .query(UUID::class.java).set() - userId
-            events.publishEvent(JointAccountMoved(accountId, userId, activity, event, amount, currency, others))
+            events.publishEvent(JointAccountMoved(accountId, userId, activity, event, amount, currency, others, income = row.type == TransactionType.INCOME))
         }
     }
 }
@@ -106,7 +101,7 @@ class JointAccountNotifications(
                 val symbol = notifier.symbol(db, event.currency)
                 notifier.notify(db, user, com.yourfinanceapp.rules.notification.NotificationType.JOINT_ACCOUNT_ACTIVITY, Target("account", event.accountId)) {
                     when (event.event) {
-                        null -> NotificationTexts.jointAccountTransaction(it, author, account)
+                        null -> if (event.income) NotificationTexts.jointAccountIncome(it, author, it.money(event.amountMinor, symbol), account) else NotificationTexts.jointAccountTransaction(it, author, account)
                         else -> NotificationTexts.jointAccountOutflow(it, author, it.money(event.amountMinor, symbol), account, event.event == JointEvent.SPENT)
                     }
                 }

@@ -114,7 +114,7 @@ happens to shared things when a user deletes their data or their profile.
 
 ### BR-SHR-007 — Contribution statistics
 
-- **Rule:** For a joint account, a shared goal or a shared fixed expense, a member's contribution is the sum of their transfers into the joint account minus the outflows they recorded from it, in the account's currency, for the selected period. For a shopping list, it is the number of items each member added and the sum of their prices. For a group, it is the shared expenses each member attached and their sum in the local currency. A deleted user's contributions keep counting under "Deleted user".
+- **Rule:** For a joint account, a shared goal or a shared fixed expense, a member's contribution is the sum of their transfers and incomes into the joint account minus the outflows they recorded from it, in the account's currency, for the selected period. For a shopping list, it is the number of items each member added and the sum of their prices. For a group, it is the shared expenses each member attached and their sum in the local currency. A deleted user's contributions keep counting under "Deleted user".
 - **On violation:** —
 - **Source:** DEC-105, DEC-112, DEC-127
 - **Status:** confirmed

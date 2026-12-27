@@ -11,6 +11,7 @@ import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.account.JointAccounts
+import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.category.Categories
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.interest.Amortization
@@ -85,8 +86,10 @@ data class LedgerAccount(
     val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
     val joint: Boolean = false,
+    /** What its pockets hold (BR-ACC-032). */
+    val pocketedMinor: Long = 0,
 ) {
-    val limits: AccountLimits get() = AccountLimits(type, creditLimitMinor)
+    val limits: AccountLimits get() = AccountLimits(type, creditLimitMinor, pocketedMinor)
 }
 
 /** The balance of a joint account changed; its members' alerts are checked after commit (FR-ACC-020). */
@@ -140,7 +143,8 @@ class TransactionLedger(
         return sorted.associateWith { id ->
             val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, user_id, app.is_joint(id) as joint
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, user_id, app.is_joint(id) as joint,
+                       (select coalesce(sum(p.amount_minor), 0) from app.pocket p where p.account_id = account.id) as pocketed
                 from app.account where id = ? for update
                 """,
             ).param(id).query { rs, _ ->
@@ -156,6 +160,7 @@ class TransactionLedger(
                     cashAdvanceRate = rs.getBigDecimal("cash_advance_rate"),
                     ownerId = rs.getObject("user_id", UUID::class.java),
                     joint = rs.getBoolean("joint"),
+                    pocketedMinor = rs.getLong("pocketed"),
                 )
             }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
             if (account.joint && !online) throw CommandRejected(JointAccounts.ONLINE_RULE, "online_only", mapOf("accountId" to id))
@@ -345,10 +350,12 @@ class TransactionLedger(
         val balances = affected.associateWith { id ->
             val account = accounts.getValue(id)
             val balance = Math.addExact(Math.subtractExact(account.balanceMinor, old[id] ?: 0L), new[id] ?: 0L)
-            if (balance != account.balanceMinor && account.limits.checkBalance(balance) is RuleResult.Rejected) {
+            val refused = if (balance == account.balanceMinor) null else account.limits.checkBalance(balance) as? RuleResult.Rejected
+            if (refused != null) {
                 // The money that could leave the account without this transaction's own effect.
                 val available = account.limits.availableMinor(account.balanceMinor - (old[id] ?: 0L))
-                throw CommandRejected("BR-ACC-004", details = mapOf("accountId" to id, "availableMinor" to available))
+                val inPockets = refused.violation.ruleId == Pockets.RULE
+                throw CommandRejected(refused.violation.ruleId, if (inPockets) refused.violation.detail else null, mapOf("accountId" to id, "availableMinor" to available))
             }
             balance
         }
@@ -383,6 +390,11 @@ class TransactionLedger(
         }
         return balances
     }
+
+    /** Whether a transaction with the effect [old] can go: it is the latest of its accounts and none of its money is in a pocket (BR-ACC-032). */
+    fun canGo(db: JdbcClient, transactionId: UUID, accounts: Map<UUID, LedgerAccount>, old: Map<UUID, Long>): Boolean =
+        runCatching { requireLatest(db, transactionId, old.keys) }.isSuccess &&
+            old.all { (id, delta) -> accounts.getValue(id).let { it.limits.checkBalance(it.balanceMinor - delta) is RuleResult.Ok } }
 
     /** DEC-190: the operating costs of a transaction, replaced as a whole, concepts trimmed, in the order typed. */
     fun replaceOperatingCosts(db: JdbcClient, userId: UUID, transactionId: UUID, costs: List<com.yourfinanceapp.rules.ledger.OperatingCost>) {

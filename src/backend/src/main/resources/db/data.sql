@@ -1629,6 +1629,54 @@ insert into app.card (id, user_id, kind, name, account_id, version)
   select id, user_id, 'debit', debit_card, id, nextval('app.change_seq') from app.account where debit_card is not null on conflict (id) do nothing;
 update app.account set debit_card = null where debit_card is not null;
 
+-- DEC-253, BR-ACC-032: a pocket is money of an account set aside under a name. The balance of the account still has it; the
+-- server never lets the balance go below what its pockets hold. Only accounts of one person have them.
+create table if not exists app.pocket (
+  id           uuid primary key,
+  user_id      uuid not null references app.app_user (id) on delete cascade,
+  account_id   uuid not null,
+  name         app.name_30 not null,
+  name_key     text generated always as (app.normalize_key(name)) stored,
+  color        app.hex_color not null,
+  icon         app.icon_key not null,
+  amount_minor app.balance_minor not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  version      bigint not null default 0,
+  constraint pocket_user_id_unique unique (user_id, id),
+  constraint pocket_name_unique unique (account_id, name_key),
+  constraint pocket_not_negative check (amount_minor >= 0),
+  constraint pocket_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade
+);
+create index if not exists pocket_user_idx on app.pocket (user_id, version);
+
+-- FR-ACC-028: each time money was put in (positive) or taken out (negative), with what the pocket held then.
+create table if not exists app.pocket_move (
+  id                 uuid primary key,
+  user_id            uuid not null references app.app_user (id) on delete cascade,
+  pocket_id          uuid not null,
+  delta_minor        bigint not null check (delta_minor <> 0),
+  amount_after_minor app.balance_minor not null check (amount_after_minor >= 0),
+  recorded_at        timestamptz not null,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now(),
+  version            bigint not null default 0,
+  constraint pocket_move_pocket_fk foreign key (user_id, pocket_id) references app.pocket (user_id, id) on delete cascade
+);
+create index if not exists pocket_move_user_idx on app.pocket_move (user_id, version);
+create index if not exists pocket_move_pocket_idx on app.pocket_move (pocket_id, recorded_at desc);
+
+-- BR-GOL-009: the pockets that save for a goal; each one for one goal at most.
+create table if not exists app.goal_pocket (
+  user_id   uuid not null,
+  goal_id   uuid not null,
+  pocket_id uuid not null,
+  primary key (goal_id, pocket_id),
+  constraint goal_pocket_one_goal unique (pocket_id),
+  constraint goal_pocket_goal_fk foreign key (user_id, goal_id) references app.goal (user_id, id) on delete cascade,
+  constraint goal_pocket_pocket_fk foreign key (user_id, pocket_id) references app.pocket (user_id, id) on delete cascade
+);
+
 -- DEC-248, BR-ACC-030: the handling fee of a card is a planned payment that says so; one for each card.
 alter table app.planned_payment add column if not exists card_id uuid references app.card (id) on delete cascade;
 create unique index if not exists planned_payment_card_idx on app.planned_payment (card_id) where card_id is not null;
@@ -3623,6 +3671,8 @@ begin
     select * from (values
       ('category', 'user_id', 'none', ''), ('tag', 'user_id', 'none', ''), ('counterparty', 'user_id', 'none', ''),
       ('account', 'user_id', 'none', ''), ('card', 'user_id', 'none', ''), ('installment_plan', 'user_id', 'none', ''),
+      -- The moves of a pocket go with it on the device.
+      ('pocket', 'user_id', 'none', ''),
       -- Transactions are only removed physically when the user deletes all data (FR-SET-009).
       ('transaction', 'user_id', 'none', ''),
       ('planned_payment', 'user_id', 'none', ''), ('occurrence', 'user_id', 'none', ''),
@@ -3665,6 +3715,7 @@ begin
       ('budget_account', 'budget', 'id', 'budget_id'),
       ('budget_tag', 'budget', 'id', 'budget_id'),
       ('goal_account', 'goal', 'id', 'goal_id'),
+      ('goal_pocket', 'goal', 'id', 'goal_id'),
       ('home_card', 'app_user', 'id', 'user_id'),
       ('card_setting', 'app_user', 'id', 'user_id'),
       ('home_account', 'app_user', 'id', 'user_id'),
@@ -3892,7 +3943,7 @@ begin
   end loop;
 
   -- Tables owned by one user: the backend sees and changes only the current user's rows.
-  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account', 'card',
+  for r in select unnest(array['device', 'user_currency', 'category', 'tag', 'counterparty', 'account', 'card', 'pocket', 'pocket_move', 'goal_pocket',
                                'alert_state', 'transaction', 'transaction_tag', 'transaction_operating_cost', 'account_entry',
                                'installment_plan', 'installment', 'planned_payment', 'planned_payment_tag',
                                'occurrence', 'debt', 'debt_record', 'debt_due_date_change', 'budget',

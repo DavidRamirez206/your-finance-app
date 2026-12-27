@@ -1137,7 +1137,7 @@
 - **Date:** 2026-12-08
 - **Decided by:** user (product owner)
 - **Answers:** Q-ACC-001
-- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account.
+- **Decision:** No income is recorded in a joint account: money enters it only by a transfer from a member's own account. Replaced by DEC-254.
 - **Changes:** BR-ACC-019.
 
 ### DEC-122 — Every account that is not a debt account can be joint
@@ -2205,3 +2205,19 @@
 - **Answers:** —
 - **Decision:** In a linked debt either person records a repayment: the borrower, that they paid, or the lender, that they were paid. It counts for both at once and waits for the other person, who confirms it choosing their account or rejects it. Whoever recorded it does not answer it.
 - **Changes:** amends DEC-113 and DEC-141; FR-DBT-012, BR-DBT-014 (amended); AC-DBT-012-07, AC-DBT-012-08 (new).
+
+### DEC-253 — Pockets inside an account
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner): money set aside in pockets that is used only after taking it out; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A cash, checking or savings account of one person can have up to 10 pockets, each with a name, a color and an icon. Putting money in a pocket or taking it out does not change the balance of the account and is neither an income nor an expense; each time is kept with its date. What the pockets hold is not available: no expense, transfer or payment uses it, and the user takes it out first. The available money of the home and of the widget leaves it out; the balance, the net worth and the statistics do not. Deleting a pocket makes its money available again. A goal can save in pockets as it does in savings accounts, but not in a pocket and in its whole account at once. A joint account has no pockets in this version, and nothing is paid straight from a pocket.
+- **Changes:** FR-ACC-027, FR-ACC-028, BR-ACC-032, BR-GOL-009, UI-ACC-006, AC-ACC-027-01 to AC-ACC-027-05, AC-ACC-028-01 to AC-ACC-028-05, AC-GOL-001-06 (new); BR-ACC-004, BR-ACC-018, BR-GOL-003, FR-GOL-001 (amended).
+
+### DEC-254 — Incomes straight into a joint account
+
+- **Date:** 2026-12-26
+- **Decided by:** user (product owner), who asked to model what happens in real life; details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A salary or a rent often arrives in the account of the house. Any member records an income straight in a joint account, online as everything else in it. It counts as an income of whoever records it and as their contribution to the account, and the other members are told.
+- **Changes:** replaces DEC-121; FR-ACC-017, BR-ACC-019, BR-SHR-007, AC-ACC-017-07 (amended).

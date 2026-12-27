@@ -38,6 +38,7 @@ class NotificationTextsTest {
                     NotificationTexts.invitationAccepted(reader, "Luis", "Party"),
                     NotificationTexts.friendRequestReceived(reader, "Luis"),
                     NotificationTexts.friendRequestAccepted(reader, "Luis"),
+                    NotificationTexts.jointAccountIncome(reader, "Luis", amount, "Home"),
                     NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = true),
                     NotificationTexts.jointAccountOutflow(reader, "Luis", amount, "Home", spent = false),
                     NotificationTexts.listItemsChanged(reader, "Luis", "Party"),
@@ -124,6 +125,8 @@ class NotificationTextsTest {
         assertEquals("Ana eliminó Casa", NotificationTexts.thingDeleted(es, "Ana", "other", "Casa").body)
         assertEquals("Ya no tienes acceso a Casa", NotificationTexts.accessRemoved(es, "other", "Casa").body)
         assertEquals("You no longer have access to the group Home", NotificationTexts.accessRemoved(en, "group", "Home").body)
+        assertEquals("Luis registró un ingreso de $ 1.00 en Casa", NotificationTexts.jointAccountIncome(es, "Luis", es.money(100, "$"), "Casa").body)
+        assertEquals("Luis recorded an income in Home", NotificationTexts.jointAccountIncome(en, "Luis", null, "Home").body)
         assertEquals("Luis gastó $ 1.00 de Casa", NotificationTexts.jointAccountOutflow(es, "Luis", es.money(100, "$"), "Casa", spent = true).body)
         assertEquals("Luis withdrew money from Home", NotificationTexts.jointAccountOutflow(en, "Luis", null, "Home", spent = false).body)
         assertEquals("Luis registró un gasto en Casa", NotificationTexts.jointAccountOutflow(es, "Luis", null, "Casa", spent = true).body)

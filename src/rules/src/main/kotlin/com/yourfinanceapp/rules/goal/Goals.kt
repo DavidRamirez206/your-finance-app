@@ -12,7 +12,10 @@ import java.time.LocalDate
 /** An account as goal linking sees it; [linkedGoalId] is the goal that already holds it, if any. */
 data class GoalAccount(val id: String, val type: AccountType, val linkedGoalId: String?)
 
-/** Balance of a linked account and the latest rate to the goal's currency, 1 when equal (BR-CUR-006). */
+/** A pocket as goal linking sees it; [linkedGoalId] holds it already, and [accountGoalId] its whole account. */
+data class GoalPocket(val id: String, val accountId: String, val linkedGoalId: String?, val accountGoalId: String?)
+
+/** Balance of a linked account, or what a linked pocket holds, and the latest rate to the goal's currency, 1 when equal (BR-CUR-006). */
 data class LinkedBalance(val balanceMinor: Long, val rateToGoalCurrency: BigDecimal)
 
 /** Progress of a goal (FR-GOL-003). */
@@ -69,6 +72,20 @@ object Goals {
             RuleResult.rejected("BR-GOL-002", "the account is already linked to another goal")
         else -> RuleResult.ok(Unit)
     }
+
+    /**
+     * BR-GOL-009: a pocket saves for one goal at most, and never when its whole account does too: the same money would
+     * count twice. [accountIds] are the accounts chosen for the goal along with it.
+     */
+    fun checkPocketLink(pocket: GoalPocket, goalId: String, accountIds: Collection<String>): RuleResult<Unit> = when {
+        pocket.linkedGoalId != null && pocket.linkedGoalId != goalId -> RuleResult.rejected("BR-GOL-009", "linked")
+        pocket.accountId in accountIds || (pocket.accountGoalId != null && pocket.accountGoalId != goalId) -> RuleResult.rejected("BR-GOL-009", "account_linked")
+        else -> RuleResult.ok(Unit)
+    }
+
+    /** BR-GOL-009: an account whose pockets save for the goals [pocketGoalIds] is linked to none but [goalId]. */
+    fun checkAccountPockets(pocketGoalIds: Collection<String>, goalId: String): RuleResult<Unit> =
+        if (pocketGoalIds.all { it == goalId }) RuleResult.ok(Unit) else RuleResult.rejected("BR-GOL-009", "pocket_linked")
 
     /**
      * BR-GOL-005: a shared goal is linked to exactly one joint account: with [jointAccounts] joint accounts

@@ -90,7 +90,6 @@ class ConfirmOccurrenceHandler(
             ),
             accounts,
         )
-        joint.checkRecord(prepared.type, payment.accountId, accounts)
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
         ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)

@@ -48,7 +48,6 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         val disabled = db.sql("select count(*) from app.account where id = any(?) and disabled").param(payload.accountIds().toTypedArray()).query(Long::class.java).single()
         if (disabled > 0) throw CommandRejected("BR-ACC-026", "disabled")
         val prepared = ledger.prepare(db, payload, accounts)
-        joint.checkRecord(prepared.type, payload.accountId, accounts)
         val draft = prepared.draft
         val recordedAt = context.request.recordedAt
         val zone = context.request.recordedZone
@@ -79,7 +78,6 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
         joint.requireAccount(context, old.keys)
         ledger.requireLatest(db, payload.id, old.keys)
         val prepared = ledger.prepare(db, payload, accounts)
-        joint.checkRecord(prepared.type, payload.accountId, accounts)
         (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER

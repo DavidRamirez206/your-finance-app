@@ -140,7 +140,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-017 — Record transactions in a joint account
 
-- **Statement:** A member of a joint account can record in it expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is added to its activity (FR-SHR-007) and notified to the other members.
+- **Statement:** A member of a joint account can record in it incomes, expenses, transfers in from their own accounts and transfers out; each one is saved only when the server confirms it, and each outflow is added to its activity (FR-SHR-007) and notified to the other members.
 - **Source:** DEC-104, DEC-105, DEC-117, DEC-121
 - **Status:** confirmed
 - **Rules:** BR-ACC-019, BR-ACC-020, BR-ACC-021
@@ -217,6 +217,23 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-025, FR-PLN-005
 - **Screen notes:** UI-ACC-005
 
+### FR-ACC-027 — Pockets of an account
+
+- **Statement:** The user can create, rename and delete pockets inside an account, each with a name, a color and an icon, after confirming, and see what each one holds and what is left available.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Rules:** BR-ACC-032, BR-XCT-010
+- **Screen notes:** UI-ACC-006
+
+### FR-ACC-028 — Put money in a pocket and take it out
+
+- **Statement:** The user can put available money of the account in a pocket and take it out, after confirming, and see each time it was done with its date and amount.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Rules:** BR-ACC-032, BR-TRX-001
+- **Depends on:** FR-ACC-027
+- **Screen notes:** UI-ACC-006
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -247,7 +264,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-004 — Balances cannot go negative, except on debt-type accounts
 
-- **Rule:** No operation may leave a general, cash, checking, savings, bonus, insurance or investment account with a balance below 0. A credit card balance cannot go below −(credit limit). Loan and mortgage balances have no lower bound.
+- **Rule:** No operation may leave a general, cash, checking, savings, bonus, insurance or investment account with a balance below 0. A credit card balance cannot go below −(credit limit). Loan and mortgage balances have no lower bound. What the pockets of an account hold is not used either (BR-ACC-032).
 - **On violation:** The operation is rejected and the account and its available balance are indicated.
 - **Source:** SRC L128; DEC-001
 - **Status:** confirmed
@@ -369,17 +386,17 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-018 — Which accounts can be joint
 
-- **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004).
+- **Rule:** Only accounts that are not debt accounts can be joint: general, cash, checking, savings, bonus, insurance and investment. Credit cards, loans and mortgages cannot. A joint account is never shared with a group (FR-GRP-004). An account with pockets is not joint (BR-ACC-032).
 - **On violation:** Sharing is not offered.
-- **Source:** DEC-104, DEC-122
+- **Source:** DEC-104, DEC-122, DEC-253
 - **Status:** confirmed
 - **Applies to:** FR-ACC-016
 
 ### BR-ACC-019 — Money in and out of a joint account
 
-- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account only by a transfer from a member's own account; no income is recorded in it. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the activity (FR-SHR-007) ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
-- **On violation:** An income in a joint account is not recorded.
-- **Source:** DEC-105, DEC-117, DEC-121
+- **Rule:** Shared incomes and expenses are recorded only in joint accounts. Money enters a joint account by a transfer from a member's own account or by an income a member records in it, which is an income of theirs (DEC-254); the other members are told. Any member records an outflow (an expense, or a transfer out) directly, under the normal rules (BR-ACC-004, BR-ACC-020, BR-TRX-009); each outflow posts an event in the activity (FR-SHR-007) ("<member> spent/withdrew <amount> from <account>") and notifies the other members (BR-NOT-008). Nobody approves it.
+- **On violation:** —
+- **Source:** DEC-105, DEC-117, DEC-254
 - **Status:** confirmed
 - **Applies to:** FR-ACC-017
 
@@ -478,6 +495,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-248
 - **Status:** confirmed; that a charge is not paid in part is `assumed` (Q-ACC-006)
 - **Applies to:** FR-ACC-026
+
+### BR-ACC-032 — Pockets
+
+- **Rule:** Only cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Deleting a pocket leaves its money available and deletes its history; one that a goal saves in is not deleted. The pockets go with their account.
+- **On violation:** The operation is refused; when the balance is enough but the money is in pockets, the user is told to take it out first.
+- **Source:** DEC-253
+- **Status:** confirmed
+- **Applies to:** FR-ACC-027, FR-ACC-028, FR-TRX-002, FR-TRX-003
 
 ## NFR candidates
 

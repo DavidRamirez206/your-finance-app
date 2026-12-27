@@ -15,8 +15,8 @@ class ContributionsTest {
         assertEquals<Map<String?, Long>>(mapOf("ana" to 20_000_000L, "luis" to 20_000_000L), Contributions.jointAccount(march))
         // A transfer out counts against its author too.
         assertEquals<Map<String?, Long>>(mapOf("ana" to -500L), Contributions.jointAccount(listOf(JointMovement("ana", TransactionType.TRANSFER, false, 500))))
-        // An income cannot be recorded in a joint account (BR-ACC-019); an old one counts nothing.
-        assertEquals<Map<String?, Long>>(mapOf("ana" to 0L), Contributions.jointAccount(listOf(JointMovement("ana", TransactionType.INCOME, true, 500))))
+        // DEC-254: so does an income recorded in the account, as money its author put in.
+        assertEquals<Map<String?, Long>>(mapOf("ana" to 500L), Contributions.jointAccount(listOf(JointMovement("ana", TransactionType.INCOME, true, 500))))
     }
 
     @Test

@@ -230,11 +230,16 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-017-07 no income in a joint account`() {
-        val (ana, _, house) = house()
-        val salary = category(ana, "income_salary")
-        assertEquals("BR-ACC-019", rule(online(ana, house, "RecordTransaction", expense(ana, house, 5_000_000, UUID.randomUUID(), "type" to "income", "categoryId" to salary))))
-        assertEquals(0, balance(ana, house))
+    fun `AC-ACC-017-07 an income goes straight into a joint account, and the others are told`() {
+        val (ana, luis, house) = house()
+        val salary = category(luis, "income_salary")
+        ok(online(luis, house, "RecordTransaction", expense(luis, house, 5_000_000, UUID.randomUUID(), "type" to "income", "categoryId" to salary)))
+        assertEquals(5_000_000, balance(ana, house))
+        assertTrue(notices(ana).single().contains("recorded an income"), notices(ana).toString())
+        // Money coming in is not in the activity, as a transfer in (BR-ACC-019).
+        assertTrue(activity(house).none { "5000000" in it })
+        // Offline it is refused, as everything in a joint account.
+        assertEquals("BR-ACC-020", rule(command(luis, "RecordTransaction", expense(luis, house, 1, UUID.randomUUID(), "type" to "income", "categoryId" to salary), recordedAt = tick())))
     }
 
     @Test

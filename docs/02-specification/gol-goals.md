@@ -115,11 +115,15 @@ Private to the owner.
   Given a goal filled in
   When the user declines the confirmation
   Then nothing is created
+- **AC-GOL-001-06 — Saving in a pocket (BR-GOL-009)**
+  Given "Nequi" with 500,000.00 and the pocket "Trip" with 200,000.00
+  When the user links "Trip" to "Japan trip"
+  Then the goal has 200,000.00 saved and follows the pocket; neither "Trip" nor the whole of "Nequi" can be linked to another goal, and "Trip" is not deleted while the goal saves in it
 
 **Edge cases**
 - Target 0.00 is rejected.
 
-**Traceability:** FR-GOL-001 · BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-XCT-010 · DEC-025 · SRC L162-172
+**Traceability:** FR-GOL-001 · BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-GOL-009, BR-XCT-010 · DEC-025, DEC-253 · SRC L162-172
 
 ### FR-GOL-002 — List goals
 

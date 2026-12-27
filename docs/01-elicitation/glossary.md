@@ -60,6 +60,7 @@
 | advice | consejo | What the user's own figures suggest changing or keeping, with its reason. | DEC-238 | defined |
 | small expense | gasto hormiga | Everyday expense recorded by hand whose amount does not exceed the limit of the user. | DEC-237 | defined |
 | liquid balance | dinero disponible | Balances of cash, checking and savings accounts. | DEC-053 | defined |
+| pocket | bolsillo | Money of an account set aside under a name; it is still in the account and is not available until it is taken out. | DEC-253 | defined |
 | net worth | patrimonio | Assets minus liabilities. | DEC-052 | defined |
 | recurrence | recurrencia | Repetition rule of a planned payment. | SRC L241-257 | defined |
 | budget | presupuesto | Spending limit for a period, scoped by categories, accounts and tags. | SRC L136-160 | defined |

@@ -38,3 +38,10 @@
 - **Detail:** The name of the card, its account with its balance and a link to it. A container with the handling fee: how often, its amount, the next date and, when some is owed, how many charges, their sum in large figures, how many of them the money covers and a button to pay them; a sentence says that what is not paid adds up. From it the fee is changed, removed, or its payments are seen, where one can be skipped. Without a fee, what it is and a button to add it. At the bottom, edit and delete the card.
 - **Source:** DEC-247, DEC-248
 - **Related:** FR-ACC-022, FR-ACC-025, FR-ACC-026
+
+### UI-ACC-006 — Pockets
+
+- **Where:** Detail of a cash, checking or savings account.
+- **Detail:** Under the balance, how much is available and how much is in pockets. A container with each pocket: icon in its color, name and what it holds, and a button to add another; without any, what they are for. Choosing one opens it: what it holds, buttons to put money in and take it out, its history with dates, and edit and delete. When an amount does not fit because the money is in pockets, the message says to take it out first.
+- **Source:** DEC-253
+- **Related:** FR-ACC-027, FR-ACC-028, FR-GOL-001

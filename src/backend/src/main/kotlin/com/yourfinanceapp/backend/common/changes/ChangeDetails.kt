@@ -203,6 +203,7 @@ class ChangeDetails(private val mapper: ObjectMapper) {
             IdSet("budget", "account_ids", "budget_account", "budget_id", "account_id"),
             IdSet("budget", "tag_ids", "budget_tag", "budget_id", "tag_id"),
             IdSet("goal", "account_ids", "goal_account", "goal_id", "account_id"),
+            IdSet("goal", "pocket_ids", "goal_pocket", "goal_id", "pocket_id"),
         )
     }
 }

@@ -241,7 +241,6 @@ class PaySharedOccurrenceHandler(
             ),
             accounts,
         )
-        joint.checkRecord(prepared.type, plan.accountId, accounts)
         val recordedAt = context.request.recordedAt
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
         ledger.insert(db, context.userId, prepared, recordedAt, context.request.recordedZone, context.receivedAt, TransactionOrigin.PLANNED_PAYMENT, payload.occurrenceId)

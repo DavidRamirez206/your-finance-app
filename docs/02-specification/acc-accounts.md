@@ -1065,7 +1065,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - Connectivity (BR-ACC-020).
 
 **Main flow**
-1. A member transfers money from one of their accounts into the joint account; it goes straight to the server, not to the outbox.
+1. A member transfers money from one of their accounts into the joint account, or records an income in it; it goes straight to the server, not to the outbox.
 2. The device shows it as saved only when the server confirms it; the other members are notified (FR-NOT-006).
 3. An expense or a transfer out is recorded the same way; it adds an entry to the account's activity (FR-SHR-007) and notifies the other members (BR-ACC-019). Nobody approves it.
 
@@ -1096,16 +1096,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given the joint account "House" of Ana, Luis and Marta with 500,000.00
   When Ana records an expense of 120,000.00 from it
   Then it is recorded at once with author Ana, the balance is 380,000.00, the activity shows "Ana spent 120,000.00 from House", and Luis and Marta are notified
-- **AC-ACC-017-07 — No incomes (BR-ACC-019)**
-  Given the joint account "House"
-  When Ana records an income of 50,000.00 in it
-  Then it is refused; she can transfer it from one of her accounts
+- **AC-ACC-017-07 — Incomes (BR-ACC-019)**
+  Given the joint account "House" of Ana and Luis
+  When Luis records an income of 50,000.00 in it
+  Then its balance grows, it is an income of Luis and part of his contribution, and Ana is told; without a connection it is refused
 - **AC-ACC-017-08 — Outflow without balance (BR-ACC-004)**
   Given "House" with 100,000.00
   When Luis records a transfer out of 150,000.00
   Then it is refused and nothing is posted or notified
 
-**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-121
+**Traceability:** FR-ACC-017 · BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-004 · DEC-104, DEC-105, DEC-117, DEC-254
 
 ### FR-ACC-018 — Edit or delete a joint account transaction
 
@@ -1514,3 +1514,85 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then one is paid, the card owes 15,000.00, and the other is still owed
 
 **Traceability:** FR-ACC-026 · BR-ACC-004, BR-ACC-031, BR-PLN-010 · DEC-248 · Q-ACC-006
+
+### FR-ACC-027 — Pockets of an account
+
+**Description:** Money of an account set aside under a name.
+
+**Actor:** user · **Trigger:** looking at an account
+
+**Preconditions**
+- The account is cash, checking or savings, enabled and not joint.
+
+**Main flow**
+1. The user gives a name, a color and an icon, and confirms.
+2. The system creates the pocket, empty.
+3. The user can change its data or delete it, after confirming.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| name | text | yes | 1–30, unique in the account | — | BR-ACC-032 |
+| color | color | yes | — | that of the account | BR-ACC-032 |
+| icon | icon | yes | from the catalog | — | BR-ACC-032 |
+
+**Acceptance criteria**
+
+- **AC-ACC-027-01 — Create, change and delete (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and the pocket "Trip" with 200,000.00
+  When the user renames it to "Beach" and later deletes it
+  Then every device of theirs shows it, and with it deleted the 500,000.00 are available
+- **AC-ACC-027-02 — Which accounts and how many (BR-ACC-032)**
+  Given an investment account, a joint account and an account with 10 pockets
+  When the user creates a pocket in each
+  Then the three are refused, each with its reason
+- **AC-ACC-027-03 — Names (BR-ACC-032)**
+  Given the pocket "Trip"
+  When the user creates "trip" in the same account
+  Then it is refused; in another account it is accepted
+- **AC-ACC-027-04 — Seen in the account**
+  Given "Nequi" with 500,000.00 and 200,000.00 in "Trip"
+  When the user opens the account
+  Then they see the balance, 300,000.00 available, 200,000.00 in pockets and the pocket with its amount
+- **AC-ACC-027-05 — The account keeps what they need (BR-ACC-032)**
+  Given an account without transactions, with 500,000.00 and 200,000.00 in a pocket
+  When the user changes it to investment, changes its currency or lowers its initial balance to 199,999.99
+  Then it is refused; deleting the account deletes its pockets
+
+**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253
+
+### FR-ACC-028 — Put money in a pocket and take it out
+
+**Description:** Moves money between what is available and a pocket of the same account.
+
+**Actor:** user · **Trigger:** choosing a pocket
+
+**Main flow**
+1. The user types an amount and confirms.
+2. The system changes what the pocket holds and keeps the date and the amount. The balance of the account does not change and no transaction is recorded.
+
+**Acceptance criteria**
+
+- **AC-ACC-028-01 — Put in (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and nothing set aside
+  When the user puts 200,000.00 in "Trip"
+  Then the balance is 500,000.00, 300,000.00 are available and the history has 200,000.00 with its date; 500,000.01 is refused
+- **AC-ACC-028-02 — Take out (BR-ACC-032)**
+  Given "Trip" with 200,000.00
+  When the user takes out 50,000.00
+  Then it holds 150,000.00; taking out 150,000.01 is refused
+- **AC-ACC-028-03 — It is not spent (BR-ACC-032)**
+  Given "Nequi" with 500,000.00 and 200,000.00 in "Trip"
+  When the user records an expense or a transfer of 300,000.01, or lowers or deletes the income the money came from
+  Then it is refused, saying that the money is in pockets; with 500,000.01 the balance is not enough (BR-ACC-004)
+- **AC-ACC-028-04 — What is available**
+  Given the same account
+  When the home and the widget show the available money
+  Then they count 300,000.00, and the net worth 500,000.00
+- **AC-ACC-028-05 — A rejected repayment (BR-DBT-014)**
+  Given a repayment Ana recorded, whose 50,000.00 are already in a pocket
+  When Luis rejects it
+  Then the debt is pending again and the money stays as an income of Ana marked "Rejected repayment"
+
+**Traceability:** FR-ACC-028 · BR-ACC-032, BR-ACC-004 · DEC-253

@@ -36,16 +36,16 @@ class Memberships(private val events: ApplicationEventPublisher, private val sha
 
     /**
      * FR-ACC-016, BR-ACC-018: the owner's first invitation to an account makes it shared: the owner becomes
-     * its owner member. Debt accounts and accounts shared with a group are refused.
+     * its owner member. Debt accounts, accounts shared with a group and those with pockets are refused.
      */
     private fun shareAccount(db: JdbcClient, account: UUID): Outcome<Unit> {
-        data class Row(val type: AccountType, val owned: Boolean, val grouped: Boolean)
+        data class Row(val type: AccountType, val owned: Boolean, val grouped: Boolean, val pockets: Int)
         val row = db.sql(
-            "select type, user_id = app.current_user_id(), exists (select 1 from app.grp_shared_account g where g.account_id = a.id) from app.account a where id = ?",
-        ).param(account).query { rs, _ -> Row(AccountType.fromCode(rs.getString(1)), rs.getBoolean(2), rs.getBoolean(3)) }.list().firstOrNull()
+            "select type, user_id = app.current_user_id(), exists (select 1 from app.grp_shared_account g where g.account_id = a.id), (select count(*) from app.pocket p where p.account_id = a.id) from app.account a where id = ?",
+        ).param(account).query { rs, _ -> Row(AccountType.fromCode(rs.getString(1)), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4)) }.list().firstOrNull()
             ?: return refused("BR-SHR-001", "not_found", notFound = true)
         if (!row.owned) return done(Unit)
-        (JointAccounts.checkShareable(row.type, row.grouped) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
+        (JointAccounts.checkShareable(row.type, row.grouped, row.pockets) as? RuleResult.Rejected)?.let { return refused(it.violation.ruleId, it.violation.detail) }
         db.sql("select app.share_account(?)").param(account).query { _, _ -> 0 }.list()
         return done(Unit)
     }

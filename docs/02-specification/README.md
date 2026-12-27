@@ -12,7 +12,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 
 | Code | Domain | Status | FR specified | Acceptance criteria | Business rules still assumed | File |
 |---|---|---|---|---|---|---|
-| ACC | Accounts | specified | 26 / 26 | 124 | 10 | [acc-accounts.md](acc-accounts.md) |
+| ACC | Accounts | specified | 28 / 28 | 134 | 10 | [acc-accounts.md](acc-accounts.md) |
 | TRX | Transactions | specified | 29 / 29 | 113 | 9 | [trx-transactions.md](trx-transactions.md) |
 | CUR | Currencies & exchange rates | specified | 7 / 7 | 22 | 2 | [cur-currencies.md](cur-currencies.md) |
 | XCT | Cross-cutting | specified | 13 / 13 | 57 | 4 | [xct-cross-cutting.md](xct-cross-cutting.md) |
@@ -22,7 +22,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | DBT | Debts | specified | 13 / 13 | 56 | 4 | [dbt-debts.md](dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 11 / 11 | 58 | 7 | [pln-planned-payments.md](pln-planned-payments.md) |
 | BUD | Budgets | specified | 8 / 8 | 25 | 4 | [bud-budgets.md](bud-budgets.md) |
-| GOL | Goals | specified | 12 / 12 | 31 | 4 | [gol-goals.md](gol-goals.md) |
+| GOL | Goals | specified | 12 / 12 | 32 | 4 | [gol-goals.md](gol-goals.md) |
 | STA | Statistics & reports | specified | 27 / 27 | 82 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 16 / 16 | 41 | 4 | [hom-home-cards.md](hom-home-cards.md) |
 | NOT | Notifications | specified | 7 / 7 | 19 | 3 | [not-notifications.md](not-notifications.md) |
@@ -35,7 +35,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | CHT | Chat | withdrawn (DEC-217) | 0 / 0 | 0 | 0 | [cht-chat.md](cht-chat.md) |
 | STK | Streaks | specified | 1 / 1 | 8 | 0 | [stk-streaks.md](stk-streaks.md) |
 | SHR | Sharing: membership and invitations | specified | 6 / 6 | 29 | 0 | [shr-sharing.md](shr-sharing.md) |
-| | **Total** | | **250** | **928** | **70** | |
+| | **Total** | | **252** | **939** | **70** | |
 
 "Business rules still assumed" counts rules of the domain catalog whose status is `assumed`: team
 proposals for details the client did not cover. Specifications also flag, under "Assumptions", the

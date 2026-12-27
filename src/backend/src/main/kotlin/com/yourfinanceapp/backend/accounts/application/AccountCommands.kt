@@ -10,11 +10,13 @@ import com.yourfinanceapp.backend.common.commands.idIn
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.MalformedPayload
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
@@ -226,6 +228,12 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
         val goalLinked = db.sql("select exists (select 1 from app.goal_account where account_id = ?)").param(payload.id).query(Boolean::class.java).single()
         // BR-ACC-027, BR-ACC-030: a card needs an account that has cards, and its fee the currency it was set in.
         if (payload.type != current.type && payload.type !in CARD_TYPES && holds(db, "account_has_cards", payload.id)) throw CommandRejected("BR-ACC-027", "linked")
+        // BR-ACC-032: the pockets keep needing the type, the currency and the money of the account.
+        val (pockets, pocketed) = db.sql("select count(*), coalesce(sum(amount_minor), 0) from app.pocket where account_id = ?").param(payload.id)
+            .query { rs, _ -> rs.getInt(1) to rs.getLong(2) }.single()
+        AccountType.entries.firstOrNull { it.code == payload.type }?.let { type ->
+            Pockets.checkAccountChange(pockets, pocketed, type, payload.currency == current.currency, if (hasTransactions) current.balanceMinor else payload.initialBalanceMinor).orRejectWithReason()
+        }
         if (payload.currency != current.currency && holds(db, "account_has_card_fee", payload.id)) throw CommandRejected("BR-ACC-030", "currency")
         if (goalLinked && (payload.type != current.type || payload.initialBalanceMinor != current.initialBalanceMinor)) throw CommandRejected("BR-ACC-008", "goal_linked")
         // A locked initial balance is history: it is not checked again against a new credit limit (BR-ACC-003);
@@ -286,7 +294,7 @@ class DeleteAccountHandler(
         if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
 
         fun count(sql: String, vararg params: Any) = db.sql(sql).params(*params).query(Long::class.java).single()
-        fun names(sql: String) = db.sql(sql).param(id).query(String::class.java).list()
+        fun names(sql: String) = db.sql(sql).params(List(sql.count { it == '?' }) { id }).query(String::class.java).list()
 
         val references = linkedMapOf<String, Any?>()
         // Soft-deleted transactions count too, so the stored history never breaks.
@@ -297,7 +305,7 @@ class DeleteAccountHandler(
             .takeIf { it.isNotEmpty() }?.let { references["plannedPayments"] = it }
         names("select b.name from app.budget_account ba join app.budget b on b.id = ba.budget_id where ba.account_id = ? order by b.name")
             .takeIf { it.isNotEmpty() }?.let { references["budgets"] = it }
-        names("select g.name from app.goal_account ga join app.goal g on g.id = ga.goal_id where ga.account_id = ? order by g.name")
+        names("select g.name from app.goal g where exists (select 1 from app.goal_account ga where ga.goal_id = g.id and ga.account_id = ?) or exists (select 1 from app.goal_pocket gp join app.pocket p on p.id = gp.pocket_id where gp.goal_id = g.id and p.account_id = ?) order by g.name")
             .takeIf { it.isNotEmpty() }?.let { references["goals"] = it }
         count("select count(*) from app.debt where ? in (account_id, debt_account_id)", id)
             .takeIf { it > 0 }?.let { references["debts"] = it }

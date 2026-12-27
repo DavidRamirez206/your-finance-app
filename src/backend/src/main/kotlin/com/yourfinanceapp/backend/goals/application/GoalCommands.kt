@@ -12,6 +12,7 @@ import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.debts.application.DebtMovements
 import com.yourfinanceapp.backend.notifications.application.NotificationTexts
@@ -19,6 +20,7 @@ import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.goal.GoalAccount
+import com.yourfinanceapp.rules.goal.GoalPocket
 import com.yourfinanceapp.rules.goal.Goals
 import com.yourfinanceapp.rules.goal.LinkedBalance
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -43,6 +45,8 @@ data class GoalPayload(
     val color: String? = null,
     val icon: String? = null,
     val accountIds: List<UUID> = emptyList(),
+    /** BR-GOL-009: the pockets that save for it; null from a version of the app that does not know them, which leaves them as they are. */
+    val pocketIds: List<UUID>? = null,
 )
 
 data class GoalIdPayload(val id: UUID)
@@ -56,7 +60,7 @@ data class GoalIdPayload(val id: UUID)
 class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
     override val types = setOf(
         "RecordTransaction", "EditTransaction", "DeleteTransaction", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
-        "CreateGoal", "UpdateGoal", "UpdateAccount",
+        "CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney",
     )
 
     override fun after(context: CommandContext) {
@@ -67,8 +71,7 @@ class GoalWatcher(private val rates: StoredRates, private val events: Applicatio
         val pending = db.sql("select id, name, target_minor, currency, manual_saved_minor from app.goal where not reached_notified order by id")
             .query { rs, _ -> Goal(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getLong(5)) }.list()
         for (goal in pending) {
-            val linked = db.sql("select a.balance_minor, a.currency from app.goal_account g join app.account a on a.id = g.account_id where g.goal_id = ?")
-                .param(goal.id).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
+            val linked = db.sql(LINKED_MONEY).params(goal.id, goal.id).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
                 // An account without a known rate to the goal's currency adds nothing yet.
                 .mapNotNull { (balance, currency) -> rates.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
             val outcome = Goals.evaluateReached(goal.target, Goals.savedMinor(linked, goal.manual), reachedNotified = false)
@@ -80,6 +83,13 @@ class GoalWatcher(private val rates: StoredRates, private val events: Applicatio
         }
     }
 }
+
+/** BR-GOL-003, BR-GOL-009: the balance of each account linked to a goal and what each linked pocket holds, with their currency; the goal is given twice. */
+internal const val LINKED_MONEY = """
+    select a.balance_minor, a.currency from app.goal_account g join app.account a on a.id = g.account_id where g.goal_id = ?
+    union all
+    select p.amount_minor, a.currency from app.goal_pocket g join app.pocket p on p.id = g.pocket_id join app.account a on a.id = p.account_id where g.goal_id = ?
+"""
 
 /** FR-GOL-006, BR-GOL-006: [goalId], named [name], reached its target; [people] see it. */
 data class GoalReached(val goalId: UUID, val name: String, val people: Set<UUID>)
@@ -147,23 +157,41 @@ class GoalSupport(private val mapper: ObjectMapper, private val debts: DebtMovem
             ).param(accountId).query { rs, _ -> GoalAccount(accountId.toString(), AccountType.fromCode(rs.getString(1)), rs.getString(2)) }.list().firstOrNull()
                 ?: throw CommandRejected("BR-XCT-008", "not_found")
             Goals.checkLink(account, payload.id.toString()).orReject()
+            val pocketGoals = db.sql("select g.goal_id::text from app.goal_pocket g join app.pocket p on p.id = g.pocket_id where p.account_id = ?").param(accountId)
+                .query(String::class.java).list()
+            Goals.checkAccountPockets(pocketGoals, payload.id.toString()).orRejectWithReason()
+        }
+        val pockets = payload.pocketIds?.distinct() ?: db.sql("select pocket_id from app.goal_pocket where goal_id = ?").param(payload.id).query(UUID::class.java).list()
+        for (pocketId in pockets) {
+            val pocket = db.sql(
+                """
+                select p.account_id::text, (select g.goal_id::text from app.goal_pocket g where g.pocket_id = p.id), (select g.goal_id::text from app.goal_account g where g.account_id = p.account_id)
+                from app.pocket p where p.id = ? and p.user_id = app.current_user_id()
+                """,
+            ).param(pocketId).query { rs, _ -> GoalPocket(pocketId.toString(), rs.getString(1), rs.getString(2), rs.getString(3)) }.list().firstOrNull()
+                ?: throw CommandRejected("BR-XCT-008", "not_found")
+            Goals.checkPocketLink(pocket, payload.id.toString(), accounts.map(UUID::toString)).orRejectWithReason()
         }
         // BR-GOL-005: a goal on a joint account is that account's alone.
         val joint = accounts.count { db.sql("select app.is_joint(?)").param(it).query(Boolean::class.java).single() }
-        Goals.checkShared(accounts.size, joint).orReject()
+        Goals.checkShared(accounts.size + pockets.size, joint).orReject()
         // BR-GOL-003: with linked accounts the amount saved is theirs; the typed one is not kept.
-        val manual = if (Goals.manualSavedEditable(accounts.size)) payload.manualSavedMinor else 0
+        val manual = if (Goals.manualSavedEditable(accounts.size + pockets.size)) payload.manualSavedMinor else 0
         val description = payload.description.orEmpty().trim().ifEmpty { null }
         if (exists) {
             db.sql("update app.goal set name = ?, description = ?, target_minor = ?, currency = ?, manual_saved_minor = ?, desired_date = ?, color = ?, icon = ? where id = ?")
                 .params(payload.name.trim(), description, payload.targetMinor, currency, manual, desired, color, icon, payload.id).update()
             db.sql("delete from app.goal_account where goal_id = ?").param(payload.id).update()
+            db.sql("delete from app.goal_pocket where goal_id = ?").param(payload.id).update()
         } else {
             db.sql("insert into app.goal (id, user_id, name, description, target_minor, currency, manual_saved_minor, desired_date, color, icon) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .params(payload.id, context.userId, payload.name.trim(), description, payload.targetMinor, currency, manual, desired, color, icon).update()
         }
         for (accountId in accounts) {
             db.sql("insert into app.goal_account (user_id, goal_id, account_id) values (?, ?, ?)").params(context.userId, payload.id, accountId).update()
+        }
+        for (pocketId in pockets) {
+            db.sql("insert into app.goal_pocket (user_id, goal_id, pocket_id) values (?, ?, ?)").params(context.userId, payload.id, pocketId).update()
         }
     }
 

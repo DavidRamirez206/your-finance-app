@@ -299,7 +299,7 @@ class LinkedDebtObserver(
                 ?: return@runSeparately false
             val old = ledger.currentDeltas(db, transactionId)
             val accounts = ledger.lockAccounts(db, old.keys)
-            val latest = runCatching { ledger.requireLatest(db, transactionId, old.keys) }.isSuccess
+            val latest = ledger.canGo(db, transactionId, accounts, old)
             if (latest) {
                 val recordedAt = db.sql("select recorded_at from app.transaction where id = ?").param(transactionId).query(java.time.OffsetDateTime::class.java).single().toInstant()
                 ledger.replaceEffects(db, event.lenderId, transactionId, recordedAt, accounts, old, emptyMap())
@@ -324,7 +324,7 @@ class LinkedDebtObserver(
             val debt = movements.lockDebt(db, record.debt)
             val old = ledger.currentDeltas(db, record.transaction)
             val accounts = ledger.lockAccounts(db, old.keys)
-            val latest = runCatching { ledger.requireLatest(db, record.transaction, old.keys) }.isSuccess
+            val latest = ledger.canGo(db, record.transaction, accounts, old)
             db.sql("delete from app.debt_record where id = ?").param(event.recordId).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, DebtAction.REPAY, record.amount))
             if (latest) {

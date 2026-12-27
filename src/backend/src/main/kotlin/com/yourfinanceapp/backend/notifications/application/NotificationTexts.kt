@@ -67,6 +67,11 @@ object NotificationTexts {
         if (reader.spanish) NotificationText("Movimiento en $account", "$member registró un movimiento en $account")
         else NotificationText("Transaction in $account", "$member recorded a transaction in $account")
 
+    /** DEC-254: [member] recorded an income in the joint account [account]; [amount] is null when the reader hides amounts. */
+    fun jointAccountIncome(reader: Reader, member: String, amount: String?, account: String): NotificationText =
+        if (reader.spanish) NotificationText("Ingreso en $account", if (amount != null) "$member registró un ingreso de $amount en $account" else "$member registró un ingreso en $account")
+        else NotificationText("Income in $account", if (amount != null) "$member recorded an income of $amount in $account" else "$member recorded an income in $account")
+
     /**
      * BR-ACC-019: [member] spent ([spent]) or withdrew money from the joint account [account]; [amount] is
      * null when the reader hides amounts.

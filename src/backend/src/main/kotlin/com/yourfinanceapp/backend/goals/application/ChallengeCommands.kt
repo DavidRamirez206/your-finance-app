@@ -66,8 +66,8 @@ class GoalSavings(private val rates: StoredRates) {
         data class Goal(val target: Long, val currency: String, val manual: Long)
         val goal = db.sql("select target_minor, currency, manual_saved_minor from app.goal where id = ? and user_id = app.current_user_id()").param(goalId)
             .query { rs, _ -> Goal(rs.getLong(1), rs.getString(2).trim(), rs.getLong(3)) }.list().firstOrNull() ?: return null
-        val linked = db.sql("select a.balance_minor, a.currency from app.goal_account g join app.account a on a.id = g.account_id where g.goal_id = ?")
-            .param(goalId).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
+        val linked = db.sql(LINKED_MONEY)
+            .params(goalId, goalId).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
             // An account without a known rate to the goal's currency adds nothing yet (as GoalWatcher).
             .mapNotNull { (balance, currency) -> rates.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
         return Saved(goal.target, Goals.savedMinor(linked, goal.manual))
