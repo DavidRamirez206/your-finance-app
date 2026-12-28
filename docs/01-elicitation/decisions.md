@@ -2373,3 +2373,11 @@
 - **Answers:** —
 - **Decision:** Banks credit the cashback of a card once a month for all its purchases, not only purchase by purchase (DEC-263). The user records it on the card: it lowers what the card owes and counts as income. It is the only income a credit card takes.
 - **Changes:** FR-TRX-034, BR-TRX-034, AC-TRX-034-01 (new); BR-TRX-003, UI-ACC-001 (amended).
+
+### DEC-274 — A session that ends by itself
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the session is no longer valid (the password was changed or recovered, the email was changed, or the account was disabled or deleted), the app closes it on the device and asks to log in. The changes not uploaded yet stay there, waiting. If the same user logs in, they are uploaded; if another user does, they do not belong to them and are discarded with the rest of the previous user's data.
+- **Changes:** FR-AUT-016, BR-AUT-017, AC-AUT-016-01 to AC-AUT-016-06 (new); FR-AUT-005 (edge case), UI-AUT-001 (amended).
