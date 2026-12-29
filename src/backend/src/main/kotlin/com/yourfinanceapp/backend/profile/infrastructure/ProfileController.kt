@@ -109,29 +109,34 @@ class ProfileController(private val userTransaction: UserTransaction, private va
         if (language !in LANGUAGES) return rejected("BR-XCT-008", "language")
 
         val userId = UUID.randomUUID()
-        return try {
-            val profile = userTransaction.run(userId) { db ->
-                val offered = db.sql("select count(*) from app.currency where code = ?").param(currency).query(Long::class.java).single()
-                if (offered == 0L) return@run null
-                // BR-AUT-007: derived from the names; digits are added while another user has it.
-                val username = Usernames.generate(firstName, lastName) { candidate ->
-                    db.sql("select app.user_id_for_username(?) is not null").param(candidate).query(Boolean::class.java).single()
-                }
-                db.sql(
-                    """
-                    insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format, language)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat, language).update()
-                db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
-                read(db)
-            } ?: return rejected(dataRule, "localCurrency")
-            ResponseEntity.status(HttpStatus.CREATED).body(profile)
-        } catch (e: DuplicateKeyException) {
-            // BR-AUT-013: one account per email. The identity provider links sign-in methods of one email, so
-            // this only happens when two registrations of the same person race.
-            rejected("BR-AUT-013", "email")
+        fun create(): ProfileResponse? = userTransaction.run(userId) { db ->
+            val offered = db.sql("select count(*) from app.currency where code = ?").param(currency).query(Long::class.java).single()
+            if (offered == 0L) return@run null
+            // BR-AUT-007: derived from the names; digits are added while another user has it.
+            val username = Usernames.generate(firstName, lastName) { candidate ->
+                db.sql("select app.user_id_for_username(?) is not null").param(candidate).query(Boolean::class.java).single()
+            }
+            db.sql(
+                """
+                insert into app.app_user (id, firebase_uid, first_name, last_name, email, username, country, local_currency, number_format, language)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+            ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat, language).update()
+            db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
+            read(db)
         }
+        repeat(USERNAME_ATTEMPTS) {
+            try {
+                val profile = create() ?: return rejected(dataRule, "localCurrency")
+                return ResponseEntity.status(HttpStatus.CREATED).body(profile)
+            } catch (e: DuplicateKeyException) {
+                // BR-AUT-013: one account per email. The identity provider links sign-in methods of one email, so
+                // this only happens when two registrations of the same person race.
+                if (USERNAME_KEY !in e.message.orEmpty()) return rejected("BR-AUT-013", "email")
+                // Someone of the same name took the username between looking for it and saving it: the next one is given.
+            }
+        }
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
     }
 
     private fun name(text: String?): String? =
@@ -155,6 +160,8 @@ class ProfileController(private val userTransaction: UserTransaction, private va
         val COUNTRY = Regex("[A-Z]{2}")
         val NUMBER_FORMATS = setOf("comma_dot", "dot_comma")
         val LANGUAGES = setOf("en", "es")
+        const val USERNAME_KEY = "app_user_username_unique"
+        const val USERNAME_ATTEMPTS = 20
         const val DEFAULT_NUMBER_FORMAT = "comma_dot"
     }
 }

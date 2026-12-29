@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
 import com.yourfinanceapp.backend.support.IntegrationTest
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -79,6 +83,21 @@ class ProfileIT : IntegrationTest() {
         val first = register(Person(), who + colombia).second.path("username").asText()
         val second = register(Person(), who + colombia).second.path("username").asText()
         assertEquals(first + "2", second)
+    }
+
+    @Test
+    fun `AC-AUT-007-02 people of the same name who register at the same moment all get an account`() {
+        val who = names()
+        val together = CyclicBarrier(6)
+        val pool = Executors.newFixedThreadPool(6)
+        val answers = try {
+            List(6) { pool.submit(Callable { together.await(); register(Person(), who + colombia) }) }.map { it.get(60, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals(List(6) { 201 }, answers.map { it.first }, answers.map { it.second }.toString())
+        val base = "ana." + (who["lastName"] as String).lowercase()
+        assertEquals(setOf(base) + (2..6).map { base + it }, answers.map { it.second.path("username").asText() }.toSet())
     }
 
     @Test
