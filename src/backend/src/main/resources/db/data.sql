@@ -3063,6 +3063,21 @@ as $$
                where s.account_id = p_account))
 $$;
 
+-- What the caller sees, worked out once for a whole query instead of once per row: a read policy compares each row with
+-- the list, so the first download of a device does not grow with everybody's rows. Same rules as the functions above.
+create or replace function app.my_things(p_kind text)
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select m.thing_id from app.membership m where m.kind = p_kind and m.user_id = app.current_user_id()) $$;
+create or replace function app.my_accounts()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select a.id from app.account a where a.user_id = app.current_user_id()) $$;
+create or replace function app.my_group_accounts()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select s.account_id from app.grp_shared_account s where s.group_id = any(app.my_things('group'))) $$;
+create or replace function app.my_shared_plans()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select p.id from app.planned_payment p where p.split is not null and p.account_id = any(app.my_things('account'))) $$;
+
 -- Whether p_user sees a transaction: their own, one of an account they see, or one attached to a group of theirs.
 create or replace function app.sees_transaction(p_user uuid, p_transaction uuid)
 returns boolean language sql stable security definer set search_path = ''
@@ -4187,12 +4202,11 @@ end $$;
 -- (BR-CHT-004); the system posts their events through app.post_event.
 do $$
 declare
-  touches constant text := 'app.is_member(''account'', account_id) or app.is_member(''account'', source_account_id) or app.is_member(''account'', destination_account_id)';
 begin
-  perform app.set_policy('account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', id)');
+  perform app.set_policy('account', 'backend_member_read', 'select', 'yfa_backend', 'id = any((select app.my_things(''account''))::uuid[])');
   perform app.set_policy('account', 'backend_member_ledger', 'update', 'yfa_backend',
     'app.is_member(''account'', id)', 'app.is_member(''account'', id)');
-  perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'account_id = any((select app.my_things(''account''))::uuid[])');
   -- DEC-164: the limits of a card are seen and recorded by the card's owner.
   perform app.set_policy('credit_limit_change', 'backend_read', 'select', 'yfa_backend',
     'exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
@@ -4201,7 +4215,9 @@ begin
   perform app.set_policy('account_entry', 'backend_member_insert', 'insert', 'yfa_backend', null, 'app.is_member(''account'', account_id)');
   perform app.set_policy('account_entry', 'backend_member_update', 'update', 'yfa_backend',
     'app.is_member(''account'', account_id)', 'app.is_member(''account'', account_id)');
-  perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend', touches);
+  perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend',
+    'account_id = any((select app.my_things(''account''))::uuid[]) or source_account_id = any((select app.my_things(''account''))::uuid[]) '
+    || 'or destination_account_id = any((select app.my_things(''account''))::uuid[])');
   perform app.set_policy('account_member_setting', 'backend_own', 'all', 'yfa_backend',
     'user_id = app.current_user_id()', 'user_id = app.current_user_id() and app.is_member(''account'', account_id)');
   -- Chats: their people, or the members of their shared thing (BR-CHT-004, DEC-155).
@@ -4220,12 +4236,13 @@ end $$;
 -- the expenses attached to it; nothing else of anyone's finances.
 do $$
 begin
-  perform app.set_policy('account', 'backend_group_read', 'select', 'yfa_backend', 'app.is_group_shared_account(id)');
+  perform app.set_policy('account', 'backend_group_read', 'select', 'yfa_backend', 'id = any((select app.my_group_accounts())::uuid[])');
   perform app.set_policy('transaction', 'backend_group_read', 'select', 'yfa_backend',
-    'app.is_group_shared_account(account_id) or app.is_group_shared_account(source_account_id) '
-    || 'or app.is_group_shared_account(destination_account_id) or (group_id is not null and app.is_group_member(group_id))');
+    'account_id = any((select app.my_group_accounts())::uuid[]) or source_account_id = any((select app.my_group_accounts())::uuid[]) '
+    || 'or destination_account_id = any((select app.my_group_accounts())::uuid[]) or group_id = any((select app.my_things(''group''))::uuid[])');
   perform app.set_policy('transaction', 'backend_account_owner_read', 'select', 'yfa_backend',
-    'app.owns_account(account_id) or app.owns_account(source_account_id) or app.owns_account(destination_account_id)');
+    'account_id = any((select app.my_accounts())::uuid[]) or source_account_id = any((select app.my_accounts())::uuid[]) '
+    || 'or destination_account_id = any((select app.my_accounts())::uuid[])');
   -- Linked debts (BR-DBT-012): both people see the link and its history; each writes what is theirs.
   perform app.set_policy('debt_link', 'backend_parties', 'all', 'yfa_backend',
     'app.current_user_id() in (lender_id, borrower_id)', 'app.current_user_id() in (lender_id, borrower_id)');
@@ -4235,8 +4252,8 @@ begin
   perform app.set_policy('goal_account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
   -- Shared fixed expenses (FR-PLN-009 to FR-PLN-011): the members of the joint account read the plan, its
   -- occurrences and who confirmed their share; each writes only their own rows.
-  perform app.set_policy('planned_payment', 'backend_member_read', 'select', 'yfa_backend', 'split is not null and app.is_member(''account'', account_id)');
-  perform app.set_policy('occurrence', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_plan(planned_payment_id)');
+  perform app.set_policy('planned_payment', 'backend_member_read', 'select', 'yfa_backend', 'split is not null and account_id = any((select app.my_things(''account''))::uuid[])');
+  perform app.set_policy('occurrence', 'backend_member_read', 'select', 'yfa_backend', 'planned_payment_id = any((select app.my_shared_plans())::uuid[])');
   perform app.set_policy('share_payment', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_occurrence(occurrence_id)');
   -- FR-GRP-005: any member's change evaluates the group's budget alerts and keeps their state.
   perform app.set_policy('grp_budget_period_state', 'backend_write', 'all', 'yfa_backend',

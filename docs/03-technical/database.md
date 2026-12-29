@@ -63,6 +63,11 @@ Every synced table has `version` (from the sequence `app.change_seq`) and `updat
 trigger. Changing a child row (tags of a transaction, members of a list…) bumps its parent. Deleted rows
 leave a row in `app.tombstone`. A device asks for rows and tombstones with `version > cursor`.
 
+The read policies of the tables that grow the most (`account`, `account_entry`, `transaction`, `planned_payment`,
+`occurrence`) compare each row with lists worked out once per query (`app.my_accounts`, `app.my_things`,
+`app.my_group_accounts`, `app.my_shared_plans`) instead of calling a function for each row, so the first download of a
+device does not slow down with everybody else's rows.
+
 ## Tests
 
 The rules were checked against PostgreSQL 16 with stand-ins for Supabase's roles and storage schema:
