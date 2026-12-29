@@ -258,6 +258,14 @@ that move balances are in TRX; currencies in CUR.
 - **Screen notes:** UI-ACC-006
 - **Depends on:** FR-ACC-027, FR-TRX-001
 
+### FR-ACC-032 — Disable and enable an account
+
+- **Statement:** The user can disable an account they no longer use, keeping its history, and enable it again.
+- **Source:** DEC-177, DEC-194, DEC-195
+- **Status:** confirmed
+- **Rules:** BR-ACC-036
+- **Depends on:** FR-ACC-001
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -552,6 +560,15 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** assumed
 - **Assumption:** The product owner asked for the percentage; the rounding, which incomes count and what happens when one is corrected are team proposals.
 - **Applies to:** FR-ACC-031, FR-TRX-001, FR-TRX-025, FR-PLN-005
+
+### BR-ACC-036 — Disabled accounts
+
+- **Rule:** An account can be disabled only while its balance is exactly 0. Disabling it deletes its planned payments that never became a transaction and the pending occurrences of the others. A disabled account keeps its history and cannot be chosen for anything new: transactions, transfers, debts, planned payments, budgets, goals, pockets or cards; a budget or a goal that already had it keeps it. While disabled only its name and description change. It can be enabled again at any time.
+- **On violation:** The change is refused, saying that the balance must be 0 or that the account is disabled.
+- **Source:** DEC-177, DEC-194, DEC-195
+- **Status:** confirmed
+- **Applies to:** FR-ACC-032
+- **Note:** DEC-177, DEC-194 and DEC-195 named this rule BR-ACC-026 and its requirement FR-ACC-022, identifiers that hold other items. The refusals still travel with the code BR-ACC-026 and the detail `balance_not_zero`, `disabled` or `closed`, which the published versions of the app know.
 
 ## NFR candidates
 

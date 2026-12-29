@@ -1754,3 +1754,54 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - An income recorded before the pocket took part is not shared when it is corrected.
 
 **Traceability:** FR-ACC-031 · BR-ACC-035, BR-ACC-032 · DEC-278
+
+### FR-ACC-032 — Disable and enable an account
+
+**Description:** An account that was closed at the bank, or is no longer used, stops being offered and keeps its history.
+
+**Actor:** user · **Trigger:** disabling or enabling an account
+
+**Preconditions**
+- The user owns the account.
+
+**Main flow**
+1. The user disables the account and confirms.
+2. The system disables it and ends its planned payments (BR-ACC-036).
+3. The user enables it again whenever they want.
+
+**Alternative and error flows**
+- **A1 — The balance is not 0** (BR-ACC-036): the account stays as it was.
+
+**Postconditions**
+- The account cannot be chosen for anything new; its history can still be opened and searched.
+
+**Data and validations**
+- None.
+
+**Acceptance criteria**
+
+- **AC-ACC-032-01 — Only at zero balance (BR-ACC-036)**
+  Given an account with a balance of 100.00
+  When the user disables it
+  Then it is refused, and with a balance of 0 it is accepted
+- **AC-ACC-032-02 — Its planned payments end (BR-ACC-036)**
+  Given an account with a planned payment that never became a transaction
+  When the user disables it
+  Then the planned payment is deleted
+- **AC-ACC-032-03 — Not chosen for anything new (BR-ACC-036)**
+  Given a disabled account
+  When a new transaction, planned payment, debt, budget or goal asks for it
+  Then it is refused
+- **AC-ACC-032-04 — Only its name and description change (BR-ACC-036)**
+  Given a disabled account
+  When the user changes its name, and later its color
+  Then the name is saved and the color is refused; once enabled, the color is saved
+- **AC-ACC-032-05 — What already had it keeps it (BR-ACC-036)**
+  Given a budget and a goal with an account that is later disabled
+  When the user changes the amount of either
+  Then it is saved and still has that account
+
+**Edge cases**
+- An account changed on another device while this one was offline is checked again by the server.
+
+**Traceability:** FR-ACC-032 · BR-ACC-036 · DEC-177, DEC-194, DEC-195

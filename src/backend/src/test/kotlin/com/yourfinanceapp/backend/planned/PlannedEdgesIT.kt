@@ -226,7 +226,7 @@ class PlannedEdgesIT : IntegrationTest() {
     }
 
     @Test
-    fun `DEC-177 DEC-194 an account is disabled only at zero balance, loses its unconfirmed planned payments and takes no new transactions`() {
+    fun `AC-ACC-032-01 AC-ACC-032-02 AC-ACC-032-03 an account is disabled only at zero balance, loses its unconfirmed planned payments and takes no new transactions`() {
         val user = registerUser()
         val full = account(user, "Full", balance = 10_000)
         assertEquals("BR-ACC-026", command(user, "DisableAccount", mapOf("id" to full), recordedAt = tick()).ruleId)
@@ -246,7 +246,7 @@ class PlannedEdgesIT : IntegrationTest() {
     }
 
     @Test
-    fun `DEC-195 a movement does not move to a disabled account, and a budget and a goal that had it are still changed`() {
+    fun `AC-ACC-032-03 AC-ACC-032-05 a movement does not move to a disabled account, and a budget and a goal that had it are still changed`() {
         val user = registerUser()
         val wallet = account(user, "Wallet", balance = 900_000)
         val old = account(user, "Old", type = "savings")
