@@ -138,6 +138,7 @@ class DebtMovements(private val ledger: TransactionLedger, private val rates: St
     ): Map<UUID, Long> {
         val db = context.db
         val recordedAt = context.request.recordedAt
+        Debts.checkArrives(account.type, delta).orRejectWithReason()
         val cleanNote = TextLimits.checkOptional(note, TextLimits.NOTE, "BR-XCT-004").orReject()
         ledger.requireTags(db, tagIds)
         ledger.requireNotBeforeLatest(db, listOf(account.id), recordedAt)

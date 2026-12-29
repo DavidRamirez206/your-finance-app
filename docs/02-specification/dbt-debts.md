@@ -339,10 +339,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a repayment that is no longer the latest of its account
   When the user changes its note and tags and confirms
   Then they are saved; giving it a category is rejected
-- **AC-DBT-004-08 — Not lent from a credit card (BR-DBT-009)**
-  Given a lent debt and a credit card
-  When the user increases the debt from the card
-  Then it is refused and the card does not change; a repayment can go to the card
+- **AC-DBT-004-08 — A credit card in a debt (BR-DBT-009)**
+  Given a lent debt, a borrowed one and a credit card
+  When the user increases the lent debt from the card, or records in the card what comes back or what is borrowed
+  Then it is refused and the card does not change; the card can pay back the borrowed one
 
 **Edge cases**
 - Records on a closed debt are not possible; deleting the closing record reopens it first.

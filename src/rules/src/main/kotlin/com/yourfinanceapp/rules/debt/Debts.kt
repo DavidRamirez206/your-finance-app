@@ -62,6 +62,10 @@ data class OverdueOutcome(val notify: Boolean, val overdueNotified: Boolean)
 data class DebtListItem(val id: String, val kind: DebtKind, val status: DebtStatus, val createdAt: LocalDateTime)
 
 object Debts {
+    /** BR-DBT-009: what a debt brings never enters a credit card, which takes no incomes (BR-TRX-003). [deltaMinor] is what it moves in the account. */
+    fun checkArrives(type: com.yourfinanceapp.rules.ledger.AccountType, deltaMinor: Long): RuleResult<Unit> =
+        if (deltaMinor > 0 && type == com.yourfinanceapp.rules.ledger.AccountType.CREDIT_CARD) RuleResult.rejected("BR-DBT-009", "into_credit_card") else RuleResult.ok(Unit)
+
     /** BR-DBT-008: the active list shows this many debts. */
     const val ACTIVE_LIST_SIZE = 10
 

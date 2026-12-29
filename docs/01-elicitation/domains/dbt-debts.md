@@ -230,9 +230,9 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-009 — Required data of a debt
 
-- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required. Money is not lent from a credit card, neither when the debt is created nor when it is increased: that is a cash advance, lent from the account it goes to. What is paid back can go to the card.
+- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required. Money is not lent from a credit card, neither when the debt is created nor when it is increased: that is a cash advance, lent from the account it goes to. What a debt brings, borrowed or paid back, does not enter a credit card, which takes no incomes (BR-TRX-003); a card can only pay back what was borrowed.
 - **On violation:** The debt or the record is not saved.
-- **Source:** SRC L191; DEC-283
+- **Source:** SRC L191; DEC-283, DEC-284
 - **Status:** confirmed
 - **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004
 

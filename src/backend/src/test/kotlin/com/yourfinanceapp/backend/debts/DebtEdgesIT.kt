@@ -68,6 +68,10 @@ class DebtEdgesIT : IntegrationTest() {
         val card = account(user, 0, "credit_card", "creditLimitMinor" to 1_000_000, "interestRate" to "24.00", "rateType" to "namv")
         assertEquals("BR-DBT-009", lend(user, card, 1_000, person(user)).second.ruleId)
         assertEquals("BR-DBT-009", record(user, debt, "increase", card, 1_000).ruleId)
+        // Nor does it receive what a debt brings.
+        val back = record(user, debt, "repay", card, 1_000)
+        assertEquals("error.br_dbt_009.into_credit_card", back.body.path("messageKey").asText(), back.body.toString())
+        assertEquals("BR-DBT-009", send(user, "CreateDebt", "id" to UUID.randomUUID(), "transactionId" to UUID.randomUUID(), "kind" to "borrowed", "counterpartyId" to person(user), "accountId" to card, "amountMinor" to 1_000).ruleId)
         assertEquals(0L, balance(user, card))
         assertEquals(90_000L, balance(user, wallet))
     }
