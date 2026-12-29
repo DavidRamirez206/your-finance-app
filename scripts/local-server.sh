@@ -76,13 +76,15 @@ start() {
   data
   (cd "$repo" && ./gradlew --no-daemon --console=plain -q :backend:bootJar)
   local jar; jar="$(ls -t "$repo"/src/backend/build/libs/*.jar | grep -v plain | head -n 1)"
+  # The process is the server itself (exec), so stop ends it.
   # An empty environment: no setting of the shell can point the server to another database.
-  (cd "$state" && setsid nohup env -i "PATH=$PATH" "HOME=$HOME" "LANG=${LANG:-C.UTF-8}" "PORT=$port" \
+  (cd "$state" && exec setsid nohup env -i "PATH=$PATH" "HOME=$HOME" "LANG=${LANG:-C.UTF-8}" "PORT=$port" \
     SPRING_PROFILES_ACTIVE=local SERVER_ADDRESS=127.0.0.1 \
     "YFA_DB_URL=jdbc:postgresql://127.0.0.1:$db_port/yfa" YFA_DB_USER=yfa_backend "YFA_DB_PASSWORD=$db_password" \
     YFA_SYSTEM_DB_USER=yfa_system "YFA_SYSTEM_DB_PASSWORD=$db_password" \
     YFA_PHOTOS_MODE=local "YFA_PHOTOS_FOLDER=$state/photos" "${settings[@]}" \
-    java -Xmx512m -jar "$jar" >>"$log" 2>&1 & echo $! >"$pid_file")
+    java -Xmx512m -jar "$jar" >>"$log" 2>&1 </dev/null) &
+  echo $! >"$pid_file"
   for _ in $(seq 1 60); do
     alive || { echo "the server stopped; last lines of $log:" >&2; tail -n 5 "$log" >&2; exit 1; }
     if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$port/health"; then echo "server ready at http://localhost:$port"; return 0; fi
