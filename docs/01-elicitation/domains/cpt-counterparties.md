@@ -61,8 +61,8 @@ link to another app user. Debts use the same registry (DBT).
 
 ### BR-CPT-002 — One registry for payers and payees
 
-- **Rule:** Payers and payees come from the same registry; any counterparty, whether a person, a company or a bank, can be payer of an income or payee of an expense, recorded, planned or split.
-- **Note:** a debt is with a person or a company; a bank lends through a bank loan (DEC-172).
+- **Rule:** Payers and payees come from the same registry; any counterparty, whether a person, a company or a bank, can be payer of an income or payee of an expense, recorded or planned.
+- **Note:** a debt is with a person or a company; a bank lends through a bank loan (DEC-172); an expense is split among people.
 - **On violation:** —
 - **Source:** SRC L115; DEC-277
 - **Status:** confirmed

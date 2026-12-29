@@ -2403,7 +2403,7 @@
 - **Date:** 2026-12-28
 - **Decided by:** user (product owner); details decided by the team as recommended
 - **Answers:** —
-- **Decision:** Whoever pays or is paid can be a person, a company or a bank, in a movement, a planned payment and a split alike, and each one is created without leaving what is being recorded. A debt has a person or a company; a bank lends through a bank loan. Every place that asks for an account, a contact, a category or a tag offers the same ones and creates the missing one the same way.
+- **Decision:** Whoever pays or is paid can be a person, a company or a bank, in a movement and in a planned payment alike, and each one is created without leaving what is being recorded. A debt has a person or a company; a bank lends through a bank loan; an expense is split among people. Every place that asks for an account, a contact, a category or a tag offers the same ones and creates the missing one the same way.
 - **Changes:** AC-CPT-002-03, UI-XCT-012 (new); BR-CPT-002, UI-CPT-001 (amended).
 
 ### DEC-278 — Part of each income to a pocket

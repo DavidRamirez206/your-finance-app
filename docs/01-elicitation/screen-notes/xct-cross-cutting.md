@@ -84,6 +84,6 @@
 ### UI-XCT-012 — The same choices everywhere
 
 - **Where:** Every form that asks for an account, a contact, a category or a tag.
-- **Detail:** The list is the same in all of them: search, what each contact is under its name (person, company or bank) and what each account holds. The missing one is created from the list and stays chosen in the form.
+- **Detail:** The list is the same in all of them: search, what each contact is under its name (person, company or bank) and the type of each account with what it can pay now. The missing one is created from the list and stays chosen in the form.
 - **Source:** DEC-277
 - **Applies to:** FR-CPT-002, FR-ACC-001
