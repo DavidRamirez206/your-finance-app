@@ -129,6 +129,10 @@ Each user's counterparties are private; a linked user is not told they were link
   Given "Ana Pérez" and "Luis Ana"
   When the user searches "ana", and then "ana luis"
   Then both are listed the first time and only "Luis Ana" the second
+- **AC-CPT-002-03 — A person, a company or a bank (BR-CPT-002)**
+  Given the person "Luis", the company "Corner shop" and the bank "First bank"
+  When the user chooses whom a movement or a planned payment is with
+  Then the three are offered, each saying what it is, and a new company can be created and stays chosen; a debt offers people and companies
 
 **Edge cases**
 - None.

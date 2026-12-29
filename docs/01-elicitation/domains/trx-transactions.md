@@ -72,8 +72,8 @@ upload in XCT.
 
 ### FR-TRX-008 — Payment method
 
-- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it.
-- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235
+- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it. When the account has more than one, the user must say which one paid.
+- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235, DEC-280
 - **Status:** confirmed
 - **Rules:** BR-TRX-005, BR-TRX-026, BR-TRX-028
 
@@ -502,9 +502,9 @@ upload in XCT.
 
 ### BR-TRX-028 — Debit card payment method
 
-- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed.
+- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed. The expense keeps which card paid: the only one of the account or, with several, the one the user says; without the card, when it is removed or moved, the method stays. A card that is not of the account never stops the expense, which is recorded without it.
 - **On violation:** The transaction is not saved and the user is told which accounts pay by debit card.
-- **Source:** DEC-235, DEC-247
+- **Source:** DEC-235, DEC-247, DEC-280
 - **Status:** confirmed
 - **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
 

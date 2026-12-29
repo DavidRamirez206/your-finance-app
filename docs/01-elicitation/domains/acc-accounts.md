@@ -29,8 +29,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-003 — Account color
 
-- **Statement:** The user can give an account a color from a default palette or any custom color, including by hexadecimal code.
-- **Source:** SRC L36-45; DEC-066, DEC-067, DEC-068
+- **Statement:** The user can give an account a color from a default palette or any custom color, including by hexadecimal code or by its red, green and blue values.
+- **Source:** SRC L36-45; DEC-066, DEC-067, DEC-068, DEC-276
 - **Status:** confirmed
 - **Rules:** BR-XCT-016
 - **Screen notes:** UI-ACC-003, UI-SET-005
@@ -219,8 +219,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-027 — Pockets of an account
 
-- **Statement:** The user can create, rename and delete pockets inside an account, each with a name, a color and an icon, after confirming, and see what each one holds and what is left available.
-- **Source:** DEC-253
+- **Statement:** The user can create and rename pockets inside an account, and delete the empty ones, each with a name, a color and an icon, after confirming, and see what each one holds and what is left available.
+- **Source:** DEC-253, DEC-279
 - **Status:** confirmed
 - **Rules:** BR-ACC-032, BR-XCT-010
 - **Screen notes:** UI-ACC-006
@@ -248,6 +248,15 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Rules:** BR-ACC-034, BR-ACC-028
 - **Depends on:** FR-ACC-001, FR-ACC-023
+
+### FR-ACC-031 — Part of each income to a pocket
+
+- **Statement:** The user can choose, for each pocket, the percentage of every new income of its account that goes to it, or none. The system shall put it in when the income is recorded.
+- **Source:** DEC-278
+- **Status:** confirmed
+- **Rules:** BR-ACC-035, BR-ACC-032
+- **Screen notes:** UI-ACC-006
+- **Depends on:** FR-ACC-027, FR-TRX-001
 
 ## Business rules
 
@@ -331,16 +340,16 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-010 — Credit card data validation
 
-- **Rule:** Credit limit is required, 0.01 to 999,999,999.99. Interest rate is required, between 0% and 100% with up to two decimals. Rate type is required: EA, MV or NAMV.
+- **Rule:** Credit limit is required, 0.01 to 999,999,999.99. Interest rate is required, between 0% and 100% with up to four decimals. Rate type is required: EA, MV or NAMV.
 - **On violation:** The account is not saved.
-- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-046
+- **Source:** SRC L192, L212; DEC-018, DEC-033, DEC-046, DEC-275
 - **Status:** assumed
 - **Assumption:** Numeric ranges are team proposals; the fields are decided.
 - **Applies to:** FR-ACC-011
 
 ### BR-ACC-011 — Loan and mortgage data validation
 
-- **Rule:** Interest rate is required, 0% to 100% with up to two decimals; rate type is required (EA, MV or NAMV); term is required, 1 to 480 months.
+- **Rule:** Interest rate is required, 0% to 100% with up to four decimals; rate type is required (EA, MV or NAMV); term is required, 1 to 480 months.
 - **On violation:** The account is not saved.
 - **Source:** DEC-046
 - **Status:** assumed
@@ -513,17 +522,17 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-032 — Pockets
 
-- **Rule:** Only cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Deleting a pocket leaves its money available and deletes its history; one that a goal saves in is not deleted. The pockets go with their account.
+- **Rule:** Only cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Only a pocket that holds nothing is deleted, and its history with it; one that a goal saves in is not deleted. The pockets go with their account.
 - **On violation:** The operation is refused; when the balance is enough but the money is in pockets, the user is told to take it out first.
-- **Source:** DEC-253
+- **Source:** DEC-253, DEC-279
 - **Status:** confirmed
 - **Applies to:** FR-ACC-027, FR-ACC-028, FR-TRX-002, FR-TRX-003
 
 ### BR-ACC-033 — Balance adjustment
 
-- **Rule:** A balance is never overwritten: the difference between what the account really holds and what the system has is an expense when there is less money, or more is owed, and an income when there is more money or less is owed. It needs a category and follows every rule of its type. In a credit card that owes less nothing is proposed, because it takes no incomes (BR-TRX-003): what lowers it is a payment or a refund.
-- **On violation:** nothing is proposed; the user is told that the balance is already that one, or that a payment of the card is missing.
-- **Source:** DEC-259
+- **Rule:** A balance is never overwritten: the difference between what the account really holds and what the system has is an expense when there is less money, or more is owed, and an income when there is more money or less is owed. It needs a category and follows every rule of its type. In a credit card, a loan or a mortgage that owes less nothing is proposed, because it is not money earned (BR-TRX-003): what lowers it is a payment, or a refund in a card.
+- **On violation:** nothing is proposed; the user is told that the balance is already that one, or that a payment is missing.
+- **Source:** DEC-259, DEC-281
 - **Status:** confirmed
 - **Applies to:** FR-ACC-029
 
@@ -534,6 +543,15 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-268
 - **Status:** confirmed; paying the oldest first and one purchase not changing its dates are `assumed`
 - **Applies to:** FR-ACC-030, FR-ACC-014, FR-ACC-023
+
+### BR-ACC-035 — How an income is shared with the pockets
+
+- **Rule:** The percentage is above 0 and at most 100, with up to two decimals; the pockets of an account add up to 100 at most. The part of each pocket is that percentage of the amount received, rounded down. It is taken from the incomes the user records and from the planned ones they confirm, also those that adjust a balance; not from transfers, debts, refunds or cashback. A corrected income is shared again with the percentages it had when it was recorded, and gives its part back when it goes to another account or is deleted: a pocket gives back at most what it still holds. An income recorded before the pocket took part is not shared when it is corrected. Changing the percentage affects only the incomes from then on. Each part is kept in the history of the pocket as coming from an income.
+- **On violation:** The pocket is not saved and the user is told whether the percentage is out of range or the total goes above 100.
+- **Source:** DEC-278
+- **Status:** assumed
+- **Assumption:** The product owner asked for the percentage; the rounding, which incomes count and what happens when one is corrected are team proposals.
+- **Applies to:** FR-ACC-031, FR-TRX-001, FR-TRX-025, FR-PLN-005
 
 ## NFR candidates
 

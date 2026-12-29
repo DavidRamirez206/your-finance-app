@@ -2381,3 +2381,67 @@
 - **Answers:** —
 - **Decision:** When the session is no longer valid (the password was changed or recovered, the email was changed, or the account was disabled or deleted), the app closes it on the device and asks to log in. The changes not uploaded yet stay there, waiting. If the same user logs in, they are uploaded; if another user does, they do not belong to them and are discarded with the rest of the previous user's data.
 - **Changes:** FR-AUT-016, BR-AUT-017, AC-AUT-016-01 to AC-AUT-016-06 (new); FR-AUT-005 (edge case), UI-AUT-001 (amended).
+
+### DEC-275 — Rates as the bank publishes them
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An interest rate takes up to four decimals, such as 2.1594 % a month, written with a dot or a comma. The type of the rate is chosen before the rate, and the equivalent in the other form is shown so it can be compared with the page of the bank. The rate of the cash advances is asked only of a card that has another one for them.
+- **Changes:** AC-ACC-011-05 (new); BR-ACC-010, BR-ACC-011, BR-DBT-015, BR-DBT-018, UI-ACC-002 (amended).
+
+### DEC-276 — Days and colors without writing
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cut-off and payment days of a credit card are touched on a calendar instead of written. What a new card already owes is written as a positive amount, as the bank shows it. A custom color can be written in hexadecimal or as red, green and blue.
+- **Changes:** AC-ACC-030-05, AC-ACC-003-07 (new); UI-ACC-002, UI-ACC-003 (amended).
+
+### DEC-277 — The same choices everywhere
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Whoever pays or is paid can be a person, a company or a bank, in a movement, a planned payment and a split alike, and each one is created without leaving what is being recorded. A debt has a person or a company; a bank lends through a bank loan. Every place that asks for an account, a contact, a category or a tag offers the same ones and creates the missing one the same way.
+- **Changes:** AC-CPT-002-03, UI-XCT-012 (new); BR-CPT-002, UI-CPT-001 (amended).
+
+### DEC-278 — Part of each income to a pocket
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A pocket can take a percentage of each new income of its account by itself. It is chosen when the pocket is created and changed at any time, for the incomes from then on. The pockets of an account take 100 % together at most.
+- **Changes:** FR-ACC-031, BR-ACC-035, AC-ACC-031-01 to AC-ACC-031-03 (new); UI-ACC-006 (amended).
+
+### DEC-279 — Only an empty pocket is deleted
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A pocket with money is not deleted: the user takes the money out first, so they see it go back to the account.
+- **Changes:** AC-ACC-027-06 (new); amends DEC-253 (deleting a pocket made its money available); BR-ACC-032, FR-ACC-027, AC-ACC-027-01, UI-ACC-006 (amended).
+
+### DEC-280 — Which card paid
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An expense says whether it is paid from an account or with a credit card, each with its own list. When the account has more than one debit card, the user says which one paid; with one, it is that one. The next expense of the account starts with the card used last. A planned expense keeps its card, and another one can be chosen when it is confirmed.
+- **Changes:** AC-TRX-008-07, AC-TRX-008-08 (new); amends DEC-247 (a transaction did not say with which card); FR-TRX-008, BR-TRX-028, UI-TRX-004, UI-PLN-001 (amended).
+
+### DEC-281 — A loan that owes less was paid
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** When the user writes that a loan or a mortgage owes less than the system has, no income is proposed, because it would count as money earned: they are told to record the installment or a payment ahead, as with a credit card. The action is called "The balance is off", because it proposes the movement that is missing and overwrites nothing.
+- **Changes:** BR-ACC-033, AC-ACC-029-02, AC-ACC-029-03, UI-ACC-001 (amended).
+
+### DEC-282 — Each thing keeps its own day
+
+- **Date:** 2026-12-28
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** What is recorded without connection keeps the moment it was recorded, also accounts, debts and their repayments, and the items of a shopping list their order; the day it reaches the server is not shown nor used in any calculation.
+- **Changes:** BR-XCT-006 (clarified).

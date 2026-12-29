@@ -555,7 +555,8 @@ a group (later release) are read-only for other members.
 1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026, BR-TRX-028).
 2. When there is only one, the system sets it and does not allow changing it.
 3. On an expense of an account with a debit card, the system suggests the card.
-4. The user picks a method in every other case, or another one than the suggested.
+4. When the account has more than one debit card, the user says which one paid.
+5. The user picks a method in every other case, or another one than the suggested.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
@@ -596,11 +597,19 @@ a group (later release) are read-only for other members.
   Given an expense of "Bank" paid by debit card, and "Bank" no longer with a card
   When the user edits the expense
   Then its method is still debit card and can stay; moving it to another account offers only the methods of that account
+- **AC-TRX-008-07 — Which debit card (BR-TRX-028)**
+  Given "Nequi" with the debit cards "Visa" and "Mastercard"
+  When the user records an expense paid by debit card
+  Then they must say which one; the next expense starts with that one, and with a single card nothing is asked
+- **AC-TRX-008-08 — An account or a credit card (FR-TRX-008)**
+  Given a cash account, a savings account and a credit card
+  When the user records or plans an expense
+  Then they choose first between an account and a credit card, and each list has only its own
 
 **Edge cases**
 - Changing the account of a draft expense from "Visa" to "Bank" clears the method the first one set, so the user picks again; a method the user picked stays while the new account offers it.
 
-**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235 · SRC L117
+**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235, DEC-280 · SRC L117
 
 ### FR-TRX-009 — Warranty period
 

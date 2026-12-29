@@ -37,7 +37,7 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | maximumAlertEnabled | Maximum balance alert on | boolean | yes | — | false | user |
 | maximumAlertThreshold | Threshold of the maximum alert | money | if enabled | 0.01 to 999,999,999.99 | — | user |
 | creditLimit | Credit limit (credit card only) | money | credit card | 0.01 to 999,999,999.99 | — | user |
-| interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0.00 to 100.00, two decimals | — | user |
+| interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0 to 100, up to four decimals | — | user |
 | rateType | How the rate is expressed | enum | those types | EA, MV, NAMV | — | user |
 | termMonths | Term (loan, mortgage) | integer | those types | 1 to 480 | — | user |
 | createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
@@ -349,6 +349,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given the user picks yellow `#E7C100` from the neutral palette
   When the account is shown on the home's accounts card
   Then its name and balance on that color are white, as the palette defines
+- **AC-ACC-003-07 — Color by its red, green and blue values**
+  Given a user creating an account
+  When they enter "231, 24, 30"
+  Then the account is saved with color #E7181E; a value above 255 is rejected
 
 **Edge cases**
 - Lowercase codes (#e7181e) are accepted and stored in uppercase.
@@ -752,7 +756,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | creditLimit | money | yes | 0.01–999,999,999.99 | — | BR-ACC-010 |
-| interestRate | percentage | yes | 0.00–100.00, two decimals | — | BR-ACC-010 |
+| interestRate | percentage | yes | 0–100, up to four decimals | — | BR-ACC-010 |
 | rateType | enum | yes | EA, MV, NAMV | — | BR-ACC-010, BR-ACC-012 |
 
 **Acceptance criteria**
@@ -773,6 +777,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a user entering a credit card's rate
   When they look at the rate field
   Then a help text tells them to check the rate and rate type with their bank
+- **AC-ACC-011-05 — The rate as the bank publishes it (BR-ACC-010, BR-ACC-012)**
+  Given a new credit card whose rate type is MV
+  When the user writes 2.1594, or 2,1594
+  Then it is saved with its four decimals and 29.22 % EA is shown as its equivalent; 2.15941 is rejected
 
 **Edge cases**
 - Rate 0.00 → plans without interest.
@@ -1527,7 +1535,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Main flow**
 1. The user gives a name, a color and an icon, and confirms.
 2. The system creates the pocket, empty.
-3. The user can change its data or delete it, after confirming.
+3. The user can change its data or, when it holds nothing, delete it, after confirming.
 
 **Data and validations**
 
@@ -1541,8 +1549,8 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 - **AC-ACC-027-01 — Create, change and delete (BR-ACC-032)**
   Given "Nequi" with 500,000.00 and the pocket "Trip" with 200,000.00
-  When the user renames it to "Beach" and later deletes it
-  Then every device of theirs shows it, and with it deleted the 500,000.00 are available
+  When the user renames it to "Beach", takes out the 200,000.00 and later deletes it
+  Then every device of theirs shows it, and the 500,000.00 are available
 - **AC-ACC-027-02 — Which accounts and how many (BR-ACC-032)**
   Given an investment account, a joint account and an account with 10 pockets
   When the user creates a pocket in each
@@ -1559,8 +1567,12 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given an account without transactions, with 500,000.00 and 200,000.00 in a pocket
   When the user changes it to investment, changes its currency or lowers its initial balance to 199,999.99
   Then it is refused; deleting the account deletes its pockets
+- **AC-ACC-027-06 — Not with money in it (BR-ACC-032)**
+  Given the pocket "Trip" with 200,000.00
+  When the user deletes it
+  Then it is refused and they are told to take the money out first; once it holds 0.00 it is deleted
 
-**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253
+**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253, DEC-279
 
 ### FR-ACC-028 — Put money in a pocket and take it out
 
@@ -1610,7 +1622,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Alternative and error flows**
 - **A1 — Same balance** (BR-ACC-033): nothing is missing.
-- **A2 — A credit card owes less** (BR-ACC-033): the user is told to record the payment.
+- **A2 — A credit card, a loan or a mortgage owes less** (BR-ACC-033): the user is told to record the payment.
 
 **Postconditions**
 - The balance is the one written, once the transaction is recorded.
@@ -1630,13 +1642,13 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - **AC-ACC-029-02 — Accounts of debt (BR-ACC-033)**
   Given a credit card that owes 10,000.00
   When the user writes that 10,500.00 are owed
-  Then an expense of 500.00 is proposed
+  Then an expense of 500.00 is proposed; a loan that owes more, the same
 - **AC-ACC-029-03 — Nothing to propose (BR-ACC-033)**
-  Given a credit card that owes 10,000.00
+  Given a credit card, a loan or a mortgage that owes 10,000.00
   When the user writes that 9,000.00 are owed, or 10,000.00
   Then nothing is proposed and the user is told why
 
-**Traceability:** FR-ACC-029 · BR-ACC-033, BR-TRX-003, BR-ACC-004 · DEC-259
+**Traceability:** FR-ACC-029 · BR-ACC-033, BR-TRX-003, BR-ACC-004 · DEC-259, DEC-281
 
 ### FR-ACC-030 — Statement of a credit card
 
@@ -1684,9 +1696,61 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a new credit card
   When the user gives only the cut-off day, or a day 0 or 32
   Then it is not saved; without any of the two it is
+- **AC-ACC-030-05 — A card with what it owes and its days (BR-ACC-034, BR-ACC-003)**
+  Given a new credit card with a limit of 5,000,000.00
+  When the user says that it owes 1,250,000.00, is cut on the 15th and paid on the 2nd
+  Then it is saved with a balance of −1,250,000.00 and both days
 
 **Edge cases**
 - On the day of the cut, its statement is still open.
 - A statement that was not paid in time is shown as due; the app calculates no late interest.
 
-**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268
+**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268, DEC-276
+
+### FR-ACC-031 — Part of each income to a pocket
+
+**Description:** A pocket fills by itself with a percentage of what comes into its account.
+
+**Actor:** user / system · **Trigger:** creating or changing a pocket; recording an income
+
+**Preconditions**
+- The account can have pockets (BR-ACC-032).
+
+**Main flow**
+1. The user gives the pocket the percentage it takes.
+2. An income is recorded in the account, by the user or by confirming a planned one.
+3. The system puts the part of each pocket in it and keeps it in its history.
+
+**Alternative and error flows**
+- **A1 — The percentages add up to more than 100** (BR-ACC-035): the pocket is not saved.
+- **A2 — The income is corrected or deleted** (BR-ACC-035): the parts are corrected with it.
+
+**Postconditions**
+- The balance of the account has the whole income; what is available, the income less the parts.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| incomePercent | percentage | no | above 0, up to 100, two decimals; 100 for all the pockets of the account | none | BR-ACC-035 |
+
+**Acceptance criteria**
+
+- **AC-ACC-031-01 — An income is shared (BR-ACC-035)**
+  Given "Nequi" with the pockets "Trip", 10 %, and "House", 33.33 %
+  When an income of 100,000.01 is recorded in it
+  Then "Trip" receives 10,000.00 and "House" 33,330.00, and the balance grows by the whole income
+- **AC-ACC-031-02 — Corrected, moved or deleted (BR-ACC-035)**
+  Given that income
+  When the user corrects its amount to 50,000.00, and later deletes it
+  Then "Trip" is left with 5,000.00 and then with nothing; if part of it was taken out before, it gives back only what it holds
+- **AC-ACC-031-03 — What is not shared, and the limits (BR-ACC-035)**
+  Given a pocket that takes 60 %
+  When a transfer, a borrowed amount, a refund or a cashback arrives in the account, or another pocket asks for 40.01 %
+  Then nothing goes to the pocket, and the other one is refused
+
+**Edge cases**
+- An income recorded without connection is shared at once on the device; the server reaches the same parts.
+- An income recorded before the pocket took part is not shared when it is corrected.
+
+**Traceability:** FR-ACC-031 · BR-ACC-035, BR-ACC-032 · DEC-278

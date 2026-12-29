@@ -114,7 +114,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-DBT-009 |
 | currency | currency code | yes | user's currencies | account currency | BR-DBT-003 |
 | dueDate | date | only when shared with a friend | ≥ today | none | BR-DBT-005 |
-| monthlyRate | percentage | no | 0.01–100, 2 decimals | none | BR-DBT-018 |
+| monthlyRate | percentage | no | 0.01–100, up to 4 decimals | none | BR-DBT-018 |
 
 **Acceptance criteria**
 
