@@ -70,6 +70,49 @@ class CardsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-TRX-008-07 an expense keeps which debit card of the account paid it, also when it was planned`() {
+        val ana = registerUser(); val luis = registerUser()
+        val savings = opened(ana, "savings"); val checking = opened(ana, "checking")
+        val visa = debit(ana, savings); val master = debit(ana, savings); val payroll = debit(ana, checking)
+        val theirs = debit(luis, opened(luis, "savings"))
+        val category = asUser(ana) { it.sql("select id from app.category where type = 'expense' and parent_id is not null limit 1").query(UUID::class.java).single() }
+        fun pay(id: UUID, card: UUID?, method: String = "debit_card", account: UUID = savings) =
+            mapOf("id" to id, "type" to "expense", "amountMinor" to 1_000_00, "accountId" to account, "categoryId" to category, "paymentMethod" to method, "debitCardId" to card)
+        fun card(table: String, id: UUID) = downloaded(ana, table, id)!!.path("debit_card_id").let { if (it.isNull || it.isMissingNode) null else UUID.fromString(it.asText()) }
+        val paid = UUID.randomUUID()
+        ok(send(ana, "RecordTransaction", pay(paid, visa)))
+        assertEquals(visa, card("transaction", paid))
+        ok(send(ana, "EditTransaction", pay(paid, master)))
+        assertEquals(master, card("transaction", paid))
+        // An app that does not know the cards leaves it; another method has none.
+        ok(send(ana, "EditTransaction", pay(paid, null)))
+        assertEquals(master, card("transaction", paid))
+        ok(send(ana, "EditTransaction", pay(paid, master, "cash")))
+        assertNull(card("transaction", paid))
+        // A card of another account or person never stops the expense: it is recorded without it.
+        for (other in listOf(payroll, theirs, UUID.randomUUID())) { ok(send(ana, "EditTransaction", pay(paid, other))); assertNull(card("transaction", paid)) }
+
+        val plan = UUID.randomUUID()
+        val rent = mapOf("id" to plan, "type" to "expense", "name" to "Rent", "categoryId" to category, "accountId" to savings, "amountMinor" to 2_000_00, "currency" to "COP", "paymentMethod" to "debit_card", "paymentDate" to "2026-03-12", "debitCardId" to visa,
+            "recurrence" to mapOf("unit" to "month", "every" to 1, "monthlyMode" to "by_day", "monthDay" to 12))
+        ok(send(ana, "CreatePlannedPayment", rent))
+        assertEquals(visa, card("planned_payment", plan))
+        val due = asUser(ana) { it.sql("select id from app.occurrence where planned_payment_id = ? order by due_date limit 3").param(plan).query(UUID::class.java).list() }
+        fun confirm(occurrence: UUID, extra: Map<String, Any?> = emptyMap()): UUID = UUID.randomUUID().also { ok(send(ana, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence, "transactionId" to it) + extra)) }
+        assertEquals(visa, card("transaction", confirm(due[0])))
+        assertEquals(master, card("transaction", confirm(due[1], mapOf("debitCardId" to master))))
+        assertEquals(payroll, card("transaction", confirm(due[2], mapOf("payingAccountId" to checking, "paymentMethod" to "debit_card", "debitCardId" to payroll))))
+        ok(send(ana, "UpdatePlannedPayment", rent + mapOf("debitCardId" to master)))
+        assertEquals(master, card("planned_payment", plan))
+        // The card goes; what it paid stays.
+        val last = UUID.randomUUID()
+        ok(send(ana, "RecordTransaction", pay(last, master)))
+        ok(send(ana, "DeleteCard", mapOf("id" to master)))
+        assertEquals(listOf(null, null), listOf(card("transaction", last), card("planned_payment", plan)))
+        assertEquals("debit_card", downloaded(ana, "transaction", last)!!.path("payment_method").asText())
+    }
+
+    @Test
     fun `AC-ACC-022-06 BR-ACC-027 a debit card without a savings or checking account is refused`() {
         val ana = registerUser()
         val general = opened(ana, "general"); val savings = opened(ana, "savings")

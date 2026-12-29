@@ -8,6 +8,8 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
+import com.yourfinanceapp.backend.pockets.application.AccountIncome
+import com.yourfinanceapp.backend.pockets.application.PocketIncome
 import com.yourfinanceapp.rules.group.SharedExpenses
 import com.yourfinanceapp.rules.ledger.OccurredOn
 import com.yourfinanceapp.rules.ledger.Refunds
@@ -36,9 +38,12 @@ private fun requireManual(transaction: StoredTransaction) {
     }
 }
 
+/** What the stored transaction put in its account as an income, whose effect was [deltas]; null when it is not one. */
+private fun StoredTransaction.income(deltas: Map<UUID, Long>): AccountIncome? = deltas.entries.singleOrNull()?.let { (account, delta) -> AccountIncome.of(type, account, delta) }
+
 /** FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029: records an income, an expense, a transfer or a cash advance. */
 @Component
-class RecordTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites) : CommandHandler {
+class RecordTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites, private val pockets: PocketIncome) : CommandHandler {
     override val type = "RecordTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -56,7 +61,9 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         ledger.requireNotBeforeLatest(db, prepared.deltas.keys, recordedAt)
 
         ledger.insert(db, context.userId, prepared, recordedAt, zone, context.receivedAt)
-        val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), prepared.deltas)
+        // BR-ACC-035: before the balance is checked, so it is checked against what the pockets hold then.
+        val shared = pockets.share(db, context.userId, payload.id, recordedAt, accounts, before = null, after = AccountIncome.of(draft.type, payload.accountId, draft.amountMinor))
+        val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, shared, emptyMap(), prepared.deltas)
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
         ledger.replacePlan(db, context.userId, prepared, OccurredOn.instant(payload.occurredOn, recordedAt, zone), zone)
@@ -67,7 +74,12 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
 
 /** FR-TRX-025: changes any field of a transaction that is the latest of every account it affects, except its time. */
 @Component
-class EditTransactionHandler(private val ledger: TransactionLedger, private val joint: JointAccountWrites, private val parts: SharedParts) : CommandHandler {
+class EditTransactionHandler(
+    private val ledger: TransactionLedger,
+    private val joint: JointAccountWrites,
+    private val parts: SharedParts,
+    private val pockets: PocketIncome,
+) : CommandHandler {
     override val type = "EditTransaction"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -89,16 +101,20 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             if (same) SharedExpenses.checkFits(draft.amountMinor, others).orRejectWithReason() else SharedExpenses.checkRemove(others).orRejectWithReason()
         }
 
-        val balances = ledger.replaceEffects(db, context.userId, payload.id, stored.recordedAt, accounts, old, prepared.deltas)
+        val shared = pockets.share(
+            db, context.userId, payload.id, context.request.recordedAt, accounts, before = stored.income(old), after = AccountIncome.of(draft.type, payload.accountId, draft.amountMinor),
+        )
+        val balances = ledger.replaceEffects(db, context.userId, payload.id, stored.recordedAt, shared, old, prepared.deltas)
         // BR-TRX-007: the recorded time never changes; the day it happened may (BR-TRX-030).
         val day = OccurredOn.check(payload.occurredOn, stored.recordedAt, stored.recordedZone).orRejectWithReason()
         val happenedAt = OccurredOn.instant(day, stored.recordedAt, stored.recordedZone)
+        val card = db.sql("select debit_card_id from app.transaction where id = ? and account_id = ? and debit_card_id is not null").params(payload.id, payload.accountId).query(UUID::class.java).list().firstOrNull()
         db.sql(
             """
             update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
               destination_account_id = ?, destination_amount_minor = ?, effective_rate = ?, category_id = ?, note = ?,
               counterparty_id = ?, payment_method = ?, warranty_months = ?, warranty_product = ?, gross_amount_minor = ?,
-              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?, occurred_on = ?, interest_free = ?, interest_in_one = ?
+              installments = ?, original_amount_minor = ?, original_currency = ?, local_rate = ?, occurred_on = ?, interest_free = ?, interest_in_one = ?, debit_card_id = ?
             where id = ?
             """,
         ).params(
@@ -107,7 +123,8 @@ class EditTransactionHandler(private val ledger: TransactionLedger, private val 
             draft.destinationAmountMinor, ledger.effectiveRate(prepared), payload.categoryId, draft.note, payload.counterpartyId,
             draft.paymentMethod!!.code, draft.warrantyMonths, prepared.warrantyProduct, draft.grossAmountMinor, draft.installments,
             draft.original?.amountMinor, draft.original?.currency, ledger.localRate(db, context.userId, prepared, happenedAt),
-            day, draft.interestFree, draft.interestInOne, payload.id,
+            day, draft.interestFree, draft.interestInOne,
+            ledger.debitCard(db, payload.debitCardId, payload.accountId, draft.paymentMethod, kept = card), payload.id,
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
@@ -154,6 +171,7 @@ class DeleteTransactionHandler(
     private val plans: InstallmentPlans,
     private val joint: JointAccountWrites,
     private val debts: com.yourfinanceapp.backend.debts.application.DebtMovements,
+    private val pockets: PocketIncome,
 ) : CommandHandler {
     override val type = "DeleteTransaction"
 
@@ -176,7 +194,8 @@ class DeleteTransactionHandler(
         ledger.requireLatest(db, id, old.keys)
         SharedExpenses.checkRemove(db.sql("select app.shared_with_others(?)").param(id).query(Long::class.java).single()).orRejectWithReason()
         // Deleting an income or the incoming side of a transfer is checked too (BR-TRX-008).
-        val balances = ledger.replaceEffects(db, context.userId, id, stored.recordedAt, accounts, old, emptyMap())
+        val shared = pockets.share(db, context.userId, id, context.request.recordedAt, accounts, before = stored.income(old), after = null)
+        val balances = ledger.replaceEffects(db, context.userId, id, stored.recordedAt, shared, old, emptyMap())
         db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
             .params(context.receivedAt.atOffset(ZoneOffset.UTC), id).update()
         // FR-ACC-014 A2: the plan of a deleted purchase or cash advance is cancelled.

@@ -6,6 +6,8 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
+import com.yourfinanceapp.backend.pockets.application.AccountIncome
+import com.yourfinanceapp.backend.pockets.application.PocketIncome
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.transactions.application.TransactionPayload
 import com.yourfinanceapp.rules.currency.Conversion
@@ -41,6 +43,8 @@ data class ConfirmOccurrencePayload(
     val paymentMethod: String? = null,
     /** BR-PLN-019: what reaches the destination of a planned transfer in another currency. */
     val destinationAmountMinor: Long? = null,
+    /** BR-TRX-028: the debit card it is paid with; null as it was planned. */
+    val debitCardId: UUID? = null,
 )
 
 /**
@@ -54,6 +58,7 @@ class ConfirmOccurrenceHandler(
     private val store: PlannedPaymentStore,
     private val joint: JointAccountWrites,
     private val debts: com.yourfinanceapp.backend.debts.application.DebtMovements,
+    private val pockets: PocketIncome,
 ) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
@@ -98,6 +103,7 @@ class ConfirmOccurrenceHandler(
                 sourceAccountId = accountId.takeIf { transfer }, destinationAccountId = payment.destinationAccountId, destinationAmountMinor = payload.destinationAmountMinor,
                 categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
                 tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payload.paymentMethod ?: payment.paymentMethod,
+                debitCardId = payload.debitCardId ?: payment.debitCardId,
                 // BR-PLN-010, BR-TRX-027: paid in the account's currency, it keeps the amount in the planned one.
                 originalAmountMinor = planned.takeUnless { transfer }, originalCurrency = payment.currency.takeUnless { transfer },
             ),
@@ -108,7 +114,8 @@ class ConfirmOccurrenceHandler(
         // BR-ACC-013: a planned transfer out of a credit card is a cash advance too.
         ledger.replacePlan(db, context.userId, prepared, recordedAt, context.request.recordedZone)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
-        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, emptyMap(), prepared.deltas)
+        val shared = pockets.share(db, context.userId, transactionId, recordedAt, accounts, before = null, after = AccountIncome.of(prepared.type, accountId, amount.paidMinor))
+        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, shared, emptyMap(), prepared.deltas)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")
             .params(transactionId, amount.effectiveRate, payload.occurrenceId).update()
         store.extend(db, context.userId, payment, store.today(context))

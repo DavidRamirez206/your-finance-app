@@ -10,13 +10,18 @@ import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.account.Pockets
+import java.math.BigDecimal
 import java.time.ZoneOffset
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
 /** A pocket as the user left it; [accountId] is only read when it is created: a pocket never changes account. */
-data class PocketPayload(val id: UUID, val accountId: UUID? = null, val name: String = "", val color: String = "", val icon: String = "")
+data class PocketPayload(
+    val id: UUID, val accountId: UUID? = null, val name: String = "", val color: String = "", val icon: String = "",
+    /** BR-ACC-035: the part of each new income that goes to it, 0 when none; null when the app does not know of it. */
+    val incomePercent: BigDecimal? = null,
+)
 
 /** Money put in a pocket, positive, or taken out of it, negative. */
 data class PocketMovePayload(val id: UUID, val pocketId: UUID, val deltaMinor: Long)
@@ -55,6 +60,13 @@ class PocketSupport(private val ledger: TransactionLedger) {
         return Triple(name, color, payload.icon)
     }
 
+    /** The part of each new income, ready to store; one that is not sent stays as it was. */
+    fun incomePercent(db: JdbcClient, payload: PocketPayload, accountId: UUID): BigDecimal? {
+        if (payload.incomePercent == null) return db.sql("select income_percent from app.pocket where id = ?").param(payload.id).query { rs, _ -> listOf(rs.getBigDecimal(1)) }.list().firstOrNull()?.first()
+        val others = db.sql("select income_percent from app.pocket where account_id = ? and id <> ? and income_percent is not null").params(accountId, payload.id).query(BigDecimal::class.java).list()
+        return Pockets.checkIncomePercent(payload.incomePercent, others).orRejectWithReason()
+    }
+
     fun version(db: JdbcClient, id: UUID): Map<String, Any?> = mapOf("version" to db.sql("select version from app.pocket where id = ?").param(id).query(Long::class.java).single())
 }
 
@@ -71,13 +83,13 @@ class CreatePocketHandler(private val support: PocketSupport) : CommandHandler {
         val existing = db.sql("select count(*) from app.pocket where account_id = ?").param(account.id).query(Int::class.java).single()
         Pockets.checkNew(account.type, account.joint, existing).orRejectWithReason()
         val (name, color, icon) = support.checked(db, payload, account.id)
-        db.sql("insert into app.pocket (id, user_id, account_id, name, color, icon) values (?, ?, ?, ?, ?, ?)")
-            .params(payload.id, context.userId, account.id, name, color, icon).update()
+        db.sql("insert into app.pocket (id, user_id, account_id, name, color, icon, income_percent) values (?, ?, ?, ?, ?, ?, ?)")
+            .params(payload.id, context.userId, account.id, name, color, icon, support.incomePercent(db, payload, account.id)).update()
         return support.version(db, payload.id)
     }
 }
 
-/** FR-ACC-027: the name, the color and the icon of a pocket. */
+/** FR-ACC-027, FR-ACC-031: the name, the color and the icon of a pocket, and the part of each income it takes. */
 @Component
 class UpdatePocketHandler(private val support: PocketSupport) : CommandHandler {
     override val type = "UpdatePocket"
@@ -87,12 +99,12 @@ class UpdatePocketHandler(private val support: PocketSupport) : CommandHandler {
         val db = context.db
         val pocket = support.lock(db, payload.id)
         val (name, color, icon) = support.checked(db, payload, pocket.account.id)
-        db.sql("update app.pocket set name = ?, color = ?, icon = ? where id = ?").params(name, color, icon, pocket.id).update()
+        db.sql("update app.pocket set name = ?, color = ?, icon = ?, income_percent = ? where id = ?").params(name, color, icon, support.incomePercent(db, payload, pocket.account.id), pocket.id).update()
         return support.version(db, pocket.id)
     }
 }
 
-/** FR-ACC-027, BR-ACC-032: the pocket goes with its history, and its money is available again in the account. */
+/** FR-ACC-027, BR-ACC-032: an empty pocket goes with its history. */
 @Component
 class DeletePocketHandler(private val support: PocketSupport) : CommandHandler {
     override val type = "DeletePocket"
@@ -102,6 +114,7 @@ class DeletePocketHandler(private val support: PocketSupport) : CommandHandler {
         val pocket = support.lock(db, support.payload(context, PocketIdPayload::class.java).id)
         val linked = db.sql("select exists (select 1 from app.goal_pocket where pocket_id = ?)").param(pocket.id).query(Boolean::class.java).single()
         if (linked) throw CommandRejected(Pockets.RULE, "goal")
+        Pockets.checkDelete(pocket.amountMinor).orRejectWithReason()
         db.sql("delete from app.pocket where id = ?").param(pocket.id).update()
         return mapOf("deleted" to pocket.id)
     }

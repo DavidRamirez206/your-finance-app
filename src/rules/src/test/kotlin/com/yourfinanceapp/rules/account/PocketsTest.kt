@@ -92,4 +92,54 @@ class PocketsTest {
         assertEquals(RuleResult.ok(Unit), Goals.checkAccountPockets(listOf("g"), "g"))
         assertEquals("BR-GOL-009" to "pocket_linked", rejected(Goals.checkAccountPockets(listOf("g", "h"), "g")))
     }
+
+    private fun percent(value: String) = java.math.BigDecimal(value)
+    private fun part(id: String, percent: String, held: Long = 0, given: Long = 0, moves: Int = 0) = Pockets.IncomePart(id, percent(percent), held, given, moves)
+
+    @Test
+    fun `BR-ACC-035 the part of each income goes from 0_01 to 100 percent, and all the pockets take 100 at most`() {
+        assertEquals(RuleResult.ok(null), Pockets.checkIncomePercent(null, emptyList()))
+        assertEquals(RuleResult.ok(null), Pockets.checkIncomePercent(percent("0"), listOf(percent("100"))))
+        assertEquals(RuleResult.ok(percent("10.00")), Pockets.checkIncomePercent(percent("10"), emptyList()))
+        for (fine in listOf("0.01", "12.5", "100", "20.500")) assertIs<RuleResult.Ok<*>>(Pockets.checkIncomePercent(percent(fine), emptyList()))
+        for (wrong in listOf("-1", "0.001", "100.01")) assertEquals("BR-ACC-035" to "percent", rejected(Pockets.checkIncomePercent(percent(wrong), emptyList())))
+        assertIs<RuleResult.Ok<*>>(Pockets.checkIncomePercent(percent("30"), listOf(percent("50"), percent("20"))))
+        assertEquals("BR-ACC-035" to "total", rejected(Pockets.checkIncomePercent(percent("30.01"), listOf(percent("50"), percent("20")))))
+    }
+
+    @Test
+    fun `AC-ACC-031-01 each pocket takes its part of the income, rounded down`() {
+        // 1,000,000.00: 10 % to "Trip" and 33.33 % to "Rent".
+        val moves = Pockets.shareIncome("t-1", 100_000_000, listOf(part("trip", "10", held = 500), part("rent", "33.33")))
+        assertEquals(listOf(Triple("trip", 10_000_000L, 10_000_500L), Triple("rent", 33_330_000L, 33_330_000L)), moves.map { Triple(it.pocketId, it.deltaMinor, it.afterMinor) })
+        // Three parts of 33.33 % of 1.00 leave 0.01 available; of 0.01 there is nothing to share.
+        assertEquals(33, Pockets.incomePartMinor(100, percent("33.33")))
+        assertEquals(emptyList(), Pockets.shareIncome("t-1", 1, listOf(part("trip", "50"))))
+        assertEquals(99_999_999_999, Pockets.incomePartMinor(99_999_999_999, percent("100")))
+    }
+
+    @Test
+    fun `AC-ACC-031-03 a corrected or deleted income corrects what it left, up to what the pocket still holds`() {
+        fun delta(income: Long?, held: Long) = Pockets.shareIncome("t-1", income, listOf(part("trip", "10", held, given = 10_000, moves = 1))).singleOrNull()?.deltaMinor
+        assertEquals(10_000, delta(200_000, held = 10_000))
+        assertEquals(-5_000, delta(50_000, held = 10_000))
+        assertEquals(null, delta(100_000, held = 10_000))
+        assertEquals(-10_000, delta(null, held = 12_000))
+        // The user took part of it out: only what is left goes back.
+        assertEquals(-3_000, delta(null, held = 3_000))
+        assertEquals(null, delta(null, held = 0))
+    }
+
+    @Test
+    fun `BR-ACC-035 each move of an income has an id of its own, the same everywhere`() {
+        val ids = listOf(Pockets.moveId("t-1", "p-1", 0), Pockets.moveId("t-1", "p-1", 1), Pockets.moveId("t-1", "p-2", 0), Pockets.moveId("t-2", "p-1", 0))
+        assertEquals(4, ids.toSet().size)
+        assertEquals(ids.first(), Pockets.shareIncome("t-1", 100, listOf(part("p-1", "10"))).single().id)
+    }
+
+    @Test
+    fun `AC-ACC-027-06 only an empty pocket is deleted`() {
+        assertEquals(RuleResult.ok(Unit), Pockets.checkDelete(0))
+        assertEquals("BR-ACC-032" to "not_empty", rejected(Pockets.checkDelete(1)))
+    }
 }

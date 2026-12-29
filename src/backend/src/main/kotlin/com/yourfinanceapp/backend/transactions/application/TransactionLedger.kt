@@ -70,6 +70,8 @@ data class TransactionPayload(
     val interestFree: Boolean = false,
     /** BR-TRX-032: paid in one installment, with a month of interest. */
     val interestInOne: Boolean = false,
+    /** BR-TRX-028: the debit card it is paid with. */
+    val debitCardId: UUID? = null,
 )
 
 data class OperatingCostPayload(val concept: String, val amountMinor: Long)
@@ -467,6 +469,16 @@ class TransactionLedger(
         )
     }
 
+    /**
+     * BR-TRX-028: the debit card to store: the [requested] one while it is the user's and spends from the account, or
+     * the one it had, [kept]. A card that was deleted or moved meanwhile never stops what was paid with it.
+     */
+    fun debitCard(db: JdbcClient, requested: UUID?, accountId: UUID?, method: PaymentMethod?, kept: UUID? = null): UUID? = when {
+        method != PaymentMethod.DEBIT_CARD || accountId == null -> null
+        requested == null || requested == kept -> kept
+        else -> db.sql("select id from app.card where id = ? and kind = 'debit' and account_id = ? and user_id = app.current_user_id()").params(requested, accountId).query(UUID::class.java).list().firstOrNull()
+    }
+
     /** Stores a checked transaction; its effect on the balances is applied with [replaceEffects]. */
     fun insert(
         db: JdbcClient,
@@ -488,8 +500,8 @@ class TransactionLedger(
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, source_account_id, destination_account_id,
               destination_amount_minor, effective_rate, category_id, note, counterparty_id, payment_method, warranty_months,
               warranty_product, gross_amount_minor, installments, original_amount_minor, original_currency, recorded_at, recorded_zone,
-              received_at, local_rate, origin, origin_ref, occurred_on, interest_free, interest_in_one)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              received_at, local_rate, origin, origin_ref, occurred_on, interest_free, interest_in_one, debit_card_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, userId, draft.type.code, draft.amountMinor, prepared.currency,
@@ -499,6 +511,7 @@ class TransactionLedger(
             prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, draft.original?.amountMinor, draft.original?.currency,
             recordedAt.atOffset(ZoneOffset.UTC), zone, receivedAt.atOffset(ZoneOffset.UTC),
             localRate(db, userId, prepared, happenedAt), origin.code, originRef, day, draft.interestFree, draft.interestInOne,
+            debitCard(db, payload.debitCardId, payload.accountId, draft.paymentMethod),
         ).update()
     }
 

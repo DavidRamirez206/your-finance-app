@@ -237,6 +237,7 @@ class PaySharedOccurrenceHandler(
                 note = PlannedConfirmation.note(plan.name, plan.description),
                 // The owner's tags and payee are theirs only.
                 tagIds = if (owner) plan.tagIds else emptyList(), counterpartyId = plan.counterpartyId.takeIf { owner }, paymentMethod = plan.paymentMethod,
+                debitCardId = plan.debitCardId.takeIf { owner },
                 originalAmountMinor = plan.amountMinor, originalCurrency = plan.currency,
             ),
             accounts,

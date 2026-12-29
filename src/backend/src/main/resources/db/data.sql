@@ -1716,6 +1716,15 @@ create table if not exists app.pocket_move (
 create index if not exists pocket_move_user_idx on app.pocket_move (user_id, version);
 create index if not exists pocket_move_pocket_idx on app.pocket_move (pocket_id, recorded_at desc);
 
+-- DEC-278, BR-ACC-035: the part of each new income of the account that goes to the pocket, in percent; null is none.
+-- A move made by an income keeps which one and the percentage it had, so correcting or deleting the income corrects it.
+alter table app.pocket add column if not exists income_percent numeric(5,2) check (income_percent > 0 and income_percent <= 100);
+alter table app.pocket_move add column if not exists transaction_id uuid references app.transaction (id) on delete set null;
+alter table app.pocket_move add column if not exists income_percent numeric(5,2) check (income_percent > 0 and income_percent <= 100);
+create index if not exists pocket_move_transaction_idx on app.pocket_move (transaction_id) where transaction_id is not null;
+comment on column app.pocket.income_percent is 'Part of each new income of the account set aside here, in percent; null when none (BR-ACC-035).';
+comment on column app.pocket_move.transaction_id is 'The income that made the move; null when the user made it (BR-ACC-035).';
+
 -- BR-GOL-009: the pockets that save for a goal; each one for one goal at most.
 create table if not exists app.goal_pocket (
   user_id   uuid not null,
@@ -1729,6 +1738,11 @@ create table if not exists app.goal_pocket (
 
 -- DEC-248, BR-ACC-030: the handling fee of a card is a planned payment that says so; one for each card.
 alter table app.planned_payment add column if not exists card_id uuid references app.card (id) on delete cascade;
+-- DEC-280, BR-TRX-028: which debit card pays, when the account has several. Without the card what was recorded stays.
+alter table app.transaction add column if not exists debit_card_id uuid references app.card (id) on delete set null;
+alter table app.planned_payment add column if not exists debit_card_id uuid references app.card (id) on delete set null;
+create index if not exists transaction_debit_card_idx on app.transaction (debit_card_id) where debit_card_id is not null;
+create index if not exists planned_payment_debit_card_idx on app.planned_payment (debit_card_id) where debit_card_id is not null;
 create unique index if not exists planned_payment_card_idx on app.planned_payment (card_id) where card_id is not null;
 do $$
 begin

@@ -74,6 +74,8 @@ data class PlannedPaymentPayload(
     val cardId: UUID? = null,
     /** BR-PLN-019: where a planned transfer goes; [accountId] is where it leaves from. */
     val destinationAccountId: UUID? = null,
+    /** BR-TRX-028: the debit card it is paid with. */
+    val debitCardId: UUID? = null,
 )
 
 /** A stored planned payment, as far as the commands need it. */
@@ -99,6 +101,7 @@ class StoredPlanned(
     val perPerson: Map<UUID, Long>,
     val cardId: UUID?,
     val destinationAccountId: UUID?,
+    val debitCardId: UUID?,
 )
 
 /** Planned payments and their occurrences (PLN, ADR-0024). */
@@ -147,6 +150,7 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             rs.getObject("user_id", UUID::class.java), rs.getString("split"),
             rs.getString("per_person")?.let { json -> mapper.readValue(json, perPersonType).mapKeys { UUID.fromString(it.key) } }.orEmpty(),
             rs.getObject("card_id", UUID::class.java), rs.getObject("destination_account_id", UUID::class.java),
+            rs.getObject("debit_card_id", UUID::class.java),
         )
     }
 
@@ -186,25 +190,27 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
             r?.unit, r?.every, r?.weekdays, r?.monthlyMode, r?.monthDay, r?.ordinal, r?.weekday, r?.end, r?.untilDate, r?.count,
         )
         val shared = listOf(payload.destinationAccountId, payload.split, payload.perPerson?.takeIf { payload.split == PlanSplit.PER_PERSON.code }?.let { amounts -> mapper.writeValueAsString(amounts.mapKeys { it.key.toString() }) })
+        val before = if (insert) null else db.sql("select debit_card_id from app.planned_payment where id = ? and account_id = ? and debit_card_id is not null").params(payload.id, payload.accountId).query(UUID::class.java).list().firstOrNull()
+        val card = ledger.debitCard(db, payload.debitCardId, payload.accountId, draft.paymentMethod, kept = before)
         if (insert) {
             db.sql(
                 """
                 insert into app.planned_payment (type, name, description, category_id, account_id, amount_minor, currency, payment_method,
                   counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every, rec_weekdays, rec_monthly_mode, rec_month_day,
-                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, destination_account_id, split, per_person, id, user_id, card_id)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+                  rec_ordinal, rec_weekday, rec_end, rec_until, rec_count, destination_account_id, split, per_person, debit_card_id, id, user_id, card_id)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
                 """,
-            ).params(values + shared + listOf(payload.id, userId, payload.cardId)).update()
+            ).params(values + shared + listOf(card, payload.id, userId, payload.cardId)).update()
         } else {
             db.sql(
                 """
                 update app.planned_payment set type = ?, name = ?, description = ?, category_id = ?, account_id = ?, amount_minor = ?,
                   currency = ?, payment_method = ?, counterparty_id = ?, frequency = ?, payment_date = ?, reminder = ?, rec_unit = ?,
                   rec_every = ?, rec_weekdays = ?, rec_monthly_mode = ?, rec_month_day = ?, rec_ordinal = ?, rec_weekday = ?, rec_end = ?,
-                  rec_until = ?, rec_count = ?, destination_account_id = ?, split = ?, per_person = ?::jsonb
+                  rec_until = ?, rec_count = ?, destination_account_id = ?, split = ?, per_person = ?::jsonb, debit_card_id = ?
                 where id = ?
                 """,
-            ).params(values + shared + listOf(payload.id)).update()
+            ).params(values + shared + listOf(card, payload.id)).update()
         }
         replaceTags(db, userId, payload.id, payload.tagIds)
         writeReminders(db, payload.id, payload.reminders)
