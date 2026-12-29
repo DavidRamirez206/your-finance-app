@@ -2509,3 +2509,11 @@
 - **Answers:** —
 - **Decision:** A person is registered with the name alone; the last name is optional, wherever a person is registered. The last name of the user's own profile stays required (BR-AUT-002).
 - **Changes:** FR-CPT-001, BR-CPT-001 (amended); AC-CPT-001-02 (rewritten).
+
+### DEC-289 — An earlier month that does not start on the 1st goes by its dates
+
+- **Date:** 2026-12-29
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** In the transaction history, an earlier month is named by its month and year (DEC-196) only when the user's months start on the 1st. With another month start day (BR-SET-004) it is named by its first and last day, as the weeks are: "15 JAN - 14 FEB 2026".
+- **Changes:** FR-TRX-018 (source).

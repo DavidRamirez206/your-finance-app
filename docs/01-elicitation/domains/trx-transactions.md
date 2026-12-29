@@ -149,7 +149,7 @@ upload in XCT.
 ### FR-TRX-018 — Calendar period filter with navigation
 
 - **Statement:** The user can filter the history by today, this week, this month or this year, and move to the previous or next period of the same kind.
-- **Source:** SRC L74
+- **Source:** SRC L74; DEC-196, DEC-289
 - **Status:** confirmed
 - **Rules:** BR-TRX-020
 - **Screen notes:** UI-TRX-003
