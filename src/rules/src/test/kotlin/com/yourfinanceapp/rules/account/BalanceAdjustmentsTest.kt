@@ -20,12 +20,14 @@ class BalanceAdjustmentsTest {
     @Test
     fun `AC-ACC-029-02 in an account of debt what is written is what is owed`() {
         assertEquals(BalanceAdjustment(TransactionType.EXPENSE, 50_000), of(AccountType.CREDIT_CARD, -1_000_000, 1_050_000))
-        assertEquals(BalanceAdjustment(TransactionType.INCOME, 50_000), of(AccountType.LOAN, -1_000_000, 950_000))
+        assertEquals(BalanceAdjustment(TransactionType.EXPENSE, 50_000), of(AccountType.LOAN, -1_000_000, 1_050_000))
     }
 
     @Test
     fun `AC-ACC-029-03 nothing to adjust, and a card that owes less is paid`() {
         assertEquals("BR-ACC-033" to "same_balance", refused(AccountType.CHECKING, 700, 700))
         assertEquals("BR-ACC-033" to "card_owes_less", refused(AccountType.CREDIT_CARD, -1_000_000, 900_000))
+        // DEC-281: a loan that owes less was paid; it is not money earned.
+        for (loan in listOf(AccountType.LOAN, AccountType.MORTGAGE)) assertEquals("BR-ACC-033" to "loan_owes_less", refused(loan, -1_000_000, 950_000))
     }
 }
