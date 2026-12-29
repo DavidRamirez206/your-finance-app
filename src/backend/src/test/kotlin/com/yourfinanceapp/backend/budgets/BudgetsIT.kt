@@ -76,6 +76,16 @@ class BudgetsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-BUD-008-04 a budget made without connection was created when the user made it, not when it arrived`() {
+        val user = registerUser()
+        val made = java.time.Instant.now().minus(java.time.Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        val id = UUID.randomUUID()
+        assertEquals("accepted", command(user, "CreateBudget", budget(id), recordedAt = made).outcome)
+        val row = rows(user, "budget").single()
+        assertEquals(made, java.time.OffsetDateTime.parse(row.path("created_at").asText()).toInstant())
+    }
+
+    @Test
     fun `AC-BUD-001-02 the period is weekly, monthly, yearly or one-time, and the data are checked`() {
         val user = registerUser()
         val id = UUID.randomUUID()

@@ -191,12 +191,14 @@ class BudgetSupport(private val mapper: ObjectMapper, private val watcher: Budge
         } else {
             db.sql(
                 """
-                insert into app.budget (id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                insert into app.budget (id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
             ).params(
                 payload.id, context.userId, payload.name.trim(), description, period.code, payload.startDate.takeIf { dates }, payload.endDate.takeIf { dates },
                 payload.amountMinor, currency, payload.tendencyAlert, payload.exceededAlert,
+                // DEC-290: when it was created on the phone, not when it arrived; a period that ended in between counts.
+                java.sql.Timestamp.from(context.request.recordedAt),
             ).update()
         }
         for ((table, link, ids) in scope) {
