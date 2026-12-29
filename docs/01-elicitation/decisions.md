@@ -2541,3 +2541,11 @@
 - **Answers:** —
 - **Decision:** The notification preferences say when the device blocks the notifications of the app, and give access to the device setting that allows them. Before, the types showed as on although nothing arrived.
 - **Changes:** FR-NOT-008, UI-NOT-004, AC-NOT-008-01, AC-NOT-008-02, AC-NOT-008-03 (new).
+
+### DEC-293 — Accounts that owe have no balance alerts, except the minimum of a card
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The balance of a loan or a mortgage is negative until it is paid, so its minimum alert was always met and its maximum never. Loans and mortgages have no balance alert, and a credit card has only the minimum one, which watches its available credit. An alert turned on before this decision no longer notifies and goes away the next time the account is saved.
+- **Changes:** FR-ACC-004, FR-ACC-005, BR-ACC-006, BR-ACC-007 (amended); AC-ACC-004-05 (rewritten); AC-ACC-005-04 (new). Replaces the part of DEC-045 about loans and mortgages.

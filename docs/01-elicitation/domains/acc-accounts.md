@@ -38,16 +38,16 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-004 — Minimum balance alert
 
-- **Statement:** The user can turn on a minimum balance alert for an account and set its threshold; the user is notified when the balance reaches or falls below it.
-- **Source:** SRC L50-52; DEC-004, DEC-045
+- **Statement:** The user can turn on a minimum balance alert for an account that is neither a loan nor a mortgage and set its threshold; the user is notified when the balance, or the available credit of a credit card, reaches or falls below it.
+- **Source:** SRC L50-52; DEC-004, DEC-045, DEC-293
 - **Status:** confirmed
 - **Rules:** BR-ACC-006
 - **Depends on:** FR-NOT-003
 
 ### FR-ACC-005 — Maximum balance alert
 
-- **Statement:** The user can turn on a maximum balance alert for an account and set its threshold; the user is notified when the balance reaches or exceeds it.
-- **Source:** SRC L53; DEC-004
+- **Statement:** The user can turn on a maximum balance alert for an account that is not a credit card, a loan or a mortgage and set its threshold; the user is notified when the balance reaches or exceeds it.
+- **Source:** SRC L53; DEC-004, DEC-293
 - **Status:** confirmed
 - **Rules:** BR-ACC-007
 - **Depends on:** FR-NOT-003
@@ -312,18 +312,18 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-006 — Minimum balance alert behavior
 
-- **Rule:** When turned on, the threshold defaults to 0 and accepts 0 to 999,999,999.99. The alert fires when the balance is ≤ threshold. On credit card accounts the alert compares available credit (credit limit − debt) with the threshold instead of the balance. On loan and mortgage accounts the alert is off by default. The alert fires once each time the condition becomes true, not again until it has become false.
-- **On violation:** —
-- **Source:** SRC L52; DEC-004, DEC-045
+- **Rule:** When turned on, the threshold defaults to 0 and accepts 0 to 999,999,999.99. The alert fires when the balance is ≤ threshold. On credit card accounts the alert compares available credit (credit limit − debt) with the threshold instead of the balance. Loan and mortgage accounts do not have it: their balance is a debt until it is paid. The alert fires once each time the condition becomes true, not again until it has become false.
+- **On violation:** An alert sent for an account that does not have it is not kept; the account is saved.
+- **Source:** SRC L52; DEC-004, DEC-045, DEC-293
 - **Status:** assumed
 - **Assumption:** Firing once per crossing is a team proposal to avoid repeated notifications; the rest is decided.
 - **Applies to:** FR-ACC-004
 
 ### BR-ACC-007 — Maximum balance alert behavior
 
-- **Rule:** When turned on, a threshold between 0.01 and 999,999,999.99 is required. The alert fires when the balance is ≥ threshold, once each time the condition becomes true. The threshold never limits the balance.
-- **On violation:** Turning the alert on without a threshold is rejected.
-- **Source:** SRC L53; DEC-004
+- **Rule:** When turned on, a threshold between 0.01 and 999,999,999.99 is required. The alert fires when the balance is ≥ threshold, once each time the condition becomes true. The threshold never limits the balance. Credit card, loan and mortgage accounts do not have it: their balance is never above 0 while something is owed.
+- **On violation:** Turning the alert on without a threshold is rejected. An alert sent for an account that does not have it is not kept; the account is saved.
+- **Source:** SRC L53; DEC-004, DEC-293
 - **Status:** assumed
 - **Assumption:** The threshold range and firing once per crossing are team proposals.
 - **Applies to:** FR-ACC-005

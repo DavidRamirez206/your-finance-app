@@ -62,6 +62,20 @@ class AlertEdgesIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-ACC-004-05 an alert a loan had from before does not notify`() {
+        val user = registerUser()
+        val loan = account(user, mapOf("name" to "Car", "type" to "loan", "initialBalanceMinor" to -500_000, "interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12))
+        val savings = account(user, mapOf("name" to "Savings", "type" to "savings", "initialBalanceMinor" to 600_000, "minAlertEnabled" to true, "minAlertThresholdMinor" to 550_000))
+        // As it was stored before DEC-293, armed and with its condition met.
+        TestDatabase.asOwner("update app.account set min_alert_enabled = true, min_alert_threshold_minor = 0 where id = '$loan'")
+        TestDatabase.asOwner("insert into app.alert_state (user_id, account_id, kind) select user_id, id, 'minimum' from app.account where id = '$loan'")
+        ok(command(user, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "transfer", "amountMinor" to 100_000, "sourceAccountId" to savings, "destinationAccountId" to loan, "paymentMethod" to "bank_transfer")))
+        // Only the one of the savings account, which the same transfer crosses.
+        val told = asUser(user) { it.sql("select target_id from app.notification where type = 'accounts'").query(UUID::class.java).list() }
+        assertEquals(listOf(savings), told)
+    }
+
+    @Test
     fun `BR-ACC-006 a maximum alert turned on above its threshold waits for the balance to come back under it`() {
         val user = registerUser()
         val savings = account(user, mapOf("name" to "Savings", "type" to "savings", "initialBalanceMinor" to 600_000))

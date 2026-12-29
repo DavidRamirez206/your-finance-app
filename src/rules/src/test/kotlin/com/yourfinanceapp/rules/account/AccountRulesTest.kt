@@ -8,7 +8,6 @@ import com.yourfinanceapp.rules.ledger.AccountType
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -90,14 +89,18 @@ class AccountRulesTest {
     }
 
     @Test
-    fun `AC-ACC-004-05 off by default on loans`() {
-        assertFalse(Accounts.minimumAlertEnabledByDefault(AccountType.LOAN))
-        assertFalse(Accounts.minimumAlertEnabledByDefault(AccountType.MORTGAGE))
-        assertFalse(AccountDefinition("Car loan", "Loan", AccountType.LOAN, "#2E7D32").minAlertEnabled)
-        // Off by default is not forbidden: the user can turn it on.
-        val enabled = Accounts.check(loan().copy(minAlertEnabled = true)).getOrThrow()
-        assertEquals(true, enabled.minAlertEnabled)
-        assertEquals(0L, enabled.minAlertThresholdMinor)
+    fun `AC-ACC-004-05 AC-ACC-005-04 loans and mortgages keep no alert`() {
+        for (type in listOf(AccountType.LOAN, AccountType.MORTGAGE)) {
+            // A threshold that would be refused elsewhere does not stop the account: there is no alert to check.
+            val saved = Accounts.check(loan().copy(type = type, minAlertEnabled = true, minAlertThresholdMinor = -1, maxAlertEnabled = true)).getOrThrow()
+            assertEquals(listOf<Any?>(false, null, false, null), listOf(saved.minAlertEnabled, saved.minAlertThresholdMinor, saved.maxAlertEnabled, saved.maxAlertThresholdMinor), type.code)
+        }
+    }
+
+    @Test
+    fun `AC-ACC-005-04 a credit card keeps the minimum alert and not the maximum`() {
+        val saved = Accounts.check(card().copy(minAlertEnabled = true, minAlertThresholdMinor = 100, maxAlertEnabled = true, maxAlertThresholdMinor = 500)).getOrThrow()
+        assertEquals(listOf<Any?>(true, 100L, false, null), listOf(saved.minAlertEnabled, saved.minAlertThresholdMinor, saved.maxAlertEnabled, saved.maxAlertThresholdMinor))
     }
 
     @Test

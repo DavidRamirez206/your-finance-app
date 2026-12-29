@@ -129,9 +129,10 @@ class NotificationRulesTest {
     }
 
     @Test
-    fun `BR-ACC-007 a credit card's maximum alert compares its balance`() {
-        val card = AccountLimits(AccountType.CREDIT_CARD, creditLimitMinor = 200_000_000)
-        assertEquals(-5_000L, BalanceAlerts.watchedMinor(AlertKind.MAXIMUM, card, -5_000))
+    fun `BR-ACC-006 BR-ACC-007 which accounts have each alert`() {
+        fun without(kind: AlertKind) = AccountType.entries.filterNot { BalanceAlerts.offered(kind, it) }.toSet()
+        assertEquals(setOf(AccountType.LOAN, AccountType.MORTGAGE), without(AlertKind.MINIMUM))
+        assertEquals(setOf(AccountType.CREDIT_CARD, AccountType.LOAN, AccountType.MORTGAGE), without(AlertKind.MAXIMUM))
     }
 
     // ---- Planned payment reminders ----

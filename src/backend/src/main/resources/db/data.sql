@@ -541,7 +541,7 @@ create table if not exists app.account (
   constraint account_min_alert check (not min_alert_enabled or min_alert_threshold_minor is not null),
   constraint account_max_alert check (not max_alert_enabled or max_alert_threshold_minor is not null)
 );
--- BR-ACC-006: on loans and mortgages the minimum alert is off by default, not forbidden.
+-- BR-ACC-006, DEC-293: loans and mortgages have no alert. The backend turns off one sent by an earlier app instead of refusing it here.
 alter table app.account drop constraint if exists account_no_min_alert_on_loans;
 comment on column app.account.color is 'Text on this color is derived, never stored (BR-XCT-016).';
 comment on column app.account.last_sequence is 'Highest sequence used in account_entry; the backend increments it under a row lock.';

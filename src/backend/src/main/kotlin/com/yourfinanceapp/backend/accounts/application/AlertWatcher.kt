@@ -38,6 +38,8 @@ class AlertWatcher(private val notifier: Notifier) {
         if (states.isEmpty()) return
         val account = read(db, accountId) ?: return
         for ((kind, armed) in states) {
+            // DEC-293: one turned on before its type stopped having it stays silent.
+            if (!BalanceAlerts.offered(kind, account.limits.type)) continue
             val threshold = account.thresholds[kind] ?: continue
             val watched = BalanceAlerts.watchedMinor(kind, account.limits, account.balanceMinor)
             val outcome = BalanceAlerts.evaluate(kind, enabled = true, thresholdMinor = threshold, watchedMinor = watched, armed = armed)

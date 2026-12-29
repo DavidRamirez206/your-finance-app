@@ -96,6 +96,12 @@ data class AlertOutcome(val notify: Boolean, val armed: Boolean)
 
 /** Balance alerts of an account (BR-ACC-006, BR-ACC-007). */
 object BalanceAlerts {
+    /**
+     * DEC-293: whether an account of this [type] has the alert. A loan or a mortgage has none: its balance is
+     * a debt until it is paid. A credit card has the minimum one, which watches its available credit.
+     */
+    fun offered(kind: AlertKind, type: AccountType): Boolean = !type.isDebt || (kind == AlertKind.MINIMUM && type == AccountType.CREDIT_CARD)
+
     /** BR-ACC-006: the minimum threshold defaults to 0 and accepts 0 to 999,999,999.99. */
     fun checkMinimumThreshold(thresholdMinor: Long?): RuleResult<Long> =
         Money.checkAmountOrZero(thresholdMinor ?: 0, "BR-ACC-006")

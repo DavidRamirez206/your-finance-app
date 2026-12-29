@@ -408,10 +408,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a credit card with credit limit 2,000,000.00, balance −1,550,000.00 and a minimum alert at 400,000.00
   When an expense of 100,000.00 is recorded on it
   Then available credit is 350,000.00 and the user receives one notification
-- **AC-ACC-004-05 — Off by default on loans (BR-ACC-006)**
-  Given a user creating a loan account
-  When they do not touch the alerts
-  Then the minimum balance alert is off
+- **AC-ACC-004-05 — Not on loans nor mortgages (BR-ACC-006, DEC-293)**
+  Given a loan with a balance of −5,000.00
+  When its data is edited, or an alert it had from before meets its condition
+  Then no minimum balance alert is offered, kept nor notified
 - **AC-ACC-004-06 — Default threshold (BR-ACC-006)**
   Given a user enabling the minimum alert on a savings account
   When they do not enter a threshold
@@ -425,7 +425,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Assumptions**
 - Firing once per crossing (BR-ACC-006) is a team proposal.
 
-**Traceability:** FR-ACC-004 · BR-ACC-006 · DEC-004, DEC-045 · SRC L50-52
+**Traceability:** FR-ACC-004 · BR-ACC-006 · DEC-004, DEC-045, DEC-293 · SRC L50-52
 
 ### FR-ACC-005 — Maximum balance alert
 
@@ -468,14 +468,18 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a user enabling the maximum alert
   When they leave the threshold empty and save
   Then the account is not saved
+- **AC-ACC-005-04 — Not on accounts that owe (BR-ACC-007, DEC-293)**
+  Given a savings account being created with its maximum alert on
+  When its type changes to credit card, loan or mortgage
+  Then the maximum alert is no longer offered, its threshold is not asked for and it is not kept
 
 **Edge cases**
-- Debt-type accounts: the maximum alert compares the (negative) balance; a threshold must be ≥ 0.01, so it fires only if the debt is fully repaid and the balance turns positive. Allowed but unusual.
+- An app version from before DEC-293 sends the alert of a credit card, a loan or a mortgage → the account is saved without it.
 
 **Assumptions**
 - Threshold bounds and once-per-crossing are team proposals.
 
-**Traceability:** FR-ACC-005 · BR-ACC-007 · DEC-004 · SRC L53
+**Traceability:** FR-ACC-005 · BR-ACC-007 · DEC-004, DEC-293 · SRC L53
 
 ### FR-ACC-006 — Exclude an account from statistics
 
