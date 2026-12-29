@@ -246,8 +246,8 @@ class DebtRulesTest {
 
     @Test
     fun `BR-DBT-018 a monthly rate goes from 0_01 to 100 percent and a shared debt has none`() {
-        listOf(null, "0.01", "2.50", "100").forEach { assertIs<RuleResult.Ok<*>>(DebtInterest.check(it?.let(::BigDecimal))) }
-        listOf("0", "-1", "100.01", "1.234").forEach { assertEquals("rate", rejected(DebtInterest.check(BigDecimal(it))).detail) }
+        listOf(null, "0.01", "2.50", "2.1594", "100").forEach { assertIs<RuleResult.Ok<*>>(DebtInterest.check(it?.let(::BigDecimal))) }
+        listOf("0", "-1", "0.0099", "100.01", "1.23456").forEach { assertEquals("rate", rejected(DebtInterest.check(BigDecimal(it))).detail) }
         assertEquals("linked", rejected(DebtInterest.check(BigDecimal.ONE, linked = true)).detail)
     }
 

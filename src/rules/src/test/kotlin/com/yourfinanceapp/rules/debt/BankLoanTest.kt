@@ -27,6 +27,7 @@ class BankLoanTest {
     @Test
     fun `BR-DBT-015 a rate above 100 or below 0, no rate type or a term out of 1 to 480 is refused`() {
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("100.5"), RateType.EA, 12, start)))
+        assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("2.15945"), RateType.EA, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("-1"), RateType.EA, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("10"), null, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("10"), RateType.EA, 0, start)))

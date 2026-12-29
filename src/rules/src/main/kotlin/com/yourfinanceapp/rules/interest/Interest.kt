@@ -14,6 +14,13 @@ object Rates {
     /** Scale of stored monthly rates, as in `installment_plan.monthly_rate` (NUMERIC(14,12)). */
     const val MONTHLY_RATE_SCALE = 12
 
+    /** DEC-275: banks publish their rates with four decimals, such as 2.1594 %. */
+    const val DECIMALS = 4
+    private val HUNDRED = BigDecimal(100)
+
+    /** From 0 to 100 % with up to [DECIMALS] decimals (BR-ACC-010, BR-ACC-011, BR-DBT-015). */
+    fun isPercent(percent: BigDecimal): Boolean = percent.signum() >= 0 && percent <= HUNDRED && percent.stripTrailingZeros().scale() <= DECIMALS
+
     /**
      * Monthly effective rate as a fraction (BR-ACC-012): from EA, (1 + EA)^(1/12) − 1; from MV, MV;
      * from NAMV, NAMV ÷ 12. [percent] is the rate as typed, for example 26.82 for 26.82 %.
@@ -28,6 +35,12 @@ object Rates {
         }
         return monthly.setScale(MONTHLY_RATE_SCALE, RoundingMode.HALF_UP)
     }
+
+    /**
+     * The effective annual rate, in percent, of a [monthly] rate as a fraction: (1 + i)^12 − 1. With two decimals:
+     * the monthly rate was already rounded by the bank, so the next ones would not match its page.
+     */
+    fun effectiveAnnual(monthly: BigDecimal): BigDecimal = BigDecimal.ONE.add(monthly).pow(12).subtract(BigDecimal.ONE).movePointRight(2).setScale(2, RoundingMode.HALF_UP)
 }
 
 /** One installment of a plan: due date and its principal and interest in minor units, and the insurance paid with it (BR-DBT-021). */

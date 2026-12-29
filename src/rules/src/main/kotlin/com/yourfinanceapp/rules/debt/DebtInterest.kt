@@ -1,6 +1,7 @@
 package com.yourfinanceapp.rules.debt
 
 import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.interest.Rates
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -20,12 +21,13 @@ object DebtInterest {
     const val MONTHS = 6
 
     private val HUNDRED = BigDecimal(100)
+    private val SMALLEST = BigDecimal("0.01")
 
-    /** From 0.01 to 100 % a month, with two decimals; null is a debt without interest. A debt shared with a friend has none. */
+    /** From 0.01 to 100 % a month, with up to four decimals (DEC-275); null is a debt without interest. A debt shared with a friend has none. */
     fun check(monthlyPercent: BigDecimal?, linked: Boolean = false): RuleResult<Unit> = when {
         monthlyPercent == null -> RuleResult.ok(Unit)
         linked -> RuleResult.rejected(RULE, "linked")
-        monthlyPercent.signum() <= 0 || monthlyPercent > HUNDRED || monthlyPercent.stripTrailingZeros().scale() > 2 -> RuleResult.rejected(RULE, "rate")
+        monthlyPercent < SMALLEST || !Rates.isPercent(monthlyPercent) -> RuleResult.rejected(RULE, "rate")
         else -> RuleResult.ok(Unit)
     }
 

@@ -159,7 +159,7 @@ class MoneyEdgesTest {
         assertEquals("BR-ACC-010" to "credit limit required", reason(card(limit = null)))
         for (limit in listOf(0L, -1L, Money.MAX_AMOUNT_MINOR + 1)) assertEquals("BR-ACC-010", reason(card(limit = limit)).first, "$limit")
         assertEquals("BR-ACC-010" to "interest rate required", reason(card(rate = null)))
-        for (rate in listOf("-0.01", "100.01", "1.234")) assertEquals("BR-ACC-010", reason(card(rate = rate)).first, rate)
+        for (rate in listOf("-0.01", "100.01", "1.23456")) assertEquals("BR-ACC-010", reason(card(rate = rate)).first, rate)
         assertEquals("BR-ACC-010" to "rate type required", reason(card(type = null)))
 
         fun loan(rate: String? = "1", type: RateType? = RateType.MV, term: Int? = 12, account: AccountType = AccountType.LOAN) =
@@ -167,7 +167,7 @@ class MoneyEdgesTest {
         assertIs<RuleResult.Ok<*>>(loan(term = 1))
         assertIs<RuleResult.Ok<*>>(loan(term = 480, account = AccountType.MORTGAGE))
         assertEquals("BR-ACC-011" to "interest rate required", reason(loan(rate = null)))
-        for (rate in listOf("-1", "100.5", "0.001")) assertEquals("BR-ACC-011", reason(loan(rate = rate)).first, rate)
+        for (rate in listOf("-1", "100.5", "0.00001")) assertEquals("BR-ACC-011", reason(loan(rate = rate)).first, rate)
         assertEquals("BR-ACC-011" to "rate type required", reason(loan(type = null)))
         assertEquals("BR-ACC-011" to "term required", reason(loan(term = null)))
         for (term in listOf(0, 481)) assertEquals("BR-ACC-011", reason(loan(term = term, account = AccountType.MORTGAGE)).first, "$term")

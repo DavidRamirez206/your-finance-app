@@ -120,10 +120,20 @@ class AccountRulesTest {
     }
 
     @Test
+    fun `AC-ACC-011-05 a rate with the four decimals the bank gives, monthly or effective annual`() {
+        // The same card on its bank's page: 2.1594 % each month is 29.2230 % effective each year.
+        for (rate in listOf("2.1594", "29.2230")) assertEquals(BigDecimal(rate), (Accounts.check(card(rate = rate)) as RuleResult.Ok).value.interestRate)
+        val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(BigDecimal("2.1594"), RateType.MV)
+        assertEquals(BigDecimal("0.021594000000"), monthly)
+        assertEquals(BigDecimal("29.22"), com.yourfinanceapp.rules.interest.Rates.effectiveAnnual(monthly))
+        assertEquals(0, BigDecimal("0.021594").compareTo(com.yourfinanceapp.rules.interest.Rates.monthly(BigDecimal("29.2230"), RateType.EA).setScale(6, java.math.RoundingMode.HALF_UP)))
+    }
+
+    @Test
     fun `AC-ACC-011-03 rate out of range`() {
         assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "100.01"))))
         assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "-0.01"))))
-        assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "1.234"))))
+        assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "2.15945"))))
         assertIs<RuleResult.Ok<*>>(Accounts.check(card(rate = "100.00")))
         assertIs<RuleResult.Ok<*>>(Accounts.check(card(rate = "0")))
     }

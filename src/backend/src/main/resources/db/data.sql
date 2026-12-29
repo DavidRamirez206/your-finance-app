@@ -98,7 +98,8 @@ begin
   perform app.ensure_domain('amount0_minor',  'bigint',       'value between 0 and 99999999999');
   perform app.ensure_domain('balance_minor',  'bigint',       'value between -999999999999999 and 999999999999999');
   perform app.ensure_domain('fx_rate',        'numeric(24,12)', 'value > 0');
-  perform app.ensure_domain('interest_rate',  'numeric(5,2)', 'value between 0 and 100');
+  -- DEC-275: with the four decimals banks publish.
+  perform app.ensure_domain('percent_rate',   'numeric(7,4)', 'value between 0 and 100');
   -- Small closed sets
   perform app.ensure_domain('month_day',        'smallint', 'value between 1 and 31');
   perform app.ensure_domain('language',         'text', $c$value in ('en', 'es')$c$);
@@ -509,7 +510,7 @@ create table if not exists app.account (
   max_alert_enabled         boolean not null default false,
   max_alert_threshold_minor app.amount_minor,
   credit_limit_minor        app.amount_minor,
-  interest_rate             app.interest_rate,
+  interest_rate             app.percent_rate,
   rate_type                 app.rate_type,
   term_months               smallint check (term_months between 1 and 480),
   last_sequence             bigint not null default 0,
@@ -911,7 +912,7 @@ alter table app.counterparty add constraint counterparty_last_name check (
   last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind in ('bank', 'company')));
 -- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
 alter table app.counterparty add column if not exists saved boolean not null default true;
-alter table app.debt add column if not exists interest_rate app.interest_rate;
+alter table app.debt add column if not exists interest_rate app.percent_rate;
 alter table app.debt add column if not exists rate_type app.rate_type;
 alter table app.debt add column if not exists term_months smallint check (term_months between 1 and 480);
 alter table app.debt drop constraint if exists debt_source_shape;
@@ -924,7 +925,7 @@ alter table app.debt add constraint debt_source_shape check (
   end);
 -- DEC-260: a debt with a person or a company may have no due date, its monthly interest rate, and an amount that was forgiven.
 alter table app.debt alter column due_date drop not null;
-alter table app.debt add column if not exists monthly_rate app.interest_rate;
+alter table app.debt add column if not exists monthly_rate app.percent_rate;
 alter table app.debt add column if not exists forgiven_minor bigint not null default 0 check (forgiven_minor >= 0);
 -- DEC-270, BR-DBT-020: a debt owed before it was recorded: no balance changed for it and it has no movement.
 alter table app.debt add column if not exists existed boolean not null default false;
@@ -938,7 +939,21 @@ begin
   end if;
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
-alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+alter table app.account add column if not exists cash_advance_rate app.percent_rate;
+-- DEC-275: the rates of a database from before had two decimals; no value changes.
+do $$
+declare
+  c record;
+begin
+  for c in
+    select k.table_name, k.column_name from information_schema.columns k
+    join information_schema.tables t on t.table_schema = k.table_schema and t.table_name = k.table_name and t.table_type = 'BASE TABLE'
+    where k.table_schema = 'app' and k.domain_schema = 'app' and k.domain_name = 'interest_rate'
+  loop
+    execute format('alter table app.%I alter column %I type app.percent_rate', c.table_name, c.column_name);
+  end loop;
+end $$;
+drop domain if exists app.interest_rate;
 -- DEC-268, BR-ACC-034: the days a credit card is cut and paid on, both or none.
 alter table app.account add column if not exists cutoff_day smallint;
 alter table app.account add column if not exists payment_day smallint;
