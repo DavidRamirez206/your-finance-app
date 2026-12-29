@@ -54,7 +54,7 @@ class DebtEdgesIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-DBT-009 an unknown action, an amount that is not one, and lending from a credit card`() {
+    fun `AC-DBT-004-08 BR-DBT-009 an unknown action, an amount that is not one, and lending from a credit card`() {
         val user = registerUser()
         val wallet = account(user, 100_000)
         val (debt, created) = lend(user, wallet, 10_000, person(user))
@@ -67,6 +67,8 @@ class DebtEdgesIT : IntegrationTest() {
         assertEquals(10_000, above.body.path("details").path("outstandingMinor").asLong())
         val card = account(user, 0, "credit_card", "creditLimitMinor" to 1_000_000, "interestRate" to "24.00", "rateType" to "namv")
         assertEquals("BR-DBT-009", lend(user, card, 1_000, person(user)).second.ruleId)
+        assertEquals("BR-DBT-009", record(user, debt, "increase", card, 1_000).ruleId)
+        assertEquals(0L, balance(user, card))
         assertEquals(90_000L, balance(user, wallet))
     }
 

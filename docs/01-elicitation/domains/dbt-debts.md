@@ -42,7 +42,7 @@ loan and credit card interest is in ACC.
 - **Statement:** The user can add a record to an active debt to repay it or to increase it, with the account money leaves or enters and the amount in the debt's currency, after confirming.
 - **Source:** SRC L188
 - **Status:** confirmed
-- **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-004, BR-DBT-006, BR-XCT-010
+- **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-004, BR-DBT-006, BR-DBT-009, BR-XCT-010
 
 ### FR-DBT-005 — Active debts
 
@@ -230,11 +230,11 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-009 — Required data of a debt
 
-- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required.
-- **On violation:** The debt is not saved.
-- **Source:** SRC L191
+- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required. Money is not lent from a credit card, neither when the debt is created nor when it is increased: that is a cash advance, lent from the account it goes to. What is paid back can go to the card.
+- **On violation:** The debt or the record is not saved.
+- **Source:** SRC L191; DEC-283
 - **Status:** confirmed
-- **Applies to:** FR-DBT-001, FR-DBT-002
+- **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004
 
 ### BR-DBT-010 — Debt movements have no category or payment method
 

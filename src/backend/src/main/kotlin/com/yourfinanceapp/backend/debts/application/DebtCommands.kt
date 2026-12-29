@@ -282,6 +282,8 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
                 }
         }
         val account = movements.lockAccount(db, payload.accountId)
+        // Lending more from a credit card is a cash advance too, as when the debt is created.
+        if (debt.kind == DebtKind.LENT && action == DebtAction.INCREASE && account.type == AccountType.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "credit_card")
         val accountAmount = movements.accountAmount(debt.currency, account, payload.amountMinor, payload.accountAmountMinor)
         val movement = if (action == DebtAction.REPAY) DebtMovement.REPAY else DebtMovement.INCREASE
         val delta = Debts.accountDelta(debt.kind, movement, accountAmount)

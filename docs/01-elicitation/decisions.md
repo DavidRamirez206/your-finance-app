@@ -2445,3 +2445,11 @@
 - **Answers:** —
 - **Decision:** What is recorded without connection keeps the moment it was recorded, also accounts, debts and their repayments, and the items of a shopping list their order; the day it reaches the server is not shown nor used in any calculation.
 - **Changes:** BR-XCT-006 (clarified).
+
+### DEC-283 — Not lent from a credit card, not even more
+
+- **Date:** 2026-12-28
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** Increasing a lent debt from a credit card is refused as creating one is, because that money is a cash advance with its own fee and interest. The user records the advance and lends from the account it goes to.
+- **Changes:** AC-DBT-004-08 (new); BR-DBT-009 (amended).
