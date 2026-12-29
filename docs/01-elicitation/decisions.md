@@ -2517,3 +2517,11 @@
 - **Answers:** —
 - **Decision:** In the transaction history, an earlier month is named by its month and year (DEC-196) only when the user's months start on the 1st. With another month start day (BR-SET-004) it is named by its first and last day, as the weeks are: "15 JAN - 14 FEB 2026".
 - **Changes:** FR-TRX-018 (source).
+
+### DEC-290 — A budget has no achievement of a period that ended before it existed
+
+- **Date:** 2026-12-29
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The achievement of a kept budget (DEC-211) is only offered for a period that ended on or after the day the budget was created.
+- **Changes:** AC-BUD-008-03 (new).

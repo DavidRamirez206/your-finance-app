@@ -68,7 +68,7 @@ Spending budgets: definition, scope, periods, progress and alerts. Their place o
 ### FR-BUD-008 — Share a kept budget
 
 - **Statement:** The user can share as an image an achievement card of a budget whose period ended without being exceeded.
-- **Source:** DEC-211
+- **Source:** DEC-211, DEC-290
 - **Status:** assumed
 - **Rules:** BR-XCT-011
 
