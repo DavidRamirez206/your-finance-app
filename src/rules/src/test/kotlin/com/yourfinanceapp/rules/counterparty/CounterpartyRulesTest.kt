@@ -17,10 +17,13 @@ class CounterpartyRulesTest {
     }
 
     @Test
-    fun `AC-CPT-001-02 last name required`() {
-        val violation = rejected(Counterparties.checkNames("Ana", "  "))
-        assertEquals("BR-CPT-001", violation.ruleId)
-        assertEquals("last_name required", violation.detail)
+    fun `AC-CPT-001-02 a person without a last name`() {
+        for (none in listOf(null, "", "  ")) assertEquals(CounterpartyNames("Ana", ""), assertIs<RuleResult.Ok<CounterpartyNames>>(Counterparties.checkNames("Ana", none)).value)
+        assertEquals("Ana", CounterpartyNames("Ana", "").fullName)
+        // The name is still required, and a last name that is given is still checked.
+        assertEquals("BR-CPT-001" to "first_name required", rejected(Counterparties.checkNames(" ", "")).let { it.ruleId to it.detail })
+        assertEquals("BR-CPT-001" to "last_name at most 50 characters", rejected(Counterparties.checkNames("Ana", "P".repeat(51))).let { it.ruleId to it.detail })
+        assertEquals("BR-XCT-018", rejected(Counterparties.checkNames("Ana", "<b>x</b>")).ruleId)
     }
 
     @Test
@@ -76,7 +79,6 @@ class CounterpartyRulesTest {
         assertEquals("Éxito", CounterpartyNames("Éxito", "").fullName)
         fun detail(kind: CounterpartyKind, name: String) = (Counterparties.check(kind, name, "") as com.yourfinanceapp.rules.RuleResult.Rejected).violation.let { it.ruleId to it.detail }
         assertEquals("BR-CPT-001" to "company_name required", detail(CounterpartyKind.COMPANY, " "))
-        assertEquals("BR-CPT-001" to "last_name required", detail(CounterpartyKind.PERSON, "Éxito"))
         assertEquals("BR-CPT-001" to "bank_name required", detail(CounterpartyKind.BANK, ""))
         // Listed by the name it has, among the last names of the people.
         val listed = Counterparties.sorted(listOf(CounterpartyItem("1", "Ana", "Pérez"), CounterpartyItem("2", "Netflix", ""), CounterpartyItem("3", "Luis", "Gómez")))

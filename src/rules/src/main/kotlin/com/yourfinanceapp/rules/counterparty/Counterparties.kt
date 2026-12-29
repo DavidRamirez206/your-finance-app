@@ -4,14 +4,15 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.Search
 import com.yourfinanceapp.rules.text.SafeText
 import com.yourfinanceapp.rules.text.TextKey
+import com.yourfinanceapp.rules.text.TextKind
 import com.yourfinanceapp.rules.text.TextLimits
 
-/** The names of a counterparty, trimmed (BR-CPT-001). */
+/** The names of a counterparty, trimmed (BR-CPT-001); without a last name it is empty. */
 data class CounterpartyNames(val firstName: String, val lastName: String) {
     val fullName: String get() = "$firstName $lastName".trim()
 }
 
-/** What a counterparty is (BR-CPT-001): only a person has a last name. A bank also lends (DEC-172); like the others, it pays and is paid (BR-CPT-002). */
+/** What a counterparty is (BR-CPT-001): only a person can have a last name. A bank also lends (DEC-172); like the others, it pays and is paid (BR-CPT-002). */
 enum class CounterpartyKind(val code: String) {
     PERSON("person"),
     COMPANY("company"),
@@ -32,7 +33,7 @@ data class CounterpartyItem(val id: String, val firstName: String, val lastName:
 
 /** Counterparties: payers, payees and debt parties (FR-CPT-001 to FR-CPT-005). */
 object Counterparties {
-    /** BR-CPT-001: first and last name, each 1–50 characters with spaces counted, after trimming. */
+    /** BR-CPT-001: a name of 1–50 characters and, for a person, a last name of up to 50 when it has one (DEC-288), with spaces counted, after trimming. */
     fun check(kind: CounterpartyKind, firstName: String?, lastName: String?): RuleResult<CounterpartyNames> = when (kind) {
         CounterpartyKind.PERSON -> checkNames(firstName, lastName)
         CounterpartyKind.COMPANY -> checkOnlyName(firstName, "company_name")
@@ -61,8 +62,8 @@ object Counterparties {
             is RuleResult.Ok -> r.value
             is RuleResult.Rejected -> return if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "first_name ${r.violation.detail}")
         }
-        val last = when (val r = TextLimits.checkRequired(lastName.orEmpty(), TextLimits.PERSON_NAME, "BR-CPT-001")) {
-            is RuleResult.Ok -> r.value
+        val last = when (val r = TextLimits.checkOptional(lastName, TextLimits.PERSON_NAME, "BR-CPT-001", TextKind.NAME)) {
+            is RuleResult.Ok -> r.value.orEmpty()
             is RuleResult.Rejected -> return if (TextLimits.isTextRule(r.violation.ruleId)) r else RuleResult.rejected("BR-CPT-001", "last_name ${r.violation.detail}")
         }
         return RuleResult.ok(CounterpartyNames(first, last))
@@ -79,7 +80,7 @@ object Counterparties {
     fun checkDelete(references: CounterpartyReferences): RuleResult<Unit> =
         if (references.none) RuleResult.ok(Unit) else RuleResult.rejected("BR-CPT-004", "in_use")
 
-    /** FR-CPT-002, BR-CPT-002: one registry, by last name and then first name, a company by its name, ignoring case and accents. */
+    /** FR-CPT-002, BR-CPT-002: one registry, by last name and then first name, whoever has no last name by the name, ignoring case and accents. */
     fun sorted(items: List<CounterpartyItem>): List<CounterpartyItem> =
         items.sortedWith(compareBy({ TextKey.of(it.lastName.ifEmpty { it.firstName }) }, { TextKey.of(it.firstName) }, { it.id }))
 

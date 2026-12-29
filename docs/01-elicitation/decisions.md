@@ -2501,3 +2501,11 @@
 - **Decision:** The app always shows in portrait, also with the automatic rotation of the device on. What is typed or open is still kept when the device closes the app in the background and brings it back (BR-SET-001).
 - **Limit:** Android versions after 16 let the user of a tablet or an unfolded device turn any app; there the app keeps working, without a layout of its own.
 - **Changes:** UI-XCT-013 (new).
+
+### DEC-288 — The last name of a contact is optional
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A person is registered with the name alone; the last name is optional, wherever a person is registered. The last name of the user's own profile stays required (BR-AUT-002).
+- **Changes:** FR-CPT-001, BR-CPT-001 (amended); AC-CPT-001-02 (rewritten).

@@ -909,9 +909,10 @@ end $$;
 -- DEC-260: a company pays, is paid, lends and borrows like a person, and like a bank has only a name.
 alter table app.counterparty drop constraint if exists counterparty_kind;
 alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank', 'company'));
+-- DEC-288: the last name of a person is optional; a bank or a company has none.
 alter table app.counterparty drop constraint if exists counterparty_last_name;
 alter table app.counterparty add constraint counterparty_last_name check (
-  last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind in ('bank', 'company')));
+  last_name = btrim(last_name) and char_length(last_name) <= 50);
 -- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
 alter table app.counterparty add column if not exists saved boolean not null default true;
 alter table app.debt add column if not exists interest_rate app.percent_rate;

@@ -18,7 +18,7 @@ reveals nothing about that user beyond their public profile.
 | id | Identifier | reference | yes | unique | — | system |
 | owner | User | reference | yes | — | — | system |
 | firstName | First name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
-| lastName | Last name | text | yes | 1–50 characters (BR-CPT-001) | — | user |
+| lastName | Last name | text | no | up to 50 characters, only for a person (BR-CPT-001) | none | user |
 | linkedUser | Linked app user | reference | no | a current friend, not the owner (BR-CPT-003) | none | user |
 
 Two counterparties may have the same names (homonyms are allowed).
@@ -45,7 +45,7 @@ Each user's counterparties are private; a linked user is not told they were link
 
 ### FR-CPT-001 — Register a counterparty
 
-**Description:** First and last name, optionally a username to link.
+**Description:** The name and, optionally, a last name and a username to link.
 
 **Actor:** user · **Trigger:** registering from the list or while choosing a payer or payee
 
@@ -53,7 +53,7 @@ Each user's counterparties are private; a linked user is not told they were link
 - Linking a username needs connectivity (BR-XCT-009); registering without username works offline.
 
 **Main flow**
-1. The user enters first and last name and, optionally, a username.
+1. The user enters the name and, optionally, the last name and a username.
 2. The system validates (BR-CPT-001, BR-CPT-003), asks to confirm (BR-XCT-010) and saves.
 
 **Alternative and error flows**
@@ -66,7 +66,8 @@ Each user's counterparties are private; a linked user is not told they were link
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| firstName, lastName | text | yes | 1–50 | — | BR-CPT-001 |
+| firstName | text | yes | 1–50 | — | BR-CPT-001 |
+| lastName | text | no | up to 50 | none | BR-CPT-001 |
 | username | text | no | existing user, exact | none | BR-CPT-003 |
 
 **Acceptance criteria**
@@ -75,10 +76,10 @@ Each user's counterparties are private; a linked user is not told they were link
   Given a user recording an expense
   When they register "Ana" "Pérez" and confirm
   Then "Ana Pérez" is set as payee
-- **AC-CPT-001-02 — Last name required (BR-CPT-001)**
-  Given a new counterparty "Ana"
-  When the last name is empty
-  Then it is rejected
+- **AC-CPT-001-02 — Without a last name (BR-CPT-001, DEC-288)**
+  Given a user recording an expense
+  When they register the person "Ana" with no last name and confirm
+  Then "Ana" is set as payee; without a name it is refused
 - **Withdrawn: AC-CPT-001-03** — Unknown username (DEC-108: a counterparty links a friend chosen from the friends list, never a typed username)
 - **AC-CPT-001-05 — A company (BR-CPT-001)**
   Given a user recording an expense

@@ -83,11 +83,16 @@ class CounterpartiesIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-CPT-001-02 last name required`() {
+    fun `AC-CPT-001-02 a person without a last name`() {
         val user = registerUser()
         val (id, answer) = create(user, "Ana", " ")
-        assertEquals("BR-CPT-001", answer.ruleId)
-        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.counterparty where id = ?").param(id).query(Long::class.java).single() })
+        assertEquals("accepted", answer.outcome)
+        assertEquals("person" to "", feedRow(user, id).let { it.path("kind").asText() to it.path("last_name").asText() })
+        // One that has it can lose it.
+        val luis = counterparty(user, "Luis", "Gómez")
+        assertEquals("accepted", command(user, "UpdateCounterparty", mapOf("id" to luis, "firstName" to "Luis")).outcome)
+        assertEquals("", feedRow(user, luis).path("last_name").asText())
+        assertEquals("BR-CPT-001", create(user, " ", "").second.ruleId)
         assertEquals("BR-CPT-001", create(user, "A".repeat(51), "Pérez").second.ruleId)
     }
 
