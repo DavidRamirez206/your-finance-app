@@ -23,6 +23,8 @@
 -- =============================================================================
 
 begin;
+-- Each change of stored rows is checked at once: with checks left for the end, PostgreSQL refuses to alter that table later on.
+set constraints all immediate;
 set local client_min_messages = warning;
 
 -- -----------------------------------------------------------------------------
