@@ -1681,6 +1681,7 @@
 
 - **Date:** 2026-12-12
 - **Status:** confirmed (user)
+- **Superseded by:** DEC-286, which lets it be given up together with what depends on it
 - **Decision:** A stopped change that is a movement (transaction, debt movement, confirmed installment) or that creates something cannot be given up while any movement recorded after it waits behind it in the upload queue: the movements are chained (balances, latest transaction of each account), so giving up the first one would damage the ones after it. That is why the first change that does not upload holds the rest. It can only be sent again. A change with no movement behind it can still be given up after confirming.
 - **Affects:** BR-XCT-005, FR-XCT-005, FR-XCT-007
 
@@ -2477,3 +2478,17 @@
   - Whoever joins a joint account or a group, or comes back to it, receives everything it had: shared fixed expenses with the parts already paid, shared accounts with their movements, and attached expenses.
   - When one person is left in a joint account, it is an ordinary account again on their device too.
 - **Changes:** BR-TRX-025, BR-XCT-005, BR-ACC-025 (clarified).
+
+### DEC-286 — A refused change is given up with what depends on it
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A stopped change can always be given up, also with movements waiting behind it. The changes that depend on it are given up with it, and the user sees which ones before accepting. A waiting change depends on another one when:
+  - it uses something that the other creates: an account, a pocket, a category, a tag, a debt, the installments of a purchase;
+  - it spends money that would not be there without the other: from an account that cannot be negative, leaving out what its pockets hold; from a pocket; or, for a repayment, more than what would be owed;
+  - it depends in the same way on a change that is given up with the other.
+
+  Every other waiting change stays and is uploaded in its order. If the list changes between showing it and accepting it, nothing is given up and the user is asked again with the new list.
+- **Supersedes:** DEC-189.
+- **Changes:** AC-XCT-007-01 (amended), AC-XCT-007-04 (new); BR-XCT-005 (amended).

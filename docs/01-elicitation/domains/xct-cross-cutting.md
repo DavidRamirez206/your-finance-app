@@ -144,9 +144,9 @@ handling.
 
 ### BR-XCT-005 — Upload order and blocking
 
-- **Rule:** Pending changes are uploaded one by one in the order they were made. If one fails, the following ones wait. Discarding or successfully retrying the failed one lets the queue continue. A pending change can be edited before it is uploaded. Editing something whose creation was refused corrects that creation. After discarding, the device holds what the server has.
+- **Rule:** Pending changes are uploaded one by one in the order they were made. If one fails, the following ones wait. Discarding or successfully retrying the failed one lets the queue continue. A pending change can be edited before it is uploaded. Editing something whose creation was refused corrects that creation. Discarding a change also discards the pending changes that depend on it, which the user sees before accepting: the ones that use something it creates and the ones that spend money that would not be there without it. The others stay. After discarding, the device holds what the server has.
 - **On violation:** —
-- **Source:** DEC-014, DEC-285
+- **Source:** DEC-014, DEC-285, DEC-286
 - **Status:** confirmed
 - **Notes:** Editing pending changes is a team proposal.
 - **Applies to:** FR-XCT-006, FR-XCT-007
