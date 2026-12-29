@@ -466,9 +466,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-025 — Joint account membership
 
-- **Rule:** A joint account follows the common sharing rules (BR-SHR-001 to BR-SHR-004): at most 10 people counting the owner; when one person is left it becomes that person's ordinary account. Its transactions and balance are visible to every member; the account's history from before it was shared included.
+- **Rule:** A joint account follows the common sharing rules (BR-SHR-001 to BR-SHR-004): at most 10 people counting the owner; when one person is left it becomes that person's ordinary account. Its transactions and balance are visible to every member; the account's history from before it was shared included, with its shared fixed expenses and the parts already paid. A transaction corrected into an account the others do not see stops being visible to them.
 - **On violation:** —
-- **Source:** DEC-104, DEC-107
+- **Source:** DEC-104, DEC-107, DEC-285
 - **Status:** confirmed
 - **Applies to:** FR-ACC-016, FR-ACC-021
 

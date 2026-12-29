@@ -2453,3 +2453,27 @@
 - **Answers:** —
 - **Decision:** Increasing a lent debt from a credit card is refused as creating one is, because that money is a cash advance with its own fee and interest. The user records the advance and lends from the account it goes to.
 - **Changes:** AC-DBT-004-08 (new); BR-DBT-009 (amended).
+
+### DEC-284 — A credit card receives nothing from a debt
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** What is borrowed, and what comes back of what was lent, does not enter a credit card, which takes no incomes. The card can still pay back what was borrowed. Both refusals are given on the device, also without connection.
+- **Changes:** AC-DBT-004-08 (amended); BR-DBT-009 (amended).
+
+### DEC-285 — Every device ends with the same data
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:**
+  - After the user gives up a refused change, the device holds what the server has: nothing of that change stays, balances included.
+  - Something that could not be created, such as an account whose name is taken, is corrected by editing it: the correction is sent in its place and the changes that waited behind it go on.
+  - What the server would refuse is refused on the device before it is saved: a disabled account for something new, or a tag or category that a budget uses.
+  - Movements recorded at the same instant follow the order of the account they were paid from, on every device.
+  - A disabled account that is renamed stays disabled.
+  - A movement corrected out of a joint account into a private one is no longer seen by the other people, and one can be corrected into a joint account.
+  - Whoever joins a joint account or a group, or comes back to it, receives everything it had: shared fixed expenses with the parts already paid, shared accounts with their movements, and attached expenses.
+  - When one person is left in a joint account, it is an ordinary account again on their device too.
+- **Changes:** BR-TRX-025, BR-XCT-005, BR-ACC-025 (clarified).

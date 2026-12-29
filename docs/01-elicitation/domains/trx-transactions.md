@@ -477,9 +477,9 @@ upload in XCT.
 
 ### BR-TRX-025 — History order
 
-- **Rule:** The history lists transactions from newest to oldest by timestamp, ties by recording order, newest first.
+- **Rule:** The history lists transactions from newest to oldest by timestamp, ties by recording order, newest first. Movements recorded at the same instant follow the order of the account they were paid from.
 - **On violation:** —
-- **Source:** SRC L63, L66
+- **Source:** SRC L63, L66; DEC-285
 - **Status:** assumed
 - **Assumption:** Implied by "latest transactions"; not stated explicitly.
 - **Applies to:** FR-TRX-013

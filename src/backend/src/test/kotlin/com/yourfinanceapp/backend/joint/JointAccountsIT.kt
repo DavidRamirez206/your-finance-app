@@ -796,4 +796,23 @@ class JointAccountsIT : IntegrationTest() {
             assertEquals("error.br_shr_003.not_friend", json(refusal).path("messageKey").asText())
         }
     }
+
+    @Test
+    fun `DEC-285 a movement corrected into a private account is no longer seen through the joint one`() {
+        val (ana, luis) = registerUser() to registerUser()
+        val house = account(ana, "House", 10_000_000); val wallet = account(ana, "Wallet", 5_000_000)
+        share(ana, house, luis)
+        val gift = UUID.randomUUID()
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 2_000_000, gift)))
+        assertTrue(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        ok(online(ana, house, "EditTransaction", expense(ana, wallet, 2_000_000, gift)))
+        assertFalse(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertTrue(gift.toString() in gone(luis, "transaction"))
+        assertTrue(rows(ana, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertFalse(gift.toString() in gone(ana, "transaction"))
+        // It moves back: the joint account is the one it goes to.
+        ok(online(ana, house, "EditTransaction", expense(ana, house, 2_000_000, gift)))
+        assertTrue(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertEquals(8_000_000 to 5_000_000, balance(luis, house).toInt() to balance(ana, wallet).toInt())
+    }
 }

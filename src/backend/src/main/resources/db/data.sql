@@ -2317,11 +2317,22 @@ begin
     update app.grp_budget set updated_at = now() where group_id = p_thing_id;
     update app.grp_activity set updated_at = now() where group_id = p_thing_id;
     update app.split set updated_at = now() where group_id = p_thing_id;
+    update app.split_share set updated_at = now() where split_id in (select id from app.split where group_id = p_thing_id);
+    -- FR-GRP-004: the accounts shared before the person joined, with their history, and the expenses attached to the group.
+    update app.grp_shared_account set updated_at = now() where group_id = p_thing_id;
+    update app.account set updated_at = now() where id in (select account_id from app.grp_shared_account where group_id = p_thing_id);
+    update app.transaction set updated_at = now() where group_id = p_thing_id or exists (
+      select 1 from app.grp_shared_account s where s.group_id = p_thing_id and s.account_id in (app.transaction.account_id, app.transaction.source_account_id, app.transaction.destination_account_id));
   elsif p_kind = 'account' then
     -- ADR-0027: a new member downloads the whole history of the joint account (BR-ACC-025).
     update app.account set updated_at = now() where id = p_thing_id;
     update app.account_entry set updated_at = now() where account_id = p_thing_id;
     update app.transaction set updated_at = now() where p_thing_id in (account_id, source_account_id, destination_account_id);
+    -- FR-PLN-009: its shared fixed expenses, with their dates and the parts already paid.
+    update app.planned_payment set updated_at = now() where account_id = p_thing_id and split is not null;
+    update app.occurrence set updated_at = now() where planned_payment_id in (select id from app.planned_payment where account_id = p_thing_id and split is not null);
+    update app.share_payment set updated_at = now() where occurrence_id in (
+      select o.id from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id where p.account_id = p_thing_id and p.split is not null);
     -- BR-GOL-005: and the shared goal set on it.
     update app.goal set updated_at = now() where id in (select goal_id from app.goal_account where account_id = p_thing_id);
   elsif p_kind = 'challenge' then
@@ -3052,17 +3063,6 @@ as $$
 $$;
 
 -- Whether p_user sees an account: their own, joint with them, or shared with a group of theirs.
-create or replace function app.sees_account(p_user uuid, p_account uuid)
-returns boolean language sql stable security definer set search_path = ''
-as $$
-  select p_account is not null and (
-    exists (select 1 from app.account a where a.id = p_account and a.user_id = p_user)
-    or exists (select 1 from app.membership m where m.kind = 'account' and m.thing_id = p_account and m.user_id = p_user)
-    or exists (select 1 from app.grp_shared_account s
-               join app.membership m on m.kind = 'group' and m.thing_id = s.group_id and m.user_id = p_user
-               where s.account_id = p_account))
-$$;
-
 -- What the caller sees, worked out once for a whole query instead of once per row: a read policy compares each row with
 -- the list, so the first download of a device does not grow with everybody's rows. Same rules as the functions above.
 create or replace function app.my_things(p_kind text)
@@ -3077,6 +3077,17 @@ as $$ select array(select s.account_id from app.grp_shared_account s where s.gro
 create or replace function app.my_shared_plans()
 returns uuid[] language sql stable security definer set search_path = ''
 as $$ select array(select p.id from app.planned_payment p where p.split is not null and p.account_id = any(app.my_things('account'))) $$;
+
+create or replace function app.sees_account(p_user uuid, p_account uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select p_account is not null and (
+    exists (select 1 from app.account a where a.id = p_account and a.user_id = p_user)
+    or exists (select 1 from app.membership m where m.kind = 'account' and m.thing_id = p_account and m.user_id = p_user)
+    or exists (select 1 from app.grp_shared_account s
+               join app.membership m on m.kind = 'group' and m.thing_id = s.group_id and m.user_id = p_user
+               where s.account_id = p_account))
+$$;
 
 -- Whether p_user sees a transaction: their own, one of an account they see, or one attached to a group of theirs.
 create or replace function app.sees_transaction(p_user uuid, p_transaction uuid)
@@ -3156,6 +3167,26 @@ begin
       perform app.hide_from(r.user_id, '{}', array[new.id]);
     end loop;
   end if;
+  return null;
+end $$;
+
+-- AFTER UPDATE of the accounts of a transaction: corrected into an account of its owner alone, the people who saw it
+-- through the account it left no longer see it (BR-ACC-018, BR-GRP-005).
+create or replace function app.tg_transaction_moved()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  r record;
+  v_left uuid[] := array(select a from unnest(array[old.account_id, old.source_account_id, old.destination_account_id]) a
+                         where a is not null and a not in (select b from unnest(array[new.account_id, new.source_account_id, new.destination_account_id]) b where b is not null));
+begin
+  if cardinality(v_left) = 0 then return null; end if;
+  for r in select m.user_id from app.membership m where m.kind = 'account' and m.thing_id = any(v_left) and m.user_id <> new.user_id
+           union
+           select m.user_id from app.grp_shared_account s join app.membership m on m.kind = 'group' and m.thing_id = s.group_id
+           where s.account_id = any(v_left) and m.user_id <> new.user_id loop
+    perform app.hide_from(r.user_id, '{}', array[new.id]);
+  end loop;
   return null;
 end $$;
 
@@ -4018,6 +4049,8 @@ create or replace trigger record_tombstone after delete on app.grp_shared_accoun
   for each row execute function app.tg_record_tombstone('user_id', 'group', 'group_id');
 create or replace trigger group_detached after update of group_id on app.transaction
   for each row execute function app.tg_group_detached();
+create or replace trigger transaction_moved after update of account_id, source_account_id, destination_account_id on app.transaction
+  for each row execute function app.tg_transaction_moved();
 create or replace trigger group_transaction_activity after insert on app.transaction
   for each row execute function app.tg_group_transaction_activity();
 create or replace trigger group_repayment_activity after insert on app.debt_record

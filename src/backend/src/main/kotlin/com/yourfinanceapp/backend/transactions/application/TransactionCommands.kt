@@ -88,11 +88,12 @@ class EditTransactionHandler(
         requireManual(stored)
         val old = ledger.currentDeltas(db, payload.id)
         val accounts = ledger.lockAccounts(db, old.keys + payload.accountIds(), context.online)
-        joint.requireAccount(context, old.keys)
+        // The joint account can be the one it leaves or the one it moves to.
+        joint.requireAccount(context, accounts.keys)
         ledger.requireLatest(db, payload.id, old.keys)
         val prepared = ledger.prepare(db, payload, accounts)
-        (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
         com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, prepared.deltas.keys - old.keys)
+        (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER
         // BR-GRP-006: what others owe of it, or were asked for, still fits in it.
@@ -156,7 +157,7 @@ class ReclassifyTransactionHandler(
             TransactionOrigin.fromCode(stored.origin),
         ).orReject()
         db.sql("update app.transaction set note = ?, category_id = ? where id = ?").params(note, payload.categoryId, payload.id).update()
-        db.sql("update app.transaction set note = ?, category_id = ? where origin in ('refund', 'cashback') and origin_ref = ?").params(note, payload.categoryId, payload.id).update()
+        db.sql("update app.transaction set note = ?, category_id = ? where origin in ('refund', 'cashback') and origin_ref = ? and not deleted").params(note, payload.categoryId, payload.id).update()
         ledger.replaceTags(db, context.userId, payload.id, tags)
         // BR-PLN-014: the planned payment of the purchase's plan is named after its note or category.
         ledger.mainAccountId(db, payload.id)?.let { plans.rename(db, payload.id, plans.name(db, it, note, payload.categoryId)) }
