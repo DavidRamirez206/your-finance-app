@@ -546,7 +546,7 @@ class TransactionCommandsIT : IntegrationTest() {
     fun `AC-TRX-010-04 the day it happened is kept beside the server's order, which still decides the latest one`() {
         val user = registerUser()
         val cash = account(user, "Cash", balance = 100_000)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         val (old, _) = expense(user, cash, 10_000)
         val (dated, answer) = expense(user, cash, 20_000, extra = mapOf("occurredOn" to day.minusDays(5).toString()))
         accepted(answer)
@@ -568,7 +568,7 @@ class TransactionCommandsIT : IntegrationTest() {
         val user = registerUser()
         val savings = account(user, "Savings", "savings", balance = 100_000)
         val card = visa(user)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         fun remove(id: UUID) = command(user, "DeleteTransaction", mapOf("id" to id), recordedAt = tick())
         val (cash, _) = income(user, savings, 10_000)
         // Paid by debit card, it is of the account the card takes the money from.
@@ -594,7 +594,7 @@ class TransactionCommandsIT : IntegrationTest() {
     fun `AC-TRX-010-05 a day in the future or more than 30 days ago is refused`() {
         val user = registerUser()
         val cash = account(user, "Cash", balance = 100_000)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         for (wrong in listOf(day.plusDays(1), day.minusDays(31))) assertEquals("BR-TRX-030", expense(user, cash, 100, extra = mapOf("occurredOn" to wrong.toString())).second.ruleId)
         val (id, _) = expense(user, cash, 100)
         assertEquals("BR-TRX-030", command(user, "EditTransaction", expensePayload(user, id, cash, 100) + ("occurredOn" to day.plusDays(1).toString()), recordedAt = tick()).ruleId)
