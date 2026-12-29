@@ -2492,3 +2492,12 @@
   Every other waiting change stays and is uploaded in its order. If the list changes between showing it and accepting it, nothing is given up and the user is asked again with the new list.
 - **Supersedes:** DEC-189.
 - **Changes:** AC-XCT-007-01 (amended), AC-XCT-007-04 (new); BR-XCT-005 (amended).
+
+### DEC-287 — The app is used upright
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The app always shows in portrait, also with the automatic rotation of the device on. What is typed or open is still kept when the device closes the app in the background and brings it back (BR-SET-001).
+- **Limit:** Android versions after 16 let the user of a tablet or an unfolded device turn any app; there the app keeps working, without a layout of its own.
+- **Changes:** UI-XCT-013 (new).
