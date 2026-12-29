@@ -232,7 +232,9 @@ class UpdateBudgetHandler(private val support: BudgetSupport) : CommandHandler {
         val payload = support.payload(context, BudgetPayload::class.java)
         context.db.sql("select id from app.budget where id = ? and user_id = app.current_user_id() for update").param(payload.id).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
+        // DEC-195: a closed account is not chosen; one it had before closing stays.
+        val had = context.db.sql("select account_id from app.budget_account where budget_id = ?").param(payload.id).query(UUID::class.java).list()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds - had.toSet())
         support.save(context, payload, exists = true)
         return support.version(context.db, payload.id)
     }

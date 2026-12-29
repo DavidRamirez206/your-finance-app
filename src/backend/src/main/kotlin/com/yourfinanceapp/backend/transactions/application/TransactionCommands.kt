@@ -52,8 +52,7 @@ class RecordTransactionHandler(private val ledger: TransactionLedger, private va
         val accounts = ledger.lockAccounts(db, payload.accountIds(), context.online)
         joint.requireAccount(context, accounts.keys)
         // DEC-177: a disabled account takes no new transactions.
-        val disabled = db.sql("select count(*) from app.account where id = any(?) and disabled").param(payload.accountIds().toTypedArray()).query(Long::class.java).single()
-        if (disabled > 0) throw CommandRejected("BR-ACC-026", "disabled")
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, payload.accountIds())
         val prepared = ledger.prepare(db, payload, accounts)
         val draft = prepared.draft
         val recordedAt = context.request.recordedAt
@@ -93,6 +92,7 @@ class EditTransactionHandler(
         ledger.requireLatest(db, payload.id, old.keys)
         val prepared = ledger.prepare(db, payload, accounts)
         (prepared.deltas.keys - old.keys).forEach { ledger.requireLatestIn(db, it, stored.recordedAt) }
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(db, prepared.deltas.keys - old.keys)
         val draft = prepared.draft
         val transfer = draft.type == TransactionType.TRANSFER
         // BR-GRP-006: what others owe of it, or were asked for, still fits in it.
