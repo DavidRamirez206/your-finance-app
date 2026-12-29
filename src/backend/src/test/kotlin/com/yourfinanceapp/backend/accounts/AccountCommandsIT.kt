@@ -293,4 +293,20 @@ class AccountCommandsIT : IntegrationTest() {
         assertEquals("Trip", answer.body.path("details").path("goals").path(0).asText())
         assertEquals(1L, count(user))
     }
+
+    @Test
+    fun `BR-ACC-026 of a disabled account only its name and description change`() {
+        val user = registerUser()
+        val id = create(user, account(name = "Old", initialBalanceMinor = 0))
+        assertEquals("accepted", command(user, "DisableAccount", mapOf("id" to id)).outcome)
+        fun update(name: String = "Old", type: String = "savings", currency: String = "COP", initialBalanceMinor: Long = 0, extra: Map<String, Any?> = emptyMap()) =
+            command(user, "UpdateAccount", account(id = id, name = name, type = type, currency = currency, initialBalanceMinor = initialBalanceMinor, extra = extra))
+        assertEquals("BR-ACC-026", update(type = "cash").ruleId)
+        assertEquals("BR-ACC-026", update(currency = "USD").ruleId)
+        assertEquals("BR-ACC-026", update(initialBalanceMinor = 1).ruleId)
+        assertEquals("BR-ACC-026", update(extra = mapOf("color" to "#112233")).ruleId)
+        assertEquals("BR-ACC-026", update(extra = mapOf("creditLimitMinor" to 1_00)).ruleId)
+        assertEquals("accepted", update(name = "Older").outcome)
+        assertEquals("Older", field(user, id, "name", String::class.java))
+    }
 }

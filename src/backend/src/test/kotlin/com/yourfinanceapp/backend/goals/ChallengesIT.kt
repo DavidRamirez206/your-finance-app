@@ -192,4 +192,42 @@ class ChallengesIT : IntegrationTest() {
         job.run()
         assertEquals(1, notices(ana).size)
     }
+
+    @Test
+    fun `AC-GOL-011-02 the one who won is told so, and the others who did`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        befriend(ana, luis)
+        val id = UUID.randomUUID()
+        val trip = goal(ana, 0, 100_00)
+        ok(create(ana, trip, luis, id = id))
+        ok(join(luis, id, goal(luis, 55_00, 100_00)))
+        // What counts is what each one saves from the day they join.
+        ok(save(ana, trip, "Trip", 30_00, 100_00))
+        val before = notices(luis).size
+        TestDatabase.queryAsOwner("update app.challenge set ends_on = current_date - 1 where id = '$id' returning id")
+        job.run()
+        val name = TestDatabase.queryAsOwner("select first_name || ' ' || last_name from app.app_user where id = '${ana.id}'")
+        assertEquals("You won the challenge December saving", notices(ana).last())
+        assertEquals(listOf("$name won the challenge December saving"), notices(luis).drop(before))
+    }
+
+    @Test
+    fun `BR-GOL-007 a challenge cancelled is told to who was in it, and it can no longer be joined`() {
+        val ana = registerUser()
+        val luis = registerUser()
+        val marta = registerUser()
+        befriend(ana, luis)
+        befriend(ana, marta)
+        val id = UUID.randomUUID()
+        ok(create(ana, goal(ana, 0, 100_00), luis, marta, id = id))
+        ok(join(luis, id, goal(luis, 0, 100_00)))
+        val invited = invitation(marta, id)
+        // Someone else's invitation joins nobody.
+        assertEquals("error.br_shr_001.not_found", refused(run(ana, "JoinChallenge", mapOf("id" to id, "invitationId" to invited, "goalId" to goal(ana, 0, 100_00, "Car")))))
+        assertEquals("error.br_shr_001.not_found", refused(run(marta, "JoinChallenge", mapOf("id" to id, "invitationId" to UUID.randomUUID(), "goalId" to goal(marta, 0, 100_00)))))
+        ok(run(ana, "CancelChallenge", mapOf("id" to id)))
+        assertEquals("The challenge December saving was cancelled", notices(luis).last())
+        assertEquals("error.br_shr_001.not_found", refused(run(marta, "JoinChallenge", mapOf("id" to id, "invitationId" to invited, "goalId" to goal(marta, 0, 100_00, "Car")))))
+    }
 }

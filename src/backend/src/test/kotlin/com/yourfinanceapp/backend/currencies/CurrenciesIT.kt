@@ -110,6 +110,15 @@ class CurrenciesIT : IntegrationTest() {
         assertEquals("BR-CUR-004", refused.ruleId)
         assertEquals("Dollars", refused.body.path("details").path("name").asText())
         assertEquals("BR-CUR-004", remove(user, "COP").ruleId)
+        // Money lent in a currency keeps it too, although the account was another's.
+        val owes = registerUser()
+        val wallet = UUID.randomUUID(); val luis = UUID.randomUUID()
+        assertEquals("accepted", command(owes, "CreateAccount", mapOf("id" to wallet, "name" to "Wallet", "description" to "", "type" to "cash", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 100_000_00), recordedAt = today).outcome)
+        assertEquals("accepted", command(owes, "CreateCounterparty", mapOf("id" to luis, "firstName" to "Luis", "lastName" to "Ruiz")).outcome)
+        val lent = command(owes, "CreateDebt", mapOf("id" to UUID.randomUUID(), "transactionId" to UUID.randomUUID(), "kind" to "lent", "counterpartyId" to luis, "accountId" to wallet, "currency" to "USD",
+            "amountMinor" to 10_00, "accountAmountMinor" to 40_000_00))
+        assertEquals("accepted", lent.outcome, lent.body.toString())
+        assertEquals("error.br_cur_004.debt", remove(owes, "USD").body.path("messageKey").asText())
         // AC-CUR-002-04: an unused currency is removed.
         assertEquals("accepted", add(user, "EUR").outcome)
         assertEquals("accepted", remove(user, "EUR").outcome)

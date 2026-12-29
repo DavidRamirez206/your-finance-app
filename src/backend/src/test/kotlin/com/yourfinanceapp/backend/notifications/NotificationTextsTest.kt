@@ -50,20 +50,25 @@ class NotificationTextsTest {
                     NotificationTexts.splitCancelled(reader, "Ana", "Home"),
                     NotificationTexts.shareCancelled(reader, "Luis", "Home"),
                     NotificationTexts.goalReached(reader, "Car"),
+                    NotificationTexts.challengeClosed(reader, "December", won = true, shared = true, winner = null),
+                    NotificationTexts.challengeClosed(reader, "December", won = true, shared = false, winner = null),
+                    NotificationTexts.challengeClosed(reader, "December", won = false, shared = false, winner = "Luis"),
+                    NotificationTexts.challengeClosed(reader, "December", won = false, shared = true, winner = null),
+                    NotificationTexts.challengeCancelled(reader, "December"),
                     NotificationTexts.sharedGoalChanged(reader, "Ana", "Trip"),
                     NotificationTexts.sharedPlanChanged(reader, "Ana", "Rent"),
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", "Luis", false),
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, true),
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, false),
                     NotificationTexts.shareReminder(reader, "Rent", amount, due),
-                ) + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "proposed", "change_accepted", "change_declined").flatMap {
+                ) + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "collected", "proposed", "change_accepted", "change_declined").flatMap {
                     listOf(NotificationTexts.linkedDebt(reader, "Luis", it, amount), NotificationTexts.linkedDebt(reader, "Luis", it, null))
                 } + listOf(
                     NotificationTexts.budgetAlert(reader, "Food", exceeded = true),
                     NotificationTexts.budgetAlert(reader, "Food", exceeded = false),
                     NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = true),
                     NotificationTexts.groupBudgetAlert(reader, "Food", "Home", exceeded = false),
-                ) + listOf("list", "group", "account", "goal", "shared_plan", "unknown").flatMap {
+                ) + listOf("list", "group", "account", "goal", "shared_plan", "challenge", "unknown").flatMap {
                     listOf(
                         NotificationTexts.invitationReceived(reader, "Luis", it, "Party"),
                         NotificationTexts.thingDeleted(reader, "Ana", it, "Party"),
@@ -148,5 +153,19 @@ class NotificationTextsTest {
         assertEquals("Garantía por vencer", NotificationTexts.warrantyReminder(es, "Licuadora", day).title)
         assertTrue(NotificationTexts.warrantyReminder(es, "Licuadora", day).body.startsWith("La garantía de Licuadora vence el "))
         assertTrue(NotificationTexts.warrantyReminder(es, null, day).body.startsWith("Una garantía vence el "))
+    }
+
+    @Test
+    fun `AC-GOL-011-02 the end of a challenge says who won, to each one what concerns them`() {
+        fun told(language: String, won: Boolean, shared: Boolean, winner: String?) =
+            NotificationTexts.challengeClosed(Reader(language, false, NumberFormat.entries.first()), "December", won, shared, winner).body
+        assertEquals(
+            listOf("You share first place in the challenge December", "You won the challenge December", "Luis won the challenge December", "The challenge December ended"),
+            listOf(told("en", true, true, null), told("en", true, false, null), told("en", false, false, "Luis"), told("en", false, true, null)),
+        )
+        assertEquals(
+            listOf("Compartes el primer lugar del reto December", "Ganaste el reto December", "Luis ganó el reto December", "Terminó el reto December"),
+            listOf(told("es", true, true, null), told("es", true, false, null), told("es", false, false, "Luis"), told("es", false, true, null)),
+        )
     }
 }
