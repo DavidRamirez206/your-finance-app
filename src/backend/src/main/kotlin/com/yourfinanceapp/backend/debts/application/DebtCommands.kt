@@ -233,14 +233,14 @@ class CreateDebtHandler(
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
-              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
             dueDate, opened.status.code, payload.transactionId.takeIf { !payload.existed }, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
             // Whoever records a debt that is overdue already knows it is.
-            payload.existed, dueDate?.isBefore(today) ?: false,
+            payload.existed, dueDate?.isBefore(today) ?: false, java.sql.Timestamp.from(context.request.recordedAt),
         ).update()
         if (schedule != null) {
             // The plan's id comes from the loan's movement, or from the debt without one, so the device that recorded it names it the same.
@@ -291,10 +291,10 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
             movements.original(debt.currency, account, payload.amountMinor))
         db.sql(
             """
-            insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id)
-            values (?, ?, ?, ?, ?, ?, ?, ?)
+            insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-        ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId).update()
+        ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         movements.save(db, debt.id, next)
         if (link != null) links.repaid(db, link, payload.id, payload.amountMinor)
         return movements.result(db, debt.id, balances)

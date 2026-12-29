@@ -83,6 +83,17 @@ class DebtsIT : IntegrationTest() {
         asUser(user) { it.sql("select body from app.notification where type = 'debts' order by created_at").query(String::class.java).list() }
 
     @Test
+    fun `BR-XCT-006 an account, a debt and its repayment recorded without connection keep their own day`() {
+        val ana = registerUser(); val luis = person(ana, "Luis", "Prueba")
+        val cash = UUID.randomUUID(); val opened = Instant.parse("2026-03-01T15:00:00Z")
+        assertEquals("accepted", command(ana, "CreateAccount", mapOf("id" to cash, "name" to "Cash", "description" to "", "type" to "cash", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 100_000_00), recordedAt = opened).outcome)
+        val debt = debt(ana, "lent", cash, 50_000_00, luis); val lentAt = clock
+        assertEquals("accepted", addRecord(ana, debt, "repay", cash, 10_000_00).second.outcome); val repaidAt = clock
+        fun made(table: String, column: String, id: UUID) = asUser(ana) { it.sql("select created_at from app.$table where $column = ?").param(id).query(java.time.OffsetDateTime::class.java).single().toInstant() }
+        assertEquals(listOf(opened, lentAt, repaidAt), listOf(made("account", "id", cash), made("debt", "id", debt), made("debt_record", "debt_id", debt)))
+    }
+
+    @Test
     fun `AC-DBT-001-01 lend`() {
         val user = registerUser()
         val wallet = account(user, "Wallet", 30_000_000)
@@ -187,7 +198,7 @@ class DebtsIT : IntegrationTest() {
         }
         val (id, answer) = lend("2.5")
         accepted(answer)
-        assertEquals(java.math.BigDecimal("2.50"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
+        assertEquals(java.math.BigDecimal("2.5000"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
         assertEquals("BR-DBT-018", lend("0").second.ruleId)
         assertEquals("BR-DBT-018", lend("101").second.ruleId)
         assertEquals("BR-DBT-018", lend("2", linked = true).second.ruleId)

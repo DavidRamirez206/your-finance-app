@@ -175,14 +175,16 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, cutoff_day, payment_day)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, cutoff_day, payment_day, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
             account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay,
+            // When it was created on the phone, not when it arrived: its movements made without connection are not older than it.
+            java.sql.Timestamp.from(context.request.recordedAt),
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)

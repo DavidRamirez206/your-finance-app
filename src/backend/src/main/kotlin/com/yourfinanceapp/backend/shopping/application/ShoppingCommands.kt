@@ -66,9 +66,10 @@ class ShoppingSupport(private val mapper: ObjectMapper, private val events: Appl
 
     fun item(payload: ItemPayload): ItemFields = ShoppingLists.checkItem(payload.name, payload.priceMinor, payload.quantity).orReject()
 
-    fun insertItem(db: JdbcClient, listId: UUID, userId: UUID, id: UUID, item: ItemFields, bought: Boolean) {
-        db.sql("insert into app.shopping_item (id, list_id, name, price_minor, quantity, bought, created_by) values (?, ?, ?, ?, ?, ?, ?)")
-            .params(id, listId, item.name, item.priceMinor, item.quantity, bought, userId).update()
+    /** [addedAt] is their order: the items of a new list go a millisecond apart, as on the device. */
+    fun insertItem(db: JdbcClient, listId: UUID, userId: UUID, id: UUID, item: ItemFields, bought: Boolean, addedAt: java.time.Instant) {
+        db.sql("insert into app.shopping_item (id, list_id, name, price_minor, quantity, bought, created_by, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)")
+            .params(id, listId, item.name, item.priceMinor, item.quantity, bought, userId, java.sql.Timestamp.from(addedAt)).update()
     }
 
     /** DEC-203: a blank icon is none; any other must be one of the app's icons. */
@@ -110,7 +111,7 @@ class CreateShoppingListHandler(private val support: ShoppingSupport) : CommandH
         val icon = support.icon(db, payload.icon)
         db.sql("insert into app.shopping_list (id, owner_id, name, description, currency, icon) values (?, ?, ?, ?, ?, ?)")
             .params(payload.id, context.userId, list.name, list.description, list.currency, icon).update()
-        items.forEach { (raw, item) -> support.insertItem(db, payload.id, context.userId, raw.id, item, raw.bought) }
+        items.forEachIndexed { index, (raw, item) -> support.insertItem(db, payload.id, context.userId, raw.id, item, raw.bought, context.request.recordedAt.plusMillis(index.toLong())) }
         return support.version(db, "shopping_list", payload.id)
     }
 }
@@ -169,7 +170,7 @@ class AddShoppingItemHandler(private val support: ShoppingSupport) : CommandHand
         // BR-SHP-006: a retried command finds its own item already there and is not counted twice.
         val others = db.sql("select count(*) from app.shopping_item where list_id = ? and id <> ?").params(payload.listId, payload.id).query(Int::class.java).single()
         ShoppingLists.checkRoomFor(others).orReject()
-        support.insertItem(db, payload.listId, context.userId, payload.id, item, payload.bought)
+        support.insertItem(db, payload.listId, context.userId, payload.id, item, payload.bought, context.request.recordedAt)
         support.itemsChanged(db, payload.listId, context.userId)
         return support.version(db, "shopping_item", payload.id)
     }

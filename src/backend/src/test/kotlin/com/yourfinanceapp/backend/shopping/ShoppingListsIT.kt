@@ -89,6 +89,15 @@ class ShoppingListsIT : IntegrationTest() {
     }
 
     @Test
+    fun `FR-SHP-001 the items keep the order they were written in`() {
+        val ana = registerUser()
+        val names = (1..12).map { "Item ${"%02d".format(it)}" }
+        val list = create(ana, "Market", *names.map { item(it, 1) }.toTypedArray())
+        ok(add(ana, list, "Last", 1))
+        assertEquals(names + "Last", asUser(ana) { it.sql("select name from app.shopping_item where list_id = ? order by created_at, id").param(list).query(String::class.java).list() })
+    }
+
+    @Test
     fun `AC-SHP-001-02 price zero accepted, negative rejected`() {
         val ana = registerUser()
         val list = create(ana, "Market", item("Free sample", 0))

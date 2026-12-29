@@ -142,8 +142,8 @@ class ConfirmOccurrenceHandler(
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debtId).query(UUID::class.java).list().firstOrNull()
         val balances = linkedMapOf<UUID, Long>()
         balances += debts.record(context, recordId, debtId, paying, -occurrence.principalMinor, counterparty, null, emptyList())
-        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
-            .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId).update()
+        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at) values (?, ?, ?, 'repay', ?, ?, null, ?, ?)")
+            .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         debts.save(db, debtId, next)
         fun charge(id: UUID, amountMinor: Long, categoryKey: String) {
             // Read again: what was recorded before changed the balance and the sequence of the paying account.

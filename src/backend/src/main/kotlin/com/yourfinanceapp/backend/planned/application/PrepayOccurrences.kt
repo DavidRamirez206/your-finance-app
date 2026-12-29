@@ -112,8 +112,8 @@ class PrepayOccurrencesHandler(
         if (paying.currency != debt.currency) throw CommandRejected("BR-DBT-003", "currency")
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debtId).query(UUID::class.java).list().firstOrNull()
         val balances = debts.record(context, payload.transactionId, debtId, paying, -payload.amountMinor, counterparty, null, emptyList())
-        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
-            .params(payload.transactionId, context.userId, debtId, paying.id, payload.amountMinor, payload.transactionId).update()
+        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at) values (?, ?, ?, 'repay', ?, ?, null, ?, ?)")
+            .params(payload.transactionId, context.userId, debtId, paying.id, payload.amountMinor, payload.transactionId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         debts.save(db, debtId, next)
         return balances
     }
