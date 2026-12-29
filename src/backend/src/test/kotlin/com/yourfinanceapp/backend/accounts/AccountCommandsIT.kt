@@ -295,7 +295,7 @@ class AccountCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-ACC-026 of a disabled account only its name and description change`() {
+    fun `AC-ACC-032-04 of a disabled account only its name and description change`() {
         val user = registerUser()
         val id = create(user, account(name = "Old", initialBalanceMinor = 0))
         assertEquals("accepted", command(user, "DisableAccount", mapOf("id" to id)).outcome)
