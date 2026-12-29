@@ -11,7 +11,7 @@ data class CounterpartyNames(val firstName: String, val lastName: String) {
     val fullName: String get() = "$firstName $lastName".trim()
 }
 
-/** What a counterparty is (BR-CPT-001): only a person has a last name. A bank lends (DEC-172) and is not offered to pay or be paid. */
+/** What a counterparty is (BR-CPT-001): only a person has a last name. A bank also lends (DEC-172); like the others, it pays and is paid (BR-CPT-002). */
 enum class CounterpartyKind(val code: String) {
     PERSON("person"),
     COMPANY("company"),
