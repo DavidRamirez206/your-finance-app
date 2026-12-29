@@ -62,6 +62,14 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Status:** assumed
 - **Rules:** BR-NOT-004
 
+### FR-NOT-008 — Notifications blocked by the device
+
+- **Statement:** The system shall tell the user, in the notification preferences, when the device does not let the app show notifications, and give access to the device setting that allows them.
+- **Source:** DEC-292
+- **Status:** confirmed
+- **Depends on:** FR-NOT-003, FR-NOT-004
+- **Screen notes:** UI-NOT-004
+
 ## Business rules
 
 ### BR-NOT-001 — Notification types

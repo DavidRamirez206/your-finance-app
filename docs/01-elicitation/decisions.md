@@ -2533,3 +2533,11 @@
 - **Answers:** —
 - **Decision:** Turning the sounds on or off, showing or hiding a category or subcategory, and choosing the accounts shown on the accounts card join the closed list of exceptions of DEC-166: they apply at once, without asking to confirm, because the same action undoes them.
 - **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-07 (new).
+
+### DEC-292 — The app says when the device blocks its notifications
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The notification preferences say when the device blocks the notifications of the app, and give access to the device setting that allows them. Before, the types showed as on although nothing arrived.
+- **Changes:** FR-NOT-008, UI-NOT-004, AC-NOT-008-01, AC-NOT-008-02, AC-NOT-008-03 (new).
