@@ -192,8 +192,12 @@ The queue and its contents belong to the device and user that made the changes.
   Given an expense just recorded and another one recorded after it in the same account
   When the user takes the first one back
   Then it is refused and both stay
+- **AC-XCT-002-07 — What another touch undoes is applied at once (BR-XCT-010, DEC-291)**
+  Given the sounds turned on, a visible category and two accounts shown on the accounts card
+  When the user turns the sounds off, hides the category or stops showing one of the accounts
+  Then the change is saved at once, without a confirmation
 
-**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265 · SRC L32, L60, L114
+**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265, DEC-291 · SRC L32, L60, L114
 
 ### FR-XCT-003 — Search while typing
 

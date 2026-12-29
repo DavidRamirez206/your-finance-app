@@ -2525,3 +2525,11 @@
 - **Answers:** —
 - **Decision:** The achievement of a kept budget (DEC-211) is only offered for a period that ended on or after the day the budget was created.
 - **Changes:** AC-BUD-008-03 (new).
+
+### DEC-291 — Sounds, visible categories and the accounts of the home apply at once
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** Turning the sounds on or off, showing or hiding a category or subcategory, and choosing the accounts shown on the accounts card join the closed list of exceptions of DEC-166: they apply at once, without asking to confirm, because the same action undoes them.
+- **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-07 (new).

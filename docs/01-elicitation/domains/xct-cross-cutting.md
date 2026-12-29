@@ -187,9 +187,9 @@ handling.
 
 ### BR-XCT-010 — Confirmation rules
 
-- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166): turning a notification type on or off (not its reminder time), the number format, the language, the dark mode, the feminine theme with its variant and text color, and hiding amounts. Every other setting asks to confirm. A new income, expense, transfer or cash advance, and the money that comes back from an expense, is recorded at once and for 10 seconds can be taken back, which deletes it with the rules of any deletion (BR-TRX-010) (DEC-265).
+- **Rule:** Creating, saving changes, deleting and cancelling a creation or edit each require explicit confirmation. Cancelling discards every unsaved change; nothing is saved partially. Closed list of exceptions, applied at once (DEC-166, DEC-291): turning a notification type on or off (not its reminder time), the number format, the language, the dark mode, the feminine theme with its variant and text color, hiding amounts, the sounds, showing or hiding a category or subcategory (BR-CAT-006), and the accounts shown on the accounts card (FR-HOM-008). Every other setting asks to confirm. A new income, expense, transfer or cash advance, and the money that comes back from an expense, is recorded at once and for 10 seconds can be taken back, which deletes it with the rules of any deletion (BR-TRX-010) (DEC-265).
 - **On violation:** —
-- **Source:** SRC L32, L60, L114; DEC-166, DEC-229, DEC-265
+- **Source:** SRC L32, L60, L114; DEC-166, DEC-229, DEC-265, DEC-291
 - **Status:** confirmed
 - **Applies to:** FR-XCT-002
 
