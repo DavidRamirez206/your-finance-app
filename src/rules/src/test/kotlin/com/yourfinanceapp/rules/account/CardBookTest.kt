@@ -240,6 +240,42 @@ class CardBookTest {
         put.sound()
     }
 
+    /** The laptop after its card changed its days: what a statement had charged [on] that day stays where it was. */
+    private fun moved(days: CardCycle, on: String, from: CardCycle = cycle, bought: String = "2026-10-10", paid: Int = 2): CardBook {
+        val all = Amortization.card(528_767_06, 12, purchases, day(bought), from)
+        val plan = PlanInCourse(purchases, all.drop(paid), all.take(paid).map { it.dueDate }, CardUse.PURCHASE, usedOn = day(bought))
+        val terms = CardTerms(CardCharging(), purchases.monthlyRate, cycle = from)
+        val now = CardPlans.follow(plan, terms, terms.copy(cycle = days), pendingToo = false, today = day(on))
+        return CardBook(0, today = day(on), cycle = days) + CardCharge("laptop", 12, now.pending, all.take(paid))
+    }
+
+    @Test
+    fun `AC-ACC-035-11 something charged with other days`() {
+        val book = moved(CardCycle(25, 10), "2026-12-20")
+        assertEquals(listOf(CardPayment(day("2027-01-05"), 50_000_00), CardPayment(day("2027-02-10"), 50_000_00)), book.payments.take(2))
+        assertEquals(10, book.payments.size)
+        book.sound()
+        // What was bought in one after the last cut of the new days is paid with the next one.
+        assertEquals(listOf(130_000_00L, 50_000_00), book.charged(80_000_00, day("2026-12-18")).due().take(2))
+    }
+
+    @Test
+    fun `BR-ACC-038 what was charged with other days is due before the first payment of the new ones`() {
+        // Charged on the 10th and due on the 30th of January; with the new days, the statement of the 20th is due on the 2nd of February.
+        val book = moved(CardCycle(20, 2), "2027-01-28", from = CardCycle(10, 30), bought = "2026-10-05", paid = 3)
+        assertEquals(listOf(CardPayment(day("2027-01-30"), 50_000_00), CardPayment(day("2027-02-02"), 50_000_00), CardPayment(day("2027-03-02"), 50_000_00)), book.payments.take(3))
+        assertEquals(listOf(50_000_00L, 130_000_00, 50_000_00), book.charged(80_000_00, day("2027-01-15")).due().take(3))
+        // The changes of a purchase are told by month, also when only one of the two has that payment.
+        val phone = CardCharge("phone", 1, listOf(Installment(1, day("2027-02-02"), 30_000_00, 0)))
+        assertEquals(listOf(PaymentChange(day("2027-01-30"), 50_000_00, 50_000_00), PaymentChange(day("2027-02-02"), 50_000_00, 80_000_00)), book.changes(book + phone))
+        val without = CardBook(0, today = book.today, cycle = book.cycle) + phone
+        assertEquals(PaymentChange(day("2027-02-02"), 30_000_00, 80_000_00), without.changes(without + book.charges.single()).last())
+        // Overdue, it is part of the first one.
+        val late = book.copy(today = day("2027-02-01"))
+        assertEquals(CardPayment(day("2027-02-02"), 100_000_00, lateMinor = 50_000_00), late.payments.first())
+        book.sound(); late.sound()
+    }
+
     @Test
     fun `BR-ACC-038 whatever the days of the card and what is owed, the payments add up to all of it, one a month`() {
         val random = Random(38)

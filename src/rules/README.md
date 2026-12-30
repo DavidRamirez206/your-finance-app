@@ -22,13 +22,15 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-ACC-001, BR-CAT-003, BR-TAG-001 (name keys), BR-XCT-004, BR-AUT-007 | `text/TextRules.kt` |
 | BR-TRX-020, BR-SET-004, BR-HOM-002 | `time/Periods.kt` |
 | BR-PLN-004, BR-PLN-005 | `recurrence/Recurrence.kt` |
-| BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-TRX-022 | `interest/Interest.kt`, `interest/PlanTerms.kt` |
+| BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-TRX-022 | `interest/Interest.kt`, `interest/PlanTerms.kt` |
+| BR-ACC-015 (what a change of rate reaches) | `account/CardPlans.kt` |
 | BR-ACC-029 (installments paid ahead) | `interest/Prepayment.kt` |
 | BR-ACC-037, FR-ACC-034 (how a credit card charges) | `account/CardCharging.kt` |
 | BR-ACC-038, BR-ACC-039, FR-ACC-037 (payments of a credit card and what its debt costs) | `account/CardBook.kt` |
 | BR-ACC-040, BR-ACC-041 (installments of what a credit card already owed) | `account/CardInstallments.kt` |
 | BR-ACC-042 (other installments for what a credit card has in them) | `account/CardPlans.kt` |
 | BR-ACC-043 (all the debt of a credit card in a new term) | `account/CardPlans.kt` |
+| BR-ACC-034 (statements of a credit card) | `account/CardCycle.kt`; what follows a change of its days, `account/CardPlans.kt` |
 | BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
 | BR-ACC-018 to BR-ACC-021, BR-ACC-026, FR-CHT-003 (joint account events) | `account/JointAccounts.kt` |
 | BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |

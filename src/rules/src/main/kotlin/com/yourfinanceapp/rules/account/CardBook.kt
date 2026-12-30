@@ -88,15 +88,14 @@ data class CardBook(
         )
     }
 
-    /** One a month, from the statement that is being paid, with nothing in some. */
-    private val months: List<CardPayment> by lazy(LazyThreadSafetyMode.NONE) { calendar() }
+    private val months: Months by lazy(LazyThreadSafetyMode.NONE) { calendar() }
 
     /**
      * BR-ACC-038: the minimum payment, the next one and those after it; none when there is nothing to pay. A charge of the
      * fee that is still to come adds to its payment, but a card that owes nothing yet has none.
      */
     val payments: List<CardPayment> get() =
-        if (balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today }) emptyList() else months.dropWhile { it.amountMinor == 0L }
+        if (balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today }) emptyList() else months.payments.dropWhile { it.amountMinor == 0L }
 
     /** It with a new purchase or cash advance in installments. */
     operator fun plus(charge: CardCharge): CardBook = copy(balanceMinor = balanceMinor - charge.owedMinor, charges = charges + charge)
@@ -117,16 +116,16 @@ data class CardBook(
 
     /** FR-ACC-037: the first payment that [after] has and the one of the month after it, against what they are now. */
     fun changes(after: CardBook): List<PaymentChange> {
-        val first = after.months.indexOfFirst { it.amountMinor > 0 }.takeIf { it >= 0 } ?: return emptyList()
-        return listOf(first, first + 1).map { i ->
-            val then = after.months.getOrNull(i)
-            PaymentChange(then?.date ?: after.dates.date(i), months.getOrNull(i)?.amountMinor ?: 0, then?.amountMinor ?: 0)
+        val first = after.months.payments.indexOfFirst { it.amountMinor > 0 }.takeIf { it >= 0 }?.plus(after.months.from) ?: return emptyList()
+        return listOf(first, first + 1).map { month ->
+            val then = after.months[month]
+            PaymentChange(then?.date ?: after.dates.date(month), months[month]?.amountMinor ?: 0, then?.amountMinor ?: 0)
         }
     }
 
     private val dates: Dates get() = cycle?.let { ByCycle(it, today) } ?: ByMonth(charges.mapNotNull { it.pending.firstOrNull()?.dueDate }.minOrNull(), today)
 
-    private fun calendar(): List<CardPayment> {
+    private fun calendar(): Months {
         val dates = dates
         val found = mutableListOf<Due>()
         for (charge in charges) charge.pending.mapTo(found) { Due(dates.monthOf(it.dueDate), it.dueDate, it.principalMinor + it.interestMinor) }
@@ -138,44 +137,57 @@ data class CardBook(
         if (withoutInstallmentsMinor > billed) found += Due(1, dates.date(1), withoutInstallmentsMinor - billed)
         // What was paid beyond what has no installments goes to the first ones.
         var credit = max(0, inInstallmentsMinor + balanceMinor)
-        return (0..(found.maxOfOrNull { it.month } ?: return emptyList())).map { month ->
-            val due = found.filter { it.month == month }
+        // What is overdue is part of the first one.
+        val from = min(0, found.mapNotNull { it.month }.minOrNull() ?: 0)
+        val byMonth = found.groupBy { it.month ?: from }
+        return Months(from, (from..(byMonth.keys.maxOrNull() ?: return Months(0, emptyList()))).map { month ->
+            val due = byMonth[month].orEmpty()
             val amount = due.sumOf { it.amountMinor }
             val covered = min(credit, amount)
             credit -= covered
             val left = amount - covered
             CardPayment(
-                dates.date(month) ?: due.mapNotNull { it.date }.minOrNull(), left, min(left, due.filter { it.fee }.sumOf { it.amountMinor }),
+                dates.payBy(month, due.mapNotNull { it.date }), left, min(left, due.filter { it.fee }.sumOf { it.amountMinor }),
                 min(left, due.filter { it.date != null && it.date < today }.sumOf { it.amountMinor }),
             )
-        }
+        })
     }
 
-    private class Due(val month: Int, val date: LocalDate?, val amountMinor: Long, val fee: Boolean = false)
+    /**
+     * One payment a month, with nothing in some, starting [from] a month: 0 is that of the statement that is being paid. One
+     * before it has what was charged when the card had other days.
+     */
+    private class Months(val from: Int, val payments: List<CardPayment>) {
+        operator fun get(month: Int): CardPayment? = payments.getOrNull(month - from)
+    }
 
-    /** Which payment, from 0, something due on a day belongs to. */
+    /** What is asked for in [month]; null when it is overdue. */
+    private class Due(val month: Int?, val date: LocalDate?, val amountMinor: Long, val fee: Boolean = false)
+
+    /** Which payment something due on a day belongs to. */
     private interface Dates {
         /** When payment [month] is made; null when it depends on what is in it. */
         fun date(month: Int): LocalDate?
-        fun monthOf(due: LocalDate): Int
+        /** Until when payment [month] is made, with what is [due] in it. */
+        fun payBy(month: Int, due: List<LocalDate>): LocalDate?
+        fun monthOf(due: LocalDate): Int?
     }
 
     /** The payment days of the card, from that of its last closed statement (BR-ACC-034). */
-    private class ByCycle(private val cycle: CardCycle, today: LocalDate) : Dates {
+    private class ByCycle(private val cycle: CardCycle, private val today: LocalDate) : Dates {
         private val cut = cycle.lastCut(today)
-        private val first = date(0)
+        private val first = YearMonth.from(date(0))
         override fun date(month: Int): LocalDate = cycle.dueDate(cut, month + 1)
-        override fun monthOf(due: LocalDate): Int {
-            if (due <= first) return 0
-            val month = ChronoUnit.MONTHS.between(YearMonth.from(first), YearMonth.from(due)).toInt()
-            return if (due <= date(month)) month else month + 1
-        }
+        // Something charged before the days changed can be due on another day of its month (BR-ACC-034).
+        override fun payBy(month: Int, due: List<LocalDate>): LocalDate = due.filter { it >= today }.minOrNull() ?: date(month)
+        override fun monthOf(due: LocalDate): Int? = if (due < today) null else ChronoUnit.MONTHS.between(first, YearMonth.from(due)).toInt()
     }
 
     /** Without its days: months counted from [first], the first installment pending, or from today. All that is late is in the first one. */
     private class ByMonth(first: LocalDate?, today: LocalDate) : Dates {
         private val end = maxOf((first ?: today).plusMonths(1).minusDays(1), today)
         override fun date(month: Int): LocalDate? = null
+        override fun payBy(month: Int, due: List<LocalDate>): LocalDate? = due.minOrNull()
         override fun monthOf(due: LocalDate): Int {
             if (due <= end) return 0
             val month = ChronoUnit.MONTHS.between(end, due).toInt()

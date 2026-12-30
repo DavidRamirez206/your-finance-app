@@ -15,8 +15,8 @@ import java.time.YearMonth
 
 /**
  * A plan of a credit card in course: how it is charged, what is [pending] of it by date, when the rest was [paid], what the
- * card was used for, null for another part of its debt, and the installments that each payment ahead or refund [replaced],
- * which return when that movement is deleted. So whatever changes the plan changes them as well.
+ * card was used for and when, null for another part of its debt, and the installments that each payment ahead or refund
+ * [replaced], which return when that movement is deleted. So whatever changes the plan changes them as well.
  */
 data class PlanInCourse(
     val terms: PlanTerms,
@@ -24,6 +24,7 @@ data class PlanInCourse(
     val paid: List<LocalDate> = emptyList(),
     val use: CardUse? = null,
     val replaced: List<List<Installment>> = emptyList(),
+    val usedOn: LocalDate? = null,
 ) {
     internal val isPurchase: Boolean get() = use != null && use != CardUse.ADVANCE
 
@@ -63,7 +64,7 @@ data class TermChange(val installments: Int, val ratePercent: BigDecimal? = null
  */
 data class NewTerm(val terms: PlanTerms, val plans: List<PlanInCourse>, val rest: ChargedPlan?)
 
-/** What changes the installments that a credit card already has (BR-ACC-042, BR-ACC-043). */
+/** What changes the installments that a credit card already has (BR-ACC-015, BR-ACC-034, BR-ACC-042, BR-ACC-043). */
 object CardPlans {
     const val CHANGE = "BR-ACC-042"
     const val TERM = "BR-ACC-043"
@@ -71,8 +72,15 @@ object CardPlans {
     /** In one it is not a new term: it is paid whole. */
     val TERMS = 2..Transactions.MAX_INSTALLMENTS
 
-    /** What is due on [date] is in a closed statement (BR-ACC-034), or is overdue. */
-    internal fun isCharged(date: LocalDate, cycle: CardCycle?, today: LocalDate): Boolean = date < today || cycle != null && date <= cycle.paymentOf(cycle.lastCut(today))
+    /**
+     * What is due on [date] is in a closed statement (BR-ACC-034), or is overdue. Until the next payment, what is due on
+     * another day than the card is paid was charged before its days changed.
+     */
+    internal fun isCharged(date: LocalDate, cycle: CardCycle?, today: LocalDate): Boolean {
+        if (date < today || cycle == null) return date < today
+        val cut = cycle.lastCut(today)
+        return date <= cycle.paymentOf(cut) || date < cycle.dueDate(cut, 2) && date != CardCycle.on(YearMonth.from(date), cycle.paymentDay)
+    }
 
     /** BR-ACC-042: what no closed statement has charged yet of [plan], as the user [said]. */
     fun change(plan: PlanInCourse, said: InstallmentsChange, card: CardTerms, today: LocalDate): RuleResult<PlanChange> {
@@ -144,6 +152,61 @@ object CardPlans {
         val rest = restMinor.takeIf { it > 0 }?.let { ChargedPlan(terms, spread(it, CardInstallments.dates(said.installments, card.cycle, today, since))) }
         return RuleResult.ok(NewTerm(terms, inTerm, rest))
     }
+
+    /**
+     * FR-ACC-041: [plan] of a card that charged as [before] says and does as [now] from [today] on. What no closed statement has
+     * charged yet moves to the new days (BR-ACC-034) and, when the new rate is for what is [pendingToo], has it (BR-ACC-015).
+     */
+    fun follow(plan: PlanInCourse, before: CardTerms, now: CardTerms, pendingToo: Boolean, today: LocalDate): PlanInCourse {
+        val rate = if (pendingToo) newRate(plan, before, now) else null
+        return onDays(if (rate == null) plan else atRate(plan, rate, before.cycle, today), before.cycle, now.cycle, today)
+    }
+
+    /** BR-ACC-015: the rate that [plan] would have after the card changed its own: null when it had another one, or none, or it is the same. */
+    fun newRate(plan: PlanInCourse, before: CardTerms, now: CardTerms): BigDecimal? {
+        val rate = plan.terms.monthlyRate
+        if (rate.signum() == 0) return null
+        val changed = listOf(before.purchases to now.purchases).filter { plan.use != CardUse.ADVANCE } + listOf(before.advances to now.advances).filter { !plan.isPurchase }
+        return changed.firstOrNull { it.first.compareTo(rate) == 0 }?.second?.takeIf { it.compareTo(rate) != 0 }
+    }
+
+    /** What no closed statement has charged yet of [plan] with the monthly [rate], in the same number of installments and on the same dates. */
+    private fun atRate(plan: PlanInCourse, rate: BigDecimal, cycle: CardCycle?, today: LocalDate): PlanInCourse {
+        val terms = plan.terms.copy(monthlyRate = rate)
+        return plan.eachList { rows ->
+            val (kept, others) = rows.partition { isCharged(it.dueDate, cycle, today) || it.dueDate in plan.paid }
+            val owed = others.sumOf { it.principalMinor }
+            if (owed == 0L) rows else kept + Prepayment.keepOwedInterest(others, Amortization.spread(others, owed, terms, Amortization.size(owed, others.size, terms)), plan.terms)
+        }.let { if (it == plan) plan else it.copy(terms = terms) }
+    }
+
+    /**
+     * BR-ACC-034: [plan] on the days that its card has [now]. One installment a month, from the month of the first one that
+     * moves, never on a day that is past nor in a month that has one that stays. What has nothing charged yet is as if it had
+     * been bought with them, and so is every plan of a card that had none [before]: there, one that would be past stays.
+     */
+    private fun onDays(plan: PlanInCourse, before: CardCycle?, now: CardCycle?, today: LocalDate): PlanInCourse {
+        if (now == null || now == before) return plan
+        // Without days, what is due on one was charged the month before (BR-ACC-034); a short month hides the day.
+        val day = ((plan.pending + plan.replaced.flatten()).map { it.dueDate } + plan.paid).maxOfOrNull { it.dayOfMonth } ?: return plan
+        fun asAlways(due: LocalDate) = now.dueDate(CardCycle.on(YearMonth.from(due).minusMonths(1), day), 1)
+        return plan.eachList { rows ->
+            val (kept, others) = rows.partition { it.dueDate in plan.paid || if (before == null) asAlways(it.dueDate) < today else isCharged(it.dueDate, before, today) }
+            val old = others.firstOrNull()?.dueDate ?: return@eachList rows
+            val stay = (kept.map { it.dueDate } + plan.paid).toSet()
+            val first = when {
+                before == null -> asAlways(old)
+                stay.isEmpty() && plan.usedOn != null && before.dueDate(plan.usedOn, 1) == old -> now.dueDate(plan.usedOn, 1)
+                else -> old
+            }
+            val taken = stay.map { YearMonth.from(if (before == null) asAlways(it) else it) }.toSet()
+            val dates = generateSequence(YearMonth.from(first)) { it.plusMonths(1) }.filter { it !in taken }.map { CardCycle.on(it, now.paymentDay) }.filter { it >= today && it !in stay }
+            (kept + others.zip(dates.take(others.size).toList()) { it, date -> it.copy(dueDate = date) }).sortedBy { it.dueDate }.mapIndexed { i, it -> it.copy(number = i + 1) }
+        }
+    }
+
+    /** It with what is pending, and what each movement replaced, as [change] makes them. */
+    private fun PlanInCourse.eachList(change: (List<Installment>) -> List<Installment>): PlanInCourse = copy(pending = change(pending), replaced = replaced.map(change))
 
     /** The interest of [rows] that was charged before [first] and not paid, and what of the one due that day was waiting for it (BR-ACC-037). */
     private fun chargedInterest(rows: List<Installment>, first: LocalDate, rate: BigDecimal): Long {
