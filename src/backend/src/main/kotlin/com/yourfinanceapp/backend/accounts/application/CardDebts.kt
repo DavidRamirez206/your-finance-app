@@ -232,6 +232,6 @@ class DeferCardDebtHandler(private val support: AccountSupport, private val card
         term.rest?.let { rest ->
             plans.create(db, context.userId, payload.id, card.id, null, plans.name(db, card.id), rest.installments.sumOf { it.principalMinor }, rest.terms, today, rest.installments)
         }
-        return mapOf("installments" to payload.installments, "monthlyRate" to term.monthlyRate)
+        return mapOf("installments" to payload.installments, "monthlyRate" to term.terms.monthlyRate)
     }
 }

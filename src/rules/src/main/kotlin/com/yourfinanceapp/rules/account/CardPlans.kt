@@ -58,10 +58,10 @@ data class PlanChange(val plan: PlanInCourse, val whole: Boolean) {
 data class TermChange(val installments: Int, val ratePercent: BigDecimal? = null)
 
 /**
- * All the debt of a card in a new term (BR-ACC-043), at [monthlyRate]: its [plans], in the order they were given, and
+ * All the debt of a card in a new term (BR-ACC-043), charged as [terms] say: its [plans], in the order they were given, and
  * [rest], what it owed without installments, null when there was nothing.
  */
-data class NewTerm(val monthlyRate: BigDecimal, val plans: List<PlanInCourse>, val rest: ChargedPlan?)
+data class NewTerm(val terms: PlanTerms, val plans: List<PlanInCourse>, val rest: ChargedPlan?)
 
 /** What changes the installments that a credit card already has (BR-ACC-042, BR-ACC-043). */
 object CardPlans {
@@ -142,7 +142,7 @@ object CardPlans {
         // What was charged after the cut is paid with the next statement; a payment covers the oldest first, so it is the last to be owed.
         val since = card.cycle?.takeIf { restMinor <= afterCutMinor }?.lastCut(today)?.plusDays(1)
         val rest = restMinor.takeIf { it > 0 }?.let { ChargedPlan(terms, spread(it, CardInstallments.dates(said.installments, card.cycle, today, since))) }
-        return RuleResult.ok(NewTerm(rate, inTerm, rest))
+        return RuleResult.ok(NewTerm(terms, inTerm, rest))
     }
 
     /** The interest of [rows] that was charged before [first] and not paid, and what of the one due that day was waiting for it (BR-ACC-037). */

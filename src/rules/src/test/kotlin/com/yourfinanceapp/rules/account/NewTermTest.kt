@@ -46,7 +46,7 @@ class NewTermTest {
     fun `AC-ACC-040-01 one rate and one term for everything`() {
         val plans = listOf(visa.used("2026-12-14", 600_000_00, 6), visa.used("2026-12-14", 600_000_00, 6, terms = free), visa.used("2026-12-14", 400_000_00, 36, use = CardUse.ADVANCE))
         val term = visa.term(plans, 36).ok()
-        assertEquals(BigDecimal("0.013750000000"), term.monthlyRate)
+        assertEquals(BigDecimal("0.013750000000"), term.terms.monthlyRate)
         assertEquals(listOf(21_242_63L, 21_242_63, 14_161_75), term.plans.map { it.pending.first().amountMinor })
         assertEquals(List(3) { months("2027-01-05", 36) }, term.plans.map { plan -> plan.pending.map { it.dueDate } })
         assertEquals(439_292_41, term.plans.sumOf { it.pending.interest() })
@@ -64,7 +64,7 @@ class NewTermTest {
     fun `AC-ACC-040-02 what had no installments is one more part`() {
         val advance = visa.used("2026-12-14", 100_000_00, 36, use = CardUse.ADVANCE)
         val term = visa.term(listOf(laptop, advance), 36, rest = 100_000_00).ok()
-        assertEquals(BigDecimal("0.020770262625"), term.monthlyRate)
+        assertEquals(BigDecimal("0.020770262625"), term.terms.monthlyRate)
         val parts = term.plans.map { it.pending } + listOf(term.rest!!.installments)
         assertEquals(listOf(17_839_33L, 3_971_98, 3_971_98), parts.map { it.first().amountMinor })
         assertEquals(279_069_15, parts.sumOf { it.interest() })
@@ -72,7 +72,7 @@ class NewTermTest {
         assertEquals(laptop.paid, term.plans.first().paid)
         // Only what has no installments can also be put in a term.
         val alone = visa.term(emptyList(), 12, rest = 100_000_00).ok()
-        assertEquals(two to 100_000_00L, alone.monthlyRate to alone.rest!!.installments.owed())
+        assertEquals(two to 100_000_00L, alone.terms.monthlyRate to alone.rest!!.installments.owed())
     }
 
     @Test
@@ -108,7 +108,7 @@ class NewTermTest {
         assertEquals(70_445_73, cheaper.plans.single().pending.interest())
         assertEquals(List(23) { 18_713_72L } + 18_713_69, visa.term(listOf(laptop), 24, rate = "0").ok().plans.single().pending.amounts())
         val nothing = visa.term(listOf(visa.used("2026-12-14", 600_000_00, 6, terms = free)), 12).ok()
-        assertEquals(0, nothing.monthlyRate.signum())
+        assertEquals(0, nothing.terms.monthlyRate.signum())
         assertEquals(List(12) { 50_000_00L } to 0L, nothing.plans.single().pending.let { it.amounts() to it.interest() })
         assertEquals(free, nothing.plans.single().terms)
     }
@@ -204,7 +204,7 @@ class NewTermTest {
         val never = PlanInCourse(free, emptyList(), use = CardUse.PURCHASE)
         val term = visa.term(listOf(paidAhead, laptop, never), 36).ok()
         assertEquals(listOf(paidAhead, never), listOf(term.plans[0], term.plans[2]))
-        assertEquals(two, term.monthlyRate)
+        assertEquals(two, term.terms.monthlyRate)
         // All that a payment ahead replaced was paid later: there is nothing of it to calculate again.
         val settled = laptop.copy(replaced = listOf(laptop.paid.mapIndexed { i, date -> Installment(i + 1, date, 40_000_00, 10_000_00) }))
         assertEquals(settled.replaced, visa.term(listOf(settled), 36).ok().plans.single().replaced)
@@ -238,10 +238,10 @@ class NewTermTest {
                 assertEquals(plan.paid to plan.use, new.paid to new.use)
                 // What was charged and not paid is never lost.
                 val late = plan.pending.filter { it.dueDate < new.pending.first().dueDate }.sumOf { it.interestMinor }
-                assertTrue(new.pending.first().interestMinor >= late + Amortization.interest(plan.pending.owed(), term.monthlyRate))
+                assertTrue(new.pending.first().interestMinor >= late + Amortization.interest(plan.pending.owed(), term.terms.monthlyRate))
             }
             // The installment after the first one, which may have more, against that of the sum.
-            val terms = card.charging.terms(term.monthlyRate, advance = true).takeIf { term.monthlyRate.signum() > 0 } ?: free
+            val terms = card.charging.terms(term.terms.monthlyRate, advance = true).takeIf { term.terms.monthlyRate.signum() > 0 } ?: free
             val single = Amortization.card(parts.sumOf { it.owed() }, count, terms, now)
             assertTrue(abs(single[1].amountMinor - parts.sumOf { it[1].amountMinor }) <= 2L * parts.size + 1, "${single[1].amountMinor} and ${parts.sumOf { it[1].amountMinor }}")
         }
