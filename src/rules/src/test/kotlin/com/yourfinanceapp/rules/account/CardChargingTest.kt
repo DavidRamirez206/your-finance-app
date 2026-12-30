@@ -102,6 +102,15 @@ class CardChargingTest {
     }
 
     @Test
+    fun `BR-ACC-037 a plan already charged in that way stays, with the lower last installment of a payment ahead`() {
+        val same = PlanTerms(two)
+        val left = Prepayment.apply(Amortization.card(600_000_00, 6, same, start).drop(1), 200_000_00, PrepayMode.FEWER, same).installments
+        assertTrue(left.last().amountMinor < left.first().amountMinor)
+        assertEquals(ChargedAgain(same, left), equal.again(left, same, untouchedPurchase = false))
+        assertEquals(ChargedAgain(goingDown, left), CardCharging(PlanMethod.CONSTANT_PRINCIPAL).again(left, goingDown, untouchedPurchase = false))
+    }
+
+    @Test
     fun `AC-ACC-034-01 it asks only with two or more pending installments that go down, with interest, until it is answered`() {
         val plan = CardPlan(goingDown, pending = 12)
         assertTrue(CardCharging().asks(listOf(plan)))

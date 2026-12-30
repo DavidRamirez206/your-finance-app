@@ -194,6 +194,7 @@ class InstallmentPlans {
             val kept = replaced[plan.paymentId.toString()].orEmpty()
             if (pending.isEmpty() && kept.isEmpty()) continue
             val now = charging.again(pending, plan.terms, plan.untouchedPurchase)
+            if (now.terms == plan.terms) continue
             db.sql("update app.installment_plan set method = ?, first_interest_free = ? where id = ?").params(now.terms.method.code, now.terms.firstInterestFree, plan.id).update()
             for ((transactionId, before) in kept) {
                 val again = charging.again(before!!.installments, plan.terms, plan.untouchedPurchase).installments

@@ -65,12 +65,12 @@ data class CardCharging(
 
     /**
      * What is [pending] of a plan with interest, charged as the card does now: the same principal, rate, number and dates.
-     * The first payment has no interest only in a purchase none of whose installments was paid ([untouchedPurchase]); in
+     * One already charged in that way stays as it is, also when a payment ahead left its last installment lower. The first payment has no interest only in a purchase none of whose installments was paid ([untouchedPurchase]); in
      * any other, interest that was waiting is still owed.
      */
     fun again(pending: List<Installment>, terms: PlanTerms, untouchedPurchase: Boolean): ChargedAgain {
         val now = PlanTerms(terms.monthlyRate, method ?: PlanMethod.FIXED_INSTALLMENT, if (untouchedPurchase) firstInterestFree else terms.firstInterestFree)
-        if (pending.isEmpty()) return ChargedAgain(now, pending)
+        if (pending.isEmpty() || now == terms) return ChargedAgain(now, pending)
         val owed = pending.sumOf { it.principalMinor }
         if (untouchedPurchase) return ChargedAgain(now, Amortization.whole(pending, owed, now))
         return ChargedAgain(now, Prepayment.keepOwedInterest(pending, Amortization.spread(pending, owed, now, Amortization.size(owed, pending.size, now)), now))
