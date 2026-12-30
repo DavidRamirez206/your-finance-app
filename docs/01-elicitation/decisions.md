@@ -2614,7 +2614,7 @@
   - The monthly rate can change with them or on its own, because a purchase free of interest loses it in some banks when its installments change or after a late payment.
   - Before confirming, the user sees how the next payments change and how much more or less interest there is.
   - While none of its installments was charged or paid, it can also be left without installments.
-- **Changes:** FR-ACC-039, BR-ACC-042, AC-ACC-039-01 to AC-ACC-039-16, UI-ACC-010 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).
+- **Changes:** FR-ACC-039, BR-ACC-042, AC-ACC-039-01 to AC-ACC-039-16, UI-ACC-010 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011, UI-TRX-006 (amended).
 
 ### DEC-299 — All the debt of a credit card in a new term
 
