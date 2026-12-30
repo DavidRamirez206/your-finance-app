@@ -21,9 +21,9 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 
 | Code | Domain | Status | FR | BR | UI | Open Q (blocking) | Catalog |
 |---|---|---|---|---|---|---|---|
-| AUT | Authentication & user profile | built | 15 | 16 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
+| AUT | Authentication & user profile | built | 16 | 17 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
-| ACC | Accounts | specified | 30 | 34 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
+| ACC | Accounts | specified | 43 | 47 | 14 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 7 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
 | TRX | Transactions | built | 34 | 34 | 7 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
@@ -39,12 +39,12 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | WAR | Warranties | built | 4 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | built | 8 | 6 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
 | SET | Settings, security & privacy | specified | 11 | 12 | 6 | 1 (0) | [set-settings.md](domains/set-settings.md) |
-| XCT | Cross-cutting | specified | 13 | 23 | 11 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
+| XCT | Cross-cutting | specified | 13 | 23 | 12 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 7 | 6 | 1 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **266** | **267** | **65** | **1 (0)** | |
+| | **Total** | | **268** | **269** | **66** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

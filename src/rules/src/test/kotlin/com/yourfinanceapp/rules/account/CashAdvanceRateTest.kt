@@ -17,11 +17,11 @@ class CashAdvanceRateTest {
     )
 
     @Test
-    fun `DEC-173 the cash advance rate is from 1 to 100 with two decimals`() {
+    fun `DEC-173 the cash advance rate is from 1 to 100 with four decimals`() {
         assertEquals(BigDecimal("36.5"), assertIs<RuleResult.Ok<AccountDefinition>>(Accounts.check(card("36.5"))).value.cashAdvanceRate)
         assertEquals("BR-ACC-010", assertIs<RuleResult.Rejected>(Accounts.check(card("0.5"))).violation.ruleId)
         assertEquals("BR-ACC-010", assertIs<RuleResult.Rejected>(Accounts.check(card("100.01"))).violation.ruleId)
-        assertEquals("BR-ACC-010", assertIs<RuleResult.Rejected>(Accounts.check(card("12.345"))).violation.ruleId)
+        assertEquals("BR-ACC-010", assertIs<RuleResult.Rejected>(Accounts.check(card("12.34567"))).violation.ruleId)
         // Another type keeps no cash advance rate.
         assertNull(assertIs<RuleResult.Ok<AccountDefinition>>(Accounts.check(card("30").copy(type = AccountType.CASH, creditLimitMinor = null, interestRate = null, rateType = null))).value.cashAdvanceRate)
     }

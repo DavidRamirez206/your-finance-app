@@ -57,7 +57,7 @@ data class BudgetIdPayload(val id: UUID)
  */
 @Component
 class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
+    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PayCard", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 
@@ -191,12 +191,14 @@ class BudgetSupport(private val mapper: ObjectMapper, private val watcher: Budge
         } else {
             db.sql(
                 """
-                insert into app.budget (id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                insert into app.budget (id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
             ).params(
                 payload.id, context.userId, payload.name.trim(), description, period.code, payload.startDate.takeIf { dates }, payload.endDate.takeIf { dates },
                 payload.amountMinor, currency, payload.tendencyAlert, payload.exceededAlert,
+                // DEC-290: when it was created on the phone, not when it arrived; a period that ended in between counts.
+                java.sql.Timestamp.from(context.request.recordedAt),
             ).update()
         }
         for ((table, link, ids) in scope) {
@@ -232,7 +234,9 @@ class UpdateBudgetHandler(private val support: BudgetSupport) : CommandHandler {
         val payload = support.payload(context, BudgetPayload::class.java)
         context.db.sql("select id from app.budget where id = ? and user_id = app.current_user_id() for update").param(payload.id).query(UUID::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
+        // DEC-195: a closed account is not chosen; one it had before closing stays.
+        val had = context.db.sql("select account_id from app.budget_account where budget_id = ?").param(payload.id).query(UUID::class.java).list()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds - had.toSet())
         support.save(context, payload, exists = true)
         return support.version(context.db, payload.id)
     }

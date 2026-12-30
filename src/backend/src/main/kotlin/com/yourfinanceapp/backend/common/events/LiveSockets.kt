@@ -72,8 +72,13 @@ class LiveSocketConfig(private val sockets: LiveSockets) : WebSocketConfigurer {
 
     /** The authentication filter already resolved the user; the socket keeps the id. */
     private object SignedIn : HandshakeInterceptor {
+        private val log = LoggerFactory.getLogger(LiveSockets::class.java)
+
         override fun beforeHandshake(request: ServerHttpRequest, response: ServerHttpResponse, wsHandler: WebSocketHandler, attributes: MutableMap<String, Any>): Boolean {
-            attributes[CurrentUser.ATTRIBUTE] = CurrentUser.of((request as ServletServerHttpRequest).servletRequest)
+            val asked = (request as ServletServerHttpRequest).servletRequest
+            // A proxy on the way took the upgrade out: which headers arrived tells which one. Their names only, never what they say.
+            if (asked.getHeader("Upgrade") == null) log.warn("live socket without upgrade protocol={} headers={}", asked.protocol, asked.headerNames.toList().map(String::lowercase).sorted())
+            attributes[CurrentUser.ATTRIBUTE] = CurrentUser.of(asked)
             return true
         }
 

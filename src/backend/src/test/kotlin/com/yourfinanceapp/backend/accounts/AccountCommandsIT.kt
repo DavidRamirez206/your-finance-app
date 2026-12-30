@@ -5,7 +5,6 @@ import com.yourfinanceapp.backend.support.TestUser
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** `CreateAccount`, `UpdateAccount` and `DeleteAccount` (FR-ACC-001, FR-ACC-009, FR-ACC-010). */
@@ -174,22 +173,18 @@ class AccountCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-ACC-006 the minimum alert can be turned on for a loan`() {
+    fun `AC-ACC-004-05 AC-ACC-005-04 an alert sent for a loan, or the highest one for a card, is not kept and refuses nothing`() {
         val user = registerUser()
+        val alerts = mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 0, "maxAlertEnabled" to true, "maxAlertThresholdMinor" to 500)
         val loan = mapOf("interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12)
-        // Off by default (AC-ACC-004-05)…
-        val id = create(user, account(name = "Car loan", type = "loan", extra = loan))
-        assertEquals(false, field(user, id, "min_alert_enabled", Boolean::class.javaObjectType))
-        // …and the user can turn it on. The debt is already below the threshold: the alert starts fired,
-        // without notifying, as any threshold change re-evaluates it (ACC, alert state).
-        val answer = command(user, "UpdateAccount", account(id = id, name = "Car loan", type = "loan", extra = loan + mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 0)))
-        assertEquals("accepted", answer.outcome, answer.body.toString())
-        assertEquals(true, field(user, id, "min_alert_enabled", Boolean::class.javaObjectType))
-        val armed = asUser(user) { it.sql("select armed from app.alert_state where account_id = ? and kind = 'minimum'").param(id).query(Boolean::class.java).single() }
-        assertFalse(armed)
-        assertEquals(0L, asUser(user) { it.sql("select count(*) from app.notification").query(Long::class.java).single() })
-        // A mortgage created with the alert already on is accepted too.
-        create(user, account(name = "Home", type = "mortgage", extra = loan + mapOf("termMonths" to 240, "minAlertEnabled" to true)))
+        fun kept(id: UUID) = asUser(user) { it.sql("select kind from app.alert_state where account_id = ?").param(id).query(String::class.java).list() }
+        // As the app versions before this rule send it.
+        val car = create(user, account(name = "Car loan", type = "loan", extra = loan + alerts))
+        assertEquals("accepted", command(user, "UpdateAccount", account(id = car, name = "My car", type = "loan", extra = loan + alerts)).outcome)
+        val card = create(user, account(name = "Visa", type = "credit_card", extra = mapOf("creditLimitMinor" to 1_000_000, "interestRate" to "24.00", "rateType" to "namv") + alerts))
+        for (column in listOf("min_alert_enabled", "max_alert_enabled")) assertEquals(false, field(user, car, column, Boolean::class.javaObjectType))
+        assertEquals(true to false, field(user, card, "min_alert_enabled", Boolean::class.javaObjectType) to field(user, card, "max_alert_enabled", Boolean::class.javaObjectType))
+        assertEquals(emptyList<String>() to listOf("minimum"), kept(car) to kept(card))
     }
 
     // ---- FR-ACC-009 ----
@@ -292,5 +287,21 @@ class AccountCommandsIT : IntegrationTest() {
         assertEquals("BR-ACC-009", answer.ruleId)
         assertEquals("Trip", answer.body.path("details").path("goals").path(0).asText())
         assertEquals(1L, count(user))
+    }
+
+    @Test
+    fun `AC-ACC-032-04 of a disabled account only its name and description change`() {
+        val user = registerUser()
+        val id = create(user, account(name = "Old", initialBalanceMinor = 0))
+        assertEquals("accepted", command(user, "DisableAccount", mapOf("id" to id)).outcome)
+        fun update(name: String = "Old", type: String = "savings", currency: String = "COP", initialBalanceMinor: Long = 0, extra: Map<String, Any?> = emptyMap()) =
+            command(user, "UpdateAccount", account(id = id, name = name, type = type, currency = currency, initialBalanceMinor = initialBalanceMinor, extra = extra))
+        assertEquals("BR-ACC-026", update(type = "cash").ruleId)
+        assertEquals("BR-ACC-026", update(currency = "USD").ruleId)
+        assertEquals("BR-ACC-026", update(initialBalanceMinor = 1).ruleId)
+        assertEquals("BR-ACC-026", update(extra = mapOf("color" to "#112233")).ruleId)
+        assertEquals("BR-ACC-026", update(extra = mapOf("creditLimitMinor" to 1_00)).ruleId)
+        assertEquals("accepted", update(name = "Older").outcome)
+        assertEquals("Older", field(user, id, "name", String::class.java))
     }
 }

@@ -27,6 +27,7 @@ class BankLoanTest {
     @Test
     fun `BR-DBT-015 a rate above 100 or below 0, no rate type or a term out of 1 to 480 is refused`() {
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("100.5"), RateType.EA, 12, start)))
+        assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("2.15945"), RateType.EA, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("-1"), RateType.EA, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("10"), null, 12, start)))
         assertEquals("BR-DBT-015", rule(Debts.bankLoanPlan(100_00, BigDecimal("10"), RateType.EA, 0, start)))
@@ -48,13 +49,13 @@ class BankLoanTest {
         kotlin.test.assertEquals(bare.map { it.amountMinor + 15_000_00 }, insured.map { it.amountMinor })
         for (mode in com.yourfinanceapp.rules.interest.PrepayMode.entries) {
             fun left(pending: List<com.yourfinanceapp.rules.interest.Installment>) = com.yourfinanceapp.rules.interest.Prepayment.apply(pending, 300_000_00, mode,
-                com.yourfinanceapp.rules.interest.PlanMethod.FIXED_INSTALLMENT, java.math.BigDecimal("0.02")).installments
+                com.yourfinanceapp.rules.interest.PlanTerms(java.math.BigDecimal("0.02"))).installments
             kotlin.test.assertEquals(left(bare).map { it.copy(insuranceMinor = 15_000_00) }, left(insured))
         }
         // What a payment ahead replaced is kept with its insurance, and one written before there was any is still read.
         val kept = com.yourfinanceapp.rules.interest.PrepaidPlan("p", 1, insured)
-        kotlin.test.assertEquals(kept, com.yourfinanceapp.rules.interest.PrepaidPlan.decode(kept.encode()))
-        kotlin.test.assertEquals(0L, com.yourfinanceapp.rules.interest.PrepaidPlan.decode("p|1|2026-04-10:100:2")!!.installments.single().insuranceMinor)
+        kotlin.test.assertEquals(listOf(kept), com.yourfinanceapp.rules.interest.PrepaidPlan.decode(kept.encode()))
+        kotlin.test.assertEquals(0L, com.yourfinanceapp.rules.interest.PrepaidPlan.decode("p|1|2026-04-10:100:2").single().installments.single().insuranceMinor)
         fun detail(result: com.yourfinanceapp.rules.RuleResult<*>) = (result as com.yourfinanceapp.rules.RuleResult.Rejected).violation.let { it.ruleId to it.detail }
         kotlin.test.assertEquals("BR-DBT-021" to "amount", detail(plan(-1)))
         kotlin.test.assertEquals("BR-DBT-021" to "bank_only", detail(Debts.checkInsurance(false, 1)))

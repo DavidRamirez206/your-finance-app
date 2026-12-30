@@ -3,6 +3,8 @@ package com.yourfinanceapp.rules.ledger
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
+import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.statistics.CashLine
 import com.yourfinanceapp.rules.statistics.CashMove
 import com.yourfinanceapp.rules.statistics.CashStatements
@@ -51,14 +53,32 @@ class RefundsTest {
     }
 
     @Test
+    fun `BR-ACC-038 what comes back beyond the installments left of the purchase is in favor of the user`() {
+        val pending = Amortization.card(120_000_000, 3, PlanTerms(BigDecimal("0.02")), LocalDate.of(2026, 1, 15)).drop(1)
+        val left = pending.sumOf { it.principalMinor }
+        val kept = PrepaidPlan("plan", 1, pending).encode()
+        assertEquals(listOf(0L, 0L, 1L), listOf(1L, left, left + 1).map { Refunds.besideInstallments(it, kept) })
+        assertEquals(5L, Refunds.besideInstallments(5, null))
+    }
+
+    @Test
     fun `AC-TRX-031-05 the pending installments of the purchase are lowered on the same dates`() {
-        val plan = Amortization.constantPrincipal(120_000_000, 3, BigDecimal("0.02"), LocalDate.of(2026, 1, 15))
-        val left = Refunds.pendingAfter(plan, 60_000_000, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal("0.02"))
+        val terms = PlanTerms(BigDecimal("0.02"))
+        val plan = Amortization.card(120_000_000, 3, terms, LocalDate.of(2026, 1, 15))
+        val left = Refunds.pendingAfter(plan, 60_000_000, terms)
         assertEquals(plan.map { it.dueDate }, left.map { it.dueDate })
-        assertEquals(listOf(20_000_000L to 1_200_000L, 20_000_000L to 800_000L, 20_000_000L to 400_000L), left.map { it.principalMinor to it.interestMinor })
+        assertEquals(listOf(20_805_280L, 20_805_280L, 20_805_281L), left.map { it.amountMinor })
+        assertEquals(listOf(1_200_000L, 807_894L, 407_947L), left.map { it.interestMinor })
         // With an installment paid, what is pending ends and the rest stays in favor in the card.
-        assertTrue(Refunds.pendingAfter(plan.drop(1), 120_000_000, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal("0.02")).isEmpty())
-        assertTrue(Refunds.pendingAfter(emptyList(), 1, PlanMethod.CONSTANT_PRINCIPAL, BigDecimal.ZERO).isEmpty())
+        assertTrue(Refunds.pendingAfter(plan.drop(1), 120_000_000, terms).isEmpty())
+        assertTrue(Refunds.pendingAfter(emptyList(), 1, terms).isEmpty())
+    }
+
+    @Test
+    fun `AC-TRX-031-09 on a card whose installments go down, the pending ones still do`() {
+        val terms = PlanTerms(BigDecimal("0.02"), PlanMethod.CONSTANT_PRINCIPAL)
+        val left = Refunds.pendingAfter(Amortization.card(120_000_000, 3, terms, LocalDate.of(2026, 1, 15)), 60_000_000, terms)
+        assertEquals(listOf(20_000_000L to 1_200_000L, 20_000_000L to 800_000L, 20_000_000L to 400_000L), left.map { it.principalMinor to it.interestMinor })
     }
 
     @Test

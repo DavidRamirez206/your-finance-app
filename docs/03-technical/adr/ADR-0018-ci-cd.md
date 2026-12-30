@@ -51,3 +51,7 @@ The backend runs on Render (Dockerfile at the repository root) instead of Cloud 
 to `master`; Render's Auto-Deploy is set to "After CI checks pass", so `master` is deployed only when the
 tests pass. The Android repository runs its unit tests the same way, building `rules` from a checkout of
 this repository. Uploading to the Play Console stays manual for the beta.
+
+## Update 2026-12-29 — Database
+
+On `master`, the same check updates the database after the tests, before Render deploys (ADR-0042).

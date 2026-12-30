@@ -18,6 +18,8 @@ object BalanceAdjustments {
             difference == 0L -> RuleResult.rejected(RULE, "same_balance")
             // BR-TRX-003: a credit card takes no income; it owes less when it is paid or something is returned.
             difference > 0 && type == AccountType.CREDIT_CARD -> RuleResult.rejected(RULE, "card_owes_less")
+            // DEC-281: a loan owes less when an installment or part of it is paid; as an income it would count as money earned.
+            difference > 0 && type.isDebt -> RuleResult.rejected(RULE, "loan_owes_less")
             difference > 0 -> RuleResult.ok(BalanceAdjustment(TransactionType.INCOME, difference))
             else -> RuleResult.ok(BalanceAdjustment(TransactionType.EXPENSE, -difference))
         }

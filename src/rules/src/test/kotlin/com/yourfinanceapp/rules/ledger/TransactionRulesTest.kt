@@ -271,9 +271,9 @@ class TransactionRulesTest {
     @Test
     fun `AC-TRX-028-02 range`() {
         val purchase = expense(account = AccountType.CREDIT_CARD, method = null)
-        assertEquals("BR-TRX-022", rule(Transactions.check(purchase.copy(installments = 49))))
+        assertEquals("BR-TRX-022", rule(Transactions.check(purchase.copy(installments = 61))))
         assertEquals("BR-TRX-022", rule(Transactions.check(purchase.copy(installments = 0))))
-        assertEquals(48, Transactions.check(purchase.copy(installments = 48)).getOrThrow().installments)
+        assertEquals(60, Transactions.check(purchase.copy(installments = 60)).getOrThrow().installments)
     }
 
     @Test
@@ -287,7 +287,7 @@ class TransactionRulesTest {
         val payment = transfer(source = AccountType.CHECKING, destination = AccountType.CREDIT_CARD)
         assertFalse(Transactions.isCashAdvance(payment))
         assertEquals("BR-TRX-022", rule(Transactions.check(payment.copy(installments = 2))))
-        assertEquals("BR-TRX-022", rule(Transactions.check(advance.copy(installments = 49))))
+        assertEquals("BR-TRX-022", rule(Transactions.check(advance.copy(installments = 61))))
     }
 
     @Test

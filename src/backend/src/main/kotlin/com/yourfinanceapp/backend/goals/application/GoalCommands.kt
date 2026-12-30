@@ -59,7 +59,7 @@ data class GoalIdPayload(val id: UUID)
 @Component
 class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
     override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
+        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "PayCard", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
         "CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney",
     )
 
@@ -227,7 +227,9 @@ class UpdateGoalHandler(private val support: GoalSupport) : CommandHandler {
         val owned = context.db.sql("select user_id = app.current_user_id() from app.goal where id = ?").param(payload.id).query(Boolean::class.java).list().firstOrNull()
             ?: throw CommandRejected("BR-XCT-008", "not_found")
         Goals.checkOwner(owned).orReject()
-        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds)
+        // DEC-195: a closed account is not chosen; one it had before closing stays.
+        val had = context.db.sql("select account_id from app.goal_account where goal_id = ?").param(payload.id).query(UUID::class.java).list()
+        com.yourfinanceapp.backend.accounts.application.EnabledAccounts.require(context.db, payload.accountIds - had.toSet())
         val before = support.members(context.db, payload.id)
         support.save(context, payload, exists = true)
         val told = before + support.members(context.db, payload.id)

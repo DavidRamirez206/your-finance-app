@@ -23,3 +23,10 @@
 - **Detail:** Two buttons: "Pay" ("Received" for an income) and "Skip". The first opens the sheet that confirms the payment and the second its question.
 - **Source:** DEC-266
 - **Related:** FR-PLN-006, BR-NOT-009
+
+### UI-NOT-004 — Notifications blocked by the device
+
+- **Where:** Notification settings, above the switches.
+- **Detail:** A card with one line saying that the phone blocks the app's notifications and a button that opens the phone's settings for them. It leaves by itself once they are allowed.
+- **Source:** DEC-292
+- **Related:** FR-NOT-008

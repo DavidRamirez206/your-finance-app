@@ -226,7 +226,7 @@ class PlannedEdgesIT : IntegrationTest() {
     }
 
     @Test
-    fun `DEC-177 DEC-194 an account is disabled only at zero balance, loses its unconfirmed planned payments and takes no new transactions`() {
+    fun `AC-ACC-032-01 AC-ACC-032-02 AC-ACC-032-03 an account is disabled only at zero balance, loses its unconfirmed planned payments and takes no new transactions`() {
         val user = registerUser()
         val full = account(user, "Full", balance = 10_000)
         assertEquals("BR-ACC-026", command(user, "DisableAccount", mapOf("id" to full), recordedAt = tick()).ruleId)
@@ -244,5 +244,30 @@ class PlannedEdgesIT : IntegrationTest() {
         accepted(command(user, "EnableAccount", mapOf("id" to empty), recordedAt = tick()))
         accepted(command(user, "RecordTransaction", expense, recordedAt = tick()))
     }
-}
 
+    @Test
+    fun `AC-ACC-032-03 AC-ACC-032-05 a movement does not move to a disabled account, and a budget and a goal that had it are still changed`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", balance = 900_000)
+        val old = account(user, "Old", type = "savings")
+        val other = account(user, "Other", type = "savings")
+        fun income(id: UUID, to: UUID) = mapOf("id" to id, "type" to "income", "amountMinor" to 1_000, "accountId" to to, "categoryId" to category(user, "income_salary"), "paymentMethod" to "bank_transfer", "tagIds" to emptyList<UUID>())
+        fun budget(id: UUID, vararg accounts: UUID) = mapOf(
+            "id" to id, "name" to "Food", "period" to "monthly", "amountMinor" to 1_000, "currency" to "COP", "categoryIds" to emptyList<UUID>(), "accountIds" to accounts.toList(), "tagIds" to emptyList<UUID>(),
+            "tendencyAlert" to false, "exceededAlert" to false,
+        )
+        fun goal(id: UUID, vararg accounts: UUID) = mapOf(
+            "id" to id, "name" to "Trip", "targetMinor" to 100_000, "currency" to "COP", "manualSavedMinor" to 0, "desiredDate" to "2027-06-30", "color" to "#2E7D32", "icon" to "cat_finance_savings", "accountIds" to accounts.toList(), "pocketIds" to emptyList<UUID>(),
+        )
+        val salary = UUID.randomUUID(); val food = UUID.randomUUID(); val trip = UUID.randomUUID()
+        accepted(command(user, "RecordTransaction", income(salary, wallet), recordedAt = tick()))
+        accepted(command(user, "CreateBudget", budget(food, old), recordedAt = tick()))
+        accepted(command(user, "CreateGoal", goal(trip, old), recordedAt = tick()))
+        for (id in listOf(old, other)) accepted(command(user, "DisableAccount", mapOf("id" to id), recordedAt = tick()))
+        assertEquals("BR-ACC-026", command(user, "EditTransaction", income(salary, old), recordedAt = tick()).ruleId)
+        accepted(command(user, "UpdateBudget", budget(food, old), recordedAt = tick()))
+        accepted(command(user, "UpdateGoal", goal(trip, old), recordedAt = tick()))
+        assertEquals("BR-ACC-026", command(user, "UpdateBudget", budget(food, old, other), recordedAt = tick()).ruleId)
+        assertEquals("BR-ACC-026", command(user, "UpdateGoal", goal(trip, old, other), recordedAt = tick()).ruleId)
+    }
+}

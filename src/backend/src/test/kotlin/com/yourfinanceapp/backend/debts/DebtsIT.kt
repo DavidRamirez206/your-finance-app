@@ -83,6 +83,17 @@ class DebtsIT : IntegrationTest() {
         asUser(user) { it.sql("select body from app.notification where type = 'debts' order by created_at").query(String::class.java).list() }
 
     @Test
+    fun `BR-XCT-006 an account, a debt and its repayment recorded without connection keep their own day`() {
+        val ana = registerUser(); val luis = person(ana, "Luis", "Prueba")
+        val cash = UUID.randomUUID(); val opened = Instant.parse("2026-03-01T15:00:00Z")
+        assertEquals("accepted", command(ana, "CreateAccount", mapOf("id" to cash, "name" to "Cash", "description" to "", "type" to "cash", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 100_000_00), recordedAt = opened).outcome)
+        val debt = debt(ana, "lent", cash, 50_000_00, luis); val lentAt = clock
+        assertEquals("accepted", addRecord(ana, debt, "repay", cash, 10_000_00).second.outcome); val repaidAt = clock
+        fun made(table: String, column: String, id: UUID) = asUser(ana) { it.sql("select created_at from app.$table where $column = ?").param(id).query(java.time.OffsetDateTime::class.java).single().toInstant() }
+        assertEquals(listOf(opened, lentAt, repaidAt), listOf(made("account", "id", cash), made("debt", "id", debt), made("debt_record", "debt_id", debt)))
+    }
+
+    @Test
     fun `AC-DBT-001-01 lend`() {
         val user = registerUser()
         val wallet = account(user, "Wallet", 30_000_000)
@@ -187,7 +198,7 @@ class DebtsIT : IntegrationTest() {
         }
         val (id, answer) = lend("2.5")
         accepted(answer)
-        assertEquals(java.math.BigDecimal("2.50"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
+        assertEquals(java.math.BigDecimal("2.5000"), asUser(user) { it.sql("select monthly_rate from app.debt where id = ?").param(id).query(java.math.BigDecimal::class.java).single() })
         assertEquals("BR-DBT-018", lend("0").second.ruleId)
         assertEquals("BR-DBT-018", lend("101").second.ruleId)
         assertEquals("BR-DBT-018", lend("2", linked = true).second.ruleId)
@@ -507,5 +518,33 @@ class DebtsIT : IntegrationTest() {
         // One recorded with its movement is deleted through it.
         val ordinary = debt(user, "borrowed", checking, 1_000, person(user, "Ana", "Ruiz"))
         assertEquals("BR-DBT-020", command(user, "DeleteDebt", mapOf("debtId" to ordinary)).ruleId)
+    }
+
+    @Test
+    fun `BR-DBT-009 BR-DBT-015 a bank loan is borrowed, from a bank, in the currency of its account and with its terms`() {
+        val user = registerUser()
+        usd(user)
+        val checking = account(user, "Checking", 100_000_00, type = "checking")
+        val visa = account(user, "Visa", 0, type = "credit_card", extra = mapOf("creditLimitMinor" to 100_000_00, "interestRate" to "2.00", "rateType" to "mv"))
+        val bank = UUID.randomUUID().also { assertEquals("accepted", command(user, "CreateCounterparty", mapOf("id" to it, "firstName" to "Bank", "lastName" to "", "kind" to "bank")).outcome) }
+        val luis = person(user, "Luis", "Ruiz")
+        val loan = mapOf("kind" to "borrowed", "source" to "bank_loan", "counterpartyId" to bank, "accountId" to checking, "amountMinor" to 1_200_000_00, "interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12)
+        fun ruleOf(vararg changed: Pair<String, Any?>) =
+            command(user, "CreateDebt", mapOf<String, Any?>("id" to UUID.randomUUID(), "transactionId" to UUID.randomUUID()) + loan + changed, recordedAt = tick()).ruleId
+        assertEquals("BR-DBT-009", ruleOf("kind" to "lent"))
+        assertEquals("BR-DBT-007", ruleOf("counterpartyId" to luis))
+        assertEquals("BR-DBT-003", ruleOf("currency" to "USD"))
+        assertEquals("BR-DBT-015", ruleOf("rateType" to "monthly"))
+        assertEquals("BR-DBT-015", ruleOf("interestRate" to null))
+        assertEquals("BR-DBT-015", ruleOf("termMonths" to 481))
+        assertEquals("BR-DBT-018", ruleOf("monthlyRate" to "1.5"))
+        assertEquals("BR-DBT-009", ruleOf("source" to "credit_card"))
+        assertEquals("BR-DBT-021", ruleOf("insuranceMinor" to 1_000_000_000_00))
+        assertEquals("BR-DBT-021", ruleOf("source" to "person", "counterpartyId" to luis, "insuranceMinor" to 1_000_00))
+        assertEquals(100_000_00L, balance(user, checking))
+        // More is not lent from a credit card either.
+        val lent = debt(user, "lent", checking, 10_000_00, luis)
+        assertEquals("BR-DBT-009", addRecord(user, lent, "increase", visa, 1_000_00).second.ruleId)
+        assertEquals(0L, balance(user, visa))
     }
 }

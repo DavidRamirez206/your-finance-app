@@ -6,7 +6,7 @@ specification in `../02-specification/`.
 | File | Content |
 |---|---|
 | `constraints.md` | Constraints CON-001 to CON-012 |
-| `nfr.md` | 32 non-functional requirements with fit criteria (two relaxed for the beta) |
+| `nfr.md` | 33 non-functional requirements with fit criteria (two relaxed for the beta) |
 | [`ac-coverage.md`](ac-coverage.md) | Acceptance criteria covered by tests, per domain. Generated at the end of each stage of work; never edited by hand. |
 | [`ac-pending.md`](ac-pending.md) | Criteria left without a test on purpose, each with its reason; the coverage report lists them. |
 | `adr/` | Architecture decision records |
@@ -72,8 +72,9 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0039 | Change notices over a live socket while the app is open | accepted |
 | ADR-0040 | Backend on Render | accepted |
 | ADR-0041 | Widgets of the phone's home screen | accepted |
+| ADR-0042 | The CI updates the database before each deployment | accepted |
 
-Totals: 40 accepted.
+Totals: 41 accepted.
 
 ## Code coverage pending until the real services exist
 

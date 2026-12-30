@@ -43,7 +43,7 @@ Monetary amounts in examples use "1,234.56" notation.
 | paymentMethod | Payment method | enum | yes | BR-TRX-005, BR-TRX-026, BR-TRX-028 | the only one of the account, or its debit card for an expense | user / system |
 | warrantyMonths | Warranty | integer | no | expense only; none or 1–120 (BR-WAR-001) | none | user |
 | grossAmount | Gross amount of an income | money | no | income only; ≥ amount, ≤ 999,999,999.99 (BR-TRX-023) | none | user |
-| installments | Number of installments | integer | card expense, cash advance | 1–48 (BR-TRX-022) | 1 | user |
+| installments | Number of installments | integer | card expense, cash advance | 1–60 (BR-TRX-022) | what the card remembers, or 1 | user |
 | origin | Where it came from | enum | yes | manual, planned payment, installment, debt | manual | system |
 | recordedAt | When it was recorded | datetime | yes | UTC; never set by the user (BR-TRX-007, BR-XCT-007) | — | system |
 | occurredOn | Day it happened, if it was another one | date | no | 0–30 days before recording (BR-TRX-030) | none | user |
@@ -555,7 +555,8 @@ a group (later release) are read-only for other members.
 1. The system offers the methods allowed for the type and account (BR-TRX-005, BR-TRX-026, BR-TRX-028).
 2. When there is only one, the system sets it and does not allow changing it.
 3. On an expense of an account with a debit card, the system suggests the card.
-4. The user picks a method in every other case, or another one than the suggested.
+4. When the account has more than one debit card, the user says which one paid.
+5. The user picks a method in every other case, or another one than the suggested.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
@@ -596,11 +597,19 @@ a group (later release) are read-only for other members.
   Given an expense of "Bank" paid by debit card, and "Bank" no longer with a card
   When the user edits the expense
   Then its method is still debit card and can stay; moving it to another account offers only the methods of that account
+- **AC-TRX-008-07 — Which debit card (BR-TRX-028)**
+  Given "Nequi" with the debit cards "Visa" and "Mastercard"
+  When the user records an expense paid by debit card
+  Then they must say which one; the next expense starts with that one, and with a single card nothing is asked
+- **AC-TRX-008-08 — An account or a credit card (FR-TRX-008)**
+  Given a cash account, a savings account and a credit card
+  When the user records or plans an expense
+  Then they choose first between an account and a credit card, and each list has only its own
 
 **Edge cases**
 - Changing the account of a draft expense from "Visa" to "Bank" clears the method the first one set, so the user picks again; a method the user picked stays while the new account offers it.
 
-**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235 · SRC L117
+**Traceability:** FR-TRX-008 · BR-TRX-005, BR-TRX-026, BR-TRX-028 · DEC-042, DEC-049, DEC-178, DEC-235, DEC-280 · SRC L117
 
 ### FR-TRX-009 — Warranty period
 
@@ -1542,7 +1551,7 @@ a group (later release) are read-only for other members.
 - The account is a credit card with rate data (FR-ACC-011).
 
 **Main flow**
-1. The system asks for the number of installments (default 1, BR-TRX-022).
+1. The system asks for the number of installments (BR-TRX-022).
 2. The expense is recorded for its full amount (the card's debt grows by it).
 3. With more than one installment, the system generates the plan (FR-ACC-014).
 
@@ -1556,7 +1565,7 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| installments | integer | yes | 1–48 | 1 | BR-TRX-022 |
+| installments | integer | yes | 1–60 | what the card remembers, or 1 | BR-TRX-022 |
 
 **Acceptance criteria**
 
@@ -1566,8 +1575,8 @@ a group (later release) are read-only for other members.
   Then no installments are asked
 - **AC-TRX-028-02 — Range (BR-TRX-022)**
   Given an expense on "Visa"
-  When the user enters 49 installments
-  Then it is rejected; 48 is accepted
+  When the user enters 61 installments
+  Then it is rejected; 60 is accepted
 - **AC-TRX-028-03 — Full amount charged at once (BR-TRX-022)**
   Given "Visa" with balance 0.00 and credit limit 3,000,000.00
   When the user records an expense of 1,200,000.00 in 3 installments
@@ -1576,10 +1585,7 @@ a group (later release) are read-only for other members.
 **Edge cases**
 - Expense above available credit → rejected before any plan exists (BR-ACC-004).
 
-**Assumptions**
-- Maximum 48 installments is a team proposal.
-
-**Traceability:** FR-TRX-028 · BR-TRX-022 · DEC-044, DEC-046 · SRC L192
+**Traceability:** FR-TRX-028 · BR-TRX-022 · DEC-044, DEC-046, DEC-295 · SRC L192
 
 ### FR-TRX-029 — Cash advance with installments
 
@@ -1591,7 +1597,7 @@ a group (later release) are read-only for other members.
 - The source account is a credit card with rate data.
 
 **Main flow**
-1. The system asks for the number of installments (default 1, BR-TRX-022) and, with more than one, shows the first, the last and the interest in total, or that the card has no rate.
+1. The system asks for the number of installments (BR-TRX-022) and, with more than one, shows what they will be and the interest in total, or that the card has no rate.
 2. The system checks the card's available credit (BR-ACC-004) and records the transfer with its automatic description (DEC-174).
 3. With more than one installment, the system generates the plan (FR-ACC-014).
 
@@ -1606,14 +1612,14 @@ a group (later release) are read-only for other members.
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| installments | integer | yes | 1–48 | 1 | BR-TRX-022 |
+| installments | integer | yes | 1–60 | what the card remembers, or 1 | BR-TRX-022 |
 
 **Acceptance criteria**
 
 - **AC-TRX-029-01 — Cash advance in installments (BR-TRX-022)**
   Given "Visa" with balance 0.00, credit limit 2,000,000.00 at monthly 2%, and "Wallet" 0.00
   When the user transfers 500,000.00 from "Visa" to "Wallet" in 2 installments
-  Then "Visa" has −500,000.00, "Wallet" 500,000.00, and installments of 260,000.00 and 255,000.00 are planned
+  Then "Visa" has −500,000.00, "Wallet" 500,000.00, and installments of 257,524.75 and 257,524.76 are planned
 - **AC-TRX-029-02 — Above available credit (BR-ACC-004)**
   Given "Visa" with balance −1,800,000.00 and credit limit 2,000,000.00
   When the user tries a cash advance of 200,000.01
@@ -1621,7 +1627,7 @@ a group (later release) are read-only for other members.
 - **AC-TRX-029-03 — What it will cost, before recording it (BR-ACC-013, DEC-230)**
   Given "Visa" at monthly 3% for cash advances, on December 10, 2026
   When the user fills in a cash advance of 500,000.00 in 2 installments
-  Then, before confirming, they see that the card lends the money, a first installment of 265,000.00 on January 10, 2027, a last one of 257,500.00 on February 10, 2027 and 22,500.00 of interest in total
+  Then, before confirming, they see that the card lends the money, 2 installments of 261,305.42, on January 10 and on February 10, 2027, and 22,610.84 of interest in total
 - **AC-TRX-029-04 — Its description (DEC-174)**
   Given the note "For the trip" in a cash advance of 500,000.00 from "Visa"
   When it is recorded
@@ -1634,7 +1640,7 @@ a group (later release) are read-only for other members.
 **Edge cases**
 - A transfer from a credit card to another credit card is also a cash advance.
 
-**Traceability:** FR-TRX-029 · BR-TRX-022, BR-TRX-032, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230, DEC-271 · SRC L192
+**Traceability:** FR-TRX-029 · BR-TRX-022, BR-TRX-032, BR-ACC-004, BR-ACC-013 · DEC-044, DEC-046, DEC-174, DEC-230, DEC-271, DEC-295 · SRC L192
 
 ### FR-TRX-030 — Repeat a transaction
 
@@ -1674,7 +1680,7 @@ a group (later release) are read-only for other members.
 1. The user gives the amount and, for a credit card account, whether it is a refund or cashback.
 2. The system records it with the present timestamp as money that enters the account of the expense, with the category and the note of the expense.
 3. The system keeps in the expense how much came back; statistics, budgets and group budgets count the rest.
-4. With pending installments, the system calculates them again on the same dates for the pending principal minus the amount.
+4. For a credit card account, the system lowers what is owed of the expense and, with what is left over, the other debts of the card (BR-TRX-031). Before it, the user sees how the next payments change (FR-ACC-037).
 
 **Alternative and error flows**
 - **A1 — More than what is left** (BR-TRX-031): nothing is recorded.
@@ -1715,7 +1721,7 @@ a group (later release) are read-only for other members.
 - **AC-TRX-031-05 — Card purchase in installments (BR-TRX-031, BR-ACC-013)**
   Given a purchase of 1,200,000.00 in 3 installments at 2 % a month with none paid
   When 600,000.00 are refunded
-  Then the 3 installments keep their dates with 200,000.00 of principal each and 12,000.00, 8,000.00 and 4,000.00 of interest
+  Then the 3 installments keep their dates and are 208,052.80 but the last one, 208,052.81, with 12,000.00, 8,078.94 and 4,079.47 of interest
   And deleting the refund returns the installments as they were
 - **AC-TRX-031-06 — Refund already spent (BR-ACC-004, BR-TRX-010)**
   Given a refund whose money was spent after it
@@ -1729,12 +1735,34 @@ a group (later release) are read-only for other members.
   Given a category used only by an expense with a refund
   When the user edits the category keeping its type
   Then it is accepted
+- **AC-TRX-031-09 — Installments that go down (BR-TRX-031, BR-ACC-013)**
+  Given that purchase of AC-TRX-031-05 on a card whose installments go down
+  When 600,000.00 are refunded
+  Then the 3 installments have 200,000.00 of principal each and 12,000.00, 8,000.00 and 4,000.00 of interest
+- **AC-TRX-031-10 — What is left over lowers the others (BR-TRX-031, BR-ACC-044)**
+  Given a card cut on day 15 and paid on day 5, at 2 % a month for purchases and 2.5 % for cash advances, with a purchase of 600,000.00 in 6 installments and a cash advance of 400,000.00 in 36, both of 2026-10-10 and with 2 installments paid
+  When the 600,000.00 are refunded on 2026-12-20
+  Then nothing is pending of the purchase, of which 407,866.71 were, and the 192,133.29 left over lower the cash advance: its 34 installments keep their dates and are of 8,525.47 but the last one, 8,525.41
+  And deleting the refund returns both as they were
+- **AC-TRX-031-11 — Something that was already paid (BR-TRX-031)**
+  Given the card "Visa" of FR-ACC-042, where 100,000.00 were bought in one installment on 2026-12-14 and a transfer of that day paid them
+  When 60,000.00 and then 40,000.00 are refunded
+  Then the 10 installments of the laptop are of 38,867.35 but the last one, 38,867.33
+- **AC-TRX-031-12 — Nothing else is owed (BR-TRX-031)**
+  Given that card with only the purchase of AC-TRX-031-10
+  When the 600,000.00 are refunded
+  Then nothing is pending and 192,133.29 are in favor of the user
+- **AC-TRX-031-13 — Debts without interest (BR-TRX-031, BR-ACC-044)**
+  Given that card with the purchase of AC-TRX-031-10, 400,000.00 bought in 4 installments free of interest on 2026-12-14 and 100,000.00 in one installment that day
+  When the 600,000.00 are refunded
+  Then 100,000.00 of what is left over pay what has no installments and 92,133.29 lower the purchase free of interest: 76,966.68 each month but the last one, 76,966.67
 
 **Edge cases**
-- With some installments already paid, a full refund ends the pending ones and what was paid stays in the balance of the card, in favor of the user.
+- With some installments already paid, a full refund ends the pending ones and what was paid lowers the other debts of the card; without any, it is in favor of the user.
+- A device that does not have yet how another debt of the card is charged records no refund that reaches it, and says so.
 - A refund recorded after other transactions of the account is still the latest one: it is a new transaction.
 
-**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-BUD-004 · DEC-263
+**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-ACC-044, BR-BUD-004 · DEC-263, DEC-295, DEC-307
 
 ### FR-TRX-032 — Interest of a card purchase
 

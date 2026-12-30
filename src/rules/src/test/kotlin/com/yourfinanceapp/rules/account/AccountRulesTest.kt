@@ -8,7 +8,6 @@ import com.yourfinanceapp.rules.ledger.AccountType
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -90,14 +89,18 @@ class AccountRulesTest {
     }
 
     @Test
-    fun `AC-ACC-004-05 off by default on loans`() {
-        assertFalse(Accounts.minimumAlertEnabledByDefault(AccountType.LOAN))
-        assertFalse(Accounts.minimumAlertEnabledByDefault(AccountType.MORTGAGE))
-        assertFalse(AccountDefinition("Car loan", "Loan", AccountType.LOAN, "#2E7D32").minAlertEnabled)
-        // Off by default is not forbidden: the user can turn it on.
-        val enabled = Accounts.check(loan().copy(minAlertEnabled = true)).getOrThrow()
-        assertEquals(true, enabled.minAlertEnabled)
-        assertEquals(0L, enabled.minAlertThresholdMinor)
+    fun `AC-ACC-004-05 AC-ACC-005-04 loans and mortgages keep no alert`() {
+        for (type in listOf(AccountType.LOAN, AccountType.MORTGAGE)) {
+            // A threshold that would be refused elsewhere does not stop the account: there is no alert to check.
+            val saved = Accounts.check(loan().copy(type = type, minAlertEnabled = true, minAlertThresholdMinor = -1, maxAlertEnabled = true)).getOrThrow()
+            assertEquals(listOf<Any?>(false, null, false, null), listOf(saved.minAlertEnabled, saved.minAlertThresholdMinor, saved.maxAlertEnabled, saved.maxAlertThresholdMinor), type.code)
+        }
+    }
+
+    @Test
+    fun `AC-ACC-005-04 a credit card keeps the minimum alert and not the maximum`() {
+        val saved = Accounts.check(card().copy(minAlertEnabled = true, minAlertThresholdMinor = 100, maxAlertEnabled = true, maxAlertThresholdMinor = 500)).getOrThrow()
+        assertEquals(listOf<Any?>(true, 100L, false, null), listOf(saved.minAlertEnabled, saved.minAlertThresholdMinor, saved.maxAlertEnabled, saved.maxAlertThresholdMinor))
     }
 
     @Test
@@ -120,10 +123,20 @@ class AccountRulesTest {
     }
 
     @Test
+    fun `AC-ACC-011-05 a rate with the four decimals the bank gives, monthly or effective annual`() {
+        // The same card on its bank's page: 2.1594 % each month is 29.2230 % effective each year.
+        for (rate in listOf("2.1594", "29.2230")) assertEquals(BigDecimal(rate), (Accounts.check(card(rate = rate)) as RuleResult.Ok).value.interestRate)
+        val monthly = com.yourfinanceapp.rules.interest.Rates.monthly(BigDecimal("2.1594"), RateType.MV)
+        assertEquals(BigDecimal("0.021594000000"), monthly)
+        assertEquals(BigDecimal("29.22"), com.yourfinanceapp.rules.interest.Rates.effectiveAnnual(monthly))
+        assertEquals(0, BigDecimal("0.021594").compareTo(com.yourfinanceapp.rules.interest.Rates.monthly(BigDecimal("29.2230"), RateType.EA).setScale(6, java.math.RoundingMode.HALF_UP)))
+    }
+
+    @Test
     fun `AC-ACC-011-03 rate out of range`() {
         assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "100.01"))))
         assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "-0.01"))))
-        assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "1.234"))))
+        assertEquals("BR-ACC-010", rejectedRule(Accounts.check(card(rate = "2.15945"))))
         assertIs<RuleResult.Ok<*>>(Accounts.check(card(rate = "100.00")))
         assertIs<RuleResult.Ok<*>>(Accounts.check(card(rate = "0")))
     }

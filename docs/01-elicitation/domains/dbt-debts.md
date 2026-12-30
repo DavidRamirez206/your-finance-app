@@ -42,7 +42,7 @@ loan and credit card interest is in ACC.
 - **Statement:** The user can add a record to an active debt to repay it or to increase it, with the account money leaves or enters and the amount in the debt's currency, after confirming.
 - **Source:** SRC L188
 - **Status:** confirmed
-- **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-004, BR-DBT-006, BR-XCT-010
+- **Rules:** BR-DBT-001, BR-DBT-003, BR-DBT-004, BR-DBT-006, BR-DBT-009, BR-XCT-010
 
 ### FR-DBT-005 — Active debts
 
@@ -230,11 +230,11 @@ loan and credit card interest is in ACC.
 
 ### BR-DBT-009 — Required data of a debt
 
-- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required.
-- **On violation:** The debt is not saved.
-- **Source:** SRC L191
+- **Rule:** Counterparty (or loan/credit card account), account, amount (BR-TRX-001) and currency are required. Money is not lent from a credit card, neither when the debt is created nor when it is increased: that is a cash advance, lent from the account it goes to. What a debt brings, borrowed or paid back, does not enter a credit card, which takes no incomes (BR-TRX-003); a card can only pay back what was borrowed.
+- **On violation:** The debt or the record is not saved.
+- **Source:** SRC L191; DEC-283, DEC-284
 - **Status:** confirmed
-- **Applies to:** FR-DBT-001, FR-DBT-002
+- **Applies to:** FR-DBT-001, FR-DBT-002, FR-DBT-004
 
 ### BR-DBT-010 — Debt movements have no category or payment method
 
@@ -325,7 +325,7 @@ None found in the source for this domain.
 
 ### BR-DBT-015 — Terms of a bank loan
 
-- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 %, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense, and its insurance as another (BR-DBT-021); deleting them makes the installment pending and its principal owed again. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
+- **Rule:** A bank loan (DEC-172) is owed to a bank saved by the user and has an interest rate from 0 to 100 % with up to four decimals, its rate type (EA, MV, NAMV) and a term of 1 to 480 months. Its fixed installments (D44, D46) start one month after it is recorded, and its due date is that of the last installment. Confirming an installment repays the debt by its principal and records its interest as an expense, and its insurance as another (BR-DBT-021); deleting them makes the installment pending and its principal owed again. While it has pending installments it is paid from them: confirming them (FR-PLN-005) or paying them ahead (BR-ACC-029).
 - **On violation:** The loan is not recorded.
 - **Source:** DEC-172, DEC-272, D44, D46
 - **Status:** confirmed
@@ -333,7 +333,7 @@ None found in the source for this domain.
 
 ### BR-DBT-018 — Monthly interest
 
-- **Rule:** From 0.01 to 100 % a month, with two decimals. Each month costs that percentage of what is still owed, and interest never earns interest. The months fall on the day the debt was created, or on the last one of a month without it. Interest does not change what is owed: when it is paid, it is an expense for whoever borrowed and an income for whoever lent. A bank loan has its own terms (BR-DBT-015) and a debt shared with a friend has no interest.
+- **Rule:** From 0.01 to 100 % a month, with up to four decimals (DEC-275). Each month costs that percentage of what is still owed, and interest never earns interest. The months fall on the day the debt was created, or on the last one of a month without it. Interest does not change what is owed: when it is paid, it is an expense for whoever borrowed and an income for whoever lent. A bank loan has its own terms (BR-DBT-015) and a debt shared with a friend has no interest.
 - **On violation:** The debt is not saved.
 - **Source:** DEC-260
 - **Status:** assumed

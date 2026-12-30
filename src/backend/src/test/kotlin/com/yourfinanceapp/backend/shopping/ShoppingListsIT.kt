@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.support.FakePushSender
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,6 +87,18 @@ class ShoppingListsIT : IntegrationTest() {
         assertEquals(listOf("Market"), lists(ana))
         assertEquals(setOf("Rice", "Eggs"), items(ana).keys)
         assertEquals("owner", rows(ana, "membership").single().path("role").asText())
+    }
+
+    @Test
+    fun `FR-SHP-001 the items keep the order they were written in`() {
+        val ana = registerUser()
+        val names = (1..12).map { "Item ${"%02d".format(it)}" }
+        val list = UUID.randomUUID()
+        val data = mapOf("id" to list, "name" to "Market", "currency" to "COP", "items" to names.map { item(it, 1) })
+        // Its items are a millisecond apart, and nobody adds another one that soon.
+        ok(command(ana, "CreateShoppingList", data, recordedAt = Instant.now().minusSeconds(1)))
+        ok(add(ana, list, "Last", 1))
+        assertEquals(names + "Last", asUser(ana) { it.sql("select name from app.shopping_item where list_id = ? order by created_at, id").param(list).query(String::class.java).list() })
     }
 
     @Test

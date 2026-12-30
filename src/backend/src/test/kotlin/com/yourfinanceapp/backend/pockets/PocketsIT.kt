@@ -57,15 +57,30 @@ class PocketsIT : IntegrationTest() {
         for (type in listOf("UpdatePocket", "DeletePocket")) assertEquals("error.br_xct_008.not_found", refused(run(luis, type, data(trip, nequi, "Mine"))))
         assertEquals("error.br_xct_008.not_found", refused(run(luis, "CreatePocket", data(UUID.randomUUID(), nequi, "Mine"))))
         assertEquals("error.br_xct_008.not_found", refused(move(luis, trip, -1)))
-        ok(run(ana, "DeletePocket", mapOf("id" to trip)))
+        // AC-ACC-027-06: what it holds goes back to the account first.
+        assertEquals("error.br_acc_032.not_empty", refused(run(ana, "DeletePocket", mapOf("id" to trip, "onlyEmpty" to true))))
+        ok(move(ana, trip, -20_000_000))
+        ok(run(ana, "DeletePocket", mapOf("id" to trip, "onlyEmpty" to true)))
         assertTrue(changes(ana).path("tombstones").any { it.path("id").asText() == trip.toString() })
         ok(run(ana, "RecordTransaction", transaction(ana, nequi, 50_000_000)))
     }
 
     @Test
-    fun `AC-ACC-027-02 only cash, checking and savings accounts of one person have pockets, up to 10`() {
+    fun `DEC-294 an app that has not been updated still deletes a pocket with money, and its other changes go up`() {
+        val ana = registerUser()
+        val nequi = account(ana)
+        val trip = pocket(ana, nequi, holds = 20_000_000)
+        ok(run(ana, "DeletePocket", mapOf("id" to trip)))
+        assertEquals(50_000_000, balance(nequi))
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 50_000_000)))
+        assertEquals(0, balance(nequi))
+    }
+
+    @Test
+    fun `AC-ACC-027-02 only general, cash, checking and savings accounts of one person have pockets, up to 10`() {
         val ana = registerUser(); val luis = registerUser(); befriend(ana, luis)
         assertEquals("error.br_acc_032.type", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), account(ana, type = "investment"), "Trip"))))
+        pocket(ana, account(ana, type = "general"), holds = 1_000_000)
         val nequi = account(ana)
         repeat(10) { pocket(ana, nequi, "Pocket $it") }
         assertEquals("error.br_acc_032.too_many", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), nequi, "One more"))))
@@ -160,6 +175,7 @@ class PocketsIT : IntegrationTest() {
         assertEquals("1", reached())
         ok(run(ana, "UpdateGoal", goal(beach, listOf(other), emptyList())))
         ok(run(ana, "CreateGoal", goal(UUID.randomUUID(), listOf(nequi))))
+        ok(move(ana, trip, -20_000_000))
         ok(run(ana, "DeletePocket", mapOf("id" to trip)))
     }
 
@@ -181,5 +197,74 @@ class PocketsIT : IntegrationTest() {
         assertEquals(5_000_000, balance(nequi))
         assertEquals("20000000", TestDatabase.queryAsOwner("select outstanding_minor from app.debt where id = '$debt'"))
         assertEquals("1", TestDatabase.queryAsOwner("select count(*) from app.transaction where user_id = '${ana.id}' and rejected_repayment"))
+    }
+
+    private fun saver(user: TestUser, account: UUID, percent: Any, name: String = "Trip"): UUID =
+        UUID.randomUUID().also { ok(run(user, "CreatePocket", data(it, account, name) + ("incomePercent" to percent))) }
+    private fun held(pocket: UUID) = TestDatabase.queryAsOwner("select amount_minor from app.pocket where id = '$pocket'").toLong()
+
+    @Test
+    fun `AC-ACC-031-01 a new income leaves its part in the pockets, and nothing else does`() {
+        val ana = registerUser(); val nequi = account(ana, 0); val other = account(ana)
+        val trip = saver(ana, nequi, 10); val rent = saver(ana, nequi, "33.33", "Rent"); val still = pocket(ana, nequi, "Still")
+        val salary = UUID.randomUUID()
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 100_000_000, salary, "income")))
+        assertEquals(listOf(10_000_000L, 33_330_000L, 0L, 100_000_000L), listOf(held(trip), held(rent), held(still), balance(nequi)))
+        val move = rows(ana, "pocket_move").single { it.path("pocket_id").asText() == trip.toString() }
+        assertEquals(listOf(salary.toString(), "10.00", "10000000"), listOf(move.path("transaction_id").asText(), move.path("income_percent").asText().let { java.math.BigDecimal(it).setScale(2).toString() }, move.path("delta_minor").asText()))
+        assertEquals(com.yourfinanceapp.rules.account.Pockets.moveId(salary.toString(), trip.toString(), 0), move.path("id").asText())
+        // A transfer that arrives is not an income, nor is an expense.
+        ok(run(ana, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "transfer", "amountMinor" to 1_000_000, "sourceAccountId" to other, "destinationAccountId" to nequi, "paymentMethod" to "bank_transfer")))
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 1_000)))
+        assertEquals(10_000_000L to 33_330_000L, held(trip) to held(rent))
+        // What it set aside is not spent.
+        assertEquals("error.br_acc_032.in_pockets", refused(run(ana, "RecordTransaction", transaction(ana, nequi, 60_000_000))))
+    }
+
+    @Test
+    fun `AC-ACC-031-02 the percentage is valid, adds up to 100 at most, and stays when an older app does not send it`() {
+        val ana = registerUser(); val nequi = account(ana, 0)
+        val trip = saver(ana, nequi, 60)
+        for (wrong in listOf(-1, 101, "0.001")) assertEquals("error.br_acc_035.percent", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), nequi, "Rent") + ("incomePercent" to wrong))))
+        assertEquals("error.br_acc_035.total", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), nequi, "Rent") + ("incomePercent" to "40.01"))))
+        saver(ana, nequi, 40, "Rent")
+        fun stored() = TestDatabase.queryAsOwner("select coalesce(income_percent::text, 'none') from app.pocket where id = '$trip'")
+        ok(run(ana, "UpdatePocket", data(trip, nequi, "Beach")))
+        assertEquals("60.00", stored())
+        ok(run(ana, "UpdatePocket", data(trip, nequi, "Beach") + ("incomePercent" to 0)))
+        assertEquals("none", stored())
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 1_000, type = "income")))
+        assertEquals(0L, held(trip))
+    }
+
+    @Test
+    fun `AC-ACC-031-03 correcting or deleting the income corrects what it left in the pocket`() {
+        val ana = registerUser(); val nequi = account(ana, 0); val cash = account(ana, 0)
+        val before = UUID.randomUUID()
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 100_000, before, "income")))
+        val trip = saver(ana, nequi, 10)
+        // One from before the pocket took its part is not shared when it is corrected.
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 200_000, before, "income")))
+        assertEquals(0L, held(trip))
+        val salary = UUID.randomUUID()
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 100_000, salary, "income")))
+        // It keeps the percentage it was shared with.
+        ok(run(ana, "UpdatePocket", data(trip, nequi, "Trip") + ("incomePercent" to 50)))
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 300_000, salary, "income")))
+        assertEquals(30_000L, held(trip))
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 50_000, salary, "income")))
+        assertEquals(5_000L, held(trip))
+        // In another account it is no longer an income of this one.
+        ok(run(ana, "EditTransaction", transaction(ana, cash, 50_000, salary, "income")))
+        assertEquals(0L to 200_000L, held(trip) to balance(nequi))
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 50_000, salary, "income")))
+        assertEquals(5_000L, held(trip))
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 50_000, salary, "expense")))
+        assertEquals(0L, held(trip))
+        ok(run(ana, "EditTransaction", transaction(ana, nequi, 50_000, salary, "income")))
+        ok(move(ana, trip, -2_000))
+        ok(run(ana, "DeleteTransaction", mapOf("id" to salary)))
+        assertEquals(0L to 200_000L, held(trip) to balance(nequi))
+        assertEquals("0", TestDatabase.queryAsOwner("select sum(delta_minor) from app.pocket_move where pocket_id = '$trip'"))
     }
 }

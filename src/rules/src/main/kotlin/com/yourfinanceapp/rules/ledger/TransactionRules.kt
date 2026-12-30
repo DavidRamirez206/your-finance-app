@@ -113,7 +113,8 @@ data class AccountEffect(val role: AccountRole, val deltaMinor: Long)
 /** Field rules of transactions (BR-TRX-001 to BR-TRX-006, BR-TRX-022 to BR-TRX-024, BR-TRX-026 to BR-TRX-028). */
 object Transactions {
     const val MAX_TAGS = 3
-    const val MAX_INSTALLMENTS = 48
+    /** BR-TRX-022. */
+    const val MAX_INSTALLMENTS = 60
 
     /**
      * BR-TRX-005, BR-TRX-026 and DEC-178: the methods offered for a transaction of [type] on an account (the
@@ -168,7 +169,7 @@ object Transactions {
         return if (distinct.size > MAX_TAGS) RuleResult.rejected("BR-TRX-006", "at most $MAX_TAGS tags") else RuleResult.ok(distinct)
     }
 
-    /** BR-TRX-022: 1 to 48. */
+    /** BR-TRX-022: 1 to [MAX_INSTALLMENTS]. */
     fun checkInstallments(installments: Int): RuleResult<Int> =
         if (installments in 1..MAX_INSTALLMENTS) RuleResult.ok(installments) else RuleResult.rejected("BR-TRX-022", "1 to $MAX_INSTALLMENTS installments")
 

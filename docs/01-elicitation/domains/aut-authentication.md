@@ -124,6 +124,15 @@ currency is in CUR.
 - **Rules:** BR-AUT-012, BR-AUT-013, BR-AUT-014, BR-AUT-015, BR-AUT-016
 - **Depends on:** FR-AUT-007, FR-CUR-001
 
+### FR-AUT-016 — Close a session that is no longer valid
+
+- **Statement:** The system shall close the session on the device when it is no longer valid, tell the user with the number of changes waiting to be uploaded, and keep those changes until someone logs in.
+- **Source:** DEC-274
+- **Status:** confirmed
+- **Rules:** BR-AUT-017
+- **Screen notes:** UI-AUT-001
+- **Depends on:** FR-AUT-004, FR-XCT-006
+
 ## Business rules
 
 ### BR-AUT-001 — Required registration data
@@ -262,6 +271,14 @@ currency is in CUR.
 - **Source:** DEC-079
 - **Status:** confirmed
 - **Applies to:** FR-AUT-015, FR-SET-010
+
+### BR-AUT-017 — Whose waiting changes they are
+
+- **Rule:** The changes and data left on a device by a session that ended belong to the user of that session. The same user logging in keeps them, and the changes are uploaded in their order (BR-XCT-005). Another user logging in discards them all before anything of theirs is shown, sent or downloaded. Until then nothing is sent or downloaded with any session. Lacking a connection never ends a session.
+- **On violation:** If the previous data cannot be removed, the other user does not log in and is told why.
+- **Source:** DEC-274
+- **Status:** confirmed
+- **Applies to:** FR-AUT-016, FR-AUT-004, FR-AUT-015, FR-XCT-006
 
 ## NFR candidates
 

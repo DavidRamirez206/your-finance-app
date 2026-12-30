@@ -23,6 +23,8 @@
 -- =============================================================================
 
 begin;
+-- Each change of stored rows is checked at once: with checks left for the end, PostgreSQL refuses to alter that table later on.
+set constraints all immediate;
 set local client_min_messages = warning;
 
 -- -----------------------------------------------------------------------------
@@ -98,7 +100,8 @@ begin
   perform app.ensure_domain('amount0_minor',  'bigint',       'value between 0 and 99999999999');
   perform app.ensure_domain('balance_minor',  'bigint',       'value between -999999999999999 and 999999999999999');
   perform app.ensure_domain('fx_rate',        'numeric(24,12)', 'value > 0');
-  perform app.ensure_domain('interest_rate',  'numeric(5,2)', 'value between 0 and 100');
+  -- DEC-275: with the four decimals banks publish.
+  perform app.ensure_domain('percent_rate',   'numeric(7,4)', 'value between 0 and 100');
   -- Small closed sets
   perform app.ensure_domain('month_day',        'smallint', 'value between 1 and 31');
   perform app.ensure_domain('language',         'text', $c$value in ('en', 'es')$c$);
@@ -509,7 +512,7 @@ create table if not exists app.account (
   max_alert_enabled         boolean not null default false,
   max_alert_threshold_minor app.amount_minor,
   credit_limit_minor        app.amount_minor,
-  interest_rate             app.interest_rate,
+  interest_rate             app.percent_rate,
   rate_type                 app.rate_type,
   term_months               smallint check (term_months between 1 and 480),
   last_sequence             bigint not null default 0,
@@ -538,7 +541,7 @@ create table if not exists app.account (
   constraint account_min_alert check (not min_alert_enabled or min_alert_threshold_minor is not null),
   constraint account_max_alert check (not max_alert_enabled or max_alert_threshold_minor is not null)
 );
--- BR-ACC-006: on loans and mortgages the minimum alert is off by default, not forbidden.
+-- BR-ACC-006, DEC-293: loans and mortgages have no alert. The backend turns off one sent by an earlier app instead of refusing it here.
 alter table app.account drop constraint if exists account_no_min_alert_on_loans;
 comment on column app.account.color is 'Text on this color is derived, never stored (BR-XCT-016).';
 comment on column app.account.last_sequence is 'Highest sequence used in account_entry; the backend increments it under a row lock.';
@@ -584,7 +587,7 @@ create table if not exists app.transaction (
   warranty_product         app.name_30,
   warranty_reminder_sent   boolean not null default false,
   gross_amount_minor       app.amount_minor,
-  installments             smallint not null default 1 check (installments between 1 and 48),
+  installments             smallint not null default 1 check (installments between 1 and 60),
   origin                   app.transaction_origin not null default 'manual',
   origin_ref               uuid,
   group_id                 uuid references app.grp (id) on delete set null,
@@ -701,7 +704,7 @@ create table if not exists app.installment_plan (
   constraint installment_plan_account_fk foreign key (user_id, account_id) references app.account (user_id, id),
   constraint installment_plan_origin_fk foreign key (user_id, origin_transaction_id) references app.transaction (user_id, id)
 );
-comment on table app.installment_plan is 'Installments of card purchases, cash advances, loans and mortgages; the monthly rate is never recalculated (BR-ACC-015).';
+comment on table app.installment_plan is 'Installments of card purchases, cash advances, loans and mortgages; the monthly rate stays when that of the account changes, unless the user says that it is also for what is owed (BR-ACC-015).';
 
 -- -----------------------------------------------------------------------------
 -- 9. Planned payments
@@ -906,12 +909,13 @@ end $$;
 -- DEC-260: a company pays, is paid, lends and borrows like a person, and like a bank has only a name.
 alter table app.counterparty drop constraint if exists counterparty_kind;
 alter table app.counterparty add constraint counterparty_kind check (kind in ('person', 'bank', 'company'));
+-- DEC-288: the last name of a person is optional; a bank or a company has none.
 alter table app.counterparty drop constraint if exists counterparty_last_name;
 alter table app.counterparty add constraint counterparty_last_name check (
-  last_name = btrim(last_name) and char_length(last_name) <= 50 and (char_length(last_name) >= 1 or kind in ('bank', 'company')));
+  last_name = btrim(last_name) and char_length(last_name) <= 50);
 -- DEC-182: a person or bank created while recording, used for it, and kept out of the lists unless the user saves it.
 alter table app.counterparty add column if not exists saved boolean not null default true;
-alter table app.debt add column if not exists interest_rate app.interest_rate;
+alter table app.debt add column if not exists interest_rate app.percent_rate;
 alter table app.debt add column if not exists rate_type app.rate_type;
 alter table app.debt add column if not exists term_months smallint check (term_months between 1 and 480);
 alter table app.debt drop constraint if exists debt_source_shape;
@@ -924,7 +928,7 @@ alter table app.debt add constraint debt_source_shape check (
   end);
 -- DEC-260: a debt with a person or a company may have no due date, its monthly interest rate, and an amount that was forgiven.
 alter table app.debt alter column due_date drop not null;
-alter table app.debt add column if not exists monthly_rate app.interest_rate;
+alter table app.debt add column if not exists monthly_rate app.percent_rate;
 alter table app.debt add column if not exists forgiven_minor bigint not null default 0 check (forgiven_minor >= 0);
 -- DEC-270, BR-DBT-020: a debt owed before it was recorded: no balance changed for it and it has no movement.
 alter table app.debt add column if not exists existed boolean not null default false;
@@ -938,7 +942,21 @@ begin
   end if;
 end $$;
 -- DEC-173: the interest rate of a credit card's cash advances.
-alter table app.account add column if not exists cash_advance_rate app.interest_rate;
+alter table app.account add column if not exists cash_advance_rate app.percent_rate;
+-- DEC-275: the rates of a database from before had two decimals; no value changes.
+do $$
+declare
+  c record;
+begin
+  for c in
+    select k.table_name, k.column_name from information_schema.columns k
+    join information_schema.tables t on t.table_schema = k.table_schema and t.table_name = k.table_name and t.table_type = 'BASE TABLE'
+    where k.table_schema = 'app' and k.domain_schema = 'app' and k.domain_name = 'interest_rate'
+  loop
+    execute format('alter table app.%I alter column %I type app.percent_rate', c.table_name, c.column_name);
+  end loop;
+end $$;
+drop domain if exists app.interest_rate;
 -- DEC-268, BR-ACC-034: the days a credit card is cut and paid on, both or none.
 alter table app.account add column if not exists cutoff_day smallint;
 alter table app.account add column if not exists payment_day smallint;
@@ -951,6 +969,50 @@ begin
   end if;
 end
 $$;
+-- DEC-305, BR-ACC-034: since when it has those days. A card from before has them since it was created.
+alter table app.account add column if not exists cycle_since date;
+comment on column app.account.cycle_since is 'No statement whose payment day was before it is late. Null without the days, or when nobody knows.';
+update app.account a set cycle_since = (a.created_at at time zone u.time_zone)::date
+from app.app_user u where u.id = a.user_id and a.cutoff_day is not null and a.cycle_since is null;
+-- DEC-295, BR-ACC-037: how a credit card charges what is paid in installments, and the installments it remembers.
+alter table app.account add column if not exists installment_method app.plan_method;
+alter table app.account add column if not exists first_interest_free boolean not null default false;
+alter table app.account add column if not exists advance_installments smallint;
+alter table app.account add column if not exists abroad_installments smallint;
+alter table app.account add column if not exists purchase_installments smallint;
+alter table app.account add column if not exists interest_in_one boolean not null default false;
+comment on column app.account.installment_method is 'Null until the user says it: equal installments for what is new, and what goes down since before stays (FR-ACC-034).';
+comment on column app.account.first_interest_free is 'The first payment of a purchase has no interest; the second one has that of both months (BR-ACC-013).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_charging' and conrelid = 'app.account'::regclass) then
+    alter table app.account add constraint account_card_charging check (
+      (type = 'credit_card' and advance_installments between 1 and 60 and abroad_installments between 1 and 60 and purchase_installments between 1 and 60)
+      or (installment_method is null and not first_interest_free and advance_installments is null and abroad_installments is null
+          and purchase_installments is null and not interest_in_one));
+  end if;
+end
+$$;
+-- DEC-304, BR-ACC-047: what the user said that the last closed statement of a credit card asks for, as what it has besides what was calculated.
+alter table app.account add column if not exists statement_on date;
+alter table app.account add column if not exists statement_more_minor bigint;
+alter table app.account add column if not exists statement_late_minor bigint;
+alter table app.account add column if not exists statement_only text;
+comment on column app.account.statement_on is 'When the payment of that statement is due. Once another one closes, it says nothing.';
+comment on column app.account.statement_more_minor is 'More interest than what was calculated, also what was already paid of it; below 0, less.';
+comment on column app.account.statement_only is 'The planned payment of which it only has the interest, or all.';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_statement' and conrelid = 'app.account'::regclass) then
+    alter table app.account add constraint account_card_statement check (
+      (statement_on is null and statement_more_minor is null and statement_late_minor is null and statement_only is null)
+      or (type = 'credit_card' and statement_on is not null and statement_more_minor is not null and statement_late_minor is not null
+          and statement_late_minor >= 0 and char_length(coalesce(statement_only, '')) <= 36));
+  end if;
+end
+$$;
+-- How each plan is charged stays with it (BR-ACC-015).
+alter table app.installment_plan add column if not exists first_interest_free boolean not null default false;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
 -- DEC-235: where the debit card of an account was kept before cards had a table of their own (app.card, DEC-247). Always null since then.
@@ -1701,6 +1763,15 @@ create table if not exists app.pocket_move (
 create index if not exists pocket_move_user_idx on app.pocket_move (user_id, version);
 create index if not exists pocket_move_pocket_idx on app.pocket_move (pocket_id, recorded_at desc);
 
+-- DEC-278, BR-ACC-035: the part of each new income of the account that goes to the pocket, in percent; null is none.
+-- A move made by an income keeps which one and the percentage it had, so correcting or deleting the income corrects it.
+alter table app.pocket add column if not exists income_percent numeric(5,2) check (income_percent > 0 and income_percent <= 100);
+alter table app.pocket_move add column if not exists transaction_id uuid references app.transaction (id) on delete set null;
+alter table app.pocket_move add column if not exists income_percent numeric(5,2) check (income_percent > 0 and income_percent <= 100);
+create index if not exists pocket_move_transaction_idx on app.pocket_move (transaction_id) where transaction_id is not null;
+comment on column app.pocket.income_percent is 'Part of each new income of the account set aside here, in percent; null when none (BR-ACC-035).';
+comment on column app.pocket_move.transaction_id is 'The income that made the move; null when the user made it (BR-ACC-035).';
+
 -- BR-GOL-009: the pockets that save for a goal; each one for one goal at most.
 create table if not exists app.goal_pocket (
   user_id   uuid not null,
@@ -1714,6 +1785,11 @@ create table if not exists app.goal_pocket (
 
 -- DEC-248, BR-ACC-030: the handling fee of a card is a planned payment that says so; one for each card.
 alter table app.planned_payment add column if not exists card_id uuid references app.card (id) on delete cascade;
+-- DEC-280, BR-TRX-028: which debit card pays, when the account has several. Without the card what was recorded stays.
+alter table app.transaction add column if not exists debit_card_id uuid references app.card (id) on delete set null;
+alter table app.planned_payment add column if not exists debit_card_id uuid references app.card (id) on delete set null;
+create index if not exists transaction_debit_card_idx on app.transaction (debit_card_id) where debit_card_id is not null;
+create index if not exists planned_payment_debit_card_idx on app.planned_payment (debit_card_id) where debit_card_id is not null;
 create unique index if not exists planned_payment_card_idx on app.planned_payment (card_id) where card_id is not null;
 do $$
 begin
@@ -2071,15 +2147,16 @@ returns timestamptz language sql stable set search_path = ''
 as $$ select case when p_day is null then p_recorded else (p_day + (p_recorded at time zone p_zone)::time) at time zone p_zone end $$;
 comment on function app.happened_at(date, timestamptz, text) is 'When a transaction happened, for periods, rates and warranties (BR-TRX-030); the same as OccurredOn.instant of the rules module.';
 
--- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan).
+-- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan). DEC-301: the
+-- payment of a whole credit card can replace those of several plans.
 alter table app.transaction add column if not exists prepaid_plan text;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass
-                 and pg_get_constraintdef(oid) like '%refund%') then
+                 and pg_get_constraintdef(oid) like '%400000%') then
     alter table app.transaction drop constraint if exists transaction_prepaid_plan;
     alter table app.transaction add constraint transaction_prepaid_plan check (
-      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 40000));
+      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 400000));
   end if;
 end $$;
 
@@ -2097,6 +2174,16 @@ begin
       refunded_minor <= amount_minor and (refunded_minor = 0 or type = 'expense')
       and (origin not in ('refund', 'cashback') or (type = 'income' and origin_ref is not null))
       and (not interest_free or (type = 'expense' and installments > 1)));
+  end if;
+end $$;
+
+-- DEC-295, BR-TRX-022: a database from before allowed 48 installments.
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'transaction_installments_check' and conrelid = 'app.transaction'::regclass
+             and pg_get_constraintdef(oid) like '%48%') then
+    alter table app.transaction drop constraint transaction_installments_check;
+    alter table app.transaction add constraint transaction_installments_check check (installments between 1 and 60);
   end if;
 end $$;
 
@@ -2286,11 +2373,22 @@ begin
     update app.grp_budget set updated_at = now() where group_id = p_thing_id;
     update app.grp_activity set updated_at = now() where group_id = p_thing_id;
     update app.split set updated_at = now() where group_id = p_thing_id;
+    update app.split_share set updated_at = now() where split_id in (select id from app.split where group_id = p_thing_id);
+    -- FR-GRP-004: the accounts shared before the person joined, with their history, and the expenses attached to the group.
+    update app.grp_shared_account set updated_at = now() where group_id = p_thing_id;
+    update app.account set updated_at = now() where id in (select account_id from app.grp_shared_account where group_id = p_thing_id);
+    update app.transaction set updated_at = now() where group_id = p_thing_id or exists (
+      select 1 from app.grp_shared_account s where s.group_id = p_thing_id and s.account_id in (app.transaction.account_id, app.transaction.source_account_id, app.transaction.destination_account_id));
   elsif p_kind = 'account' then
     -- ADR-0027: a new member downloads the whole history of the joint account (BR-ACC-025).
     update app.account set updated_at = now() where id = p_thing_id;
     update app.account_entry set updated_at = now() where account_id = p_thing_id;
     update app.transaction set updated_at = now() where p_thing_id in (account_id, source_account_id, destination_account_id);
+    -- FR-PLN-009: its shared fixed expenses, with their dates and the parts already paid.
+    update app.planned_payment set updated_at = now() where account_id = p_thing_id and split is not null;
+    update app.occurrence set updated_at = now() where planned_payment_id in (select id from app.planned_payment where account_id = p_thing_id and split is not null);
+    update app.share_payment set updated_at = now() where occurrence_id in (
+      select o.id from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id where p.account_id = p_thing_id and p.split is not null);
     -- BR-GOL-005: and the shared goal set on it.
     update app.goal set updated_at = now() where id in (select goal_id from app.goal_account where account_id = p_thing_id);
   elsif p_kind = 'challenge' then
@@ -3021,6 +3119,21 @@ as $$
 $$;
 
 -- Whether p_user sees an account: their own, joint with them, or shared with a group of theirs.
+-- What the caller sees, worked out once for a whole query instead of once per row: a read policy compares each row with
+-- the list, so the first download of a device does not grow with everybody's rows. Same rules as the functions above.
+create or replace function app.my_things(p_kind text)
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select m.thing_id from app.membership m where m.kind = p_kind and m.user_id = app.current_user_id()) $$;
+create or replace function app.my_accounts()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select a.id from app.account a where a.user_id = app.current_user_id()) $$;
+create or replace function app.my_group_accounts()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select s.account_id from app.grp_shared_account s where s.group_id = any(app.my_things('group'))) $$;
+create or replace function app.my_shared_plans()
+returns uuid[] language sql stable security definer set search_path = ''
+as $$ select array(select p.id from app.planned_payment p where p.split is not null and p.account_id = any(app.my_things('account'))) $$;
+
 create or replace function app.sees_account(p_user uuid, p_account uuid)
 returns boolean language sql stable security definer set search_path = ''
 as $$
@@ -3110,6 +3223,26 @@ begin
       perform app.hide_from(r.user_id, '{}', array[new.id]);
     end loop;
   end if;
+  return null;
+end $$;
+
+-- AFTER UPDATE of the accounts of a transaction: corrected into an account of its owner alone, the people who saw it
+-- through the account it left no longer see it (BR-ACC-018, BR-GRP-005).
+create or replace function app.tg_transaction_moved()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  r record;
+  v_left uuid[] := array(select a from unnest(array[old.account_id, old.source_account_id, old.destination_account_id]) a
+                         where a is not null and a not in (select b from unnest(array[new.account_id, new.source_account_id, new.destination_account_id]) b where b is not null));
+begin
+  if cardinality(v_left) = 0 then return null; end if;
+  for r in select m.user_id from app.membership m where m.kind = 'account' and m.thing_id = any(v_left) and m.user_id <> new.user_id
+           union
+           select m.user_id from app.grp_shared_account s join app.membership m on m.kind = 'group' and m.thing_id = s.group_id
+           where s.account_id = any(v_left) and m.user_id <> new.user_id loop
+    perform app.hide_from(r.user_id, '{}', array[new.id]);
+  end loop;
   return null;
 end $$;
 
@@ -3972,6 +4105,8 @@ create or replace trigger record_tombstone after delete on app.grp_shared_accoun
   for each row execute function app.tg_record_tombstone('user_id', 'group', 'group_id');
 create or replace trigger group_detached after update of group_id on app.transaction
   for each row execute function app.tg_group_detached();
+create or replace trigger transaction_moved after update of account_id, source_account_id, destination_account_id on app.transaction
+  for each row execute function app.tg_transaction_moved();
 create or replace trigger group_transaction_activity after insert on app.transaction
   for each row execute function app.tg_group_transaction_activity();
 create or replace trigger group_repayment_activity after insert on app.debt_record
@@ -4156,12 +4291,11 @@ end $$;
 -- (BR-CHT-004); the system posts their events through app.post_event.
 do $$
 declare
-  touches constant text := 'app.is_member(''account'', account_id) or app.is_member(''account'', source_account_id) or app.is_member(''account'', destination_account_id)';
 begin
-  perform app.set_policy('account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', id)');
+  perform app.set_policy('account', 'backend_member_read', 'select', 'yfa_backend', 'id = any((select app.my_things(''account''))::uuid[])');
   perform app.set_policy('account', 'backend_member_ledger', 'update', 'yfa_backend',
     'app.is_member(''account'', id)', 'app.is_member(''account'', id)');
-  perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
+  perform app.set_policy('account_entry', 'backend_member_read', 'select', 'yfa_backend', 'account_id = any((select app.my_things(''account''))::uuid[])');
   -- DEC-164: the limits of a card are seen and recorded by the card's owner.
   perform app.set_policy('credit_limit_change', 'backend_read', 'select', 'yfa_backend',
     'exists (select 1 from app.account a where a.id = account_id and a.user_id = app.current_user_id())');
@@ -4170,7 +4304,9 @@ begin
   perform app.set_policy('account_entry', 'backend_member_insert', 'insert', 'yfa_backend', null, 'app.is_member(''account'', account_id)');
   perform app.set_policy('account_entry', 'backend_member_update', 'update', 'yfa_backend',
     'app.is_member(''account'', account_id)', 'app.is_member(''account'', account_id)');
-  perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend', touches);
+  perform app.set_policy('transaction', 'backend_member_read', 'select', 'yfa_backend',
+    'account_id = any((select app.my_things(''account''))::uuid[]) or source_account_id = any((select app.my_things(''account''))::uuid[]) '
+    || 'or destination_account_id = any((select app.my_things(''account''))::uuid[])');
   perform app.set_policy('account_member_setting', 'backend_own', 'all', 'yfa_backend',
     'user_id = app.current_user_id()', 'user_id = app.current_user_id() and app.is_member(''account'', account_id)');
   -- Chats: their people, or the members of their shared thing (BR-CHT-004, DEC-155).
@@ -4189,12 +4325,13 @@ end $$;
 -- the expenses attached to it; nothing else of anyone's finances.
 do $$
 begin
-  perform app.set_policy('account', 'backend_group_read', 'select', 'yfa_backend', 'app.is_group_shared_account(id)');
+  perform app.set_policy('account', 'backend_group_read', 'select', 'yfa_backend', 'id = any((select app.my_group_accounts())::uuid[])');
   perform app.set_policy('transaction', 'backend_group_read', 'select', 'yfa_backend',
-    'app.is_group_shared_account(account_id) or app.is_group_shared_account(source_account_id) '
-    || 'or app.is_group_shared_account(destination_account_id) or (group_id is not null and app.is_group_member(group_id))');
+    'account_id = any((select app.my_group_accounts())::uuid[]) or source_account_id = any((select app.my_group_accounts())::uuid[]) '
+    || 'or destination_account_id = any((select app.my_group_accounts())::uuid[]) or group_id = any((select app.my_things(''group''))::uuid[])');
   perform app.set_policy('transaction', 'backend_account_owner_read', 'select', 'yfa_backend',
-    'app.owns_account(account_id) or app.owns_account(source_account_id) or app.owns_account(destination_account_id)');
+    'account_id = any((select app.my_accounts())::uuid[]) or source_account_id = any((select app.my_accounts())::uuid[]) '
+    || 'or destination_account_id = any((select app.my_accounts())::uuid[])');
   -- Linked debts (BR-DBT-012): both people see the link and its history; each writes what is theirs.
   perform app.set_policy('debt_link', 'backend_parties', 'all', 'yfa_backend',
     'app.current_user_id() in (lender_id, borrower_id)', 'app.current_user_id() in (lender_id, borrower_id)');
@@ -4204,8 +4341,8 @@ begin
   perform app.set_policy('goal_account', 'backend_member_read', 'select', 'yfa_backend', 'app.is_member(''account'', account_id)');
   -- Shared fixed expenses (FR-PLN-009 to FR-PLN-011): the members of the joint account read the plan, its
   -- occurrences and who confirmed their share; each writes only their own rows.
-  perform app.set_policy('planned_payment', 'backend_member_read', 'select', 'yfa_backend', 'split is not null and app.is_member(''account'', account_id)');
-  perform app.set_policy('occurrence', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_plan(planned_payment_id)');
+  perform app.set_policy('planned_payment', 'backend_member_read', 'select', 'yfa_backend', 'split is not null and account_id = any((select app.my_things(''account''))::uuid[])');
+  perform app.set_policy('occurrence', 'backend_member_read', 'select', 'yfa_backend', 'planned_payment_id = any((select app.my_shared_plans())::uuid[])');
   perform app.set_policy('share_payment', 'backend_member_read', 'select', 'yfa_backend', 'app.sees_shared_occurrence(occurrence_id)');
   -- FR-GRP-005: any member's change evaluates the group's budget alerts and keeps their state.
   perform app.set_policy('grp_budget_period_state', 'backend_write', 'all', 'yfa_backend',

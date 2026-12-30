@@ -14,13 +14,13 @@ import com.yourfinanceapp.rules.debt.DebtAction
 import com.yourfinanceapp.rules.debt.Debts
 import com.yourfinanceapp.rules.interest.InstallmentPayment
 import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.interest.PrepayMode
 import com.yourfinanceapp.rules.interest.Prepayment
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
-import java.math.BigDecimal
 import java.util.UUID
 import org.springframework.stereotype.Component
 
@@ -52,7 +52,7 @@ class PrepayOccurrencesHandler(
 ) : CommandHandler {
     override val type = "PrepayOccurrences"
 
-    private class Plan(val id: UUID, val accountId: UUID, val debtId: UUID?, val rate: BigDecimal, val method: PlanMethod)
+    private class Plan(val id: UUID, val accountId: UUID, val debtId: UUID?, val terms: PlanTerms)
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = ledger.payload(context, PrepayOccurrencesPayload::class.java)
@@ -60,8 +60,8 @@ class PrepayOccurrencesHandler(
         val payment = store.lockOwn(db, payload.plannedPaymentId, context.userId)
         val planId = payment.installmentPlanId ?: throw CommandRejected(Prepayment.RULE, "nothing_pending")
         val mode = PrepayMode.fromCode(payload.mode) ?: throw CommandRejected(Prepayment.RULE, "mode")
-        val plan = db.sql("select id, account_id, debt_id, monthly_rate, method from app.installment_plan where id = ? for update").param(planId).query { rs, _ ->
-            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), rs.getBigDecimal(4), PlanMethod.fromCode(rs.getString(5))!!)
+        val plan = db.sql("select id, account_id, debt_id, monthly_rate, method, first_interest_free from app.installment_plan where id = ? for update").param(planId).query { rs, _ ->
+            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), PlanTerms(rs.getBigDecimal(4), PlanMethod.fromCode(rs.getString(5))!!, rs.getBoolean(6)))
         }.single()
         val pending = plans.pending(db, payment.id)
         val today = debts.today(context.request.recordedAt, context.request.recordedZone)
@@ -71,7 +71,7 @@ class PrepayOccurrencesHandler(
         val balances = if (plan.debtId == null) transfer(context, payload, plan.accountId) else repay(context, payload, plan.debtId)
         val replaced = PrepaidPlan(payment.id.toString(), payment.amountMinor, pending)
         db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(replaced.encode(), payload.transactionId).update()
-        val left = Prepayment.apply(pending, payload.amountMinor, mode, plan.method, plan.rate).installments
+        val left = Prepayment.apply(pending, payload.amountMinor, mode, plan.terms).installments
         plans.replacePending(db, context.userId, plan.id, left.firstOrNull()?.amountMinor ?: payment.amountMinor, left)
         if (context.online) joint.recorded(db, context.userId, payload.transactionId)
         return mapOf(
@@ -112,8 +112,8 @@ class PrepayOccurrencesHandler(
         if (paying.currency != debt.currency) throw CommandRejected("BR-DBT-003", "currency")
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debtId).query(UUID::class.java).list().firstOrNull()
         val balances = debts.record(context, payload.transactionId, debtId, paying, -payload.amountMinor, counterparty, null, emptyList())
-        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
-            .params(payload.transactionId, context.userId, debtId, paying.id, payload.amountMinor, payload.transactionId).update()
+        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at) values (?, ?, ?, 'repay', ?, ?, null, ?, ?)")
+            .params(payload.transactionId, context.userId, debtId, paying.id, payload.amountMinor, payload.transactionId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         debts.save(db, debtId, next)
         return balances
     }

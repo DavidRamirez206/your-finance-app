@@ -16,8 +16,12 @@ import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.CardCharging
+import com.yourfinanceapp.rules.account.CardCycle
+import com.yourfinanceapp.rules.account.CardStatement
 import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -51,6 +55,11 @@ data class AccountPayload(
     /** BR-ACC-034. */
     val cutoffDay: Int? = null,
     val paymentDay: Int? = null,
+    /**
+     * FR-ACC-041: whether the new rate of a credit card is also for what it already has in installments. An app from before
+     * them sends nothing, and its installments stay as they are on that phone.
+     */
+    val pendingToo: Boolean? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -82,8 +91,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
         if (account.type != AccountType.LOAN && account.type != AccountType.MORTGAGE || debt <= 0) return
         val monthlyRate = Rates.monthly(account.interestRate!!, account.rateType!!)
         plans.create(
-            db, userId, InstallmentPlans.accountPlanId(accountId), accountId, null, plans.name(db, accountId), debt, monthlyRate,
-            InstallmentPlans.FIXED_INSTALLMENT,
+            db, userId, InstallmentPlans.accountPlanId(accountId), accountId, null, plans.name(db, accountId), debt, PlanTerms(monthlyRate),
             start, Amortization.fixedInstallment(debt, account.termMonths!!, monthlyRate, start),
         )
     }
@@ -156,6 +164,24 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
         ).params(CreditLimits.changeId(accountId.toString(), at), userId, accountId, limitMinor, java.sql.Timestamp.from(at)).update()
     }
 
+    /** BR-ACC-037. */
+    fun setCharging(db: JdbcClient, accountId: UUID, charging: CardCharging) {
+        db.sql(
+            """
+            update app.account set installment_method = ?, first_interest_free = ?, advance_installments = ?, abroad_installments = ?, purchase_installments = ?, interest_in_one = ?
+            where id = ?
+            """,
+        ).params(
+            charging.method?.code, charging.firstInterestFree, charging.advanceInstallments, charging.abroadInstallments, charging.purchaseInstallments, charging.interestInOne, accountId,
+        ).update()
+    }
+
+    /** BR-ACC-047. */
+    fun setStatement(db: JdbcClient, accountId: UUID, statement: CardStatement?) {
+        db.sql("update app.account set statement_on = ?, statement_more_minor = ?, statement_late_minor = ?, statement_only = ? where id = ?")
+            .params(statement?.on, statement?.billed?.moreInterestMinor, statement?.billed?.lateInterestMinor, statement?.billed?.interestOnly, accountId).update()
+    }
+
     fun version(db: JdbcClient, accountId: UUID): Map<String, Any?> =
         mapOf("version" to db.sql("select version from app.account where id = ?").param(accountId).query(Long::class.java).single())
 }
@@ -169,24 +195,28 @@ class CreateAccountHandler(private val support: AccountSupport, private val plan
         val payload = support.payload(context, AccountPayload::class.java)
         val account = support.validated(payload)
         val db = context.db
+        val today = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
         support.requireUserCurrency(db, payload.currency)
         support.requireUniqueName(db, account.name, payload.id)
         db.sql(
             """
             insert into app.account (id, user_id, name, description, type, currency, color, initial_balance_minor, balance_minor,
               excluded_from_statistics, min_alert_enabled, min_alert_threshold_minor, max_alert_enabled, max_alert_threshold_minor,
-              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, cutoff_day, payment_day)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              credit_limit_minor, interest_rate, rate_type, term_months, cash_advance_rate, cutoff_day, payment_day, cycle_since, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, account.name, account.description, account.type.code, payload.currency, account.color,
             account.initialBalanceMinor, account.initialBalanceMinor, payload.excludedFromStatistics,
             account.minAlertEnabled, account.minAlertThresholdMinor, account.maxAlertEnabled, account.maxAlertThresholdMinor,
             account.creditLimitMinor, account.interestRate, account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay,
+            CardCycle.since(null, CardCycle.of(account.cutoffDay, account.paymentDay), null, sameDebt = true, today),
+            // When it was created on the phone, not when it arrived: its movements made without connection are not older than it.
+            java.sql.Timestamp.from(context.request.recordedAt),
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
-        support.replaceDebtPlan(db, plans, context.userId, payload.id, account, context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate())
+        support.replaceDebtPlan(db, plans, context.userId, payload.id, account, today)
         return support.version(db, payload.id)
     }
 }
@@ -196,7 +226,7 @@ private val CARD_TYPES = AccountType.entries.filter { it.acceptsDebitCard }.map 
 
 /** FR-ACC-009: saves the editable data; currency, type and initial balance only while there are no transactions. */
 @Component
-class UpdateAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans) : CommandHandler {
+class UpdateAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans, private val cards: CardDebts) : CommandHandler {
     override val type = "UpdateAccount"
 
     /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
@@ -204,7 +234,7 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
 
     private data class Current(
         val type: String, val currency: String, val initialBalanceMinor: Long, val balanceMinor: Long, val owned: Boolean, val limitMinor: Long?,
-        val color: String, val disabled: Boolean,
+        val color: String, val disabled: Boolean, val cycleSince: LocalDate?,
     )
 
     private fun holds(db: JdbcClient, function: String, account: UUID) = db.sql("select app.$function(?)").param(account).query(Boolean::class.java).single()
@@ -212,10 +242,13 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
     override fun handle(context: CommandContext): Map<String, Any?> {
         val payload = support.payload(context, AccountPayload::class.java)
         val db = context.db
-        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor, color, disabled from app.account where id = ? for update")
+        val current = db.sql("select type, currency, initial_balance_minor, balance_minor, user_id = app.current_user_id(), credit_limit_minor, color, disabled, cycle_since from app.account where id = ? for update")
             .param(payload.id)
             .query { rs, _ ->
-                Current(rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?, rs.getString(7), rs.getBoolean(8))
+                Current(
+                    rs.getString(1), rs.getString(2).trim(), rs.getLong(3), rs.getLong(4), rs.getBoolean(5), rs.getObject(6) as Long?, rs.getString(7), rs.getBoolean(8),
+                    rs.getObject(9, LocalDate::class.java),
+                )
             }
             .list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         // AC-ACC-021-01: only the owner edits a joint account; each member sets their own alerts apart.
@@ -253,29 +286,40 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
 
         support.requireUserCurrency(db, payload.currency)
         support.requireUniqueName(db, account.name, payload.id)
+        // BR-ACC-037, BR-ACC-047: how it charges and what its statement asks for are only of a credit card.
+        if (account.type != AccountType.CREDIT_CARD) {
+            support.setCharging(db, payload.id, CardCharging())
+            support.setStatement(db, payload.id, null)
+        }
+        val before = cards.terms(db, payload.id)
+        val today = cards.today(context)
         db.sql(
             """
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
               balance_minor = ?, excluded_from_statistics = ?, min_alert_enabled = ?, min_alert_threshold_minor = ?,
               max_alert_enabled = ?, max_alert_threshold_minor = ?, credit_limit_minor = ?, interest_rate = ?, rate_type = ?,
-              term_months = ?, cash_advance_rate = ?, cutoff_day = ?, payment_day = ?
+              term_months = ?, cash_advance_rate = ?, cutoff_day = ?, payment_day = ?, cycle_since = ?
             where id = ?
             """,
         ).params(
             account.name, account.description, account.type.code, payload.currency, account.color, account.initialBalanceMinor,
             balance, payload.excludedFromStatistics, account.minAlertEnabled, account.minAlertThresholdMinor,
             account.maxAlertEnabled, account.maxAlertThresholdMinor, account.creditLimitMinor, account.interestRate,
-            account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay, payload.id,
+            account.rateType?.code, account.termMonths, account.cashAdvanceRate, account.cutoffDay, account.paymentDay,
+            CardCycle.since(before?.cycle, CardCycle.of(account.cutoffDay, account.paymentDay), current.cycleSince, account.initialBalanceMinor == current.initialBalanceMinor, today), payload.id,
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
-        // Until the account has transactions its debt, rate and term can still change, and the plan with them.
-        if (!hasTransactions) {
+        // Until the account has transactions its debt, rate and term can still change, and the plan with them. What a credit
+        // card has in installments stays while its debt is the same (BR-ACC-041).
+        if (!hasTransactions && (account.type != AccountType.CREDIT_CARD || lockedFieldChanged)) {
             val start = db.sql("select start_date from app.installment_plan where account_id = ? and origin_transaction_id is null").param(payload.id)
-                .query(LocalDate::class.java).list().firstOrNull()
-                ?: context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
+                .query(LocalDate::class.java).list().firstOrNull() ?: today
             support.replaceDebtPlan(db, plans, context.userId, payload.id, account, start)
         }
+        // FR-ACC-041: what a credit card has in installments follows its new days and, when the user says so, its new rate.
+        val now = cards.terms(db, payload.id)
+        if (before != null && now != null && payload.pendingToo != null) plans.follow(db, context.userId, payload.id, before, now, payload.pendingToo, today)
         return support.version(db, payload.id)
     }
 }

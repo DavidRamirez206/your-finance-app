@@ -31,7 +31,8 @@ class InstallmentPlansIT : IntegrationTest() {
         return id
     }
 
-    private fun visa(user: TestUser) = account(user, "Visa", "credit_card", extra = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24.00", "rateType" to "namv"))
+    /** The card of AC-ACC-014-01, whose installments go down. */
+    private fun visa(user: TestUser) = account(user, "Visa", "credit_card", extra = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24.00", "rateType" to "namv")).also { goesDown(user, it) }
 
     private fun loan(user: TestUser, rate: String, debt: Long = 1_000_000_000, type: String = "loan", term: Int = 12) =
         account(user, "Car loan", type, -debt, mapOf("interestRate" to rate, "rateType" to "mv", "termMonths" to term), at = purchaseTime)
@@ -76,7 +77,7 @@ class InstallmentPlansIT : IntegrationTest() {
         asUser(user) { it.sql("select status from app.installment_plan where account_id = ?").param(accountId).query(String::class.java).list().firstOrNull() }
 
     @Test
-    fun `AC-ACC-014-01 constant principal with interest`() {
+    fun `AC-ACC-014-01 installments that go down`() {
         val user = registerUser()
         val card = visa(user)
         val id = purchase(user, card)
@@ -664,19 +665,19 @@ class InstallmentPlansIT : IntegrationTest() {
         val rows = com.fasterxml.jackson.databind.ObjectMapper().readTree(body)["changes"]
         val plan = rows.first { it["table"].asText() == "planned_payment" }["row"]
         assertEquals("0.020000000000" to "constant_principal", plan["plan_rate"].asText() to plan["plan_method"].asText())
-        val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText())!!
+        val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText()).single()
         assertEquals(paymentOf(user, card).toString() to listOf(40_000_000L, 40_000_000L, 40_000_000L), replaced.paymentId to replaced.installments.map { it.principalMinor })
     }
 
     @Test
-    fun `AC-ACC-030-01 with the days of the card, the installments are due with its statements, and changing them changes only new plans`() {
+    fun `AC-ACC-030-01 with the days of the card, the installments are due with its statements, and an app from before FR-ACC-041 only changes those of new plans`() {
         val user = registerUser()
         val days = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24", "rateType" to "namv", "cutoffDay" to 20, "paymentDay" to 5)
         val card = account(user, "Visa", "credit_card", extra = days)
         purchase(user, card)
         val first = occurrences(user, card).map { it.id }
         assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), occurrences(user, card).map { "${it.due}" })
-        val answer = command(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "Visa", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + days + ("cutoffDay" to 10))
+        val answer = command(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "Visa", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + days + ("cutoffDay" to 10), recordedAt = purchaseTime.plusSeconds(30))
         assertEquals("accepted", answer.outcome, answer.body.toString())
         purchase(user, card, at = purchaseTime.plusSeconds(60))
         val (before, after) = occurrences(user, card).partition { it.id in first }

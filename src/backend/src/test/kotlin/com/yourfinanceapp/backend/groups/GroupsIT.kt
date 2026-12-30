@@ -308,6 +308,26 @@ class GroupsIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-GRP-006 a database from before the parts of a shared expense takes data sql with its debts in it`() {
+        val (people, home, paid) = dinner()
+        val (ana, luis, marta) = people
+        val id = UUID.randomUUID()
+        ok(split(ana, home, paid, "equal", listOf(mapOf("userId" to ana.id), mapOf("userId" to luis.id), mapOf("userId" to marta.id)), id))
+        ok(accept(luis, home, id, account(luis, "Bank")))
+        fun parts() = TestDatabase.queryAsOwner("select string_agg(kind || ' ' || shared_minor || ' ' || (shared_transaction_id is not null) || ' ' || (shared_at is not null), ', ' order by kind) from app.debt where user_id in ('${ana.id}', '${luis.id}')")
+        val before = parts()
+        TestDatabase.asOwner("alter table app.debt drop constraint debt_shared, drop constraint debt_shared_transaction_fk, drop constraint debt_shared_category_fk")
+        TestDatabase.asOwner("update app.debt set shared_minor = null, shared_transaction_id = null, shared_at = null, shared_category_id = null")
+        TestDatabase.asOwner("drop index app.debt_shared_transaction_idx")
+        // The rates of then too (DEC-275): their change writes the table again, and each row counts as new for its checks.
+        TestDatabase.asOwner("create domain app.interest_rate as numeric(5,2) check (value between 0 and 100)")
+        TestDatabase.asOwner("alter table app.debt alter column monthly_rate type app.interest_rate")
+        TestDatabase.reapply()
+        assertEquals("borrowed 5000000 false true, lent 5000000 true false", before)
+        assertEquals(before, parts())
+    }
+
+    @Test
     fun `AC-GRP-006-08 AC-GRP-006-09 AC-GRP-006-10 an expense is split with friends outside any group`() {
         val ana = registerUser()
         val luis = registerUser()

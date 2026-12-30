@@ -1,11 +1,14 @@
 # ADR-0018: tests on every pull request and on every push to master. Render deploys master only after
-# these checks pass (Auto-Deploy: "After CI checks pass").
+# these checks pass (Auto-Deploy: "After CI checks pass"), with the database already updated (ADR-0042).
 name: CI
 
 on:
   push:
     branches: [master]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -35,3 +38,10 @@ jobs:
             src/rules/build/reports/tests/
             src/backend/build/reports/tests/
           retention-days: 7
+      # In the same job as the tests: Render sees one check, which passes when both are done (ADR-0042).
+      - name: Update the database
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: scripts/update-database.sh

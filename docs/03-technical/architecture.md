@@ -65,7 +65,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports` | Safety (FR-SOC-006, FR-SOC-007). |
 | `POST /v1/invitations`, `POST /v1/invitations/{id}/answer`, `DELETE /v1/invitations/{id}` | Invite friends to any shared thing (`kind`, `thingId`, `userIds`; all or none), answer, cancel (FR-SHR-001, FR-SHR-002). Online only. ADR-0030 |
 | `DELETE /v1/memberships/{kind}/{thingId}`, `DELETE /v1/memberships/{kind}/{thingId}/members/{userId}` | Leave a shared thing, with succession; the owner removes a member (FR-SHR-003, BR-SHR-004). Online only. ADR-0030 |
-| `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction` or `ConfirmOccurrence`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
+| `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`, `ConfirmOccurrence`, `PrepayOccurrences` or `PayCard`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
 | `PUT /v1/joint-accounts/{id}/alerts` | A member who is not the owner sets their own balance alerts on the joint account (FR-ACC-020) |
 | `DELETE /v1/devices/{installationId}` | Signing out forgets this installation for the signed-in user, so its pushes stop (DEC-159) |
 | `POST /v1/streak/opened`, `GET /v1/streak` | Personal streak (FR-STK-001, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. The streak is computed when read, by the server's clock. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
@@ -80,6 +80,9 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | Command | Covers |
 |---|---|
 | `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
+| `SetCardCharging` | FR-ACC-033, FR-ACC-034, FR-ACC-044. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
+| `PayCard` | FR-ACC-042. A credit card is paid whole, and what is beyond what it asks for lowers its debt (BR-ACC-044, BR-ACC-045) |
+| `SayCardStatement` | FR-ACC-043. What the last closed statement of a credit card asks for, or what was calculated again (BR-ACC-047) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
@@ -146,8 +149,8 @@ Transaction commands:
   `recordedAt` of its command; `EditTransaction` never changes that time.
 - A cash advance is a `transfer` whose source is a credit card (DEC-077); there is no type of its own.
 - A rejection by `BR-ACC-004` carries `details.accountId` and `details.availableMinor`.
-- With `installments` greater than 1 the server creates the installment plan and its installments
-  (constant principal, the card's rate of that moment). The plan id is the name-based UUID of
+- With `installments` greater than 1 the server creates the installment plan and its installments, at the
+  card's rate and charged as the card does at that moment (BR-ACC-013, BR-ACC-037). The plan id is the name-based UUID of
   `installment-plan:<transaction id>`, so a device can compute it. Editing the transaction replaces the
   plan; deleting it leaves the plan `cancelled`.
 - `EditTransaction` and `DeleteTransaction` accept only transactions recorded by the user; those created
@@ -237,8 +240,54 @@ Installments are paid ahead with `PrepayOccurrences` `{plannedPaymentId, transac
 mode, paidMinor?}` (BR-ACC-029), where `mode` is `fewer` or `lower` and `paidMinor` is what leaves an account in
 another currency. The transfer has origin `installment` without `origin_ref`; for a bank loan it is a debt record. The
 occurrences replaced are kept as text in `transaction.prepaid_plan`, and `DeleteTransaction` or `DeleteDebtMovement`
-restores them. The planned payment of a plan travels in the change feed with `plan_rate` and `plan_method`, so the
-device calculates the same offline.
+restores them. The planned payment of a plan travels in the change feed with `plan_rate`, `plan_method` and
+`plan_first_interest_free`, so the device calculates the same offline.
+
+A credit card is paid whole with `PayCard` `{id, accountId, payingAccountId, amountMinor, askedMinor, mode?, first?,
+moreInterestMinor?, lateInterestMinor?, interestOnly?, paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044,
+BR-ACC-045). `askedMinor` is the minimum payment that the user saw: when the server has another one, the command is
+refused with the reason `changed`. `first` is the planned payment that goes down before the others, or `rest` for what
+has no installments. When the bank charged another amount (BR-ACC-046), `moreInterestMinor` is how much more interest it
+was, below 0 when it was less, `lateInterestMinor`, how much late interest, and `interestOnly`, the planned payment of
+which only the interest was charged, or `all`; without any of the three, the card is paid as it asks. The last two are
+what leaves an account in another currency, for the card and for all the interest. It records at most four transactions,
+in this order: the transfer to the card, the interest on the account that pays, the late interest and the interest on
+the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and all have origin
+`installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
+`prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no
+installments, what it put in the card besides the principal of its installments. A line that ends in `|unpaid` has what
+was missing of the last installments that it paid, with their date. One that ends in `|billed` has what was calculated of
+the installments it paid for which the bank charged another amount; their occurrences have what was charged. One that
+ends in `|said` has the interest and the late interest that it paid of what the user had said of the statement.
+`DeleteTransaction` of any of them deletes them all, and the plans return as they were.
+
+Money that comes back of an expense is recorded with `RefundExpense` `{id, expenseId, amountMinor, cashback}`
+(BR-TRX-031). On a credit card it lowers the plans that the rules say from what the card owes before it, and its
+transaction keeps them in `prepaid_plan`, one per line, as a payment of the card does. What is more than all that was
+left of them lowered no installment; when that does not tell it, another line has how much, with the id of the card and
+no installments.
+
+What a credit card asks for on each date (BR-ACC-038) is not stored: both sides calculate it with `CardBook`, from the
+balance, the pending occurrences and what happened in two periods, between the last two cuts and since the last one: what
+was charged without installments, what entered the card, what was put in installments without being one purchase and what
+its payments left missing. For the third one, the planned payment of a plan travels with
+`plan_start_on` and `plan_principal_minor`, the day on which something was put in installments and how much.
+`account.cycle_since` is the day since when the card has its days: no statement whose payment day was before it is late.
+
+What the statement of a credit card asks for is said with `SayCardStatement` `{id, askedMinor, moreInterestMinor?,
+lateInterestMinor?, interestOnly?}` (BR-ACC-047), where `askedMinor` is the minimum payment that was calculated, without
+anything said before, and none of the last three returns to it. The account keeps it as a difference in `statement_on`,
+the day that payment is due, `statement_more_minor`, `statement_late_minor` and `statement_only`. A payment does not
+change these columns: what is left of them is what was said less the `|said` lines of that day, so deleting the payment
+needs nothing else. With another day of payment, because another statement closed or the days of the card changed, they
+say nothing. Both sides calculate it with `CardStatement`.
+
+How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
+abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is
+`fixed_installment`, `constant_principal` or absent while the user has not said it. `CreateAccount` and `UpdateAccount`
+do not carry it, so a version of the app that does not know it changes nothing. With `pendingToo` the pending
+occurrences of each plan with interest, and those kept in `transaction.prepaid_plan`, are calculated again on the same
+dates. An installment can have only interest (BR-ACC-029): confirming it records the expense and no transfer.
 
 Cards are written with `CreateCard`, `UpdateCard` `{id, name, accountId}` and `DeleteCard` `{id}` (BR-ACC-027). The card
 of a credit card is created and deleted by the database with its account, under the same id, and only its `accountId`

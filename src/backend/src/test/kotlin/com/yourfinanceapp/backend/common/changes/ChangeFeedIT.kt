@@ -49,6 +49,27 @@ class ChangeFeedIT : IntegrationTest() {
     private fun List<JsonNode>.of(table: String) = filter { it.path("table").asText() == table }
 
     @Test
+    fun `ADR-0003 a rate reaches the device with all its decimals`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 10_000_000_00)
+        val dollars = UUID.randomUUID()
+        assertEquals("accepted", command(user, "AddCurrency", mapOf("code" to "USD")).outcome)
+        val made = command(user, "CreateAccount", mapOf("id" to dollars, "name" to "Dollars", "description" to "", "type" to "savings", "currency" to "USD", "color" to "#2E7D32", "initialBalanceMinor" to 1_000_00))
+        assertEquals("accepted", made.outcome, made.body.toString())
+        fun sent(amount: Long, arrives: Long): String {
+            val id = UUID.randomUUID()
+            val answer = command(user, "RecordTransaction", mapOf("id" to id, "type" to "transfer", "amountMinor" to amount, "sourceAccountId" to dollars, "destinationAccountId" to wallet, "destinationAmountMinor" to arrives, "paymentMethod" to "bank_transfer"))
+            assertEquals("accepted", answer.outcome, answer.body.toString())
+            val page = mockMvc.perform(get("/v1/changes?since=0&limit=1000").header(FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.contentAsString
+            return Regex("\"id\":\"$id\".*?\"effective_rate\":([^,}]+)").find(page)!!.groupValues[1]
+        }
+        // 2,032.16 for 0.21: 9676.952380952380952…, with 12 decimals.
+        assertEquals("9676.952380952381", sent(21, 203_216))
+        assertEquals("4000", sent(1_00, 4_000_00))
+        assertEquals("4123.5", sent(1_00, 4_123_50))
+    }
+
+    @Test
     fun `ADR-0002 a new device downloads everything the user has, in order`() {
         val user = registerUser()
         val wallet = account(user, "Wallet", 1_000_000)

@@ -11,11 +11,14 @@ import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.currencies.application.StoredRates
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.rules.RuleResult
+import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.category.Categories
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountLimits
@@ -70,6 +73,8 @@ data class TransactionPayload(
     val interestFree: Boolean = false,
     /** BR-TRX-032: paid in one installment, with a month of interest. */
     val interestInOne: Boolean = false,
+    /** BR-TRX-028: the debit card it is paid with. */
+    val debitCardId: UUID? = null,
 )
 
 data class OperatingCostPayload(val concept: String, val amountMinor: Long)
@@ -92,6 +97,8 @@ data class LedgerAccount(
     val cashAdvanceRate: BigDecimal? = null,
     /** BR-ACC-034: the billing cycle of a credit card, when the user gave its days. */
     val cycle: com.yourfinanceapp.rules.account.CardCycle? = null,
+    /** BR-ACC-037: how a credit card charges what is paid in installments. */
+    val charging: CardCharging = CardCharging(),
     /** The account's owner, whose ledger entries these are (ADR-0027). */
     val ownerId: UUID,
     /** Someone besides the owner is a member (BR-ACC-025). */
@@ -153,7 +160,7 @@ class TransactionLedger(
         return sorted.associateWith { id ->
             val account = db.sql(
                 """
-                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, cutoff_day, payment_day, user_id, app.is_joint(id) as joint,
+                select type, currency, balance_minor, credit_limit_minor, last_sequence, interest_rate, rate_type, cash_advance_rate, cutoff_day, payment_day, installment_method, first_interest_free, user_id, app.is_joint(id) as joint,
                        (select coalesce(sum(p.amount_minor), 0) from app.pocket p where p.account_id = account.id) as pocketed
                 from app.account where id = ? for update
                 """,
@@ -169,6 +176,7 @@ class TransactionLedger(
                     rateType = rs.getString("rate_type")?.let { code -> RateType.entries.first { it.code == code } },
                     cashAdvanceRate = rs.getBigDecimal("cash_advance_rate"),
                     cycle = com.yourfinanceapp.rules.account.CardCycle.of(rs.getObject("cutoff_day", Integer::class.java)?.toInt(), rs.getObject("payment_day", Integer::class.java)?.toInt()),
+                    charging = CardCharging(PlanMethod.fromCode(rs.getString("installment_method")), rs.getBoolean("first_interest_free")),
                     ownerId = rs.getObject("user_id", UUID::class.java),
                     joint = rs.getBoolean("joint"),
                     pocketedMinor = rs.getLong("pocketed"),
@@ -434,9 +442,23 @@ class TransactionLedger(
         prepared.draft.destinationAmountMinor?.let { Conversion.effectiveRate(prepared.draft.amountMinor, it) }
 
     /**
-     * FR-ACC-014: with more than one installment, a credit card purchase or cash advance gets a
-     * constant-principal plan at the card's rate of that moment (BR-ACC-013); a previous plan of the
-     * same transaction is replaced.
+     * BR-ACC-013: whether [edited], about to be written, has everything its installments are made of as it is now, so they
+     * stay: the user may have put it in them another day, or in another number (BR-ACC-041). Asked before writing it.
+     */
+    fun keepsPlan(db: JdbcClient, edited: PreparedTransaction, occurredOn: java.time.LocalDate?): Boolean = db.sql(
+        """
+        select type = ? and coalesce(account_id, source_account_id) = ? and amount_minor = ? and installments = ? and interest_free = ? and interest_in_one = ?
+          and occurred_on is not distinct from ?::date
+        from app.transaction where id = ?
+        """,
+    ).params(
+        edited.type.code, edited.mainAccount.id, edited.draft.amountMinor, edited.draft.installments, edited.draft.interestFree, edited.draft.interestInOne, occurredOn, edited.payload.id,
+    ).query(Boolean::class.java).single()
+
+    /**
+     * FR-ACC-014: with more than one installment, a credit card purchase or cash advance gets a plan at the
+     * rate of the card and charged as the card does at that moment (BR-ACC-013); a previous plan of the same
+     * transaction is replaced.
      */
     fun replacePlan(db: JdbcClient, userId: UUID, prepared: PreparedTransaction, recordedAt: Instant, zone: String) {
         val transactionId = prepared.payload.id
@@ -449,7 +471,7 @@ class TransactionLedger(
             val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
             plans.create(
                 db, userId, planId(transactionId), main.id, transactionId, plans.name(db, main.id, prepared.draft.note, null),
-                prepared.draft.amountMinor, monthlyRate, InstallmentPlans.FIXED_INSTALLMENT,
+                prepared.draft.amountMinor, PlanTerms(monthlyRate),
                 start, Amortization.fixedInstallment(prepared.draft.amountMinor, term, monthlyRate, start),
             )
             return
@@ -457,14 +479,23 @@ class TransactionLedger(
         if (!Transactions.hasPlan(prepared.draft.installments, prepared.draft.interestInOne)) return
         val card = prepared.mainAccount
         val advance = prepared.draft.type == TransactionType.TRANSFER
-        val monthlyRate = if (prepared.draft.interestFree) BigDecimal.ZERO
-        else Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!)
+        val terms = if (prepared.draft.interestFree) PlanTerms(BigDecimal.ZERO)
+        else card.charging.terms(Rates.monthly(com.yourfinanceapp.rules.account.Accounts.cardRate(card.interestRate!!, card.cashAdvanceRate, advance), card.rateType!!), advance)
         val start = recordedAt.atZone(ZoneId.of(zone)).toLocalDate()
         plans.create(
             db, userId, planId(transactionId), card.id, transactionId, plans.name(db, card.id, prepared.draft.note, prepared.payload.categoryId),
-            prepared.draft.amountMinor, monthlyRate, InstallmentPlans.CONSTANT_PRINCIPAL,
-            start, Amortization.constantPrincipal(prepared.draft.amountMinor, prepared.draft.installments, monthlyRate, start, card.cycle),
+            prepared.draft.amountMinor, terms, start, Amortization.card(prepared.draft.amountMinor, prepared.draft.installments, terms, start, card.cycle),
         )
+    }
+
+    /**
+     * BR-TRX-028: the debit card to store: the [requested] one while it is the user's and spends from the account, or
+     * the one it had, [kept]. A card that was deleted or moved meanwhile never stops what was paid with it.
+     */
+    fun debitCard(db: JdbcClient, requested: UUID?, accountId: UUID?, method: PaymentMethod?, kept: UUID? = null): UUID? = when {
+        method != PaymentMethod.DEBIT_CARD || accountId == null -> null
+        requested == null || requested == kept -> kept
+        else -> db.sql("select id from app.card where id = ? and kind = 'debit' and account_id = ? and user_id = app.current_user_id()").params(requested, accountId).query(UUID::class.java).list().firstOrNull()
     }
 
     /** Stores a checked transaction; its effect on the balances is applied with [replaceEffects]. */
@@ -488,8 +519,8 @@ class TransactionLedger(
             insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, source_account_id, destination_account_id,
               destination_amount_minor, effective_rate, category_id, note, counterparty_id, payment_method, warranty_months,
               warranty_product, gross_amount_minor, installments, original_amount_minor, original_currency, recorded_at, recorded_zone,
-              received_at, local_rate, origin, origin_ref, occurred_on, interest_free, interest_in_one)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              received_at, local_rate, origin, origin_ref, occurred_on, interest_free, interest_in_one, debit_card_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, userId, draft.type.code, draft.amountMinor, prepared.currency,
@@ -499,6 +530,7 @@ class TransactionLedger(
             prepared.warrantyProduct, draft.grossAmountMinor, draft.installments, draft.original?.amountMinor, draft.original?.currency,
             recordedAt.atOffset(ZoneOffset.UTC), zone, receivedAt.atOffset(ZoneOffset.UTC),
             localRate(db, userId, prepared, happenedAt), origin.code, originRef, day, draft.interestFree, draft.interestInOne,
+            debitCard(db, payload.debitCardId, payload.accountId, draft.paymentMethod),
         ).update()
     }
 

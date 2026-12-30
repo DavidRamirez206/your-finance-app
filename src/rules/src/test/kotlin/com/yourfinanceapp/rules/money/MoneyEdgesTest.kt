@@ -6,6 +6,8 @@ import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.InstallmentPayment
 import com.yourfinanceapp.rules.interest.PaidAmounts
+import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -107,17 +109,23 @@ class MoneyEdgesTest {
     fun `BR-ACC-013 BR-ACC-014 plans at the limits of principal, installments and term`() {
         val start = LocalDate.of(2026, 1, 31)
         val rate = BigDecimal("0.02")
-        assertEquals(listOf(100_00L to 2_00L), Amortization.constantPrincipal(100_00, 1, rate, start).map { it.principalMinor to it.interestMinor })
-        val two = Amortization.constantPrincipal(1, 2, rate, start)
-        assertEquals(1, two.sumOf { it.principalMinor })
-        val most = Amortization.constantPrincipal(100_00, 48, rate, start)
-        assertEquals(48, most.size)
-        assertEquals(100_00, most.sumOf { it.principalMinor })
-        assertEquals(LocalDate.of(2026, 2, 28), most.first().dueDate)
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(0, 2, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(-1, 2, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(100, 0, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(100, 49, rate, start) }
+        for (terms in listOf(PlanTerms(rate), PlanTerms(rate, PlanMethod.CONSTANT_PRINCIPAL))) {
+            assertEquals(listOf(100_00L to 2_00L), Amortization.card(100_00, 1, terms, start).map { it.principalMinor to it.interestMinor })
+            // So little that not every month has a cent: there are as many payments as cents, never one of nothing.
+            for ((cents, installments) in listOf(1L to 2, 10L to 48, 30L to 60)) {
+                val few = Amortization.card(cents, installments, terms, start)
+                assertEquals(cents, few.sumOf { it.principalMinor })
+                assertEquals(true, few.size <= installments && few.all { it.principalMinor > 0 })
+            }
+            val most = Amortization.card(100_00, 60, terms, start)
+            assertEquals(60, most.size)
+            assertEquals(100_00, most.sumOf { it.principalMinor })
+            assertEquals(LocalDate.of(2026, 2, 28), most.first().dueDate)
+            assertFailsWith<IllegalArgumentException> { Amortization.card(0, 2, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(-1, 2, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(100, 0, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(100, 61, terms, start) }
+        }
 
         val single = Amortization.fixedInstallment(100_00, 1, rate, start)
         assertEquals(listOf(100_00L to 2_00L), single.map { it.principalMinor to it.interestMinor })
@@ -159,7 +167,7 @@ class MoneyEdgesTest {
         assertEquals("BR-ACC-010" to "credit limit required", reason(card(limit = null)))
         for (limit in listOf(0L, -1L, Money.MAX_AMOUNT_MINOR + 1)) assertEquals("BR-ACC-010", reason(card(limit = limit)).first, "$limit")
         assertEquals("BR-ACC-010" to "interest rate required", reason(card(rate = null)))
-        for (rate in listOf("-0.01", "100.01", "1.234")) assertEquals("BR-ACC-010", reason(card(rate = rate)).first, rate)
+        for (rate in listOf("-0.01", "100.01", "1.23456")) assertEquals("BR-ACC-010", reason(card(rate = rate)).first, rate)
         assertEquals("BR-ACC-010" to "rate type required", reason(card(type = null)))
 
         fun loan(rate: String? = "1", type: RateType? = RateType.MV, term: Int? = 12, account: AccountType = AccountType.LOAN) =
@@ -167,7 +175,7 @@ class MoneyEdgesTest {
         assertIs<RuleResult.Ok<*>>(loan(term = 1))
         assertIs<RuleResult.Ok<*>>(loan(term = 480, account = AccountType.MORTGAGE))
         assertEquals("BR-ACC-011" to "interest rate required", reason(loan(rate = null)))
-        for (rate in listOf("-1", "100.5", "0.001")) assertEquals("BR-ACC-011", reason(loan(rate = rate)).first, rate)
+        for (rate in listOf("-1", "100.5", "0.00001")) assertEquals("BR-ACC-011", reason(loan(rate = rate)).first, rate)
         assertEquals("BR-ACC-011" to "rate type required", reason(loan(type = null)))
         assertEquals("BR-ACC-011" to "term required", reason(loan(term = null)))
         for (term in listOf(0, 481)) assertEquals("BR-ACC-011", reason(loan(term = term, account = AccountType.MORTGAGE)).first, "$term")

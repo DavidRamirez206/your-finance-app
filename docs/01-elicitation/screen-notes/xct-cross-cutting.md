@@ -80,3 +80,17 @@
 - **Detail:** A list of cards with an icon and a title in plain words; touching one opens its explanation, its example and the link to the matching screen, and closes the one that was open.
 - **Source:** DEC-240
 - **Related:** FR-XCT-013
+
+### UI-XCT-012 — The same choices everywhere
+
+- **Where:** Every form that asks for an account, a contact, a category or a tag.
+- **Detail:** The list is the same in all of them: search, what each contact is under its name (person, company or bank) and the type of each account with what it can pay now. The missing one is created from the list and stays chosen in the form.
+- **Source:** DEC-277
+- **Applies to:** FR-CPT-002, FR-ACC-001
+
+### UI-XCT-013 — Portrait only
+
+- **Where:** Every screen.
+- **Detail:** The app is designed to be used upright and does not turn with the device.
+- **Source:** DEC-287
+- **Related:** BR-SET-001

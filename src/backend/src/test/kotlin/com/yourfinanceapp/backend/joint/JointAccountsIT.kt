@@ -668,6 +668,30 @@ class JointAccountsIT : IntegrationTest() {
         assertTrue(balance(luis, house) < 500_000_000)
         assertEquals(listOf("withdrew", "spent"), activity(house).takeLast(2).map { it.substringBefore(' ') })
         assertEquals(2, notices(luis).size)
+        // BR-PLN-013: it is deleted online too, whole.
+        val delete = mapOf("id" to confirm["interestId"])
+        assertEquals("BR-ACC-020", rule(command(ana, "DeleteTransaction", delete, recordedAt = tick())))
+        ok(online(ana, house, "DeleteTransaction", delete))
+        assertEquals(listOf(500_000_000L, -100_000_000L), listOf(balance(luis, house), balance(ana, loan)))
+        assertEquals(0, count("select count(*) from app.occurrence where id = '$occurrence' and state <> 'pending'"))
+    }
+
+    @Test
+    fun `BR-ACC-022 BR-ACC-045 a credit card is paid online from the joint account and posted`() {
+        val (ana, luis, house) = house(500_000_000)
+        val card = account(ana, "Visa", 0, "credit_card", "creditLimitMinor" to 1_000_000_000L, "interestRate" to "2", "rateType" to "mv")
+        ok(command(ana, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 60_000_000, "accountId" to card, "categoryId" to category(ana), "paymentMethod" to "credit_card", "installments" to 6), recordedAt = tick()))
+        val pay = mapOf("id" to UUID.randomUUID(), "accountId" to card, "payingAccountId" to house, "amountMinor" to 10_711_549, "askedMinor" to 10_711_549)
+        assertEquals("BR-ACC-020", rule(command(ana, "PayCard", pay, recordedAt = tick())))
+        assertEquals("BR-XCT-008", rule(online(luis, house, "PayCard", pay)))
+        ok(online(ana, house, "PayCard", pay))
+        assertEquals(500_000_000 - 10_711_549, balance(luis, house))
+        assertEquals(listOf("withdrew", "spent"), activity(house).takeLast(2).map { it.substringBefore(' ') })
+        val delete = mapOf("id" to com.yourfinanceapp.rules.account.CardPaymentIds.transfer(pay["id"].toString()))
+        assertEquals("BR-ACC-020", rule(command(ana, "DeleteTransaction", delete, recordedAt = tick())))
+        ok(online(ana, house, "DeleteTransaction", delete))
+        assertEquals(listOf(500_000_000L, -60_000_000L), listOf(balance(luis, house), balance(ana, card)))
+        assertEquals(0, count("select count(*) from app.transaction where origin_ref = '${pay["id"]}' and not deleted"))
     }
 
     @Test
@@ -795,5 +819,24 @@ class JointAccountsIT : IntegrationTest() {
             val refusal = call(from, post("/v1/invitations"), mapOf("kind" to "account", "thingId" to mine, "userIds" to listOf(to.id)))
             assertEquals("error.br_shr_003.not_friend", json(refusal).path("messageKey").asText())
         }
+    }
+
+    @Test
+    fun `DEC-285 a movement corrected into a private account is no longer seen through the joint one`() {
+        val (ana, luis) = registerUser() to registerUser()
+        val house = account(ana, "House", 10_000_000); val wallet = account(ana, "Wallet", 5_000_000)
+        share(ana, house, luis)
+        val gift = UUID.randomUUID()
+        ok(online(ana, house, "RecordTransaction", expense(ana, house, 2_000_000, gift)))
+        assertTrue(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        ok(online(ana, house, "EditTransaction", expense(ana, wallet, 2_000_000, gift)))
+        assertFalse(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertTrue(gift.toString() in gone(luis, "transaction"))
+        assertTrue(rows(ana, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertFalse(gift.toString() in gone(ana, "transaction"))
+        // It moves back: the joint account is the one it goes to.
+        ok(online(ana, house, "EditTransaction", expense(ana, house, 2_000_000, gift)))
+        assertTrue(rows(luis, "transaction").any { it.path("id").asText() == gift.toString() })
+        assertEquals(8_000_000 to 5_000_000, balance(luis, house).toInt() to balance(ana, wallet).toInt())
     }
 }

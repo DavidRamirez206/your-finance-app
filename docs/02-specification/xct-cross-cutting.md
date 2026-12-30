@@ -192,8 +192,12 @@ The queue and its contents belong to the device and user that made the changes.
   Given an expense just recorded and another one recorded after it in the same account
   When the user takes the first one back
   Then it is refused and both stay
+- **AC-XCT-002-07 — What another touch undoes is applied at once (BR-XCT-010, DEC-291)**
+  Given the sounds turned on, a visible category and two accounts shown on the accounts card
+  When the user turns the sounds off, hides the category or stops showing one of the accounts
+  Then the change is saved at once, without a confirmation
 
-**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265 · SRC L32, L60, L114
+**Traceability:** FR-XCT-002 · BR-XCT-010 · DEC-166, DEC-265, DEC-291 · SRC L32, L60, L114
 
 ### FR-XCT-003 — Search while typing
 
@@ -427,7 +431,7 @@ The queue and its contents belong to the device and user that made the changes.
 **Main flow**
 1. The system notifies the user with the list of changes not uploaded (unsynced transactions type).
 2. For each, the user sees the reason (for example "insufficient balance in Wallet").
-3. The user edits and retries it, or discards it after confirming.
+3. The user edits and retries it, or discards it after confirming, with the changes that depend on it.
 4. Discarding or succeeding resumes the queue (BR-XCT-005).
 
 **Alternative and error flows**
@@ -444,10 +448,10 @@ The queue and its contents belong to the device and user that made the changes.
 
 **Acceptance criteria**
 
-- **AC-XCT-007-01 — Discard only without movements behind (BR-XCT-005, DEC-189)**
-  Given A, a movement that failed, and B, a movement waiting behind it
-  When the user looks at A
-  Then A can only be sent again, because B depends on it; once no movement waits behind A, the user can discard A after confirming and A's effect is reverted locally
+- **AC-XCT-007-01 — Discard with what depends on it (BR-XCT-005, DEC-286)**
+  Given "Wallet" with 100.00 on the server and four pending changes in this order: an income of 1,000.00, refused; an expense of 20.00; an expense of 900.00; an expense of 5.00
+  When the user discards the income
+  Then the user is told that the expense of 900.00 goes with it; after accepting, both are reverted, "Wallet" has 75.00 and the expenses of 20.00 and 5.00 are uploaded
 - **AC-XCT-007-02 — Edit and retry (BR-XCT-005)**
   Given A, an expense of 40,000.00 rejected for insufficient balance where 30,000.00 is available
   When the user changes it to 30,000.00 and retries
@@ -456,12 +460,17 @@ The queue and its contents belong to the device and user that made the changes.
   Given A failed after 5 technical errors
   When it becomes failed
   Then the user receives one notification listing A
+- **AC-XCT-007-04 — The list changed (BR-XCT-005, DEC-286)**
+  Given a refused income and the list of what goes with it already shown to the user
+  When another expense that needs that income is recorded before the user accepts
+  Then nothing is discarded and the user is asked again with the new list
 
 **Edge cases**
-- A discarded change that other pending changes depend on (for example a discarded account with pending expenses) makes those fail too, each with its reason.
+- What only the server can know (for example, that another device spent the money meanwhile) does not add a change to the list: that change is sent and, if it is refused, the user decides on it then.
+- A debit card that a refused change creates is not a reason to discard what was paid with it (BR-TRX-028).
 - The notification is an event notification (BR-NOT-006): one each time a change becomes failed, also after a retry fails again. It is raised on the device, follows the unsynced transactions type (BR-NOT-002), and its inbox entry exists only on that device.
 
-**Traceability:** FR-XCT-007 · BR-XCT-005, BR-XCT-006, BR-NOT-006 · DEC-014, DEC-086
+**Traceability:** FR-XCT-007 · BR-XCT-005, BR-XCT-006, BR-NOT-006 · DEC-014, DEC-086, DEC-286
 
 ### FR-XCT-008 — Contextual help
 

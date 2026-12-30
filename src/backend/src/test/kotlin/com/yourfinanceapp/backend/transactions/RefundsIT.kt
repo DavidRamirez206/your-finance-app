@@ -105,7 +105,7 @@ class RefundsIT : IntegrationTest() {
         val half = UUID.randomUUID()
         ok(refund(user, tv, 60_000_000, half))
         assertEquals(-60_000_000L, balance(user, card))
-        assertEquals(listOf(20_000_000L to 1_200_000L, 20_000_000L to 800_000L, 20_000_000L to 400_000L), installments(user, card))
+        assertEquals(listOf(20_805_280L to 1_200_000L, 20_805_280L to 807_894L, 20_805_281L to 407_947L), installments(user, card).map { (principal, interest) -> principal + interest to interest })
         val rest = UUID.randomUUID()
         ok(refund(user, tv, 60_000_000, rest))
         assertEquals(0L, balance(user, card))

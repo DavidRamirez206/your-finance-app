@@ -422,5 +422,13 @@ Private to the owner (group budgets come with the later group sharing release).
   Given the budget "Fun" ended November exceeded
   When the user opens it
   Then no achievement is offered
+- **AC-BUD-008-03 — Created afterwards (DEC-290)**
+  Given 380,000.00 spent on food in November and the budget "Food" of 400,000.00 created on December 5
+  When the user opens the list of budgets
+  Then no achievement is offered for November
+- **AC-BUD-008-04 — Created without connection (DEC-290)**
+  Given the budget "Food" of 400,000.00 created on November 30 without connection and uploaded on December 2
+  When November ended with 380,000.00 spent on food
+  Then the budget was created on November 30 for every device of the user and the achievement of November is offered
 
-**Traceability:** FR-BUD-008 · DEC-211
+**Traceability:** FR-BUD-008 · DEC-211, DEC-290

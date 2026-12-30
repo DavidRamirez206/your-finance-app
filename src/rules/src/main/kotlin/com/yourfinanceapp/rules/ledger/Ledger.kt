@@ -19,7 +19,7 @@ enum class AccountType(val code: String, val acceptsIncome: Boolean, val accepts
     val acceptsDebitCard: Boolean get() = this == SAVINGS || this == CHECKING
 
     /** BR-ACC-032: money is set aside in pockets where it is kept to be spent. */
-    val acceptsPockets: Boolean get() = this == SAVINGS || this == CHECKING || this == CASH
+    val acceptsPockets: Boolean get() = this == GENERAL || this == SAVINGS || this == CHECKING || this == CASH
 
     companion object {
         fun fromCode(code: String): AccountType = entries.first { it.code == code }

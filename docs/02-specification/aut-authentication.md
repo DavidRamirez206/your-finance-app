@@ -59,6 +59,7 @@ stateDiagram-v2
 - BR-AUT-007 — Usernames unique.
 - BR-AUT-008 — Usernames only link users.
 - BR-AUT-013 — One account per email, whatever the ways to sign in.
+- BR-AUT-017 — The changes of one user are never uploaded with the session of another.
 
 ## 5. Events and notifications
 
@@ -297,7 +298,7 @@ A user sees and edits only their own profile.
   Then the same answer is shown as for a registered email
 
 **Edge cases**
-- Ending every session signs out other devices; their pending changes stay queued until login.
+- Ending every session signs out every device; their pending changes stay queued until login (FR-AUT-016).
 
 **Assumptions**
 - The link mechanism and validity are team proposals.
@@ -830,3 +831,64 @@ A user sees and edits only their own profile.
 - Proposing the names from Google and letting the user correct them before the account is created is a team proposal.
 
 **Traceability:** FR-AUT-015 · BR-AUT-012 to BR-AUT-016, BR-AUT-007, BR-AUT-002 · DEC-079, DEC-101
+
+### FR-AUT-016 — Close a session that is no longer valid
+
+**Description:** A session can end without the user logging out of the device: the password was changed or recovered, the email was changed, or the account was disabled or deleted. The device returns to the login and the changes not uploaded yet wait for their user.
+
+**Actor:** system · **Trigger:** the session is found no longer valid
+
+**Preconditions**
+- A user is signed in on the device.
+
+**Main flow**
+1. The session closes on the device; its data and its pending changes stay there, not shown.
+2. The login tells that the session expired and, when there are pending changes, how many, and that logging in with another account discards them.
+3. The same user logs in and finds their data; the pending changes are uploaded in their order (BR-AUT-017).
+
+**Alternative and error flows**
+- **A1 — Another user logs in** (BR-AUT-017): the data and the pending changes of the previous user are removed first; then the other user's data is downloaded.
+- **A2 — The previous data cannot be removed** (BR-AUT-017): the other user does not log in and is told why.
+- **A3 — No connection when the session has to be renewed**: the session stays open and the changes are retried later (BR-XCT-006).
+
+**Postconditions**
+- No change was uploaded with the session of a user who did not make it.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-AUT-017 |
+
+**Acceptance criteria**
+
+- **AC-AUT-016-01 — Closed, with the changes kept (BR-AUT-017)**
+  Given Ana signed in on a phone with 2 changes not uploaded
+  When her session is no longer valid
+  Then the phone asks to log in and tells her about the 2 changes, no figure of hers is shown, also outside the app, and the changes are still there after closing the app
+- **AC-AUT-016-02 — The same user continues (BR-AUT-017, BR-XCT-005)**
+  Given Ana's session ended with changes waiting
+  When she logs in again on that phone
+  Then she finds her data as it was and the changes are uploaded in their order
+- **AC-AUT-016-03 — Another user starts clean (BR-AUT-017)**
+  Given Ana's session ended with changes waiting
+  When Luis logs in on that phone
+  Then Ana's changes and data are removed before he enters and he sees only his own; if they cannot be removed, he does not enter and is told why
+- **AC-AUT-016-04 — Nothing crosses accounts (BR-AUT-017)**
+  Given Ana's session ended with changes waiting
+  When Luis's login has been accepted and Ana's data has not been removed yet
+  Then nothing is uploaded or downloaded
+- **AC-AUT-016-05 — Refused by the server (BR-AUT-017)**
+  Given the server refuses the session of a call
+  When the session can be renewed
+  Then the call is sent once more with the renewed session; when it cannot, the session closes as in AC-AUT-016-01
+- **AC-AUT-016-06 — Without a connection it does not end (BR-AUT-017)**
+  Given Ana without a connection when her session has to be renewed
+  When a change is uploaded
+  Then it waits as for any lack of connection and she stays signed in
+
+**Edge cases**
+- The app lock stays on for the same user, who is asked for the PIN after logging in; for another user it is removed.
+- The session ends before the user's data was downloaded: there is nothing to keep.
+
+**Traceability:** FR-AUT-016 · BR-AUT-017, BR-XCT-005, BR-XCT-006 · DEC-274

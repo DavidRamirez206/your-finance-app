@@ -138,6 +138,7 @@ class DebtMovements(private val ledger: TransactionLedger, private val rates: St
     ): Map<UUID, Long> {
         val db = context.db
         val recordedAt = context.request.recordedAt
+        Debts.checkArrives(account.type, delta).orRejectWithReason()
         val cleanNote = TextLimits.checkOptional(note, TextLimits.NOTE, "BR-XCT-004").orReject()
         ledger.requireTags(db, tagIds)
         ledger.requireNotBeforeLatest(db, listOf(account.id), recordedAt)
@@ -233,14 +234,14 @@ class CreateDebtHandler(
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
-              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
             dueDate, opened.status.code, payload.transactionId.takeIf { !payload.existed }, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
             // Whoever records a debt that is overdue already knows it is.
-            payload.existed, dueDate?.isBefore(today) ?: false,
+            payload.existed, dueDate?.isBefore(today) ?: false, java.sql.Timestamp.from(context.request.recordedAt),
         ).update()
         if (schedule != null) {
             // The plan's id comes from the loan's movement, or from the debt without one, so the device that recorded it names it the same.
@@ -248,8 +249,7 @@ class CreateDebtHandler(
             val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(if (payload.existed) payload.id else payload.transactionId)
             plans.create(
                 db, context.userId, planId, account.id, null, bank, payload.amountMinor,
-                com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!),
-                com.yourfinanceapp.backend.installments.application.InstallmentPlans.FIXED_INSTALLMENT, today, schedule, debtId = payload.id,
+                com.yourfinanceapp.rules.interest.PlanTerms(com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!)), today, schedule, debtId = payload.id,
             )
         }
         if (payload.linked) links.offer(context, payload, kind, currency)
@@ -282,6 +282,8 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
                 }
         }
         val account = movements.lockAccount(db, payload.accountId)
+        // Lending more from a credit card is a cash advance too, as when the debt is created.
+        if (debt.kind == DebtKind.LENT && action == DebtAction.INCREASE && account.type == AccountType.CREDIT_CARD) throw CommandRejected("BR-DBT-009", "credit_card")
         val accountAmount = movements.accountAmount(debt.currency, account, payload.amountMinor, payload.accountAmountMinor)
         val movement = if (action == DebtAction.REPAY) DebtMovement.REPAY else DebtMovement.INCREASE
         val delta = Debts.accountDelta(debt.kind, movement, accountAmount)
@@ -291,10 +293,10 @@ class AddDebtRecordHandler(private val ledger: TransactionLedger, private val mo
             movements.original(debt.currency, account, payload.amountMinor))
         db.sql(
             """
-            insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id)
-            values (?, ?, ?, ?, ?, ?, ?, ?)
+            insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-        ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId).update()
+        ).params(payload.id, context.userId, debt.id, action.code, account.id, payload.amountMinor, accountAmount.takeIf { debt.currency != account.currency }, payload.transactionId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         movements.save(db, debt.id, next)
         if (link != null) links.repaid(db, link, payload.id, payload.amountMinor)
         return movements.result(db, debt.id, balances)
@@ -404,10 +406,8 @@ class DeleteDebtMovementHandler(
         if (record != null) {
             db.sql("delete from app.debt_record where id = ?").param(record.first).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
-            // BR-ACC-029: one that paid installments of a bank loan ahead gives them back.
-            plans.restorePrepaid(db, context.userId, transactionId)
-            // BR-PLN-013: one that paid an installment, without interest or insurance after it, leaves it pending again.
-            plans.reopen(db, transactionId)
+            // BR-ACC-029, BR-PLN-013: one that paid installments of a bank loan ahead gives them back, and the one it paid is pending again.
+            plans.giveBack(db, context.userId, transactionId)
         } else {
             db.sql("delete from app.debt where id = ?").param(debt.id).update()
         }

@@ -2,8 +2,10 @@ package com.yourfinanceapp.rules.account
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.RateType
+import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.money.Money
+import com.yourfinanceapp.rules.notification.AlertKind
 import com.yourfinanceapp.rules.notification.BalanceAlerts
 import com.yourfinanceapp.rules.text.TextKind
 import com.yourfinanceapp.rules.text.TextLimits
@@ -36,17 +38,10 @@ object Accounts {
     const val DESCRIPTION_MAX = 500
     const val MAX_TERM_MONTHS = 480
     private val colorCode = Regex("^#[0-9A-Fa-f]{6}$")
-    private val maxRate = BigDecimal(100)
 
     /** FR-ACC-003: `#` and six hexadecimal digits, stored in uppercase. */
     fun checkColor(color: String): RuleResult<String> =
         if (colorCode.matches(color)) RuleResult.ok(color.uppercase()) else RuleResult.rejected("FR-ACC-003", "invalid color code")
-
-    /**
-     * BR-ACC-006: the minimum balance alert is off until the user turns it on, on every account type;
-     * loans and mortgages can turn it on like any other account.
-     */
-    fun minimumAlertEnabledByDefault(@Suppress("UNUSED_PARAMETER") type: AccountType): Boolean = false
 
     /**
      * DEC-173: the rate of a card's installments: its cash advance rate for a cash advance, when the card has
@@ -55,14 +50,10 @@ object Accounts {
     fun cardRate(interestRate: BigDecimal, cashAdvanceRate: BigDecimal?, cashAdvance: Boolean): BigDecimal =
         if (cashAdvance) cashAdvanceRate ?: interestRate else interestRate
 
-    /** BR-ACC-010, BR-ACC-011: 0% to 100% with up to two decimals. */
-    private fun rateInRange(rate: BigDecimal): Boolean =
-        rate.signum() >= 0 && rate <= maxRate && rate.stripTrailingZeros().scale() <= 2
-
     /**
      * Checks every field (BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-ACC-006, BR-ACC-007, BR-ACC-010,
      * BR-ACC-011, BR-ACC-027) and returns the definition as it is stored: texts trimmed, the color in uppercase,
-     * the minimum threshold defaulted, and no credit data nor debit card on types that do not use them.
+     * the minimum threshold defaulted, and no credit data nor alert on types that do not use them (DEC-293).
      * Uniqueness of the name needs the user's other accounts and is checked by the caller.
      */
     fun check(definition: AccountDefinition): RuleResult<AccountDefinition> {
@@ -84,18 +75,18 @@ object Accounts {
             if (creditLimit < 1 || creditLimit > Money.MAX_AMOUNT_MINOR) {
                 return RuleResult.rejected("BR-ACC-010", "credit limit must be between 0.01 and 999,999,999.99")
             }
-            rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-010", "interest rate required")
-            if (!rateInRange(rate)) return RuleResult.rejected("BR-ACC-010", "interest rate must be between 0 and 100 with two decimals")
             rateType = definition.rateType ?: return RuleResult.rejected("BR-ACC-010", "rate type required")
+            rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-010", "interest rate required")
+            if (!Rates.isPercent(rate)) return RuleResult.rejected("BR-ACC-010", "interest rate must be between 0 and 100 with four decimals")
             definition.cashAdvanceRate?.let { advance ->
-                if (advance < BigDecimal.ONE || !rateInRange(advance)) return RuleResult.rejected("BR-ACC-010", "cash advance rate must be between 1 and 100 with two decimals")
+                if (advance < BigDecimal.ONE || !Rates.isPercent(advance)) return RuleResult.rejected("BR-ACC-010", "cash advance rate must be between 1 and 100 with four decimals")
             }
             val cycle = CardCycle.check(definition.cutoffDay, definition.paymentDay)
             if (cycle is RuleResult.Rejected) return cycle
         } else if (type == AccountType.LOAN || type == AccountType.MORTGAGE) {
-            rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-011", "interest rate required")
-            if (!rateInRange(rate)) return RuleResult.rejected("BR-ACC-011", "interest rate must be between 0 and 100 with two decimals")
             rateType = definition.rateType ?: return RuleResult.rejected("BR-ACC-011", "rate type required")
+            rate = definition.interestRate ?: return RuleResult.rejected("BR-ACC-011", "interest rate required")
+            if (!Rates.isPercent(rate)) return RuleResult.rejected("BR-ACC-011", "interest rate must be between 0 and 100 with four decimals")
             term = definition.termMonths ?: return RuleResult.rejected("BR-ACC-011", "term required")
             if (term !in 1..MAX_TERM_MONTHS) return RuleResult.rejected("BR-ACC-011", "term must be between 1 and $MAX_TERM_MONTHS months")
         }
@@ -104,14 +95,16 @@ object Accounts {
         if (initial is RuleResult.Rejected) return initial
 
         var minThreshold: Long? = null
-        if (definition.minAlertEnabled) {
+        val minAlert = definition.minAlertEnabled && BalanceAlerts.offered(AlertKind.MINIMUM, type)
+        if (minAlert) {
             when (val check = BalanceAlerts.checkMinimumThreshold(definition.minAlertThresholdMinor)) {
                 is RuleResult.Rejected -> return check
                 is RuleResult.Ok -> minThreshold = check.value
             }
         }
         var maxThreshold: Long? = null
-        if (definition.maxAlertEnabled) {
+        val maxAlert = definition.maxAlertEnabled && BalanceAlerts.offered(AlertKind.MAXIMUM, type)
+        if (maxAlert) {
             when (val check = BalanceAlerts.checkMaximumThreshold(definition.maxAlertThresholdMinor)) {
                 is RuleResult.Rejected -> return check
                 is RuleResult.Ok -> maxThreshold = check.value
@@ -130,7 +123,9 @@ object Accounts {
                 paymentDay = definition.paymentDay.takeIf { type == AccountType.CREDIT_CARD },
                 rateType = rateType,
                 termMonths = term,
+                minAlertEnabled = minAlert,
                 minAlertThresholdMinor = minThreshold,
+                maxAlertEnabled = maxAlert,
                 maxAlertThresholdMinor = maxThreshold,
             ),
         )

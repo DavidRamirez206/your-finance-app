@@ -6,6 +6,8 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
+import com.yourfinanceapp.backend.pockets.application.AccountIncome
+import com.yourfinanceapp.backend.pockets.application.PocketIncome
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.transactions.application.TransactionPayload
 import com.yourfinanceapp.rules.currency.Conversion
@@ -41,6 +43,8 @@ data class ConfirmOccurrencePayload(
     val paymentMethod: String? = null,
     /** BR-PLN-019: what reaches the destination of a planned transfer in another currency. */
     val destinationAmountMinor: Long? = null,
+    /** BR-TRX-028: the debit card it is paid with; null as it was planned. */
+    val debitCardId: UUID? = null,
 )
 
 /**
@@ -54,6 +58,7 @@ class ConfirmOccurrenceHandler(
     private val store: PlannedPaymentStore,
     private val joint: JointAccountWrites,
     private val debts: com.yourfinanceapp.backend.debts.application.DebtMovements,
+    private val pockets: PocketIncome,
 ) : CommandHandler {
     override val type = "ConfirmOccurrence"
 
@@ -98,6 +103,7 @@ class ConfirmOccurrenceHandler(
                 sourceAccountId = accountId.takeIf { transfer }, destinationAccountId = payment.destinationAccountId, destinationAmountMinor = payload.destinationAmountMinor,
                 categoryId = payment.categoryId, note = PlannedConfirmation.note(payment.name, payment.description),
                 tagIds = payment.tagIds, counterpartyId = payment.counterpartyId, paymentMethod = payload.paymentMethod ?: payment.paymentMethod,
+                debitCardId = payload.debitCardId ?: payment.debitCardId,
                 // BR-PLN-010, BR-TRX-027: paid in the account's currency, it keeps the amount in the planned one.
                 originalAmountMinor = planned.takeUnless { transfer }, originalCurrency = payment.currency.takeUnless { transfer },
             ),
@@ -108,7 +114,8 @@ class ConfirmOccurrenceHandler(
         // BR-ACC-013: a planned transfer out of a credit card is a cash advance too.
         ledger.replacePlan(db, context.userId, prepared, recordedAt, context.request.recordedZone)
         ledger.replaceTags(db, context.userId, transactionId, prepared.draft.tagIds)
-        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, emptyMap(), prepared.deltas)
+        val shared = pockets.share(db, context.userId, transactionId, recordedAt, accounts, before = null, after = AccountIncome.of(prepared.type, accountId, amount.paidMinor))
+        val balances = ledger.replaceEffects(db, context.userId, transactionId, recordedAt, shared, emptyMap(), prepared.deltas)
         db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?")
             .params(transactionId, amount.effectiveRate, payload.occurrenceId).update()
         store.extend(db, context.userId, payment, store.today(context))
@@ -135,8 +142,8 @@ class ConfirmOccurrenceHandler(
         val counterparty = db.sql("select counterparty_id from app.debt where id = ?").param(debtId).query(UUID::class.java).list().firstOrNull()
         val balances = linkedMapOf<UUID, Long>()
         balances += debts.record(context, recordId, debtId, paying, -occurrence.principalMinor, counterparty, null, emptyList())
-        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id) values (?, ?, ?, 'repay', ?, ?, null, ?)")
-            .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId).update()
+        db.sql("insert into app.debt_record (id, user_id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id, created_at) values (?, ?, ?, 'repay', ?, ?, null, ?, ?)")
+            .params(recordId, context.userId, debtId, paying.id, occurrence.principalMinor, recordId, java.sql.Timestamp.from(context.request.recordedAt)).update()
         debts.save(db, debtId, next)
         fun charge(id: UUID, amountMinor: Long, categoryKey: String) {
             // Read again: what was recorded before changed the balance and the sequence of the paying account.
@@ -204,19 +211,23 @@ class ConfirmOccurrenceHandler(
         val sameCurrency = paying.currency == debtCurrency
         val paid = InstallmentPayment.amounts(sameCurrency, occurrence.principalMinor, occurrence.interestMinor, payload.paidPrincipalMinor, payload.paidInterestMinor).orReject()
 
-        val transfer = ledger.prepare(
-            db,
-            TransactionPayload(
-                id = transferId, type = TransactionType.TRANSFER.code, amountMinor = paid.principalMinor,
-                sourceAccountId = payingAccountId, destinationAccountId = occurrence.debtAccountId,
-                destinationAmountMinor = occurrence.principalMinor.takeIf { !sameCurrency },
-                paymentMethod = PaymentMethod.BANK_TRANSFER.code,
-            ),
-            accounts,
-        )
-        ledger.requireNotBeforeLatest(db, transfer.deltas.keys, recordedAt)
-        ledger.insert(db, context.userId, transfer, recordedAt, zone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
-        balances += ledger.replaceEffects(db, context.userId, transferId, recordedAt, accounts, emptyMap(), transfer.deltas)
+        // BR-ACC-029: after paying everything ahead, only interest that was waiting can be left, and no debt moves.
+        val repays = occurrence.principalMinor > 0
+        ledger.requireNotBeforeLatest(db, if (repays) accounts.keys else listOf(payingAccountId), recordedAt)
+        if (repays) {
+            val transfer = ledger.prepare(
+                db,
+                TransactionPayload(
+                    id = transferId, type = TransactionType.TRANSFER.code, amountMinor = paid.principalMinor,
+                    sourceAccountId = payingAccountId, destinationAccountId = occurrence.debtAccountId,
+                    destinationAmountMinor = occurrence.principalMinor.takeIf { !sameCurrency },
+                    paymentMethod = PaymentMethod.BANK_TRANSFER.code,
+                ),
+                accounts,
+            )
+            ledger.insert(db, context.userId, transfer, recordedAt, zone, context.receivedAt, TransactionOrigin.INSTALLMENT, payload.occurrenceId)
+            balances += ledger.replaceEffects(db, context.userId, transferId, recordedAt, accounts, emptyMap(), transfer.deltas)
+        }
 
         if (occurrence.interestMinor > 0) {
             // Read again: the transfer changed the balance and the sequence of the paying account.
@@ -240,7 +251,7 @@ class ConfirmOccurrenceHandler(
 
         // BR-PLN-010: the rate of the interest paid in another currency; the transfer keeps its own.
         val interestRate = if (!sameCurrency && paid.interestMinor > 0) Conversion.effectiveRate(paid.interestMinor, occurrence.interestMinor) else null
-        db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?").params(transferId, interestRate, payload.occurrenceId).update()
+        db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where id = ?").params(if (repays) transferId else interestId, interestRate, payload.occurrenceId).update()
         // The plan ends with its last installment.
         db.sql(
             """
@@ -250,11 +261,11 @@ class ConfirmOccurrenceHandler(
             """,
         ).params(occurrence.planId, occurrence.planId).update()
         if (context.online) {
-            joint.recorded(db, context.userId, transferId)
+            if (repays) joint.recorded(db, context.userId, transferId)
             if (occurrence.interestMinor > 0) joint.recorded(db, context.userId, interestId)
         }
         return mapOf(
-            "transferId" to transferId,
+            "transferId" to transferId.takeIf { repays },
             "interestId" to interestId.takeIf { occurrence.interestMinor > 0 },
             "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },
         )

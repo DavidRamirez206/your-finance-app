@@ -89,5 +89,8 @@ fun <T> RuleResult<T>.orReject(): T = when (this) {
 /** Like [orReject], when the rule can stop for several reasons and each has its own text: its detail is the message key. */
 fun <T> RuleResult<T>.orRejectWithReason(): T = when (this) {
     is RuleResult.Ok -> value
-    is RuleResult.Rejected -> throw CommandRejected(violation.ruleId, violation.detail)
+    // Some checks, such as that of an amount, explain themselves in a sentence, which is no key.
+    is RuleResult.Rejected -> throw CommandRejected(violation.ruleId, violation.detail?.takeIf(KEY::matches))
 }
+
+private val KEY = Regex("[a-z0-9_]+")

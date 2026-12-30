@@ -339,3 +339,34 @@ Each user sees only their notifications.
 
 **Traceability:** FR-NOT-007 · BR-NOT-004, BR-NOT-006, BR-XCT-005 · DEC-212
 
+### FR-NOT-008 — Notifications blocked by the device
+
+**Actor:** user, system · **Trigger:** opening the notification preferences, or coming back to them
+
+**Main flow**
+1. The system checks whether the device lets the app show notifications: the permission of the app and the category its notifications belong to.
+2. If either is blocked, the system says that notifications are only seen inside the app and gives access to the device setting that allows them.
+3. When the user comes back, the system checks again.
+
+**Alternative and error flows**
+- **A1 — The device setting cannot be opened**: the user is told.
+
+**Postconditions**
+- The state of each type (FR-NOT-003) does not change; the inbox keeps receiving every notification (FR-NOT-001).
+
+**Acceptance criteria**
+
+- **AC-NOT-008-01 — Blocked, it is said**
+  Given a device that blocks the notifications of the app, or their category
+  When the notification preferences open
+  Then the user is told, with access to the device setting
+- **AC-NOT-008-02 — Allowed afterwards**
+  Given the notice of AC-NOT-008-01
+  When the user allows the notifications in the device setting and comes back
+  Then the notice is gone and no preference has changed
+- **AC-NOT-008-03 — Allowed, nothing is said**
+  Given a device that allows the notifications of the app
+  When the notification preferences open
+  Then there is no notice
+
+**Traceability:** FR-NOT-008 · FR-NOT-001, FR-NOT-003, FR-NOT-004 · DEC-292

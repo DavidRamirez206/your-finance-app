@@ -62,6 +62,10 @@ data class OverdueOutcome(val notify: Boolean, val overdueNotified: Boolean)
 data class DebtListItem(val id: String, val kind: DebtKind, val status: DebtStatus, val createdAt: LocalDateTime)
 
 object Debts {
+    /** BR-DBT-009: what a debt brings never enters a credit card, which takes no incomes (BR-TRX-003). [deltaMinor] is what it moves in the account. */
+    fun checkArrives(type: com.yourfinanceapp.rules.ledger.AccountType, deltaMinor: Long): RuleResult<Unit> =
+        if (deltaMinor > 0 && type == com.yourfinanceapp.rules.ledger.AccountType.CREDIT_CARD) RuleResult.rejected("BR-DBT-009", "into_credit_card") else RuleResult.ok(Unit)
+
     /** BR-DBT-008: the active list shows this many debts. */
     const val ACTIVE_LIST_SIZE = 10
 
@@ -101,7 +105,7 @@ object Debts {
      * Its installments are fixed (D44, D46) and its due date is that of the last one.
      */
     fun bankLoanPlan(amountMinor: Long, rate: java.math.BigDecimal?, rateType: com.yourfinanceapp.rules.interest.RateType?, termMonths: Int?, start: LocalDate, insuranceMinor: Long = 0): RuleResult<List<com.yourfinanceapp.rules.interest.Installment>> {
-        if (rate == null || rate.signum() < 0 || rate > java.math.BigDecimal(100)) return RuleResult.rejected("BR-DBT-015", "rate")
+        if (rate == null || !com.yourfinanceapp.rules.interest.Rates.isPercent(rate)) return RuleResult.rejected("BR-DBT-015", "rate")
         if (rateType == null) return RuleResult.rejected("BR-DBT-015", "rate_type")
         if (termMonths == null || termMonths !in 1..480) return RuleResult.rejected("BR-DBT-015", "term")
         if (amountMinor <= 0) return RuleResult.rejected("BR-TRX-001", "amount must be greater than 0")

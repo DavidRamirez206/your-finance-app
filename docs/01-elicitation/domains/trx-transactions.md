@@ -72,8 +72,8 @@ upload in XCT.
 
 ### FR-TRX-008 — Payment method
 
-- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it.
-- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235
+- **Statement:** The user must set the payment method of every transaction, from the methods its type and its account allow. The system shall set it when there is only one and suggest the debit card for an expense of an account that has it. When the account has more than one, the user must say which one paid.
+- **Source:** SRC L117; DEC-042, DEC-049, DEC-178, DEC-235, DEC-280
 - **Status:** confirmed
 - **Rules:** BR-TRX-005, BR-TRX-026, BR-TRX-028
 
@@ -149,7 +149,7 @@ upload in XCT.
 ### FR-TRX-018 — Calendar period filter with navigation
 
 - **Statement:** The user can filter the history by today, this week, this month or this year, and move to the previous or next period of the same kind.
-- **Source:** SRC L74
+- **Source:** SRC L74; DEC-196, DEC-289
 - **Status:** confirmed
 - **Rules:** BR-TRX-020
 - **Screen notes:** UI-TRX-003
@@ -451,11 +451,10 @@ upload in XCT.
 
 ### BR-TRX-022 — Number of installments
 
-- **Rule:** Installments are asked only for expenses on credit card accounts and cash advances. The number is 1 to 48, default 1.
+- **Rule:** Installments are asked only for expenses on credit card accounts and cash advances. The number is 1 to 60; by default, the one the card remembers (BR-ACC-037), or 1.
 - **On violation:** The value is rejected.
-- **Source:** SRC L192; DEC-046
-- **Status:** assumed
-- **Assumption:** The maximum of 48 is a team proposal (a usual credit card limit).
+- **Source:** SRC L192; DEC-046, DEC-295
+- **Status:** confirmed
 - **Applies to:** FR-TRX-028, FR-TRX-029
 
 ### BR-TRX-023 — Gross amount
@@ -477,9 +476,9 @@ upload in XCT.
 
 ### BR-TRX-025 — History order
 
-- **Rule:** The history lists transactions from newest to oldest by timestamp, ties by recording order, newest first.
+- **Rule:** The history lists transactions from newest to oldest by timestamp, ties by recording order, newest first. Movements recorded at the same instant follow the order of the account they were paid from.
 - **On violation:** —
-- **Source:** SRC L63, L66
+- **Source:** SRC L63, L66; DEC-285
 - **Status:** assumed
 - **Assumption:** Implied by "latest transactions"; not stated explicitly.
 - **Applies to:** FR-TRX-013
@@ -502,9 +501,9 @@ upload in XCT.
 
 ### BR-TRX-028 — Debit card payment method
 
-- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed.
+- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed. The expense keeps which card paid: the only one of the account or, with several, the one the user says; without the card, when it is removed or moved, the method stays. A card that is not of the account never stops the expense, which is recorded without it.
 - **On violation:** The transaction is not saved and the user is told which accounts pay by debit card.
-- **Source:** DEC-235, DEC-247
+- **Source:** DEC-235, DEC-247, DEC-280
 - **Status:** confirmed
 - **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
 
@@ -526,18 +525,18 @@ upload in XCT.
 
 ### BR-TRX-031 — Money that comes back from an expense
 
-- **Rule:** A refund or a cashback belongs to one expense recorded by the user, by hand or from a planned payment. It goes to the account the expense left, credit cards included, in its currency, from 0.01 up to what has not come back yet; an expense can have several. It is recorded with the timestamp of its recording, so it becomes the latest transaction of the account (BR-TRX-009): the expense can be edited in every field or deleted only after its refunds are deleted, and a refund can be deleted only while it is the latest. A refund is never edited: its category and note are those of its expense and follow it. The expense counts for what did not come back, on the day it happened, in statistics, budgets and group budgets, and the refund is not income. The pending installments of a credit card purchase are calculated again on the same dates for the pending principal minus the refund, and deleting the refund returns them. An expense divided with other people cannot be refunded, nor an expense with a refund divided.
+- **Rule:** A refund or a cashback belongs to one expense recorded by the user, by hand or from a planned payment. It goes to the account the expense left, credit cards included, in its currency, from 0.01 up to what has not come back yet; an expense can have several. It is recorded with the timestamp of its recording, so it becomes the latest transaction of the account (BR-TRX-009): the expense can be edited in every field or deleted only after its refunds are deleted, and a refund can be deleted only while it is the latest. A refund is never edited: its category and note are those of its expense and follow it. The expense counts for what did not come back, on the day it happened, in statistics, budgets and group budgets, and the refund is not income. What comes back to a credit card lowers first what is still owed of its expense: its pending installments, which are calculated again on the same dates for the pending principal minus the refund, and then what of it was charged without them. When it is more than that, the rest lowers the other debts of the card, on their same dates too, in the order in which a payment ahead does (BR-ACC-044), and what is left after all of them is in favor of the user. Deleting the refund returns them all. An expense divided with other people cannot be refunded, nor an expense with a refund divided.
 - **On violation:** nothing is recorded; the user is told which of these cases it is.
-- **Source:** DEC-263
+- **Source:** DEC-263, DEC-307
 - **Status:** assumed
 - **Assumption:** The product owner approved the refund and the cashback; the treatment of the pending installments and of divided expenses is a team proposal.
 - **Applies to:** FR-TRX-031, FR-TRX-025, FR-TRX-026, FR-TRX-027
 
 ### BR-TRX-032 — Interest of a card movement
 
-- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it: it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
+- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it, or the card remembers that it does (BR-ACC-037): it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
 - **On violation:** The transaction is not saved.
-- **Source:** DEC-264, DEC-271
+- **Source:** DEC-264, DEC-271, DEC-295
 - **Status:** confirmed
 - **Applies to:** FR-TRX-032, FR-TRX-028
 

@@ -94,6 +94,13 @@ class DebtRulesTest {
     }
 
     @Test
+    fun `AC-DBT-004-08 what a debt brings never enters a credit card, and what it takes can leave it`() {
+        assertEquals("into_credit_card", rejected(Debts.checkArrives(com.yourfinanceapp.rules.ledger.AccountType.CREDIT_CARD, 1)).detail)
+        assertEquals(RuleResult.ok(Unit), Debts.checkArrives(com.yourfinanceapp.rules.ledger.AccountType.CREDIT_CARD, -1))
+        assertEquals(RuleResult.ok(Unit), Debts.checkArrives(com.yourfinanceapp.rules.ledger.AccountType.SAVINGS, 1))
+    }
+
+    @Test
     fun `BR-DBT-009 required data of a debt`() {
         assertEquals("BR-DBT-009", rejected(check(hasAccount = false)).ruleId)
         assertEquals("BR-TRX-001", rejected(check(amountMinor = 0)).ruleId)
@@ -246,8 +253,8 @@ class DebtRulesTest {
 
     @Test
     fun `BR-DBT-018 a monthly rate goes from 0_01 to 100 percent and a shared debt has none`() {
-        listOf(null, "0.01", "2.50", "100").forEach { assertIs<RuleResult.Ok<*>>(DebtInterest.check(it?.let(::BigDecimal))) }
-        listOf("0", "-1", "100.01", "1.234").forEach { assertEquals("rate", rejected(DebtInterest.check(BigDecimal(it))).detail) }
+        listOf(null, "0.01", "2.50", "2.1594", "100").forEach { assertIs<RuleResult.Ok<*>>(DebtInterest.check(it?.let(::BigDecimal))) }
+        listOf("0", "-1", "0.0099", "100.01", "1.23456").forEach { assertEquals("rate", rejected(DebtInterest.check(BigDecimal(it))).detail) }
         assertEquals("linked", rejected(DebtInterest.check(BigDecimal.ONE, linked = true)).detail)
     }
 

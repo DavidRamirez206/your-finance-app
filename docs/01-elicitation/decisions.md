@@ -1681,6 +1681,7 @@
 
 - **Date:** 2026-12-12
 - **Status:** confirmed (user)
+- **Superseded by:** DEC-286, which lets it be given up together with what depends on it
 - **Decision:** A stopped change that is a movement (transaction, debt movement, confirmed installment) or that creates something cannot be given up while any movement recorded after it waits behind it in the upload queue: the movements are chained (balances, latest transaction of each account), so giving up the first one would damage the ones after it. That is why the first change that does not upload holds the rest. It can only be sent again. A change with no movement behind it can still be given up after confirming.
 - **Affects:** BR-XCT-005, FR-XCT-005, FR-XCT-007
 
@@ -2373,3 +2374,374 @@
 - **Answers:** —
 - **Decision:** Banks credit the cashback of a card once a month for all its purchases, not only purchase by purchase (DEC-263). The user records it on the card: it lowers what the card owes and counts as income. It is the only income a credit card takes.
 - **Changes:** FR-TRX-034, BR-TRX-034, AC-TRX-034-01 (new); BR-TRX-003, UI-ACC-001 (amended).
+
+### DEC-274 — A session that ends by itself
+
+- **Date:** 2026-12-27
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** When the session is no longer valid (the password was changed or recovered, the email was changed, or the account was disabled or deleted), the app closes it on the device and asks to log in. The changes not uploaded yet stay there, waiting. If the same user logs in, they are uploaded; if another user does, they do not belong to them and are discarded with the rest of the previous user's data.
+- **Changes:** FR-AUT-016, BR-AUT-017, AC-AUT-016-01 to AC-AUT-016-06 (new); FR-AUT-005 (edge case), UI-AUT-001 (amended).
+
+### DEC-275 — Rates as the bank publishes them
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An interest rate takes up to four decimals, such as 2.1594 % a month, written with a dot or a comma. The type of the rate is chosen before the rate, and the equivalent in the other form is shown so it can be compared with the page of the bank. The rate of the cash advances is asked only of a card that has another one for them.
+- **Changes:** AC-ACC-011-05 (new); BR-ACC-010, BR-ACC-011, BR-DBT-015, BR-DBT-018, UI-ACC-002 (amended).
+
+### DEC-276 — Days and colors without writing
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** The cut-off and payment days of a credit card are touched on a calendar instead of written. What a new card already owes is written as a positive amount, as the bank shows it. A custom color can be written in hexadecimal or as red, green and blue.
+- **Changes:** AC-ACC-030-05, AC-ACC-003-07 (new); UI-ACC-002, UI-ACC-003 (amended).
+
+### DEC-277 — The same choices everywhere
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** Whoever pays or is paid can be a person, a company or a bank, in a movement and in a planned payment alike, and each one is created without leaving what is being recorded. A debt has a person or a company; a bank lends through a bank loan; an expense is split among people. Every place that asks for an account, a contact, a category or a tag offers the same ones and creates the missing one the same way.
+- **Changes:** AC-CPT-002-03, UI-XCT-012 (new); BR-CPT-002, UI-CPT-001 (amended).
+
+### DEC-278 — Part of each income to a pocket
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A pocket can take a percentage of each new income of its account by itself. It is chosen when the pocket is created and changed at any time, for the incomes from then on. The pockets of an account take 100 % together at most.
+- **Changes:** FR-ACC-031, BR-ACC-035, AC-ACC-031-01 to AC-ACC-031-03 (new); UI-ACC-006 (amended).
+
+### DEC-279 — Only an empty pocket is deleted
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** A pocket with money is not deleted: the user takes the money out first, so they see it go back to the account.
+- **Changes:** AC-ACC-027-06 (new); amends DEC-253 (deleting a pocket made its money available); BR-ACC-032, FR-ACC-027, AC-ACC-027-01, UI-ACC-006 (amended).
+
+### DEC-280 — Which card paid
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** An expense says whether it is paid from an account or with a credit card, each with its own list. When the account has more than one debit card, the user says which one paid; with one, it is that one. The next expense of the account starts with the card used last. A planned expense keeps its card, and another one can be chosen when it is confirmed.
+- **Changes:** AC-TRX-008-07, AC-TRX-008-08 (new); amends DEC-247 (a transaction did not say with which card); FR-TRX-008, BR-TRX-028, UI-TRX-004, UI-PLN-001 (amended).
+
+### DEC-281 — A loan that owes less was paid
+
+- **Date:** 2026-12-28
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:** When the user writes that a loan or a mortgage owes less than the system has, no income is proposed, because it would count as money earned: they are told to record the installment or a payment ahead, as with a credit card. The action is called "The balance is off", because it proposes the movement that is missing and overwrites nothing.
+- **Changes:** BR-ACC-033, AC-ACC-029-02, AC-ACC-029-03, UI-ACC-001 (amended).
+
+### DEC-282 — Each thing keeps its own day
+
+- **Date:** 2026-12-28
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** What is recorded without connection keeps the moment it was recorded, also accounts, debts and their repayments, and the items of a shopping list their order; the day it reaches the server is not shown nor used in any calculation.
+- **Changes:** BR-XCT-006 (clarified).
+
+### DEC-283 — Not lent from a credit card, not even more
+
+- **Date:** 2026-12-28
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** Increasing a lent debt from a credit card is refused as creating one is, because that money is a cash advance with its own fee and interest. The user records the advance and lends from the account it goes to.
+- **Changes:** AC-DBT-004-08 (new); BR-DBT-009 (amended).
+
+### DEC-284 — A credit card receives nothing from a debt
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:** What is borrowed, and what comes back of what was lent, does not enter a credit card, which takes no incomes. The card can still pay back what was borrowed. Both refusals are given on the device, also without connection.
+- **Changes:** AC-DBT-004-08 (amended); BR-DBT-009 (amended).
+
+### DEC-285 — Every device ends with the same data
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as a correction
+- **Answers:** —
+- **Decision:**
+  - After the user gives up a refused change, the device holds what the server has: nothing of that change stays, balances included.
+  - Something that could not be created, such as an account whose name is taken, is corrected by editing it: the correction is sent in its place and the changes that waited behind it go on.
+  - What the server would refuse is refused on the device before it is saved: a disabled account for something new, or a tag or category that a budget uses.
+  - Movements recorded at the same instant follow the order of the account they were paid from, on every device.
+  - A disabled account that is renamed stays disabled.
+  - A movement corrected out of a joint account into a private one is no longer seen by the other people, and one can be corrected into a joint account.
+  - Whoever joins a joint account or a group, or comes back to it, receives everything it had: shared fixed expenses with the parts already paid, shared accounts with their movements, and attached expenses.
+  - When one person is left in a joint account, it is an ordinary account again on their device too.
+- **Changes:** BR-TRX-025, BR-XCT-005, BR-ACC-025 (clarified).
+
+### DEC-286 — A refused change is given up with what depends on it
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A stopped change can always be given up, also with movements waiting behind it. The changes that depend on it are given up with it, and the user sees which ones before accepting. A waiting change depends on another one when:
+  - it uses something that the other creates: an account, a pocket, a category, a tag, a debt, the installments of a purchase;
+  - it spends money that would not be there without the other: from an account that cannot be negative, leaving out what its pockets hold; from a pocket; or, for a repayment, more than what would be owed;
+  - it depends in the same way on a change that is given up with the other.
+
+  Every other waiting change stays and is uploaded in its order. If the list changes between showing it and accepting it, nothing is given up and the user is asked again with the new list.
+- **Supersedes:** DEC-189.
+- **Changes:** AC-XCT-007-01 (amended), AC-XCT-007-04 (new); BR-XCT-005 (amended).
+
+### DEC-287 — The app is used upright
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The app always shows in portrait, also with the automatic rotation of the device on. What is typed or open is still kept when the device closes the app in the background and brings it back (BR-SET-001).
+- **Limit:** Android versions after 16 let the user of a tablet or an unfolded device turn any app; there the app keeps working, without a layout of its own.
+- **Changes:** UI-XCT-013 (new).
+
+### DEC-288 — The last name of a contact is optional
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A person is registered with the name alone; the last name is optional, wherever a person is registered. The last name of the user's own profile stays required (BR-AUT-002).
+- **Changes:** FR-CPT-001, BR-CPT-001 (amended); AC-CPT-001-02 (rewritten).
+
+### DEC-289 — An earlier month that does not start on the 1st goes by its dates
+
+- **Date:** 2026-12-29
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** In the transaction history, an earlier month is named by its month and year (DEC-196) only when the user's months start on the 1st. With another month start day (BR-SET-004) it is named by its first and last day, as the weeks are: "15 JAN - 14 FEB 2026".
+- **Changes:** FR-TRX-018 (source).
+
+### DEC-290 — A budget has no achievement of a period that ended before it existed
+
+- **Date:** 2026-12-29
+- **Decided by:** team
+- **Answers:** —
+- **Decision:** The achievement of a kept budget (DEC-211) is only offered for a period that ended on or after the day the budget was created.
+- **Changes:** AC-BUD-008-03 (new).
+
+### DEC-291 — Sounds, visible categories and the accounts of the home apply at once
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** Turning the sounds on or off, showing or hiding a category or subcategory, and choosing the accounts shown on the accounts card join the closed list of exceptions of DEC-166: they apply at once, without asking to confirm, because the same action undoes them.
+- **Changes:** BR-XCT-010 (exceptions); AC-XCT-002-07 (new).
+
+### DEC-292 — The app says when the device blocks its notifications
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The notification preferences say when the device blocks the notifications of the app, and give access to the device setting that allows them. Before, the types showed as on although nothing arrived.
+- **Changes:** FR-NOT-008, UI-NOT-004, AC-NOT-008-01, AC-NOT-008-02, AC-NOT-008-03 (new).
+
+### DEC-293 — Accounts that owe have no balance alerts, except the minimum of a card
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** The balance of a loan or a mortgage is negative until it is paid, so its minimum alert was always met and its maximum never. Loans and mortgages have no balance alert, and a credit card has only the minimum one, which watches its available credit. An alert turned on before this decision no longer notifies and goes away the next time the account is saved.
+- **Changes:** FR-ACC-004, FR-ACC-005, BR-ACC-006, BR-ACC-007 (amended); AC-ACC-004-05 (rewritten); AC-ACC-005-04 (new). Replaces the part of DEC-045 about loans and mortgages.
+
+### DEC-294 — The server accepts the changes of the app that is still installed
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** People update the app on different days, and a refused change stops the ones after it. So a new server accepts what the last released app lets the user do, unless it would leave a wrong balance. Deleting a pocket with money is the only case so far (DEC-279): an app from before that decision still deletes it, and the money, which never left the account, is available again. The newer app says that it only deletes empty ones, and the server checks it.
+- **Changes:** NFR-COMP-003 (new).
+
+### DEC-295 — How a credit card charges its installments
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The installments of a purchase or a cash advance are the same every month. A card can have them go down instead, which until now was the only way.
+  - A card can charge the first payment of a purchase without interest, and that of both months with the second one. A cash advance pays it from the first.
+  - The number of installments is from 1 to 60.
+  - A card remembers how many installments the bank sets for cash advances, for purchases in another currency and for the other purchases, and whether a purchase in one installment has interest. What it remembers is proposed in each new movement, where the user can change it, and can be kept while recording one.
+  - None of this is asked when the card is created: few people know it, and most cards charge in the usual way.
+  - What was recorded before keeps installments that go down until the user says whether the bank charges the same every month. If it does, the pending ones are calculated again; those already paid do not change.
+- **Supersedes:** the method of DEC-046 for credit cards and the 48 installments of DEC-077.
+- **Changes:** FR-ACC-033, FR-ACC-034, BR-ACC-037, AC-ACC-014-11 to AC-ACC-014-13, AC-ACC-024-10, AC-ACC-024-11, AC-ACC-033-01 to AC-ACC-033-07, AC-ACC-034-01 to AC-ACC-034-04, AC-TRX-031-09, UI-ACC-007 (new); FR-ACC-014, BR-ACC-013, BR-ACC-029, BR-TRX-022, BR-TRX-032, AC-ACC-014-01, AC-ACC-014-02, AC-ACC-014-05, AC-ACC-014-08, AC-ACC-024-01, AC-ACC-024-02, AC-TRX-028-02, AC-TRX-029-01, AC-TRX-029-03, AC-TRX-031-05, UI-TRX-004 (amended).
+
+### DEC-296 — What the debt of a credit card costs
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A credit card says its minimum payment and until when it is paid, what the payment after it will be, what it owes, the interest expected to be paid, the interest already paid, and the debt and the interest added up.
+  - The minimum payment is everything the card asks for on that date: the installments, what was bought in one, the charges of the bank and what is overdue. A purchase in one installment raises it once and the next payment goes back to what it was.
+  - The interest expected is that of the purchases and cash advances in 2 or more installments when the minimum is always paid. Paying ahead does not lower it: what is really paid ends up being less, and the difference is shown as saved.
+  - Everything is 0 when the card owes nothing, because it is new or because all of it was paid. What a finished purchase cost stays in its own detail.
+  - The same figures are given for each purchase and each cash advance.
+  - Before a purchase or a cash advance is recorded, the user sees how the next payment and the one after it change.
+  - The figures are an estimate: banks charge interest by days, and the statement of the bank prevails.
+- **Changes:** FR-ACC-035, FR-ACC-036, FR-ACC-037, BR-ACC-038, BR-ACC-039, AC-ACC-035-01 to AC-ACC-035-10, AC-ACC-036-01 to AC-ACC-036-04, AC-ACC-037-01 to AC-ACC-037-05, UI-ACC-008 (new); FR-ACC-023, UI-TRX-004 (amended).
+
+### DEC-297 — Installments of what a credit card already owed
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - When a credit card is created with a debt, the user can say how much they paid the last time. The number of installments left and their interest come from that figure; nothing else is asked, and it can be left empty.
+  - It can also be said another day, in any credit card that owes something without installments.
+  - A debt made of several purchases or cash advances is said one by one, with what is left of each and either what is paid each month or how many installments are left. A single total for different debts gives a wrong number of installments and a wrong interest. What is not said counts as bought in one installment.
+  - The installments keep the amount the user paid, and the last one takes what is left.
+  - A purchase recorded in one installment can be put in installments in the same way, since banks allow it after the purchase.
+  - The interest paid before that day is not known, so it counts from then on.
+  - Neither the balance of the card nor what was recorded changes, but the number of installments that a purchase says.
+- **Changes:** FR-ACC-038, BR-ACC-040, BR-ACC-041, AC-ACC-038-01 to AC-ACC-038-15, UI-ACC-009 (new); BR-ACC-013, BR-ACC-039, BR-PLN-014 (amended).
+
+### DEC-298 — Other installments for what a credit card has in them
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The user can change in how many installments what is left of a purchase, a cash advance or another part of the debt of a credit card is paid. Banks allow it after the purchase.
+  - Only what the bank has not charged yet changes: what is in the last closed statement, and what is overdue, stays.
+  - The monthly rate can change with them or on its own, because a purchase free of interest loses it in some banks when its installments change or after a late payment.
+  - Before confirming, the user sees how the next payments change and how much more or less interest there is.
+  - While none of its installments was charged or paid, it can also be left without installments.
+- **Changes:** FR-ACC-039, BR-ACC-042, AC-ACC-039-01 to AC-ACC-039-16, UI-ACC-010 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011, UI-TRX-006 (amended).
+
+### DEC-299 — All the debt of a credit card in a new term
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The user can put everything that a credit card owes in a new number of installments, as banks do when they extend the term of a card.
+  - All of it takes the average rate, weighted by what is owed at each one, or the one the bank gave. What was free of interest starts to pay it.
+  - What was already charged and what is overdue enter too, since banks accept it with up to a month of delay. The interest that was charged and not paid is owed with the first installment.
+  - Each purchase and each cash advance keeps its own line, so its detail, its refunds and its payments ahead are the same as before; together they add up to a single debt at that rate.
+  - Before confirming, the user sees how the next payments change and how much more or less interest there is.
+- **Changes:** FR-ACC-040, BR-ACC-043, AC-ACC-040-01 to AC-ACC-040-12, UI-ACC-011 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).
+
+### DEC-300 — Another rate or other days reach what a credit card owes
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Some banks charge a new rate only on what is bought from then on and others on all the debt. When the rate of a credit card changes, the user says which one it is; only what is new is proposed.
+  - The new rate reaches what had the one that changed. What is free of interest or has a rate of its own keeps it.
+  - When the cut-off and payment days change, what is left to charge moves to the new ones with the same amounts. Each installment stays in its month when it can, and there are never two in the same month.
+  - What the bank already charged keeps its amount and its date, since it is paid with the statement that charged it.
+  - A card that had no days gets the dates it would have had with them from the start.
+- **Changes:** FR-ACC-041, AC-ACC-041-01 to AC-ACC-041-13, AC-ACC-035-11, UI-ACC-012 (new); BR-ACC-015, BR-ACC-034, BR-ACC-038, BR-PLN-011 (amended).
+
+### DEC-301 — A credit card is paid whole, in one payment
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - One payment covers everything that a credit card asks for: the installments of each purchase and cash advance, what has no installments and what is overdue. The minimum payment is proposed, and everything that is owed today is one choice away.
+  - What is paid beyond that lowers the debt. It finishes sooner, unless the user prefers to pay less each month, and goes to the debt with the highest rate, unless the user says another one. What is overdue is covered first.
+  - While no closed statement asks for anything, the next payment can be made in advance; any other amount lowers the debt.
+  - What a payment recorded is deleted together, and everything returns to how it was.
+  - Each installment can still be paid alone, from the planned payments.
+- **Changes:** FR-ACC-042, BR-ACC-044, BR-ACC-045, AC-ACC-042-01 to AC-ACC-042-20, UI-ACC-013 (new); FR-ACC-023, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-PLN-011, BR-PLN-013, UI-ACC-001, UI-ACC-008 (amended).
+
+### DEC-302 — Paying less than what a credit card asks for
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A credit card can be paid with any amount. What falls due first is covered first and, of what falls due on the same day, the interest goes before the debt, as banks do.
+  - What is missing is still asked for in that payment and, once another statement closes, in the next one. The other installments and the interest expected stay as they are.
+  - An installment paid in part counts as paid, as in the statement of a bank, and what is missing of it is owed without installments.
+  - An amount that does not cover that interest only lowers what the card asks for: no installment counts as paid with it.
+  - Whatever is paid lowers what the closed statements charged before anything bought after the last cut, also when it covers a handling fee that was not recorded yet.
+- **Changes:** AC-ACC-042-21 to AC-ACC-042-28 (new); FR-ACC-042, BR-ACC-028, BR-ACC-044, AC-ACC-042-18, UI-ACC-013 (amended).
+
+### DEC-303 — When the bank asks for another amount
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Banks calculate by days, so their statement can ask for something else than what the app calculated. The statement rules: the user gives its amount and says that the bank charged it.
+  - The difference is interest, only of that payment. When something is overdue it is late interest, which is kept apart from the debt, the interest expected and the next payments.
+  - When the bank charges only the interest of a month, the debt stays the same and lasts one month more.
+  - A small difference, up to 0.5 % of what was calculated, is proposed as charged by the bank; so is any above it when something is overdue.
+  - What cannot be interest is something that was not recorded, and the user is told so.
+- **Changes:** BR-ACC-046, AC-ACC-042-29 to AC-ACC-042-40 (new); FR-ACC-042, BR-ACC-039, BR-ACC-044, BR-ACC-045, BR-PLN-011, UI-ACC-013 (amended).
+
+### DEC-304 — What the statement asks for, said before paying it
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - When its statement arrives, the user can say how much a credit card asks for without paying it yet. It is the same question as when they pay another amount (DEC-303), and the difference is read in the same way.
+  - Until it is paid, that amount is the minimum payment. Paying it, or only a part of it, is paying what the bank charged, and what is above it lowers the debt.
+  - Only that payment changes: the next ones are calculated as before, and once another statement closes nothing is left of what was said.
+  - The user can return at any time to what was calculated.
+  - What the bank charged in a statement is not late interest because the payment day passes; only what it asks for later, above what it had already said, is.
+- **Changes:** FR-ACC-043, BR-ACC-047, AC-ACC-043-01 to AC-ACC-043-18, UI-ACC-014 (new); FR-ACC-035, FR-ACC-042, BR-ACC-038, BR-ACC-046, UI-ACC-008, UI-ACC-013 (amended).
+
+### DEC-305 — Money in favor, what is overdue and new days
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Money that enters a credit card covers its payments from the oldest on, however it enters: a payment, a transfer, a refund or a cashback. What is bought after the last cut is always in the payment of the next statement, also when the card has something in favor of the user.
+  - What was bought in one installment and was not paid on its date is overdue, like an installment.
+  - A payment that does not reach for everything goes date by date. What it leaves of an overdue installment is still overdue.
+  - What is put in installments without being one purchase is taken from the oldest that was charged without them, whatever entered the card before or after it.
+  - A card is not late for days that it did not have. When it is created, its days change or the user says again what it owed at first, what was already to be paid goes to its first payment day from then on.
+- **Changes:** AC-ACC-035-12 to AC-ACC-035-16, AC-ACC-038-16, AC-ACC-038-17, AC-ACC-041-14, AC-ACC-042-41, AC-ACC-042-42 (new); BR-ACC-034, BR-ACC-038, BR-ACC-044, BR-ACC-046 (amended).
+
+### DEC-306 — How a bank charges is seen in what it asks for
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The system still does not ask how a bank charges (DEC-295). When the amount that the user pays, or says that a statement asks for, is what the card would ask for if its bank charged in another way, the system proposes that the bank always charges in that way. The user accepts it or says that it is only this time.
+  - What it recognizes is that the installments are the same every month, that they go down, and that the first payment of a purchase has interest or does not. It recognizes one of them at a time: two at once can also be a purchase without interest, so nothing is proposed.
+  - Accepting it is saying how the card charges, from then on and for what is pending too.
+- **Changes:** FR-ACC-044, BR-ACC-048, AC-ACC-044-01 to AC-ACC-044-14 (new); FR-ACC-033, FR-ACC-042, FR-ACC-043, UI-ACC-013, UI-ACC-014 (amended).
+
+### DEC-307 — Money that comes back to a credit card
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - What comes back of a purchase lowers first what is still owed of it. When it is more than that, the rest lowers the other debts of the card, in the same order as a payment ahead, and only what is left after them is in favor of the user. Until now all of it was in favor of the user as soon as nothing was pending of the purchase.
+  - Before recording what comes back to a card, of a purchase or as cashback of the card, the user sees how its next payments change, as with a purchase.
+- **Changes:** AC-TRX-031-10 to AC-TRX-031-13, AC-ACC-037-06, AC-ACC-037-07 (new); BR-TRX-031, BR-ACC-038, FR-ACC-037, UI-TRX-009, UI-ACC-001 (amended).
+
+### DEC-308 — Paying a credit card from a transfer or from one of its installments
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A transfer does not pay the installments of a credit card. When the user starts one to a card that has some, the system says so and offers to pay the card, with the amount and the account that were already given. The transfer can still be recorded.
+  - Where one installment of a credit card is paid, the whole card can be paid too.
+- **Changes:** AC-ACC-042-43, AC-ACC-042-44 (new); FR-ACC-042, UI-TRX-004, UI-PLN-002, UI-ACC-013 (amended).
+
+### DEC-309 — General accounts also have pockets
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A general account of one person can have pockets, with the same limits as a cash, checking or savings account. The available money of the home and of the gauges is still that of cash, checking and savings accounts (DEC-168).
+- **Changes:** BR-ACC-032, AC-ACC-027-02, UI-ACC-006 (amended); amends DEC-253.

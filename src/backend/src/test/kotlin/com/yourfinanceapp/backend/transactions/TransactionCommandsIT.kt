@@ -546,7 +546,7 @@ class TransactionCommandsIT : IntegrationTest() {
     fun `AC-TRX-010-04 the day it happened is kept beside the server's order, which still decides the latest one`() {
         val user = registerUser()
         val cash = account(user, "Cash", balance = 100_000)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         val (old, _) = expense(user, cash, 10_000)
         val (dated, answer) = expense(user, cash, 20_000, extra = mapOf("occurredOn" to day.minusDays(5).toString()))
         accepted(answer)
@@ -568,7 +568,7 @@ class TransactionCommandsIT : IntegrationTest() {
         val user = registerUser()
         val savings = account(user, "Savings", "savings", balance = 100_000)
         val card = visa(user)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         fun remove(id: UUID) = command(user, "DeleteTransaction", mapOf("id" to id), recordedAt = tick())
         val (cash, _) = income(user, savings, 10_000)
         // Paid by debit card, it is of the account the card takes the money from.
@@ -594,7 +594,7 @@ class TransactionCommandsIT : IntegrationTest() {
     fun `AC-TRX-010-05 a day in the future or more than 30 days ago is refused`() {
         val user = registerUser()
         val cash = account(user, "Cash", balance = 100_000)
-        val day = LocalDate.ofInstant(clock, java.time.ZoneOffset.UTC)
+        val day = LocalDate.ofInstant(clock, java.time.ZoneId.of("America/Bogota"))
         for (wrong in listOf(day.plusDays(1), day.minusDays(31))) assertEquals("BR-TRX-030", expense(user, cash, 100, extra = mapOf("occurredOn" to wrong.toString())).second.ruleId)
         val (id, _) = expense(user, cash, 100)
         assertEquals("BR-TRX-030", command(user, "EditTransaction", expensePayload(user, id, cash, 100) + ("occurredOn" to day.plusDays(1).toString()), recordedAt = tick()).ruleId)
@@ -791,10 +791,10 @@ class TransactionCommandsIT : IntegrationTest() {
     fun `AC-TRX-028-02 range`() {
         val user = registerUser()
         val card = visa(user)
-        assertEquals("BR-TRX-022", expense(user, card, 1_000_000, "credit_card", mapOf("installments" to 49)).second.ruleId)
-        val (id, answer) = expense(user, card, 1_000_000, "credit_card", mapOf("installments" to 48))
+        assertEquals("BR-TRX-022", expense(user, card, 1_000_000, "credit_card", mapOf("installments" to 61)).second.ruleId)
+        val (id, answer) = expense(user, card, 1_000_000, "credit_card", mapOf("installments" to 60))
         accepted(answer)
-        assertEquals(48, installments(user, id).size)
+        assertEquals(60, installments(user, id).size)
     }
 
     @Test
@@ -812,9 +812,9 @@ class TransactionCommandsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-014-01 constant principal with interest`() {
+    fun `AC-ACC-014-01 installments that go down`() {
         val user = registerUser()
-        val card = visa(user, limit = 300_000_000)
+        val card = visa(user, limit = 300_000_000).also { goesDown(user, it) }
         val (id, answer) = expense(user, card, 120_000_000, "credit_card", mapOf("installments" to 3), recordedAt = Instant.parse("2026-01-15T17:00:00Z"))
         accepted(answer)
         assertEquals(
@@ -844,7 +844,7 @@ class TransactionCommandsIT : IntegrationTest() {
     @Test
     fun `AC-ACC-014-05 plan keeps its rate`() {
         val user = registerUser()
-        val card = visa(user, limit = 300_000_000)
+        val card = visa(user, limit = 300_000_000).also { goesDown(user, it) }
         val (id, _) = expense(user, card, 120_000_000, "credit_card", mapOf("installments" to 3))
         accepted(
             command(
@@ -867,7 +867,7 @@ class TransactionCommandsIT : IntegrationTest() {
         accepted(answer)
         assertEquals(-50_000_000L, balance(user, card))
         assertEquals(50_000_000L, balance(user, wallet))
-        assertEquals(listOf(26_000_000L, 25_500_000L), installments(user, id).map { it.second + it.third })
+        assertEquals(listOf(25_752_475L, 25_752_476L), installments(user, id).map { it.second + it.third })
         assertEquals("transfer", column(user, id, "type", String::class.java))
         assertEquals(2, column(user, id, "installments", Int::class.javaObjectType))
     }
@@ -889,7 +889,7 @@ class TransactionCommandsIT : IntegrationTest() {
         val card = visa(user, limit = 300_000_000)
         val (id, _) = expense(user, card, 120_000_000, "credit_card", mapOf("installments" to 3))
         accepted(command(user, "EditTransaction", expensePayload(user, id, card, 60_000_000, "credit_card") + ("installments" to 2)))
-        assertEquals(listOf(30_000_000L, 30_000_000L), installments(user, id).map { it.second })
+        assertEquals(listOf(30_902_970L, 30_902_971L), installments(user, id).map { it.second + it.third })
         assertEquals(-60_000_000L, balance(user, card))
         accepted(command(user, "DeleteTransaction", mapOf("id" to id)))
         assertEquals("cancelled", asUser(user) { it.sql("select status from app.installment_plan where origin_transaction_id = ?").param(id).query(String::class.java).single() })

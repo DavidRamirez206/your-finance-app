@@ -162,7 +162,7 @@ nothing until they accept.
 - The user is owner or member.
 
 **Main flow**
-1. The user edits within their role (BR-SHP-002); the system validates (BR-SHP-001), asks to confirm (BR-XCT-010) and saves.
+1. The user edits within their role (BR-SHP-002); the system validates (BR-SHP-001), asks to confirm (BR-XCT-010), except for adding an item, which applies at once (DEC-197), and saves.
 2. Members are notified of item changes (BR-SHP-004 grouping, section 5).
 
 **Alternative and error flows**
@@ -182,7 +182,7 @@ nothing until they accept.
 
 - **AC-SHP-003-01 — Member adds an item (BR-SHP-002)**
   Given Ana member of "Party"
-  When she adds "Ice" 8,000.00 and confirms
+  When she adds "Ice" 8,000.00
   Then Luis sees "Ice" in "Party"
 - **AC-SHP-003-02 — Member cannot rename (BR-SHP-002)**
   Given Ana member of "Party"

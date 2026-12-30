@@ -114,7 +114,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 | amount | money | yes | 0.01–999,999,999.99 | — | BR-DBT-009 |
 | currency | currency code | yes | user's currencies | account currency | BR-DBT-003 |
 | dueDate | date | only when shared with a friend | ≥ today | none | BR-DBT-005 |
-| monthlyRate | percentage | no | 0.01–100, 2 decimals | none | BR-DBT-018 |
+| monthlyRate | percentage | no | 0.01–100, up to 4 decimals | none | BR-DBT-018 |
 
 **Acceptance criteria**
 
@@ -235,7 +235,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 1. The user picks the source (bank loan or credit card) and an existing account of that type, or creates one in the flow (FR-ACC-001 with the type preset) and returns.
 2. The user enters the receiving account, the amount and, for a credit card, the number of installments.
 3. The system checks the source account's bound (BR-ACC-004, BR-DBT-006), asks to confirm and records a transfer from the loan or card account to the receiving account (BR-DBT-001).
-4. The system generates the plan: fixed installments with the loan's term (FR-ACC-015) or constant principal for the card (FR-ACC-014).
+4. The system generates the plan: fixed installments with the loan's term (FR-ACC-015) or those of the card (FR-ACC-014).
 
 **Alternative and error flows**
 - **A1 — Above available credit** (BR-ACC-004): rejected.
@@ -339,6 +339,10 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Given a repayment that is no longer the latest of its account
   When the user changes its note and tags and confirms
   Then they are saved; giving it a category is rejected
+- **AC-DBT-004-08 — A credit card in a debt (BR-DBT-009)**
+  Given a lent debt, a borrowed one and a credit card
+  When the user increases the lent debt from the card, or records in the card what comes back or what is borrowed
+  Then it is refused and the card does not change; the card can pay back the borrowed one
 
 **Edge cases**
 - Records on a closed debt are not possible; deleting the closing record reopens it first.
