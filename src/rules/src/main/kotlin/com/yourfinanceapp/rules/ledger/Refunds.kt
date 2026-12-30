@@ -2,11 +2,10 @@ package com.yourfinanceapp.rules.ledger
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.Installment
-import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.PrepayMode
 import com.yourfinanceapp.rules.interest.Prepayment
 import com.yourfinanceapp.rules.money.Money
-import java.math.BigDecimal
 
 /** An expense some of whose money comes back: [refundedMinor] already did. */
 data class RefundableExpense(
@@ -54,7 +53,7 @@ object Refunds {
      * The installments still pending of a purchase after [amountMinor] of it came back: on the same dates, each one lower.
      * What was already paid in installments stays in the balance of the card.
      */
-    fun pendingAfter(pending: List<Installment>, amountMinor: Long, method: PlanMethod, monthlyRate: BigDecimal): List<Installment> =
+    fun pendingAfter(pending: List<Installment>, amountMinor: Long, terms: PlanTerms): List<Installment> =
         if (pending.isEmpty()) pending
-        else Prepayment.apply(pending, minOf(amountMinor, pending.sumOf { it.principalMinor }), PrepayMode.LOWER, method, monthlyRate).installments
+        else Prepayment.apply(pending, minOf(amountMinor, pending.sumOf { it.principalMinor }), PrepayMode.LOWER, terms).installments
 }

@@ -49,7 +49,7 @@ class BankLoanTest {
         kotlin.test.assertEquals(bare.map { it.amountMinor + 15_000_00 }, insured.map { it.amountMinor })
         for (mode in com.yourfinanceapp.rules.interest.PrepayMode.entries) {
             fun left(pending: List<com.yourfinanceapp.rules.interest.Installment>) = com.yourfinanceapp.rules.interest.Prepayment.apply(pending, 300_000_00, mode,
-                com.yourfinanceapp.rules.interest.PlanMethod.FIXED_INSTALLMENT, java.math.BigDecimal("0.02")).installments
+                com.yourfinanceapp.rules.interest.PlanTerms(java.math.BigDecimal("0.02"))).installments
             kotlin.test.assertEquals(left(bare).map { it.copy(insuranceMinor = 15_000_00) }, left(insured))
         }
         // What a payment ahead replaced is kept with its insurance, and one written before there was any is still read.

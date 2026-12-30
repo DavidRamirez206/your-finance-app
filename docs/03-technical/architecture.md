@@ -80,6 +80,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | Command | Covers |
 |---|---|
 | `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
+| `SetCardCharging` | FR-ACC-033, FR-ACC-034. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
@@ -146,8 +147,8 @@ Transaction commands:
   `recordedAt` of its command; `EditTransaction` never changes that time.
 - A cash advance is a `transfer` whose source is a credit card (DEC-077); there is no type of its own.
 - A rejection by `BR-ACC-004` carries `details.accountId` and `details.availableMinor`.
-- With `installments` greater than 1 the server creates the installment plan and its installments
-  (constant principal, the card's rate of that moment). The plan id is the name-based UUID of
+- With `installments` greater than 1 the server creates the installment plan and its installments, at the
+  card's rate and charged as the card does at that moment (BR-ACC-013, BR-ACC-037). The plan id is the name-based UUID of
   `installment-plan:<transaction id>`, so a device can compute it. Editing the transaction replaces the
   plan; deleting it leaves the plan `cancelled`.
 - `EditTransaction` and `DeleteTransaction` accept only transactions recorded by the user; those created
@@ -237,8 +238,15 @@ Installments are paid ahead with `PrepayOccurrences` `{plannedPaymentId, transac
 mode, paidMinor?}` (BR-ACC-029), where `mode` is `fewer` or `lower` and `paidMinor` is what leaves an account in
 another currency. The transfer has origin `installment` without `origin_ref`; for a bank loan it is a debt record. The
 occurrences replaced are kept as text in `transaction.prepaid_plan`, and `DeleteTransaction` or `DeleteDebtMovement`
-restores them. The planned payment of a plan travels in the change feed with `plan_rate` and `plan_method`, so the
-device calculates the same offline.
+restores them. The planned payment of a plan travels in the change feed with `plan_rate`, `plan_method` and
+`plan_first_interest_free`, so the device calculates the same offline.
+
+How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
+abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is
+`fixed_installment`, `constant_principal` or absent while the user has not said it. `CreateAccount` and `UpdateAccount`
+do not carry it, so a version of the app that does not know it changes nothing. With `pendingToo` the pending
+occurrences of each plan with interest, and those kept in `transaction.prepaid_plan`, are calculated again on the same
+dates. An installment can have only interest (BR-ACC-029): confirming it records the expense and no transfer.
 
 Cards are written with `CreateCard`, `UpdateCard` `{id, name, accountId}` and `DeleteCard` `{id}` (BR-ACC-027). The card
 of a credit card is created and deleted by the database with its account, under the same id, and only its `accountId`

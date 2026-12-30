@@ -16,8 +16,10 @@ import com.yourfinanceapp.backend.sharing.application.SharedThingDeleted
 import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -82,8 +84,7 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
         if (account.type != AccountType.LOAN && account.type != AccountType.MORTGAGE || debt <= 0) return
         val monthlyRate = Rates.monthly(account.interestRate!!, account.rateType!!)
         plans.create(
-            db, userId, InstallmentPlans.accountPlanId(accountId), accountId, null, plans.name(db, accountId), debt, monthlyRate,
-            InstallmentPlans.FIXED_INSTALLMENT,
+            db, userId, InstallmentPlans.accountPlanId(accountId), accountId, null, plans.name(db, accountId), debt, PlanTerms(monthlyRate),
             start, Amortization.fixedInstallment(debt, account.termMonths!!, monthlyRate, start),
         )
     }
@@ -154,6 +155,18 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
             values (?::uuid, ?, ?, ?, ?) on conflict (id) do nothing
             """,
         ).params(CreditLimits.changeId(accountId.toString(), at), userId, accountId, limitMinor, java.sql.Timestamp.from(at)).update()
+    }
+
+    /** BR-ACC-037. */
+    fun setCharging(db: JdbcClient, accountId: UUID, charging: CardCharging) {
+        db.sql(
+            """
+            update app.account set installment_method = ?, first_interest_free = ?, advance_installments = ?, abroad_installments = ?, purchase_installments = ?, interest_in_one = ?
+            where id = ?
+            """,
+        ).params(
+            charging.method?.code, charging.firstInterestFree, charging.advanceInstallments, charging.abroadInstallments, charging.purchaseInstallments, charging.interestInOne, accountId,
+        ).update()
     }
 
     fun version(db: JdbcClient, accountId: UUID): Map<String, Any?> =
@@ -255,6 +268,8 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
 
         support.requireUserCurrency(db, payload.currency)
         support.requireUniqueName(db, account.name, payload.id)
+        // BR-ACC-037: how it charges is only of a credit card.
+        if (account.type != AccountType.CREDIT_CARD) support.setCharging(db, payload.id, CardCharging())
         db.sql(
             """
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,

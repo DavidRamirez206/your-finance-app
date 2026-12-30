@@ -2,18 +2,7 @@ package com.yourfinanceapp.rules.interest
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.money.Money
-import java.math.BigDecimal
-import java.math.MathContext
 import java.time.LocalDate
-
-/** How a plan splits its debt: equal principal (BR-ACC-013) or equal installments (BR-ACC-014). */
-enum class PlanMethod(val code: String) {
-    CONSTANT_PRINCIPAL("constant_principal"), FIXED_INSTALLMENT("fixed_installment");
-
-    companion object {
-        fun fromCode(code: String?): PlanMethod? = entries.firstOrNull { it.code == code }
-    }
-}
 
 /** What paying ahead changes in a plan (DEC-241): it ends sooner, or each installment is lower. */
 enum class PrepayMode(val code: String) {
@@ -36,47 +25,47 @@ object Prepayment {
 
     /** [pending] in order of date; the most that can be paid is all their principal, and overdue ones go first. */
     fun check(pending: List<Installment>, amountMinor: Long, today: LocalDate): RuleResult<Long> {
-        if (pending.isEmpty()) return RuleResult.rejected(RULE, "nothing_pending")
+        val owed = pending.sumOf { it.principalMinor }
+        if (owed == 0L) return RuleResult.rejected(RULE, "nothing_pending")
         if (pending.first().dueDate.isBefore(today)) return RuleResult.rejected(RULE, "overdue")
         val checked = Money.checkAmount(amountMinor)
         if (checked is RuleResult.Rejected) return checked
-        if (amountMinor > pending.sumOf { it.principalMinor }) return RuleResult.rejected(RULE, "above_pending")
+        if (amountMinor > owed) return RuleResult.rejected(RULE, "above_pending")
         return RuleResult.ok(amountMinor)
     }
 
     /**
-     * What is pending after [amountMinor], already checked. With [PrepayMode.FEWER] each installment keeps what it paid
-     * and the last ones disappear; with [PrepayMode.LOWER] all of them stay and share what is left. None when
-     * everything was paid.
+     * What is pending after [amountMinor], already checked. With [PrepayMode.FEWER] each installment keeps its size and
+     * the last ones disappear; with [PrepayMode.LOWER] all of them stay and share what is left. None when everything was
+     * paid, but for interest that was already owed ([keepOwedInterest]).
      */
-    fun apply(pending: List<Installment>, amountMinor: Long, mode: PrepayMode, method: PlanMethod, monthlyRate: BigDecimal): PrepayOutcome {
-        val owed = pending.sumOf { it.principalMinor } - amountMinor
-        val first = pending.first()
-        val left = if (owed <= 0) emptyList() else when (method) {
-            PlanMethod.CONSTANT_PRINCIPAL -> {
-                val share = if (mode == PrepayMode.FEWER) first.principalMinor
-                else Money.toMinor(Money.fromMinor(owed).divide(BigDecimal(pending.size), MathContext.DECIMAL128))
-                schedule(pending, owed, monthlyRate) { share }
-            }
-            PlanMethod.FIXED_INSTALLMENT -> {
-                val payment = if (mode == PrepayMode.FEWER) first.principalMinor + first.interestMinor else Amortization.fixedPayment(owed, pending.size, monthlyRate)
-                schedule(pending, owed, monthlyRate) { interest -> payment - interest }
-            }
+    fun apply(pending: List<Installment>, amountMinor: Long, mode: PrepayMode, terms: PlanTerms): PrepayOutcome {
+        val owed = pending.sumOf { it.principalMinor }
+        val left = owed - amountMinor
+        val next = pending.first()
+        val size = when {
+            mode == PrepayMode.LOWER -> Amortization.size(left, pending.size, terms)
+            terms.method == PlanMethod.CONSTANT_PRINCIPAL -> next.principalMinor
+            // Not the amount of the next one: its interest may wait for the second, or be that of two months (BR-ACC-013).
+            else -> next.principalMinor + Amortization.interest(owed, terms.monthlyRate)
         }
-        return PrepayOutcome(left, pending.sumOf { it.interestMinor } - left.sumOf { it.interestMinor })
+        val installments = keepOwedInterest(pending, Amortization.spread(pending, left, terms, size), terms)
+        return PrepayOutcome(installments, pending.sumOf { it.interestMinor } - installments.sumOf { it.interestMinor })
     }
 
-    /** On the dates of [pending] until nothing is owed; the last date takes whatever is left. */
-    private fun schedule(pending: List<Installment>, owedMinor: Long, monthlyRate: BigDecimal, principal: (Long) -> Long): List<Installment> {
-        var outstanding = owedMinor
-        return buildList {
-            for (old in pending) {
-                if (outstanding == 0L) break
-                val interest = Money.toMinor(Money.fromMinor(outstanding).multiply(monthlyRate))
-                val repaid = if (old === pending.last()) outstanding else principal(interest).coerceIn(0, outstanding)
-                outstanding -= repaid
-                add(Installment(old.number, old.dueDate, repaid, interest, old.insuranceMinor))
-            }
+    /**
+     * BR-ACC-013, BR-ACC-029: when the first payment has no interest, that of the first month is not lost in [left], what
+     * replaces [pending]: it still waits for the second payment, or stays in the next one, alone when nothing else is owed.
+     */
+    internal fun keepOwedInterest(pending: List<Installment>, left: List<Installment>, terms: PlanTerms): List<Installment> {
+        if (!terms.firstInterestFree || pending.isEmpty()) return left
+        val next = pending.first()
+        if (next.interestMinor == 0L) return Amortization.firstWithoutInterest(left)
+        val waiting = next.interestMinor - Amortization.interest(pending.sumOf { it.principalMinor }, terms.monthlyRate)
+        return when {
+            waiting <= 0 -> left
+            left.isEmpty() -> listOf(next.copy(principalMinor = 0, interestMinor = waiting))
+            else -> listOf(left.first().let { it.copy(interestMinor = it.interestMinor + waiting) }) + left.drop(1)
         }
     }
 }

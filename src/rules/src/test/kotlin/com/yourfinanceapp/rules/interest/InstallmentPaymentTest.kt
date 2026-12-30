@@ -26,6 +26,10 @@ class InstallmentPaymentTest {
         // Without interest only the principal is converted.
         assertEquals(PaidAmounts(10_000, 0), paid(InstallmentPayment.amounts(false, 40_000_000, 0, 10_000, null)))
         assertEquals("BR-PLN-010", rule(InstallmentPayment.amounts(false, 40_000_000, 0, 10_000, 5)))
+        // And with only interest that was waiting, that is converted (BR-ACC-029).
+        assertEquals(PaidAmounts(0, 600), paid(InstallmentPayment.amounts(false, 0, 2_400_000, null, 600)))
+        assertEquals(PaidAmounts(0, 2_400_000), paid(InstallmentPayment.amounts(true, 0, 2_400_000, null, null)))
+        assertEquals("BR-PLN-010", rule(InstallmentPayment.amounts(false, 0, 2_400_000, 1, 600)))
     }
 
     @Test

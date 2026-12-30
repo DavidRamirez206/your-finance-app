@@ -9,13 +9,13 @@ import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.ledger.RefundableExpense
 import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.ledger.TransactionDraft
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
-import java.math.BigDecimal
 import java.util.UUID
 import org.springframework.stereotype.Component
 
@@ -83,19 +83,19 @@ class RefundExpenseHandler(
     /** What was pending is kept with the refund, so deleting it leaves the plan as it was. */
     private fun lowerInstallments(context: CommandContext, payload: RefundExpensePayload) {
         val db = context.db
-        class Plan(val id: UUID, val paymentId: UUID, val rate: BigDecimal, val method: PlanMethod, val amountMinor: Long)
+        class Plan(val id: UUID, val paymentId: UUID, val terms: PlanTerms, val amountMinor: Long)
         val plan = db.sql(
             """
-            select p.id, pp.id, p.monthly_rate, p.method, pp.amount_minor from app.installment_plan p
+            select p.id, pp.id, p.monthly_rate, p.method, p.first_interest_free, pp.amount_minor from app.installment_plan p
             join app.planned_payment pp on pp.installment_plan_id = p.id where p.origin_transaction_id = ? for update of p
             """,
         ).param(payload.expenseId).query { rs, _ ->
-            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getBigDecimal(3), PlanMethod.fromCode(rs.getString(4))!!, rs.getLong(5))
+            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), PlanTerms(rs.getBigDecimal(3), PlanMethod.fromCode(rs.getString(4))!!, rs.getBoolean(5)), rs.getLong(6))
         }.list().firstOrNull() ?: return
         val pending = plans.pending(db, plan.paymentId)
         if (pending.isEmpty()) return
         db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan(plan.paymentId.toString(), plan.amountMinor, pending).encode(), payload.id).update()
-        val left = Refunds.pendingAfter(pending, payload.amountMinor, plan.method, plan.rate)
+        val left = Refunds.pendingAfter(pending, payload.amountMinor, plan.terms)
         plans.replacePending(db, context.userId, plan.id, left.firstOrNull()?.amountMinor ?: plan.amountMinor, left)
     }
 }

@@ -1,12 +1,14 @@
 package com.yourfinanceapp.backend.installments.application
 
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
+import com.yourfinanceapp.rules.interest.PlanMethod
 import com.yourfinanceapp.rules.interest.PlanNames
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.planned.OccurrenceIds
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -28,8 +30,7 @@ class InstallmentPlans {
         originTransactionId: UUID?,
         name: String,
         principalMinor: Long,
-        monthlyRate: BigDecimal,
-        method: String,
+        terms: PlanTerms,
         start: LocalDate,
         installments: List<Installment>,
         /** DEC-172: the bank loan the plan repays; its installments repay the debt instead of a debt account. */
@@ -37,10 +38,10 @@ class InstallmentPlans {
     ) {
         db.sql(
             """
-            insert into app.installment_plan (id, user_id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate, method, start_date, debt_id)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            insert into app.installment_plan (id, user_id, account_id, origin_transaction_id, principal_minor, installments, monthly_rate, method, first_interest_free, start_date, debt_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-        ).params(planId, userId, accountId, originTransactionId, principalMinor, installments.size, monthlyRate, method, start, debtId).update()
+        ).params(planId, userId, accountId, originTransactionId, principalMinor, installments.size, terms.monthlyRate, terms.method.code, terms.firstInterestFree, start, debtId).update()
 
         val currency = db.sql("select currency from app.account where id = ?").param(accountId).query(String::class.java).single().trim()
         val category = db.sql("select id from app.category where default_key = ?").param(INTEREST_CATEGORY)
@@ -166,6 +167,44 @@ class InstallmentPlans {
         }
     }
 
+    /**
+     * BR-ACC-037: the plans of a credit card with interest are charged as it does now: what is pending, and what a payment
+     * ahead, a refund or cashback replaced, which returns charged in the same way. What was paid does not change. Returns
+     * how many plans changed.
+     */
+    fun chargeAgain(db: JdbcClient, userId: UUID, accountId: UUID, charging: CardCharging): Int {
+        class Plan(val id: UUID, val paymentId: UUID, val terms: PlanTerms, val untouchedPurchase: Boolean)
+        val plans = db.sql(
+            """
+            select p.id, pp.id, p.monthly_rate, p.method, p.first_interest_free,
+              t.type = 'expense' and not exists (select 1 from app.occurrence o where o.planned_payment_id = pp.id and o.state <> 'pending')
+            from app.installment_plan p
+            join app.planned_payment pp on pp.installment_plan_id = p.id
+            join app.transaction t on t.id = p.origin_transaction_id
+            where p.account_id = ? and p.debt_id is null and p.monthly_rate > 0 and p.status <> 'cancelled' for update of p
+            """,
+        ).param(accountId).query { rs, _ ->
+            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), PlanTerms(rs.getBigDecimal(3), PlanMethod.fromCode(rs.getString(4))!!, rs.getBoolean(5)), rs.getBoolean(6))
+        }.list()
+        val replaced = db.sql("select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted and ? in (account_id, destination_account_id)").param(accountId)
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2)) }.list().groupBy { it.second?.paymentId }
+        var changed = 0
+        for (plan in plans) {
+            val pending = pending(db, plan.paymentId)
+            val kept = replaced[plan.paymentId.toString()].orEmpty()
+            if (pending.isEmpty() && kept.isEmpty()) continue
+            val now = charging.again(pending, plan.terms, plan.untouchedPurchase)
+            db.sql("update app.installment_plan set method = ?, first_interest_free = ? where id = ?").params(now.terms.method.code, now.terms.firstInterestFree, plan.id).update()
+            for ((transactionId, before) in kept) {
+                val again = charging.again(before!!.installments, plan.terms, plan.untouchedPurchase).installments
+                db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(before.copy(amountMinor = again.first().amountMinor, installments = again).encode(), transactionId).update()
+            }
+            if (pending.isNotEmpty()) replacePending(db, userId, plan.id, now.installments.first().amountMinor, now.installments)
+            changed++
+        }
+        return changed
+    }
+
     /** BR-ACC-029: the payment ahead [transactionId] is deleted, so its plan is again as it was before it. */
     fun restorePrepaid(db: JdbcClient, userId: UUID, transactionId: UUID) {
         val prepaid = PrepaidPlan.decode(
@@ -190,9 +229,6 @@ class InstallmentPlans {
     companion object {
         const val INTEREST_CATEGORY = "financial_expenses_loans_interest"
         const val INSURANCE_CATEGORY = "financial_expenses_insurance"
-        const val CONSTANT_PRINCIPAL = "constant_principal"
-        const val FIXED_INSTALLMENT = "fixed_installment"
-
         fun planId(transactionId: UUID): UUID = UUID.fromString(PlanIds.forTransaction(transactionId.toString()))
         fun accountPlanId(accountId: UUID): UUID = UUID.fromString(PlanIds.forAccount(accountId.toString()))
         fun plannedPaymentId(planId: UUID): UUID = UUID.fromString(PlanIds.payment(planId.toString()))

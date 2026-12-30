@@ -67,13 +67,13 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         }
     }
 
-    /** BR-ACC-029: the installments of a plan are calculated again on the device, with the rate and method they were made with. */
+    /** BR-ACC-029: the installments of a plan are calculated again on the device, with the rate and the way of charging they were made with. */
     private fun planTerms(lookup: Lookup, payments: List<ObjectNode>) {
         val planned = payments.filter { it.textOrNull("installment_plan_id") != null }
-        val terms = lookup.one("select id::text, monthly_rate::text || ' ' || method from app.installment_plan where id = any(:ids::uuid[])", planned.mapNotNull { it.textOrNull("installment_plan_id") })
+        val terms = lookup.one("select id::text, monthly_rate::text || ' ' || method || ' ' || first_interest_free from app.installment_plan where id = any(:ids::uuid[])", planned.mapNotNull { it.textOrNull("installment_plan_id") })
         planned.forEach { row ->
-            val (rate, method) = terms[row.textOrNull("installment_plan_id")]?.split(' ') ?: return@forEach
-            row.put("plan_rate", rate).put("plan_method", method)
+            val (rate, method, firstFree) = terms[row.textOrNull("installment_plan_id")]?.split(' ') ?: return@forEach
+            row.put("plan_rate", rate).put("plan_method", method).put("plan_first_interest_free", firstFree.toBoolean())
         }
     }
 

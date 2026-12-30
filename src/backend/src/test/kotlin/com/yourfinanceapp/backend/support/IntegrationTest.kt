@@ -70,6 +70,12 @@ abstract class IntegrationTest {
         return CommandAnswer(result.status, mapper.readTree(result.contentAsString))
     }
 
+    /** BR-ACC-037: a card whose installments go down, as every one did before DEC-295. */
+    protected fun goesDown(user: TestUser, card: UUID) {
+        val answer = command(user, "SetCardCharging", mapOf("id" to card, "method" to "constant_principal"))
+        check(answer.outcome == "accepted") { answer.body.toString() }
+    }
+
     /** Makes two users friends the way the app does: a request and its acceptance (FR-SOC-003, FR-SOC-004). */
     protected fun befriend(a: TestUser, b: TestUser) {
         val sent = mockMvc.perform(

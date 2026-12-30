@@ -2,6 +2,7 @@ package com.yourfinanceapp.rules.account
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.PlanTerms
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -16,9 +17,9 @@ class CardCycleTest {
     @Test
     fun `AC-ACC-030-01 what is bought until the cut is paid in its statement, and the next day in the next one`() {
         assertEquals(listOf("2026-02-05", "2026-03-05"), listOf("2026-01-15", "2026-01-16").map { "${card.dueDate(day(it), 1)}" })
-        assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), Amortization.constantPrincipal(120_000_000, 3, BigDecimal("0.02"), day("2026-01-10"), card).map { "${it.dueDate}" })
+        assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), Amortization.card(120_000_000, 3, PlanTerms(BigDecimal("0.02")), day("2026-01-10"), card).map { "${it.dueDate}" })
         // Without the days, one month after the purchase, as before.
-        assertEquals("2026-02-10", "${Amortization.constantPrincipal(120_000_000, 3, BigDecimal("0.02"), day("2026-01-10")).first().dueDate}")
+        assertEquals("2026-02-10", "${Amortization.card(120_000_000, 3, PlanTerms(BigDecimal("0.02")), day("2026-01-10")).first().dueDate}")
         // The payment can be in the same month as the cut.
         assertEquals("2026-01-25", "${CardCycle(5, 25).dueDate(day("2026-01-03"), 1)}")
     }

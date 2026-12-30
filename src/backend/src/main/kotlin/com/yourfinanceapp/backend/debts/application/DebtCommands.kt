@@ -249,8 +249,7 @@ class CreateDebtHandler(
             val planId = com.yourfinanceapp.backend.installments.application.InstallmentPlans.planId(if (payload.existed) payload.id else payload.transactionId)
             plans.create(
                 db, context.userId, planId, account.id, null, bank, payload.amountMinor,
-                com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!),
-                com.yourfinanceapp.backend.installments.application.InstallmentPlans.FIXED_INSTALLMENT, today, schedule, debtId = payload.id,
+                com.yourfinanceapp.rules.interest.PlanTerms(com.yourfinanceapp.rules.interest.Rates.monthly(payload.interestRate!!, rateType!!)), today, schedule, debtId = payload.id,
             )
         }
         if (payload.linked) links.offer(context, payload, kind, currency)

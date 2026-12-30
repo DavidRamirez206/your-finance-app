@@ -6,6 +6,8 @@ import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.InstallmentPayment
 import com.yourfinanceapp.rules.interest.PaidAmounts
+import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -107,17 +109,23 @@ class MoneyEdgesTest {
     fun `BR-ACC-013 BR-ACC-014 plans at the limits of principal, installments and term`() {
         val start = LocalDate.of(2026, 1, 31)
         val rate = BigDecimal("0.02")
-        assertEquals(listOf(100_00L to 2_00L), Amortization.constantPrincipal(100_00, 1, rate, start).map { it.principalMinor to it.interestMinor })
-        val two = Amortization.constantPrincipal(1, 2, rate, start)
-        assertEquals(1, two.sumOf { it.principalMinor })
-        val most = Amortization.constantPrincipal(100_00, 48, rate, start)
-        assertEquals(48, most.size)
-        assertEquals(100_00, most.sumOf { it.principalMinor })
-        assertEquals(LocalDate.of(2026, 2, 28), most.first().dueDate)
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(0, 2, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(-1, 2, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(100, 0, rate, start) }
-        assertFailsWith<IllegalArgumentException> { Amortization.constantPrincipal(100, 49, rate, start) }
+        for (terms in listOf(PlanTerms(rate), PlanTerms(rate, PlanMethod.CONSTANT_PRINCIPAL))) {
+            assertEquals(listOf(100_00L to 2_00L), Amortization.card(100_00, 1, terms, start).map { it.principalMinor to it.interestMinor })
+            // So little that not every month has a cent: there are as many payments as cents, never one of nothing.
+            for ((cents, installments) in listOf(1L to 2, 10L to 48, 30L to 60)) {
+                val few = Amortization.card(cents, installments, terms, start)
+                assertEquals(cents, few.sumOf { it.principalMinor })
+                assertEquals(true, few.size <= installments && few.all { it.principalMinor > 0 })
+            }
+            val most = Amortization.card(100_00, 60, terms, start)
+            assertEquals(60, most.size)
+            assertEquals(100_00, most.sumOf { it.principalMinor })
+            assertEquals(LocalDate.of(2026, 2, 28), most.first().dueDate)
+            assertFailsWith<IllegalArgumentException> { Amortization.card(0, 2, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(-1, 2, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(100, 0, terms, start) }
+            assertFailsWith<IllegalArgumentException> { Amortization.card(100, 61, terms, start) }
+        }
 
         val single = Amortization.fixedInstallment(100_00, 1, rate, start)
         assertEquals(listOf(100_00L to 2_00L), single.map { it.principalMinor to it.interestMinor })

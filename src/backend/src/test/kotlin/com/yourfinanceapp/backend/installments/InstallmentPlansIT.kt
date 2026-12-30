@@ -31,7 +31,8 @@ class InstallmentPlansIT : IntegrationTest() {
         return id
     }
 
-    private fun visa(user: TestUser) = account(user, "Visa", "credit_card", extra = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24.00", "rateType" to "namv"))
+    /** The card of AC-ACC-014-01, whose installments go down. */
+    private fun visa(user: TestUser) = account(user, "Visa", "credit_card", extra = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24.00", "rateType" to "namv")).also { goesDown(user, it) }
 
     private fun loan(user: TestUser, rate: String, debt: Long = 1_000_000_000, type: String = "loan", term: Int = 12) =
         account(user, "Car loan", type, -debt, mapOf("interestRate" to rate, "rateType" to "mv", "termMonths" to term), at = purchaseTime)
@@ -76,7 +77,7 @@ class InstallmentPlansIT : IntegrationTest() {
         asUser(user) { it.sql("select status from app.installment_plan where account_id = ?").param(accountId).query(String::class.java).list().firstOrNull() }
 
     @Test
-    fun `AC-ACC-014-01 constant principal with interest`() {
+    fun `AC-ACC-014-01 installments that go down`() {
         val user = registerUser()
         val card = visa(user)
         val id = purchase(user, card)

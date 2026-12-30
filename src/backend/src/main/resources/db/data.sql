@@ -587,7 +587,7 @@ create table if not exists app.transaction (
   warranty_product         app.name_30,
   warranty_reminder_sent   boolean not null default false,
   gross_amount_minor       app.amount_minor,
-  installments             smallint not null default 1 check (installments between 1 and 48),
+  installments             smallint not null default 1 check (installments between 1 and 60),
   origin                   app.transaction_origin not null default 'manual',
   origin_ref               uuid,
   group_id                 uuid references app.grp (id) on delete set null,
@@ -969,6 +969,27 @@ begin
   end if;
 end
 $$;
+-- DEC-295, BR-ACC-037: how a credit card charges what is paid in installments, and the installments it remembers.
+alter table app.account add column if not exists installment_method app.plan_method;
+alter table app.account add column if not exists first_interest_free boolean not null default false;
+alter table app.account add column if not exists advance_installments smallint;
+alter table app.account add column if not exists abroad_installments smallint;
+alter table app.account add column if not exists purchase_installments smallint;
+alter table app.account add column if not exists interest_in_one boolean not null default false;
+comment on column app.account.installment_method is 'Null until the user says it: equal installments for what is new, and what goes down since before stays (FR-ACC-034).';
+comment on column app.account.first_interest_free is 'The first payment of a purchase has no interest; the second one has that of both months (BR-ACC-013).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_charging' and conrelid = 'app.account'::regclass) then
+    alter table app.account add constraint account_card_charging check (
+      (type = 'credit_card' and advance_installments between 1 and 60 and abroad_installments between 1 and 60 and purchase_installments between 1 and 60)
+      or (installment_method is null and not first_interest_free and advance_installments is null and abroad_installments is null
+          and purchase_installments is null and not interest_in_one));
+  end if;
+end
+$$;
+-- How each plan is charged stays with it (BR-ACC-015).
+alter table app.installment_plan add column if not exists first_interest_free boolean not null default false;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.
 alter table app.account add column if not exists disabled boolean not null default false;
 -- DEC-235: where the debit card of an account was kept before cards had a table of their own (app.card, DEC-247). Always null since then.
@@ -2129,6 +2150,16 @@ begin
       refunded_minor <= amount_minor and (refunded_minor = 0 or type = 'expense')
       and (origin not in ('refund', 'cashback') or (type = 'income' and origin_ref is not null))
       and (not interest_free or (type = 'expense' and installments > 1)));
+  end if;
+end $$;
+
+-- DEC-295, BR-TRX-022: a database from before allowed 48 installments.
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'transaction_installments_check' and conrelid = 'app.transaction'::regclass
+             and pg_get_constraintdef(oid) like '%48%') then
+    alter table app.transaction drop constraint transaction_installments_check;
+    alter table app.transaction add constraint transaction_installments_check check (installments between 1 and 60);
   end if;
 end $$;
 
