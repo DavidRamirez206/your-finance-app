@@ -177,7 +177,8 @@ object CardPayments {
         }
         val interest = covered.debts.sumOf { debt -> debt.pays.sumOf { it.interestMinor } }
         val fromAccount = min(interest, amountMinor)
-        val charges = covered.debts.filter { it.pays.isNotEmpty() || it.replaced != null }.map { PaidCharge(it.charge.id, it.pays, it.left, it.replaced, it.calculatedOfPaid) }
+        // Always in the same order, whichever way the debts were read, so that the device and the server keep the same.
+        val charges = covered.debts.filter { it.pays.isNotEmpty() || it.replaced != null }.sortedBy { it.charge.id }.map { PaidCharge(it.charge.id, it.pays, it.left, it.replaced, it.calculatedOfPaid) }
         val unpaid = reached?.unpaid
         val aside = amountMinor - interest - charges.sumOf { it.principalMinor } + (unpaid?.amountMinor ?: 0)
         val after = book.copy(

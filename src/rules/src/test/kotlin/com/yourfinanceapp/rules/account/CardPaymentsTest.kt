@@ -82,8 +82,8 @@ class CardPaymentsTest {
         assertEquals(154_245_16, book.minimum())
         val paid = book.pay(154_245_16)
         assertEquals(Triple(142_762_57L, 11_482_59L, 0L), paid.parts())
-        assertEquals(listOf("laptop" to "2027-01-05", "advance" to "2027-01-05"), paid.charges.map { it.id to it.pays.single().dueDate.toString() })
-        assertEquals(listOf(9, 35), paid.charges.map { it.left.size })
+        assertEquals(listOf("advance" to "2027-01-05", "laptop" to "2027-01-05"), paid.charges.map { it.id to it.pays.single().dueDate.toString() })
+        assertEquals(listOf(35, 9), paid.charges.map { it.left.size })
     }
 
     @Test
@@ -342,6 +342,15 @@ class CardPaymentsTest {
         // Everything, also after a payment ahead.
         val after = book.pay(120_000_00).after
         assertEquals(CardPayments.everythingMinor(book) - 120_000_00, CardPayments.everythingMinor(after))
+    }
+
+    @Test
+    fun `BR-ACC-045 a payment says what it paid in the same order wherever it is recorded`() {
+        val book = visa() + advance(); val turned = book.copy(charges = book.charges.reversed())
+        for (amount in listOf(book.minimum(), book.minimum() + 60_000_00, 30_000_00, CardPayments.everythingMinor(book))) {
+            assertEquals(book.pay(amount).charges, turned.pay(amount).charges)
+            assertEquals(listOf("advance", "laptop"), turned.pay(amount).charges.map { it.id })
+        }
     }
 
     @Test
