@@ -34,7 +34,8 @@ class PocketsTest {
 
     @Test
     fun `AC-ACC-027-02 which accounts have pockets, and how many`() {
-        assertEquals(setOf(AccountType.CASH, AccountType.CHECKING, AccountType.SAVINGS), AccountType.entries.filter { it.acceptsPockets }.toSet())
+        assertEquals(setOf(AccountType.GENERAL, AccountType.CASH, AccountType.CHECKING, AccountType.SAVINGS), AccountType.entries.filter { it.acceptsPockets }.toSet())
+        assertEquals(RuleResult.ok(Unit), Pockets.checkNew(AccountType.GENERAL, joint = false, existing = 0))
         assertEquals(RuleResult.ok(Unit), Pockets.checkNew(AccountType.SAVINGS, joint = false, existing = 9))
         assertEquals("BR-ACC-032" to "too_many", rejected(Pockets.checkNew(AccountType.SAVINGS, joint = false, existing = 10)))
         assertEquals("BR-ACC-032" to "type", rejected(Pockets.checkNew(AccountType.INVESTMENT, joint = false, existing = 0)))

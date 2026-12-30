@@ -77,9 +77,10 @@ class PocketsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-027-02 only cash, checking and savings accounts of one person have pockets, up to 10`() {
+    fun `AC-ACC-027-02 only general, cash, checking and savings accounts of one person have pockets, up to 10`() {
         val ana = registerUser(); val luis = registerUser(); befriend(ana, luis)
         assertEquals("error.br_acc_032.type", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), account(ana, type = "investment"), "Trip"))))
+        pocket(ana, account(ana, type = "general"), holds = 1_000_000)
         val nequi = account(ana)
         repeat(10) { pocket(ana, nequi, "Pocket $it") }
         assertEquals("error.br_acc_032.too_many", refused(run(ana, "CreatePocket", data(UUID.randomUUID(), nequi, "One more"))))

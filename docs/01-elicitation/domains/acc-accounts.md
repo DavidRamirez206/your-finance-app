@@ -639,9 +639,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-032 — Pockets
 
-- **Rule:** Only cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Only a pocket that holds nothing is deleted, and its history with it; one that a goal saves in is not deleted. The pockets go with their account.
+- **Rule:** Only general, cash, checking and savings accounts that are enabled and not joint have pockets, up to 10 each. Names are unique in the account, ignoring letter case and accents, and have 1 to 30 characters. What the pockets hold is part of the balance and is never above it; the available money is the balance less what they hold. Money is put in up to what is available and taken out up to what the pocket holds, from 0.01. No operation leaves the balance below what the pockets hold. While an account has pockets its currency is not changed, nor its type to one without them. Only a pocket that holds nothing is deleted, and its history with it; one that a goal saves in is not deleted. The pockets go with their account.
 - **On violation:** The operation is refused; when the balance is enough but the money is in pockets, the user is told to take it out first.
-- **Source:** DEC-253, DEC-279
+- **Source:** DEC-253, DEC-279, DEC-309
 - **Status:** confirmed
 - **Applies to:** FR-ACC-027, FR-ACC-028, FR-TRX-002, FR-TRX-003
 

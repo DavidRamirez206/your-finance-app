@@ -2737,3 +2737,11 @@
   - A transfer does not pay the installments of a credit card. When the user starts one to a card that has some, the system says so and offers to pay the card, with the amount and the account that were already given. The transfer can still be recorded.
   - Where one installment of a credit card is paid, the whole card can be paid too.
 - **Changes:** AC-ACC-042-43, AC-ACC-042-44 (new); FR-ACC-042, UI-TRX-004, UI-PLN-002, UI-ACC-013 (amended).
+
+### DEC-309 — General accounts also have pockets
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:** A general account of one person can have pockets, with the same limits as a cash, checking or savings account. The available money of the home and of the gauges is still that of cash, checking and savings accounts (DEC-168).
+- **Changes:** BR-ACC-032, AC-ACC-027-02, UI-ACC-006 (amended); amends DEC-253.

@@ -1559,7 +1559,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Actor:** user · **Trigger:** looking at an account
 
 **Preconditions**
-- The account is cash, checking or savings, enabled and not joint.
+- The account is general, cash, checking or savings, enabled and not joint.
 
 **Main flow**
 1. The user gives a name, a color and an icon, and confirms.
@@ -1581,9 +1581,9 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   When the user renames it to "Beach", takes out the 200,000.00 and later deletes it
   Then every device of theirs shows it, and the 500,000.00 are available
 - **AC-ACC-027-02 — Which accounts and how many (BR-ACC-032)**
-  Given an investment account, a joint account and an account with 10 pockets
+  Given a general account, an investment account, a joint account and an account with 10 pockets
   When the user creates a pocket in each
-  Then the three are refused, each with its reason
+  Then the general account has it, and the other three are refused, each with its reason
 - **AC-ACC-027-03 — Names (BR-ACC-032)**
   Given the pocket "Trip"
   When the user creates "trip" in the same account
@@ -1601,7 +1601,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   When the user deletes it
   Then it is refused and they are told to take the money out first; once it holds 0.00 it is deleted
 
-**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253, DEC-279
+**Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253, DEC-279, DEC-309
 
 ### FR-ACC-028 — Put money in a pocket and take it out
 
