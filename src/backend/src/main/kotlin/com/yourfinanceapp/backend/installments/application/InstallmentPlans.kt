@@ -3,6 +3,7 @@ package com.yourfinanceapp.backend.installments.application
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardInstallments
+import com.yourfinanceapp.rules.account.PlanInCourse
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
 import com.yourfinanceapp.rules.interest.PlanMethod
@@ -14,6 +15,9 @@ import java.time.LocalDate
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
+
+/** The [plan] of a credit card as it is stored: the purchase or cash advance it is of, when it has one, and the payments ahead and refunds that [lowered] it. */
+class StoredPlan(val id: UUID, val transactionId: UUID?, val lowered: List<Pair<UUID, PrepaidPlan>>, val plan: PlanInCourse)
 
 /**
  * Installment plans and the planned payment each one produces (FR-ACC-014, FR-ACC-015, BR-PLN-011): one
@@ -184,43 +188,54 @@ class InstallmentPlans {
         }
     }
 
+    /** The plans of the credit card [accountId], or only [planId], with what can still change of them (BR-ACC-037, BR-ACC-042). */
+    fun inCourse(db: JdbcClient, accountId: UUID, planId: UUID? = null): List<StoredPlan> {
+        class Row(val id: UUID, val paymentId: UUID, val origin: UUID?, val purchase: Boolean, val terms: PlanTerms)
+        val rows = db.sql(
+            """
+            select p.id, pp.id, p.origin_transaction_id, coalesce(t.type = 'expense', false), p.monthly_rate, p.method, p.first_interest_free
+            from app.installment_plan p
+            join app.planned_payment pp on pp.installment_plan_id = p.id
+            left join app.transaction t on t.id = p.origin_transaction_id
+            where p.account_id = ? and p.debt_id is null and p.status <> 'cancelled' and p.id = coalesce(?::uuid, p.id) order by p.id for update of p
+            """,
+        ).params(accountId, planId).query { rs, _ ->
+            Row(
+                rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), rs.getBoolean(4),
+                PlanTerms(rs.getBigDecimal(5), PlanMethod.fromCode(rs.getString(6))!!, rs.getBoolean(7)),
+            )
+        }.list()
+        val lowered = db.sql(
+            "select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted and ? in (account_id, destination_account_id) order by recorded_at, id",
+        ).param(accountId).query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2))!! }.list().groupBy { it.second.paymentId }
+        return rows.map { row ->
+            val paid = db.sql("select due_date from app.occurrence where planned_payment_id = ? and state <> 'pending' order by due_date").param(row.paymentId).query(LocalDate::class.java).list()
+            val by = lowered[row.paymentId.toString()].orEmpty()
+            StoredPlan(row.id, row.origin, by, PlanInCourse(row.terms, pending(db, row.paymentId), paid, row.purchase, by.map { it.second.installments }))
+        }
+    }
+
+    /** [now] is what [before] becomes: how it is charged, what is pending and what each movement that lowered it gives back. What was paid stays. */
+    fun change(db: JdbcClient, userId: UUID, before: StoredPlan, now: PlanInCourse) {
+        db.sql("update app.installment_plan set monthly_rate = ?, method = ?, first_interest_free = ?, installments = ? where id = ?")
+            .params(now.terms.monthlyRate, now.terms.method.code, now.terms.firstInterestFree, now.paid.size + now.pending.size, before.id).update()
+        before.lowered.zip(now.replaced).forEach { (movement, installments) ->
+            val (transactionId, prepaid) = movement
+            db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(prepaid.copy(amountMinor = installments.first().amountMinor, installments = installments).encode(), transactionId).update()
+        }
+        if (now.pending.isNotEmpty()) replacePending(db, userId, before.id, now.pending.first().amountMinor, now.pending)
+    }
+
     /**
      * BR-ACC-037: the plans of a credit card with interest are charged as it does now: what is pending, and what a payment
      * ahead, a refund or cashback replaced, which returns charged in the same way. What was paid does not change. Returns
      * how many plans changed.
      */
-    fun chargeAgain(db: JdbcClient, userId: UUID, accountId: UUID, charging: CardCharging): Int {
-        class Plan(val id: UUID, val paymentId: UUID, val terms: PlanTerms, val untouchedPurchase: Boolean)
-        val plans = db.sql(
-            """
-            select p.id, pp.id, p.monthly_rate, p.method, p.first_interest_free,
-              coalesce(t.type = 'expense', false) and not exists (select 1 from app.occurrence o where o.planned_payment_id = pp.id and o.state <> 'pending')
-            from app.installment_plan p
-            join app.planned_payment pp on pp.installment_plan_id = p.id
-            left join app.transaction t on t.id = p.origin_transaction_id
-            where p.account_id = ? and p.debt_id is null and p.monthly_rate > 0 and p.status <> 'cancelled' for update of p
-            """,
-        ).param(accountId).query { rs, _ ->
-            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), PlanTerms(rs.getBigDecimal(3), PlanMethod.fromCode(rs.getString(4))!!, rs.getBoolean(5)), rs.getBoolean(6))
-        }.list()
-        val replaced = db.sql("select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted and ? in (account_id, destination_account_id)").param(accountId)
-            .query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2)) }.list().groupBy { it.second?.paymentId }
-        var changed = 0
-        for (plan in plans) {
-            val pending = pending(db, plan.paymentId)
-            val kept = replaced[plan.paymentId.toString()].orEmpty()
-            if (pending.isEmpty() && kept.isEmpty()) continue
-            val now = charging.again(pending, plan.terms, plan.untouchedPurchase)
-            if (now.terms == plan.terms) continue
-            db.sql("update app.installment_plan set method = ?, first_interest_free = ? where id = ?").params(now.terms.method.code, now.terms.firstInterestFree, plan.id).update()
-            for ((transactionId, before) in kept) {
-                val again = charging.again(before!!.installments, plan.terms, plan.untouchedPurchase).installments
-                db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(before.copy(amountMinor = again.first().amountMinor, installments = again).encode(), transactionId).update()
-            }
-            if (pending.isNotEmpty()) replacePending(db, userId, plan.id, now.installments.first().amountMinor, now.installments)
-            changed++
-        }
-        return changed
+    fun chargeAgain(db: JdbcClient, userId: UUID, accountId: UUID, charging: CardCharging): Int = inCourse(db, accountId).count { plan ->
+        val now = plan.plan.charged(charging)
+        val changes = now != plan.plan && (now.pending.isNotEmpty() || now.replaced.isNotEmpty())
+        if (changes) change(db, userId, plan, now)
+        changes
     }
 
     /** BR-ACC-029: the payment ahead [transactionId] is deleted, so its plan is again as it was before it. */

@@ -11,6 +11,7 @@ import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardCycle
 import com.yourfinanceapp.rules.account.CardInstallments
 import com.yourfinanceapp.rules.account.CardPart
+import com.yourfinanceapp.rules.account.CardPlans
 import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CreditCards
 import com.yourfinanceapp.rules.interest.PlanMethod
@@ -49,6 +50,20 @@ class CardDebts {
         }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
         EnabledAccounts.require(db, listOf(id))
         return card
+    }
+
+    /** The credit card of the plan [id], which is not cancelled nor paid, and the purchase or cash advance it is of. */
+    fun ofPlan(db: JdbcClient, id: UUID): Pair<UUID, UUID?> =
+        db.sql("select account_id, origin_transaction_id from app.installment_plan where id = ? and debt_id is null and status = 'active' for update").param(id)
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+
+    /** The day on which the user did it, where they were. */
+    fun today(context: CommandContext): LocalDate = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
+
+    /** What the purchase or cash advance [id] says of its installments (BR-TRX-032): only a purchase in several is free of interest, and only one in a single one has it apart. */
+    fun say(db: JdbcClient, id: UUID, installments: Int, interest: Boolean) {
+        db.sql("update app.transaction set installments = ?, interest_free = type = 'expense' and ?, interest_in_one = ? where id = ?")
+            .params(installments, !interest && installments > 1, interest && installments == 1, id).update()
     }
 
     /** BR-ACC-028: what [card] owes without installments. */
@@ -95,7 +110,7 @@ class PutInInstallmentsHandler(private val support: AccountSupport, private val 
         val card = cards.lock(db, payload.accountId, CardInstallments.RULE)
         val recorded = payload.transactionId?.let { recorded(db, it, card.id) }
         val name = payload.name?.takeIf { recorded == null }?.let { TextLimits.checkRequired(it, TextLimits.NAME, CardInstallments.RULE).orReject() }
-        val today = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
+        val today = cards.today(context)
         val owed = cards.withoutInstallments(db, card).let { if (recorded == null) it else min(it, recorded.leftMinor) }
         val plan = CardInstallments.put(
             CardPart(payload.amountMinor, payload.paidMinor, payload.installments, recorded?.advance ?: payload.advance, payload.ratePercent, payload.monthPaid, recorded?.takeUnless { it.advance }?.on),
@@ -107,12 +122,7 @@ class PutInInstallmentsHandler(private val support: AccountSupport, private val 
             db, context.userId, planId, card.id, payload.transactionId, name ?: plans.name(db, card.id, recorded?.note, recorded?.categoryId),
             payload.amountMinor, plan.terms, today, plan.installments, nameAuto = name == null,
         )
-        if (recorded != null) {
-            val interest = plan.terms.monthlyRate.signum() > 0
-            val count = plan.installments.size
-            db.sql("update app.transaction set installments = ?, interest_free = ?, interest_in_one = ? where id = ?")
-                .params(count, !interest && !recorded.advance && count > 1, interest && count == 1, payload.transactionId).update()
-        }
+        payload.transactionId?.let { cards.say(db, it, plan.installments.size, interest = plan.terms.monthlyRate.signum() > 0) }
         return mapOf("planId" to planId, "installments" to plan.installments.size)
     }
 
@@ -141,10 +151,32 @@ class TakeBackInstallmentsHandler(private val support: AccountSupport, private v
     override fun handle(context: CommandContext): Map<String, Any?> {
         val id = support.payload(context, TakeBackInstallmentsPayload::class.java).id
         val db = context.db
-        val (accountId, transactionId) = db.sql("select account_id, origin_transaction_id from app.installment_plan where id = ? and debt_id is null and status = 'active' for update").param(id)
-            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        val (accountId, transactionId) = cards.ofPlan(db, id)
         cards.lock(db, accountId, CardInstallments.RULE)
         plans.takeBack(db, id, transactionId)
         return emptyMap()
+    }
+}
+
+/** [installments] for what is left of the plan [id] of a credit card, and its monthly rate, in percent, when it is another one. */
+data class ChangeInstallmentsPayload(val id: UUID, val installments: Int, val ratePercent: BigDecimal? = null)
+
+/** FR-ACC-039, BR-ACC-042: what no closed statement of a credit card has charged yet of one of its plans is paid in other installments. No balance changes. */
+@Component
+class ChangeInstallmentsHandler(private val support: AccountSupport, private val cards: CardDebts, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "ChangeInstallments"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = support.payload(context, ChangeInstallmentsPayload::class.java)
+        val db = context.db
+        val card = cards.lock(db, cards.ofPlan(db, payload.id).first, CardPlans.CHANGE)
+        val stored = plans.inCourse(db, card.id, payload.id).single()
+        val change = CardPlans.change(stored.plan, payload.installments, payload.ratePercent, card.terms, cards.today(context)).orRejectWithReason()
+        if (change.none) plans.takeBack(db, stored.id, stored.transactionId)
+        else {
+            if (change.plan != stored.plan) plans.change(db, context.userId, stored, change.plan)
+            if (change.whole && stored.transactionId != null) cards.say(db, stored.transactionId, change.plan.pending.size, interest = change.plan.terms.monthlyRate.signum() > 0)
+        }
+        return mapOf("installments" to if (change.none) 0 else change.plan.pending.size)
     }
 }
