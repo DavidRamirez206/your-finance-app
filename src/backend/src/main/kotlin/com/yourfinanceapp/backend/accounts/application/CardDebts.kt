@@ -131,7 +131,7 @@ class PutInInstallmentsHandler(private val support: AccountSupport, private val 
     private fun recorded(db: JdbcClient, id: UUID, cardId: UUID): Recorded {
         val (recorded, planned) = db.sql(
             """
-            select type = 'transfer', (recorded_at at time zone recorded_zone)::date, amount_minor - refunded_minor, note, category_id, installments > 1 or interest_in_one
+            select type = 'transfer', coalesce(occurred_on, (recorded_at at time zone recorded_zone)::date), amount_minor - refunded_minor, note, category_id, installments > 1 or interest_in_one
             from app.transaction where id = ? and not deleted and type in ('expense', 'transfer') and ? in (account_id, source_account_id) for update
             """,
         ).params(id, cardId).query { rs, _ ->

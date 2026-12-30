@@ -35,9 +35,9 @@ class CardDebtIT : IntegrationTest() {
     private fun put(user: TestUser, card: UUID, amount: Long, vararg what: Pair<String, Any?>, id: UUID = UUID.randomUUID()) =
         run(user, "PutInInstallments", mapOf("id" to id, "accountId" to card, "amountMinor" to amount) + what)
 
-    private fun buy(user: TestUser, card: UUID, amount: Long, installments: Int = 1): UUID = UUID.randomUUID().also { id ->
+    private fun buy(user: TestUser, card: UUID, amount: Long, installments: Int = 1, happened: String? = null): UUID = UUID.randomUUID().also { id ->
         val category = one(user, "select id::text from app.category where default_key = 'food_drinks_restaurant'")
-        ok(run(user, "RecordTransaction", mapOf("id" to id, "type" to "expense", "amountMinor" to amount, "accountId" to card, "categoryId" to category, "note" to "Table", "paymentMethod" to "credit_card", "installments" to installments)))
+        ok(run(user, "RecordTransaction", mapOf("id" to id, "type" to "expense", "amountMinor" to amount, "accountId" to card, "categoryId" to category, "note" to "Table", "paymentMethod" to "credit_card", "installments" to installments, "occurredOn" to happened)))
     }
 
     private fun one(user: TestUser, sql: String, vararg params: Any): String? = asUser(user) { it.sql(sql).params(*params).query(String::class.java).list().firstOrNull() }
@@ -140,6 +140,19 @@ class CardDebtIT : IntegrationTest() {
         assertEquals("1 false true", one(user, "select installments || ' ' || interest_free || ' ' || interest_in_one from app.transaction where id = ?", table))
         ok(run(user, "DeleteTransaction", mapOf("id" to refund)))
         assertEquals(listOf(61_200_00L), rows(user, plan).map { it.amount }, "the plan is not the one that the refund lowered")
+    }
+
+    @Test
+    fun `BR-ACC-041 a purchase recorded later is of the day it happened`() {
+        val user = registerUser()
+        val card = visa(user, 0)
+        // Recorded on December 20 and made on the 14th: it is in the statement of the 15th, paid on January 5.
+        val table = buy(user, card, 90_000_00, happened = "2026-12-14")
+        ok(put(user, card, 90_000_00, "transactionId" to table, "installments" to 3))
+        assertEquals("2027-01-05", rows(user, UUID.fromString(PlanIds.forTransaction(table.toString()))).first().due)
+        val chair = buy(user, card, 90_000_00)
+        ok(put(user, card, 90_000_00, "transactionId" to chair, "installments" to 3))
+        assertEquals("2027-02-05", rows(user, UUID.fromString(PlanIds.forTransaction(chair.toString()))).first().due)
     }
 
     @Test
