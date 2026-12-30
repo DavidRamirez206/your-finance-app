@@ -25,8 +25,6 @@ data class CardCycle(val cutoffDay: Int, val paymentDay: Int) {
     private fun firstFrom(from: LocalDate, day: Int): LocalDate =
         on(YearMonth.from(from), day).takeIf { it >= from } ?: on(YearMonth.from(from).plusMonths(1), day)
 
-    private fun on(month: YearMonth, day: Int): LocalDate = month.atDay(minOf(day, month.lengthOfMonth()))
-
     companion object {
         const val RULE = "BR-ACC-034"
         val DAYS = 1..31
@@ -38,6 +36,9 @@ data class CardCycle(val cutoffDay: Int, val paymentDay: Int) {
             cutoffDay !in DAYS || paymentDay !in DAYS -> RuleResult.rejected(RULE, "day")
             else -> RuleResult.ok(CardCycle(cutoffDay, paymentDay))
         }
+
+        /** [day] of [month], or its last one when it has no such day. */
+        internal fun on(month: YearMonth, day: Int): LocalDate = month.atDay(minOf(day, month.lengthOfMonth()))
 
         /** The cycle of a stored card, which was checked when it was saved. */
         fun of(cutoffDay: Int?, paymentDay: Int?): CardCycle? = if (cutoffDay == null || paymentDay == null) null else CardCycle(cutoffDay, paymentDay)
