@@ -62,7 +62,7 @@
 
 ### UI-ACC-009 — Installments of what a card already owed
 
-- **Where:** Form of a new credit card, right below what it owes, only when it owes something; and "By purchase" (UI-ACC-008), in what is owed without installments.
+- **Where:** Form of a new credit card that owes something, after its rate and its days, which its installments are calculated with; and "By purchase" (UI-ACC-008), in what is owed without installments.
 - **Detail:** In the form, one more field that can be left empty: "How much did you pay the last time?". As soon as it can be calculated, a sentence says how many installments are left, of how much, and their interest, with a switch "I already paid the one of" and the date. "They are several purchases or cash advances" saves the card and then opens "By purchase". There, "Pay in installments" opens a sheet with how much, what is paid each month and how many installments are left —typing one calculates the other—, whether it is a purchase, a cash advance or has no interest, a name that can be left empty, and how the next payments change. What was put in installments and has none paid can be taken back from its installments. While the debt a card was created with has nothing said, its detail offers to say it.
 - **Source:** DEC-297
 - **Related:** FR-ACC-038, FR-ACC-011, FR-ACC-036

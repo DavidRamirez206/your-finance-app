@@ -143,6 +143,27 @@ class CardDebtIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-ACC-038-15 editing a purchase keeps its installments unless what they are made of changes`() {
+        val user = registerUser()
+        clock = Instant.parse("2026-10-16T17:00:00Z")
+        val card = visa(user, 0)
+        val table = buy(user, card, 100_000_00)
+        clock = Instant.parse("2026-12-20T17:00:00Z")
+        ok(put(user, card, 100_000_00, "transactionId" to table, "installments" to 4, "ratePercent" to "1.2"))
+        val plan = UUID.fromString(PlanIds.forTransaction(table.toString()))
+        val put = rows(user, plan)
+        assertEquals("2027-01-05", put.first().due)
+        val category = one(user, "select id::text from app.category where default_key = 'food_drinks_restaurant'")
+        fun edit(amount: Long, note: String) = ok(run(user, "EditTransaction", mapOf("id" to table, "type" to "expense", "amountMinor" to amount, "accountId" to card, "categoryId" to category, "note" to note, "paymentMethod" to "credit_card", "installments" to 4)))
+        edit(100_000_00, "Desk")
+        assertEquals(put, rows(user, plan))
+        assertEquals("Visa · Desk", one(user, "select name from app.planned_payment where id = ?", payment(plan)))
+        edit(200_000_00, "Desk")
+        assertEquals(200_000_00, rows(user, plan).sumOf { it.principal })
+        assertEquals("2026-12-05", rows(user, plan).first().due, "calculated again as those of a purchase of its day")
+    }
+
+    @Test
     fun `AC-ACC-038-13 a card without transactions keeps its installments until its debt changes`() {
         val user = registerUser()
         val card = visa(user, 449_129_25)

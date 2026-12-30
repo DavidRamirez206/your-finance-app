@@ -1,5 +1,6 @@
 package com.yourfinanceapp.rules.account
 
+import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.card.FeeCharge
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.Installment
@@ -204,6 +205,39 @@ class CardBookTest {
         assertEquals(listOf(PaymentChange(day("2027-02-05"), 0, 100_000_00), PaymentChange(day("2027-03-05"), 0, 0)), empty.changes(empty.charged(100_000_00, today)))
         assertEquals(emptyList(), empty.changes(empty))
         assertEquals(listOf(PaymentChange(null, 0, 100_000_00), PaymentChange(null, 0, 0)), CardBook(0, today = today).run { changes(charged(100_000_00, today)) })
+    }
+
+    private val terms = CardTerms(CardCharging(), purchases = BigDecimal("0.02"), advances = BigDecimal("0.025"), cycle = cycle)
+    private fun CardBook.put(id: String, part: CardPart, boughtAfterCut: Long = 0): CardBook =
+        deferred(charge(id, (CardInstallments.put(part, withoutInstallmentsMinor, terms, today) as RuleResult.Ok).value.installments), boughtAfterCut)
+
+    @Test
+    fun `AC-ACC-038-01 AC-ACC-038-08 what the card already owed becomes its payments`() {
+        val whole = CardBook(-449_129_25, today = today, cycle = cycle)
+        assertEquals(listOf(449_129_25L), whole.due())
+        val book = whole.put("old", CardPart(449_129_25, paidMinor = 50_000_00))
+        assertEquals(List(10) { 50_000_00L }, book.due())
+        assertEquals(CardCost(449_129_25, 50_870_75, 0, 0, 500_000_00), book.cost)
+        val several = CardBook(-649_129_25, today = today, cycle = cycle).put("old", CardPart(449_129_25, paidMinor = 50_000_00)).put("advance", CardPart(100_000_00, installments = 36, advance = true))
+        assertEquals(listOf(154_245_16L, 54_245_16), several.due().take(2))
+        assertEquals(100_000_00, several.withoutInstallmentsMinor)
+        assertEquals(103_696_34, several.cost.expectedInterestMinor)
+        several.sound()
+    }
+
+    @Test
+    fun `AC-ACC-038-11 a purchase put in installments leaves the payment it was in`() {
+        val before = visa().charged(100_000_00, day("2026-12-14"))
+        val after = before.put("desk", CardPart(100_000_00, installments = 4, purchasedOn = day("2026-12-14")))
+        assertEquals(listOf(PaymentChange(day("2027-01-05"), 150_000_00, 76_262_38), PaymentChange(day("2027-02-05"), 50_000_00, 76_262_38)), before.changes(after))
+        assertEquals(before.cost.owedMinor, after.cost.owedMinor)
+        after.sound()
+        // Bought after the cut, it was in the statement that is still open.
+        val late = visa().charged(100_000_00, today).charged(30_000_00, today)
+        val put = late.put("desk", CardPart(100_000_00, installments = 4, purchasedOn = today), boughtAfterCut = 100_000_00)
+        assertEquals(listOf(50_000_00L, 180_000_00) to listOf(50_000_00L, 106_262_38), late.due().take(2) to put.due().take(2))
+        assertEquals(30_000_00, put.afterCutMinor)
+        put.sound()
     }
 
     @Test

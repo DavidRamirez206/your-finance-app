@@ -442,6 +442,20 @@ class TransactionLedger(
         prepared.draft.destinationAmountMinor?.let { Conversion.effectiveRate(prepared.draft.amountMinor, it) }
 
     /**
+     * BR-ACC-013: whether [edited], about to be written, has everything its installments are made of as it is now, so they
+     * stay: the user may have put it in them another day, or in another number (BR-ACC-041). Asked before writing it.
+     */
+    fun keepsPlan(db: JdbcClient, edited: PreparedTransaction, occurredOn: java.time.LocalDate?): Boolean = db.sql(
+        """
+        select type = ? and coalesce(account_id, source_account_id) = ? and amount_minor = ? and installments = ? and interest_free = ? and interest_in_one = ?
+          and occurred_on is not distinct from ?::date
+        from app.transaction where id = ?
+        """,
+    ).params(
+        edited.type.code, edited.mainAccount.id, edited.draft.amountMinor, edited.draft.installments, edited.draft.interestFree, edited.draft.interestInOne, occurredOn, edited.payload.id,
+    ).query(Boolean::class.java).single()
+
+    /**
      * FR-ACC-014: with more than one installment, a credit card purchase or cash advance gets a plan at the
      * rate of the card and charged as the card does at that moment (BR-ACC-013); a previous plan of the same
      * transaction is replaced.

@@ -101,6 +101,9 @@ data class CardBook(
     /** It with a new purchase or cash advance in installments. */
     operator fun plus(charge: CardCharge): CardBook = copy(balanceMinor = balanceMinor - charge.owedMinor, charges = charges + charge)
 
+    /** BR-ACC-041: it with part of what it owes without installments put in them, as [charge]; [boughtAfterCutMinor], when that part is a purchase made after the last cut. */
+    fun deferred(charge: CardCharge, boughtAfterCutMinor: Long = 0): CardBook = copy(charges = charges + charge, afterCutMinor = max(0, afterCutMinor - boughtAfterCutMinor))
+
     /** It with [amountMinor] more charged on [day] without installments. */
     fun charged(amountMinor: Long, day: LocalDate): CardBook =
         copy(balanceMinor = balanceMinor - amountMinor, afterCutMinor = afterCutMinor + if (cycle != null && day > cycle.lastCut(today)) amountMinor else 0)

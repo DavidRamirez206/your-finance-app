@@ -429,9 +429,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Installment plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance.
+- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance. Editing the movement calculates them again only when its type, card, amount, number of installments, interest or date changes; otherwise they stay as they are, also when it was put in installments another day (BR-ACC-041).
 - **On violation:** —
-- **Source:** SRC L192; DEC-046, DEC-295
+- **Source:** SRC L192; DEC-046, DEC-295, DEC-297
 - **Status:** assumed
 - **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014

@@ -2220,6 +2220,10 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
   Given "Visa" that owes 800,000.00 which came from another bank at 1.2 % a month
   When the user puts them in 24 installments with that rate
   Then each installment is 38,561.65 but the last one, 38,561.70, and the interest is 125,479.65
+- **AC-ACC-038-15 — Editing a purchase that was put in installments (BR-ACC-013)**
+  Given "Visa" and its latest purchase, of 100,000.00 on 2026-10-16, put in 4 installments on 2026-12-20, the first of 2027-01-05
+  When the user edits its note, and then its amount to 200,000.00
+  Then the first change keeps its installments and the second calculates them again as those of a purchase of 2026-10-16, the first of 2026-12-05
 
 **Edge cases**
 - A card without its days: the first installment falls due one month after today, and nothing is asked about this month.

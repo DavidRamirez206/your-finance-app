@@ -78,6 +78,7 @@ class EditTransactionHandler(
     private val joint: JointAccountWrites,
     private val parts: SharedParts,
     private val pockets: PocketIncome,
+    private val plans: InstallmentPlans,
 ) : CommandHandler {
     override val type = "EditTransaction"
 
@@ -110,6 +111,7 @@ class EditTransactionHandler(
         val day = OccurredOn.check(payload.occurredOn, stored.recordedAt, stored.recordedZone).orRejectWithReason()
         val happenedAt = OccurredOn.instant(day, stored.recordedAt, stored.recordedZone)
         val card = db.sql("select debit_card_id from app.transaction where id = ? and account_id = ? and debit_card_id is not null").params(payload.id, payload.accountId).query(UUID::class.java).list().firstOrNull()
+        val samePlan = ledger.keepsPlan(db, prepared, day)
         db.sql(
             """
             update app.transaction set type = ?, amount_minor = ?, currency = ?, account_id = ?, source_account_id = ?,
@@ -129,7 +131,8 @@ class EditTransactionHandler(
         ).update()
         ledger.replaceTags(db, context.userId, payload.id, draft.tagIds)
         ledger.replaceOperatingCosts(db, context.userId, payload.id, draft.operatingCosts)
-        ledger.replacePlan(db, context.userId, prepared, happenedAt, stored.recordedZone)
+        if (samePlan) plans.rename(db, payload.id, plans.name(db, prepared.mainAccount.id, draft.note, payload.categoryId))
+        else ledger.replacePlan(db, context.userId, prepared, happenedAt, stored.recordedZone)
         return result(db, payload.id, balances)
     }
 }
