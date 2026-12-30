@@ -2717,3 +2717,13 @@
   - What it recognizes is that the installments are the same every month, that they go down, and that the first payment of a purchase has interest or does not. It recognizes one of them at a time: two at once can also be a purchase without interest, so nothing is proposed.
   - Accepting it is saying how the card charges, from then on and for what is pending too.
 - **Changes:** FR-ACC-044, BR-ACC-048, AC-ACC-044-01 to AC-ACC-044-14 (new); FR-ACC-033, FR-ACC-042, FR-ACC-043, UI-ACC-013, UI-ACC-014 (amended).
+
+### DEC-307 — Money that comes back to a credit card
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - What comes back of a purchase lowers first what is still owed of it. When it is more than that, the rest lowers the other debts of the card, in the same order as a payment ahead, and only what is left after them is in favor of the user. Until now all of it was in favor of the user as soon as nothing was pending of the purchase.
+  - Before recording what comes back to a card, of a purchase or as cashback of the card, the user sees how its next payments change, as with a purchase.
+- **Changes:** AC-TRX-031-10 to AC-TRX-031-13, AC-ACC-037-06, AC-ACC-037-07 (new); BR-TRX-031, BR-ACC-038, FR-ACC-037, UI-TRX-009, UI-ACC-001 (amended).

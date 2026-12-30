@@ -50,6 +50,12 @@ abstract class PaidCards : IntegrationTest() {
         ).param(payment).query(String::class.java).list()
     }
 
+    /** One installment of [purchase], from the planned payments: that of the day [due], or the first one. */
+    protected fun installment(user: TestUser, from: UUID, purchase: UUID, due: String = "") {
+        val next = one(user, "select id::text from app.occurrence where planned_payment_id = ?::uuid and state = 'pending' order by due_date::text <> ?, due_date limit 1", payment(purchase), due)
+        ok(run(user, "ConfirmOccurrence", mapOf("occurrenceId" to next, "payingAccountId" to from, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())))
+    }
+
     protected fun send(user: TestUser, card: UUID, from: UUID, amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer =
         run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to from, "amountMinor" to amount, "askedMinor" to asked) + extra)
     /** The next minimum payment of the [card] is [amount]: another one is refused, and this one is accepted as far as the amount goes. */
@@ -72,11 +78,7 @@ abstract class PaidCards : IntegrationTest() {
             on("2026-12-14")
         }
 
-        /** One installment, from the planned payments: that of the day [due], or the first one. */
-        fun installment(purchase: UUID, due: String = "") {
-            val next = one(user, "select id::text from app.occurrence where planned_payment_id = ?::uuid and state = 'pending' order by due_date::text <> ?, due_date limit 1", payment(purchase), due)
-            ok(run(user, "ConfirmOccurrence", mapOf("occurrenceId" to next, "payingAccountId" to from, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())))
-        }
+        fun installment(purchase: UUID, due: String = "") = installment(user, from, purchase, due)
         fun advance(): UUID = move(user, card, account(user, "Savings", "savings", 0), 100_000_00, 36)
         fun send(amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer = send(user, card, from, amount, asked, *extra, id = id)
         fun pay(amount: Long, asked: Long, vararg extra: Pair<String, Any?>): UUID = UUID.randomUUID().also { ok(send(amount, asked, *extra, id = it)) }

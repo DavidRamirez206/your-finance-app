@@ -305,12 +305,12 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-037 — How a movement changes the next payments
 
-- **Statement:** Before recording a purchase or a cash advance with a credit card, the user can see how the next payment of the card and the one after it change.
-- **Source:** DEC-296
+- **Statement:** Before recording a purchase or a cash advance with a credit card, or money that comes back to it, the user can see how the next payment of the card and the one after it change.
+- **Source:** DEC-296, DEC-307
 - **Status:** confirmed
-- **Rules:** BR-ACC-038, BR-ACC-013
-- **Depends on:** FR-ACC-035, FR-TRX-008
-- **Screen notes:** UI-TRX-004
+- **Rules:** BR-ACC-038, BR-ACC-013, BR-TRX-031
+- **Depends on:** FR-ACC-035, FR-TRX-008, FR-TRX-031, FR-TRX-034
+- **Screen notes:** UI-TRX-004, UI-TRX-009, UI-ACC-001
 
 ### FR-ACC-038 — Installments of what a credit card already owed
 
@@ -689,7 +689,7 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-038 — Payments of a credit card
 
-- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due in its month: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). An installment that falls due on another day, because it was charged before the days of the card changed (BR-ACC-034), is in the payment of its month, also when that month is before the one of the last closed statement, and that payment is due on the first of its days that is not past. What is overdue is part of the first one: installments, and what was charged without them in a statement whose payment day is past. The minimum payment is the first one with something to pay, as the user says that its statement asks for it when they did (BR-ACC-047), and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money that enters the card covers its payments from the oldest on, whether it is a payment, a transfer, a refund or a cashback. What lowers installments (BR-ACC-029, BR-TRX-031) is not part of it, and what comes back of a purchase without installments made after the last cut lowers that purchase. What was put in installments without being one purchase (BR-ACC-041) is taken from the oldest that was charged without them, and last from what was missing of an installment (BR-ACC-044). Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
+- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due in its month: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). An installment that falls due on another day, because it was charged before the days of the card changed (BR-ACC-034), is in the payment of its month, also when that month is before the one of the last closed statement, and that payment is due on the first of its days that is not past. What is overdue is part of the first one: installments, and what was charged without them in a statement whose payment day is past. The minimum payment is the first one with something to pay, as the user says that its statement asks for it when they did (BR-ACC-047), and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money that enters the card covers its payments from the oldest on, whether it is a payment, a transfer, a refund or a cashback. What lowers installments (BR-ACC-029, BR-TRX-031) is not part of it, and what comes back of something charged without installments after the last cut, and lowers none, lowers what was charged then. What was put in installments without being one purchase (BR-ACC-041) is taken from the oldest that was charged without them, and last from what was missing of an installment (BR-ACC-044). Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
 - **On violation:** —
 - **Source:** DEC-296, DEC-300, DEC-304, DEC-305
 - **Status:** confirmed; the charges of the handling fee not recorded yet and the payments of a card without its days are `assumed`

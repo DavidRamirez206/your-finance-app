@@ -51,14 +51,14 @@ object Refunds {
     /** How the money returns: in cash to a cash account, by bank transfer to any other. */
     fun method(accountType: AccountType): PaymentMethod = if (accountType == AccountType.CASH) PaymentMethod.CASH else PaymentMethod.BANK_TRANSFER
 
-    /**
-     * The installments still pending of a purchase after [amountMinor] of it came back: on the same dates, each one lower.
-     * What was already paid in installments stays in the balance of the card.
-     */
+    /** The [pending] installments of a debt of a card after [amountMinor] that came back lowered it: on the same dates, each one lower. */
     fun pendingAfter(pending: List<Installment>, amountMinor: Long, terms: PlanTerms): List<Installment> =
         if (pending.isEmpty()) pending
         else Prepayment.apply(pending, minOf(amountMinor, pending.sumOf { it.principalMinor }), PrepayMode.LOWER, terms).installments
 
-    /** Of [amountMinor] that came back of a purchase, what did not lower its installments, which its movement [kept] (BR-ACC-038): there was no more left of them. */
-    fun besideInstallments(amountMinor: Long, kept: String?): Long = max(0, amountMinor - PrepaidPlan.lowered(kept).sumOf { plan -> plan.installments.sumOf { it.principalMinor } })
+    /** Of [amountMinor] that came back to a card, what lowered no installment (BR-ACC-038): what its movement [kept] says, or what is more than all that was left of those it lowered. */
+    fun besideInstallments(amountMinor: Long, kept: String?): Long {
+        val (lowered, aside) = PrepaidPlan.decode(kept).partition { it.installments.isNotEmpty() }
+        return if (aside.isNotEmpty()) aside.sumOf { it.amountMinor } else max(0, amountMinor - lowered.sumOf { plan -> plan.installments.sumOf { it.principalMinor } })
+    }
 }

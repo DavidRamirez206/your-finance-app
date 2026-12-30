@@ -7,6 +7,7 @@ import com.yourfinanceapp.rules.interest.Prepayment
 import com.yourfinanceapp.rules.money.Money
 import java.math.BigDecimal
 import java.math.MathContext
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
@@ -85,6 +86,20 @@ object CardPaymentIds {
     fun of(paymentId: String): List<String> = listOf(transfer(paymentId), interest(paymentId), lateInterest(paymentId), cardInterest(paymentId))
 
     private fun derive(part: String, paymentId: String) = UUID.nameUUIDFromBytes("card-payment:$part:$paymentId".toByteArray(Charsets.UTF_8)).toString()
+}
+
+/**
+ * BR-ACC-044: the order in which what a card owes goes down before its dates: the highest rate first and, among equal ones,
+ * what ends [last]. What has no installments, whose [id] is null, goes before what is free of interest.
+ */
+internal class Lowering(private val id: String?, private val rate: BigDecimal, private val last: LocalDate?) : Comparable<Lowering> {
+    override fun compareTo(other: Lowering): Int = ORDER.compare(this, other)
+
+    companion object {
+        private val ORDER = compareBy<Lowering> { if (it.id == null) 1 else if (it.rate.signum() > 0) 0 else 2 }.thenByDescending { it.rate }.thenByDescending { it.last }.thenBy { it.id }
+
+        fun of(charge: CardCharge?): Lowering = Lowering(charge?.id, charge?.terms?.monthlyRate ?: BigDecimal.ZERO, charge?.pending?.last()?.dueDate)
+    }
 }
 
 /** Paying a credit card whole (FR-ACC-042). */
@@ -197,8 +212,7 @@ object CardPayments {
 
         /** BR-ACC-044: the debt to lower first, and then those after it; null is what has no installments. */
         fun order(first: String?): List<Debt?> = (debts.filter { it.owedMinor > 0 } + if (withoutMinor > 0) listOf(null) else emptyList()).sortedWith(
-            compareBy<Debt?>({ (it?.charge?.id ?: REST) != first }, { if (it == null) 1 else if (it.rate.signum() > 0) 0 else 2 })
-                .thenByDescending { it?.rate ?: BigDecimal.ZERO }.thenByDescending { it?.left?.last()?.dueDate }.thenBy { it?.charge?.id },
+            compareBy<Debt?> { (it?.charge?.id ?: REST) != first }.thenBy { Lowering(it?.charge?.id, it?.rate ?: BigDecimal.ZERO, it?.left?.last()?.dueDate) },
         )
     }
 

@@ -257,6 +257,16 @@ data class CardBook(
         if (bought != null) it.recorded(bought.amountMinor, bought.on) else it.on(putOn) { copy(deferredMinor = max(0, deferredMinor - charge.owedMinor)) }
     }
 
+    /** BR-TRX-031: it with [amountMinor] in it that came back of what was [bought] and lowered no installment. */
+    internal fun cameBack(amountMinor: Long, bought: Bought): CardBook {
+        // Before its statement closes, it is as if that much of it had never been bought.
+        val back = if (cycle != null && bought.on > cycle.lastCut(today)) min(amountMinor, bought.amountMinor) else 0
+        return copy(afterCut = afterCut.run { copy(chargedMinor = max(0, chargedMinor - back), enteredMinor = enteredMinor + amountMinor - back) })
+    }
+
+    /** BR-ACC-038: it with [amountMinor] that enters it today and is of nothing in it, as its cashback (BR-TRX-034). */
+    fun received(amountMinor: Long): CardBook = copy(balanceMinor = balanceMinor + amountMinor).cameBack(amountMinor, Bought(today, 0))
+
     /** It with [amountMinor] more charged on [day] without installments. */
     fun charged(amountMinor: Long, day: LocalDate): CardBook = copy(balanceMinor = balanceMinor - amountMinor).recorded(amountMinor, day)
 

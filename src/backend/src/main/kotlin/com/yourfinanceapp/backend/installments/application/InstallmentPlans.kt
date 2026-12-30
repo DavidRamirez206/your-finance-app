@@ -152,6 +152,9 @@ class InstallmentPlans {
         db.sql("delete from app.installment_plan where account_id = ? and origin_transaction_id is null and debt_id is null").param(accountId).update()
     }
 
+    /** The amount that the planned payment of the plan [planId] shows. */
+    fun shown(db: JdbcClient, planId: UUID): Long = db.sql("select amount_minor from app.planned_payment where id = ?").param(plannedPaymentId(planId)).query(Long::class.java).single()
+
     /** The installments of a planned payment still to be paid, by date. */
     fun pending(db: JdbcClient, paymentId: UUID): List<Installment> =
         db.sql("select due_date, principal_minor, interest_minor, insurance_minor from app.occurrence where planned_payment_id = ? and state = 'pending' order by due_date for update")
@@ -247,7 +250,7 @@ class InstallmentPlans {
      */
     fun pay(db: JdbcClient, userId: UUID, planId: UUID, paid: PaidCharge, transactionId: UUID, interestRate: BigDecimal?): List<PrepaidPlan> {
         val paymentId = plannedPaymentId(planId)
-        val shown = db.sql("select amount_minor from app.planned_payment where id = ?").param(paymentId).query(Long::class.java).single()
+        val shown = shown(db, planId)
         val replaced = paid.replaced?.let { replaced ->
             replacePending(db, userId, planId, paid.left.firstOrNull()?.amountMinor ?: shown, (paid.pays + paid.left).sortedBy { it.dueDate })
             PrepaidPlan(paymentId.toString(), shown, replaced)

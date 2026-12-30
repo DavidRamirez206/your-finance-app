@@ -261,6 +261,12 @@ the installments it paid for which the bank charged another amount; their occurr
 ends in `|said` has the interest and the late interest that it paid of what the user had said of the statement.
 `DeleteTransaction` of any of them deletes them all, and the plans return as they were.
 
+Money that comes back of an expense is recorded with `RefundExpense` `{id, expenseId, amountMinor, cashback}`
+(BR-TRX-031). On a credit card it lowers the plans that the rules say from what the card owes before it, and its
+transaction keeps them in `prepaid_plan`, one per line, as a payment of the card does. What is more than all that was
+left of them lowered no installment; when that does not tell it, another line has how much, with the id of the card and
+no installments.
+
 What a credit card asks for on each date (BR-ACC-038) is not stored: both sides calculate it with `CardBook`, from the
 balance, the pending occurrences and what happened in two periods, between the last two cuts and since the last one: what
 was charged without installments, what entered the card, what was put in installments without being one purchase and what

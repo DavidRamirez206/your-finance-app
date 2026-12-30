@@ -9,6 +9,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.test.assertEquals
@@ -17,11 +18,18 @@ import org.junit.jupiter.api.Test
 
 /** What a card asks for comes from what is added up around its last cut: it has to be the same as following each charge and all the money that entered it. */
 class CardFollowedTest {
-    /** Something owed without installments that is paid until [due]. */
-    private class Owed(val due: LocalDate, var amount: Long)
+    /** Something owed without installments that is paid until [due]; [bought], with a purchase. */
+    private class Owed(val due: LocalDate, var amount: Long, val bought: Boolean = false)
 
-    /** A purchase without installments: [amount] is what of it did not come back before its statement closed. */
-    private class Purchase(val id: String, val on: LocalDate, var amount: Long, val owed: Owed, var back: Boolean = false)
+    /** A purchase, of which [planned] is in the installments of [charge] and the rest in what is [owed]; [back] came back of it, and [aside] of that lowered no installment. */
+    private class Purchase(val id: String, val on: LocalDate, val amount: Long, val owed: Owed) {
+        var planned = 0L
+        var charge: String? = null
+        var back = 0L
+        var aside = 0L
+        val left get() = amount - back
+        val without get() = Bought(on, max(0, amount - planned - aside))
+    }
 
     private class Followed(private val cycle: CardCycle, private val since: LocalDate, opening: Long) {
         private var balance = -opening
@@ -43,39 +51,41 @@ class CardFollowedTest {
             plans = plans + Amortization.card(amount, installments, terms, on, cycle).let { CardCharge(id, it.size, it, terms = terms) }
         }
 
-        fun buy(on: LocalDate, amount: Long) {
+        fun buy(on: LocalDate, amount: Long): Purchase {
             val until = cycle.paymentOf(cycle.cutOf(on)).let { if (it < since) cycle.paymentFrom(since) else it }
             movements += CardMovement("m${movements.size}", on, amount, entered = false)
-            purchases += Purchase(movements.last().id, on, amount, Owed(until, amount).also { owed += it })
             balance -= amount
+            return Purchase(movements.last().id, on, amount, Owed(until, amount, bought = true).also { owed += it }).also { purchases += it }
         }
 
-        fun buyInInstallments(id: String, on: LocalDate, amount: Long, installments: Int, terms: PlanTerms) {
-            plan(id, on, amount, installments, terms)
-            movements += CardMovement(id, on, amount, entered = false)
-            starts += PlanStart(on, amount, of = id)
-            balance -= amount
-        }
-
-        fun enter(on: LocalDate, amount: Long, of: String? = null) {
-            movements += CardMovement("m${movements.size}", on, amount, entered = true, of)
+        fun enter(on: LocalDate, amount: Long) {
+            movements += CardMovement("m${movements.size}", on, amount, entered = true)
             money += amount; balance += amount; untouched = false
         }
 
-        /** What comes back once its statement closed is money like any other. Before, it lowers the purchase. */
+        /** What comes back lowers debts and, for the rest, is money like any other once the statement of the purchase closed. Before, it lowers the purchase. */
         fun comeBack(on: LocalDate, purchase: Purchase, amount: Long) {
-            if (cycle.cutOf(purchase.on) < on) { purchase.back = true; enter(on, amount, purchase.id); return }
-            movements += CardMovement("m${movements.size}", on, amount, entered = true, purchase.id)
-            purchase.amount -= amount; purchase.owed.amount -= amount
-            balance += amount
+            val refund = (CardRefunds.of(read(on), amount, purchase.charge, purchase.without) as RuleResult.Ok).value
+            movements += CardMovement("m${movements.size}", on, amount, entered = true, purchase.id, refund.kept("card", plans.associate { it.id to 1L }))
+            var entered = refund.asideMinor
+            // What was put in installments later was not of one purchase in particular, but of what was bought until the same day.
+            if (cycle.cutOf(purchase.on) >= on) for (it in listOf(purchase.owed) + owed.filter { it.bought && it.due == purchase.owed.due }) {
+                val part = minOf(it.amount, entered, purchase.without.amountMinor - refund.asideMinor + entered)
+                if (part > 0) { it.amount -= part; entered -= part }
+            }
+            if (entered > 0) { money += entered; untouched = false }
+            purchase.back += amount; purchase.aside += refund.asideMinor
+            balance += amount; plans = refund.after.charges
+            // What was seen before it is what is read after it.
+            assertEquals(refund.after.payments, read(on).payments)
         }
 
         /** All of it, or [amount]: what is left is still owed without them. */
         fun putInInstallments(id: String, on: LocalDate, purchase: Purchase, amount: Long, installments: Int, terms: PlanTerms) {
-            purchases -= purchase
             plan(id, purchase.on, amount, installments, terms)
             starts += PlanStart(on, amount, of = purchase.id)
             purchase.owed.amount -= amount
+            purchase.charge = id; purchase.planned = amount
         }
 
         /** [amount] is taken from the oldest that was charged without installments. */
@@ -134,12 +144,13 @@ class CardFollowedTest {
                 val book = card.read(on)
                 val amount = random.nextLong(1, 200_000_00)
                 // One that is not partly in installments with other things.
-                val purchase = card.purchases.filter { it.amount > 0 && !it.back && it.owed.amount == it.amount }.randomOrNull(random)
+                val purchase = card.purchases.filter { it.left > 0 && it.back == 0L && it.owed.amount == it.amount }.randomOrNull(random)
+                val any = card.purchases.filter { it.left > 0 }.randomOrNull(random)
                 val what = when (random.nextInt(8)) {
                     0, 1 -> { card.buy(on, amount); "buy" }
-                    2 -> { card.buyInInstallments("p$step", on, amount, random.nextInt(2, 13), rates.random(random)); "in installments" }
+                    2 -> { card.putInInstallments("p$step", on, card.buy(on, amount), amount, random.nextInt(2, 13), rates.random(random)); "in installments" }
                     3 -> { card.enter(on, amount); "enter" }
-                    4 -> if (purchase == null) "" else { card.comeBack(on, purchase, random.nextLong(1, purchase.amount + 1)); "back" }
+                    4 -> if (any == null) "" else { card.comeBack(on, any, if (random.nextBoolean()) any.left else random.nextLong(1, any.left + 1)); "back" }
                     5 -> if (purchase == null || purchase.amount > book.withoutInstallmentsMinor) "" else { card.putInInstallments("p$step", on, purchase, if (random.nextBoolean()) purchase.amount else random.nextLong(1, purchase.amount + 1), random.nextInt(2, 13), rates.random(random)); "put" }
                     // Before anything enters the card: when money entered before, nobody knows which of the oldest it paid.
                     6 -> if (book.withoutInstallmentsMinor == 0L || !card.untouched) "" else { card.defer("p$step", on, random.nextLong(1, book.withoutInstallmentsMinor + 1), random.nextInt(1, 13)); "defer" }

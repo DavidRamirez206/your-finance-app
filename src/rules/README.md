@@ -34,6 +34,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-ACC-046 (when the bank charges another amount) | `account/CardBilling.kt` |
 | BR-ACC-047 (what the user says that a statement asks for) | `account/CardStatement.kt`, `account/CardBilling.kt`, `account/CardPayments.kt` |
 | BR-ACC-048 (a way of charging that an amount shows) | `account/ShownCharging.kt` |
+| BR-TRX-031 (what comes back to a credit card) | `account/CardRefunds.kt`, `account/CardPayments.kt` (order), `ledger/Refunds.kt` |
 | BR-ACC-034 (statements of a credit card) | `account/CardCycle.kt`; what follows a change of its days, `account/CardPlans.kt` |
 | BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
 | BR-ACC-018 to BR-ACC-021, BR-ACC-026, FR-CHT-003 (joint account events) | `account/JointAccounts.kt` |

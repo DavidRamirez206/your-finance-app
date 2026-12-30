@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.transactions.application
 
+import com.yourfinanceapp.backend.accounts.application.CardDebts
 import com.yourfinanceapp.backend.accounts.application.EnabledAccounts
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.groups.application.SharedParts
@@ -8,9 +9,10 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
-import com.yourfinanceapp.rules.interest.PlanMethod
-import com.yourfinanceapp.rules.interest.PlanTerms
-import com.yourfinanceapp.rules.interest.PrepaidPlan
+import com.yourfinanceapp.rules.account.Bought
+import com.yourfinanceapp.rules.account.CardRefund
+import com.yourfinanceapp.rules.account.CardRefunds
+import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.RefundableExpense
 import com.yourfinanceapp.rules.ledger.Refunds
 import com.yourfinanceapp.rules.ledger.TransactionDraft
@@ -24,13 +26,14 @@ data class RefundExpensePayload(val id: UUID, val expenseId: UUID, val amountMin
 
 /**
  * FR-TRX-031, BR-TRX-031: money of an expense that returns to its account, now, as the newest transaction there. The
- * expense keeps how much came back, and the pending installments of a card purchase are lowered. All or nothing.
+ * expense keeps how much came back, and the debts of a credit card go down. All or nothing.
  */
 @Component
 class RefundExpenseHandler(
     private val ledger: TransactionLedger,
     private val joint: JointAccountWrites,
     private val plans: InstallmentPlans,
+    private val cards: CardDebts,
     private val parts: SharedParts,
 ) : CommandHandler {
     override val type = "RefundExpense"
@@ -57,6 +60,7 @@ class RefundExpenseHandler(
         joint.requireAccount(context, accounts.keys)
         EnabledAccounts.require(db, listOf(accountId))
         val account = accounts.getValue(accountId)
+        val lowered = if (account.type == AccountType.CREDIT_CARD) ofCard(context, accountId, expense.terms.amountMinor, payload) else null
         val method = Refunds.method(account.type)
         val refund = PreparedTransaction(
             TransactionPayload(payload.id, TransactionType.INCOME.code, payload.amountMinor, accountId, categoryId = expense.categoryId, note = expense.note, paymentMethod = method.code),
@@ -72,7 +76,7 @@ class RefundExpenseHandler(
         )
         val balances = ledger.replaceEffects(db, context.userId, payload.id, recordedAt, accounts, emptyMap(), refund.deltas)
         db.sql("update app.transaction set refunded_minor = refunded_minor + ? where id = ?").params(payload.amountMinor, payload.expenseId).update()
-        lowerInstallments(context, payload)
+        lowered?.let { lower(context, payload.id, it) }
         if (context.online) joint.recorded(db, context.userId, payload.id)
         return mapOf(
             "version" to db.sql("select version from app.transaction where id = ?").param(payload.id).query(Long::class.java).single(),
@@ -80,22 +84,30 @@ class RefundExpenseHandler(
         )
     }
 
-    /** What was pending is kept with the refund, so deleting it leaves the plan as it was. */
-    private fun lowerInstallments(context: CommandContext, payload: RefundExpensePayload) {
+    /** What a [refund] does to the card [cardId]: the plan of each charge it lowers, and the amount that its planned payment had [shown]. */
+    private class Lowered(val cardId: UUID, val refund: CardRefund, val plans: Map<String, UUID>, val shown: Map<String, Long>)
+
+    /** BR-TRX-031: what the card [accountId] owes before [payload], of an expense of [amountMinor], tells which of its debts go down. */
+    private fun ofCard(context: CommandContext, accountId: UUID, amountMinor: Long, payload: RefundExpensePayload): Lowered {
         val db = context.db
-        class Plan(val id: UUID, val paymentId: UUID, val terms: PlanTerms, val amountMinor: Long)
-        val plan = db.sql(
-            """
-            select p.id, pp.id, p.monthly_rate, p.method, p.first_interest_free, pp.amount_minor from app.installment_plan p
-            join app.planned_payment pp on pp.installment_plan_id = p.id where p.origin_transaction_id = ? for update of p
-            """,
-        ).param(payload.expenseId).query { rs, _ ->
-            Plan(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), PlanTerms(rs.getBigDecimal(3), PlanMethod.fromCode(rs.getString(4))!!, rs.getBoolean(5)), rs.getLong(6))
-        }.list().firstOrNull() ?: return
-        val pending = plans.pending(db, plan.paymentId)
-        if (pending.isEmpty()) return
-        db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan(plan.paymentId.toString(), plan.amountMinor, pending).encode(), payload.id).update()
-        val left = Refunds.pendingAfter(pending, payload.amountMinor, plan.terms)
-        plans.replacePending(db, context.userId, plan.id, left.firstOrNull()?.amountMinor ?: plan.amountMinor, left)
+        val card = cards.lock(db, accountId, Refunds.RULE)
+        val stored = plans.inCourse(db, card.id)
+        val planned = db.sql("select principal_minor from app.installment_plan where origin_transaction_id = ? and status <> 'cancelled'").param(payload.expenseId).query(Long::class.java).list().sum()
+        val earlier = db.sql("select amount_minor, prepaid_plan from app.transaction where origin_ref = ? and origin in ('refund', 'cashback') and not deleted").param(payload.expenseId)
+            .query { rs, _ -> rs.getLong(1) to rs.getString(2) }.list()
+        val own = stored.firstOrNull { it.transactionId == payload.expenseId }?.let { InstallmentPlans.plannedPaymentId(it.id).toString() }
+        // The day of the expense only tells what the card asks for after it, which is not used here.
+        val bought = Bought(cards.today(context), CardRefunds.leftWithout(amountMinor, planned, earlier))
+        val refund = CardRefunds.of(cards.book(db, card, stored, context), payload.amountMinor, own, bought).orRejectWithReason()
+        val ids = stored.associate { InstallmentPlans.plannedPaymentId(it.id).toString() to it.id }
+        return Lowered(card.id, refund, ids, refund.charges.associate { it.id to plans.shown(db, ids.getValue(it.id)) })
+    }
+
+    /** What was pending is kept with the refund [id], so deleting it leaves every debt as it was. */
+    private fun lower(context: CommandContext, id: UUID, lowered: Lowered) {
+        context.db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(lowered.refund.kept(lowered.cardId.toString(), lowered.shown), id).update()
+        for (charge in lowered.refund.charges) {
+            plans.replacePending(context.db, context.userId, lowered.plans.getValue(charge.id), charge.left.firstOrNull()?.amountMinor ?: lowered.shown.getValue(charge.id), charge.left)
+        }
     }
 }

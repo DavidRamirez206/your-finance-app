@@ -2099,15 +2099,15 @@ The card is that of FR-ACC-035.
 
 ### FR-ACC-037 — How a movement changes the next payments
 
-**Description:** While a purchase or a cash advance is being recorded, the system says what the next payment of the card will be with it, and the one after it.
+**Description:** While a purchase, a cash advance or money that comes back is being recorded, the system says what the next payment of the card will be with it, and the one after it.
 
-**Actor:** user · **Trigger:** giving the amount, the installments, the interest or the day of a purchase or cash advance with a credit card
+**Actor:** user · **Trigger:** giving the amount, the installments, the interest or the day of a purchase or cash advance with a credit card; or the amount of a refund, of the cashback of a purchase (FR-TRX-031) or of that of a card (FR-TRX-034)
 
 **Preconditions**
 - A new movement is being recorded, with a credit card and an amount above 0.
 
 **Main flow**
-1. The system calculates the payments of the card with the movement (BR-ACC-013, BR-ACC-038) and shows the first one and the one after it against what they are now.
+1. The system calculates the payments of the card with the movement (BR-ACC-013, BR-ACC-038, BR-TRX-031) and shows the first one and the one after it against what they are now.
 
 **Alternative and error flows**
 - **A1 — The movement enters the following statement:** the first payment stays as it is and the one after it changes.
@@ -2144,8 +2144,16 @@ The card is that of FR-ACC-035.
   Given the last purchase of "Visa"
   When the user changes it
   Then nothing is said of the next payments
+- **AC-ACC-037-06 — Money that comes back (BR-TRX-031)**
+  Given "Visa"
+  When the user gives 100,000.00 for a refund of its purchase
+  Then both payments go from 50,000.00 to 38,867.35
+- **AC-ACC-037-07 — Cashback of the card (BR-TRX-034)**
+  Given "Visa"
+  When the user gives 20,000.00 for the cashback of the card
+  Then the payment of 2027-01-05 goes from 50,000.00 to 30,000.00 and the next one is 50,000.00 again
 
-**Traceability:** FR-ACC-037 · BR-ACC-038, BR-ACC-013 · DEC-296
+**Traceability:** FR-ACC-037 · BR-ACC-038, BR-ACC-013, BR-TRX-031, BR-TRX-034 · DEC-296, DEC-307
 
 ### FR-ACC-038 — Installments of what a credit card already owed
 

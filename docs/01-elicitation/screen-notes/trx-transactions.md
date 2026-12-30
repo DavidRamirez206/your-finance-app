@@ -48,6 +48,6 @@
 ### UI-TRX-009 — Refund or cashback
 
 - **Where:** Details of an expense.
-- **Detail:** A sheet that asks how much came back, with "All of it", the most it can be and, for a credit card, whether it is a refund or cashback. It says to which account it returns, that it is not income and, when installments are pending, that they will be lower. In the lists it reads "Refund · category" or "Cashback · category", as money in, and its details lead to the expense.
-- **Source:** DEC-263
-- **Related:** FR-TRX-031, BR-TRX-031
+- **Detail:** A sheet that asks how much came back, with "All of it", the most it can be and, for a credit card, whether it is a refund or cashback. It says to which account it returns and that it is not income. For a credit card it says, as the amount is given, how its next payments change, in the same words as for a purchase (UI-TRX-004). In the lists it reads "Refund · category" or "Cashback · category", as money in, and its details lead to the expense.
+- **Source:** DEC-263, DEC-307
+- **Related:** FR-TRX-031, BR-TRX-031, FR-ACC-037

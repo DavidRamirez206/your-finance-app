@@ -6,9 +6,9 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo, and account type. "The balance is off" asks what the account really holds and says which movement is missing (FR-ACC-029). An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005) and "Record cashback", which asks for the amount the bank credited (DEC-273). A credit card has next what its debt costs (UI-ACC-008), with the button to pay it (UI-ACC-013), another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). With the days of the card, it also has what the last statement still asks for, until when it is paid, in red once it is late, and the next cut-off (DEC-268). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
-- **Source:** SRC L18-20; DEC-235, DEC-236, DEC-268, DEC-273, DEC-281, DEC-301
-- **Related:** FR-ACC-008, FR-ACC-023, BR-ACC-017
+- **Detail:** A horizontal container with name, logo, and account type. "The balance is off" asks what the account really holds and says which movement is missing (FR-ACC-029). An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005) and "Record cashback", which asks for the amount the bank credited (DEC-273) and says how the next payments change. A credit card has next what its debt costs (UI-ACC-008), with the button to pay it (UI-ACC-013), another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). With the days of the card, it also has what the last statement still asks for, until when it is paid, in red once it is late, and the next cut-off (DEC-268). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Source:** SRC L18-20; DEC-235, DEC-236, DEC-268, DEC-273, DEC-281, DEC-301, DEC-307
+- **Related:** FR-ACC-008, FR-ACC-023, FR-ACC-037, BR-ACC-017
 
 ### UI-ACC-002 — New account form
 

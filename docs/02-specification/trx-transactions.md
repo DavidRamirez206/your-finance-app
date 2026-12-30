@@ -1680,7 +1680,7 @@ a group (later release) are read-only for other members.
 1. The user gives the amount and, for a credit card account, whether it is a refund or cashback.
 2. The system records it with the present timestamp as money that enters the account of the expense, with the category and the note of the expense.
 3. The system keeps in the expense how much came back; statistics, budgets and group budgets count the rest.
-4. With pending installments, the system calculates them again on the same dates for the pending principal minus the amount.
+4. For a credit card account, the system lowers what is owed of the expense and, with what is left over, the other debts of the card (BR-TRX-031). Before it, the user sees how the next payments change (FR-ACC-037).
 
 **Alternative and error flows**
 - **A1 — More than what is left** (BR-TRX-031): nothing is recorded.
@@ -1739,12 +1739,30 @@ a group (later release) are read-only for other members.
   Given that purchase of AC-TRX-031-05 on a card whose installments go down
   When 600,000.00 are refunded
   Then the 3 installments have 200,000.00 of principal each and 12,000.00, 8,000.00 and 4,000.00 of interest
+- **AC-TRX-031-10 — What is left over lowers the others (BR-TRX-031, BR-ACC-044)**
+  Given a card cut on day 15 and paid on day 5, at 2 % a month for purchases and 2.5 % for cash advances, with a purchase of 600,000.00 in 6 installments and a cash advance of 400,000.00 in 36, both of 2026-10-10 and with 2 installments paid
+  When the 600,000.00 are refunded on 2026-12-20
+  Then nothing is pending of the purchase, of which 407,866.71 were, and the 192,133.29 left over lower the cash advance: its 34 installments keep their dates and are of 8,525.47 but the last one, 8,525.41
+  And deleting the refund returns both as they were
+- **AC-TRX-031-11 — Something that was already paid (BR-TRX-031)**
+  Given the card "Visa" of FR-ACC-042, where 100,000.00 were bought in one installment on 2026-12-14 and a transfer of that day paid them
+  When 60,000.00 and then 40,000.00 are refunded
+  Then the 10 installments of the laptop are of 38,867.35 but the last one, 38,867.33
+- **AC-TRX-031-12 — Nothing else is owed (BR-TRX-031)**
+  Given that card with only the purchase of AC-TRX-031-10
+  When the 600,000.00 are refunded
+  Then nothing is pending and 192,133.29 are in favor of the user
+- **AC-TRX-031-13 — Debts without interest (BR-TRX-031, BR-ACC-044)**
+  Given that card with the purchase of AC-TRX-031-10, 400,000.00 bought in 4 installments free of interest on 2026-12-14 and 100,000.00 in one installment that day
+  When the 600,000.00 are refunded
+  Then 100,000.00 of what is left over pay what has no installments and 92,133.29 lower the purchase free of interest: 76,966.68 each month but the last one, 76,966.67
 
 **Edge cases**
-- With some installments already paid, a full refund ends the pending ones and what was paid stays in the balance of the card, in favor of the user.
+- With some installments already paid, a full refund ends the pending ones and what was paid lowers the other debts of the card; without any, it is in favor of the user.
+- A device that does not have yet how another debt of the card is charged records no refund that reaches it, and says so.
 - A refund recorded after other transactions of the account is still the latest one: it is a new transaction.
 
-**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-BUD-004 · DEC-263, DEC-295
+**Traceability:** FR-TRX-031 · BR-TRX-031, BR-TRX-009, BR-TRX-010, BR-ACC-004, BR-ACC-013, BR-ACC-026, BR-ACC-044, BR-BUD-004 · DEC-263, DEC-295, DEC-307
 
 ### FR-TRX-032 — Interest of a card purchase
 
