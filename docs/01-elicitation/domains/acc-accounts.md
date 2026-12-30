@@ -321,6 +321,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-011, FR-ACC-014, FR-ACC-035
 - **Screen notes:** UI-ACC-009
 
+### FR-ACC-039 — Other installments for what a credit card has in them
+
+- **Statement:** The user can change in how many installments what is left of a purchase, a cash advance or another part of the debt of a credit card is paid, and its monthly rate; before they do, the system shall show how the next payments of the card and the interest change.
+- **Source:** DEC-298
+- **Status:** confirmed
+- **Rules:** BR-ACC-042, BR-ACC-041, BR-ACC-013
+- **Depends on:** FR-ACC-014, FR-ACC-035, FR-ACC-038
+- **Screen notes:** UI-ACC-010
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -429,9 +438,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Installment plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance. Editing the movement calculates them again only when its type, card, amount, number of installments, interest or date changes; otherwise they stay as they are, also when it was put in installments another day (BR-ACC-041).
+- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance. Editing the movement calculates them again only when its type, card, amount, number of installments, interest or date changes; otherwise they stay as they are, also when it was put in installments another day (BR-ACC-041) or in others (BR-ACC-042).
 - **On violation:** —
-- **Source:** SRC L192; DEC-046, DEC-295, DEC-297
+- **Source:** SRC L192; DEC-046, DEC-295, DEC-297, DEC-298
 - **Status:** assumed
 - **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014
@@ -447,9 +456,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-015 — Rate changes apply to new plans only
 
-- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with.
+- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with, unless the user changes that of one of them (BR-ACC-042).
 - **On violation:** —
-- **Source:** DEC-046
+- **Source:** DEC-046, DEC-298
 - **Status:** confirmed
 - **Applies to:** FR-ACC-009, FR-ACC-014
 
@@ -663,7 +672,15 @@ that move balances are in TRX; currencies in CUR.
 - **On violation:** Nothing changes, and the user is told whether the amount is above what is owed without installments, the number is out of range, the rate is not valid, or one of its installments was already paid.
 - **Source:** DEC-297
 - **Status:** confirmed; the first payment day and taking parts back when the debt changes are `assumed`
-- **Applies to:** FR-ACC-038
+- **Applies to:** FR-ACC-038, FR-ACC-039
+
+### BR-ACC-042 — Change of installments
+
+- **Rule:** Only what no closed statement of the card has charged yet changes: the pending installments of the plan that fall due after the payment day of its last closed statement (BR-ACC-034) or, in a card without its days, from today on. Those charged or overdue stay as they are. The principal of the ones that change is calculated again (BR-ACC-013) in the number of installments the user says, from 1 to 60, with the rate they had or with another monthly rate from 0 to 100 % with up to 4 decimals. They are charged in the way they were; a plan free of interest that gets a rate is charged as the card does (BR-ACC-037). They keep their dates, and those added fall due once a month after the last one, on the payment day of the card or, without it, on the day of the plan. Interest of the first month that was waiting for the second payment is still owed. Neither the balance nor what was paid changes. A purchase none of whose installments was charged or paid says its new number of installments and whether it has interest, and any other keeps what it was recorded with. When none was charged or paid, a single installment without interest is none: what it holds is owed without installments again (BR-ACC-041). What a payment ahead or a refund replaced (BR-ACC-029, BR-TRX-031) is calculated again on the same dates, so deleting that movement gives back the plan with the change.
+- **On violation:** Nothing changes, and the user is told whether nothing is left to change, the number is out of range or the rate is not valid.
+- **Source:** DEC-298
+- **Status:** confirmed; the dates of the ones added are `assumed`
+- **Applies to:** FR-ACC-039
 
 ## NFR candidates
 

@@ -2231,3 +2231,111 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
 - The interest paid before that day is not known and is not part of any figure.
 
 **Traceability:** FR-ACC-038 · BR-ACC-040, BR-ACC-041, BR-ACC-028, BR-ACC-013, BR-ACC-037 · DEC-297
+
+### FR-ACC-039 — Other installments for what a credit card has in them
+
+**Description:** Banks let their customers pay a purchase in more or fewer installments after making it. What was already charged does not change; the rest is calculated again.
+
+**Actor:** user · **Trigger:** changing the installments of a purchase, a cash advance or another part of the debt of a credit card
+
+**Preconditions**
+- The account is an enabled credit card of the user, and the plan has something that no closed statement has charged yet (BR-ACC-042).
+
+**Main flow**
+1. The user says in how many installments the rest is paid.
+2. The system shows how much each one is, how much more or less interest there is, and how the next payments of the card change.
+3. The user agrees, and the system plans them (BR-ACC-042).
+
+**Alternative and error flows**
+- **A1 — With interest, without it, or with another rate:** the user says it with the number or on its own; one free of interest that gets it takes the rate of the card unless the user gives another.
+- **A2 — Something of it was already charged or is overdue:** it stays as it is, and the user is told.
+- **A3 — Without installments:** while none was charged or paid, a single installment without interest leaves it without installments (BR-ACC-041).
+- **A4 — Nothing left to change, a number or a rate out of range** (BR-ACC-042): nothing changes.
+- **A5 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- The balance of the card does not change.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| installments left | integer | yes | 1–60 | those left to change | BR-ACC-042 |
+| monthly rate | percentage | no | 0–100 with up to 4 decimals | the one it has | BR-ACC-042 |
+
+**Acceptance criteria**
+
+The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for cash advances, cut on day 15 and paid on day 5. "Laptop" is a purchase of 528,767.06 of 2026-10-10 in 12 installments of 50,000.00; those of November and December were paid, so 449,129.25 are owed in 10, with 50,870.75 of interest. Today is 2026-12-14 unless it says otherwise.
+
+- **AC-ACC-039-01 — More installments (BR-ACC-042)**
+  Given "Laptop"
+  When the user changes it to 20 installments
+  Then 19 are of 27,467.27 and the last one of 27,467.29, from 2027-01-05 to 2028-08-05; their interest is 100,216.17, which is 49,345.42 more; the card owes the same and its next payment goes from 50,000.00 to 27,467.27
+- **AC-ACC-039-02 — Fewer installments (BR-ACC-042)**
+  Given "Laptop"
+  When the user changes it to 5 installments, or to 1
+  Then 4 are of 95,286.54 and the last one of 95,286.55, with 27,303.46 of interest, 23,567.29 less; or the only one is of 458,111.84, with 8,982.59
+- **AC-ACC-039-03 — What was already charged stays (A2)**
+  Given today is 2026-12-20, and the statement of 2026-12-15 has the installment of 2027-01-05
+  When the user changes "Laptop" to 20 installments
+  Then that one is still of 50,000.00, and from 2027-02-05 there are 19 of 24,958.78 and one of 24,958.80; the interest expected is 120,408.56 and the purchase still says 12 installments
+- **AC-ACC-039-04 — A purchase free of interest that gets it (A1)**
+  Given a purchase of 400,000.00 of 2026-12-14 in 4 installments free of interest
+  When the user changes it to 12 installments with interest
+  Then 11 are of 37,823.84 and the last one of 37,823.82, with 53,886.06 of interest, and the purchase says 12 installments with interest
+- **AC-ACC-039-05 — The bank starts to charge interest (A1)**
+  Given that purchase
+  When the user only says that it has interest
+  Then its 4 installments are of 105,049.50, with 20,198.00 of interest
+- **AC-ACC-039-06 — Another rate, or none (A1)**
+  Given "Laptop"
+  When the user changes its rate to 1.2 % a month, or takes its interest away, with its 10 installments
+  Then 9 are of 47,930.20 and the last one of 47,930.24, with 30,172.79 of interest; or 9 are of 44,912.93 and the last one of 44,912.88, without interest
+- **AC-ACC-039-07 — Interest that was waiting (BR-ACC-042, BR-ACC-037)**
+  Given "Visa" charges the first payment without interest, a purchase of 600,000.00 of 2026-11-20 in 6 installments, and another one like it of 2026-10-20 whose first installment, of 95,115.49, was paid
+  When the user changes each one to 12 installments
+  Then those of the first are of 44,735.76, 68,735.76 and 56,735.76 from then on; those of the second are of 59,741.68 and 47,741.68 from then on
+- **AC-ACC-039-08 — Installments that go down (BR-ACC-042, BR-ACC-037)**
+  Given a card at 2 % a month whose installments go down, and a purchase of 600,000.00 of 2026-10-20 in 6 installments whose first one, of 112,000.00, was paid
+  When the user changes it to 10 installments
+  Then they are of 60,000.00, 59,000.00 and so on until 51,000.00, with 55,000.00 of interest
+- **AC-ACC-039-09 — After a payment ahead (BR-ACC-042, BR-ACC-029)**
+  Given "Laptop" bought on 2026-09-10, with those of October to December paid, and 100,000.00 paid ahead to lower the installments, which left 9 of 37,748.46
+  When the user changes it to 20 installments, and then deletes that payment
+  Then there are 20 of 18,843.11, with 68,750.36 of interest, and then 19 of 24,958.78 and one of 24,958.80
+- **AC-ACC-039-10 — Something overdue (A2)**
+  Given "Laptop" with only the installment of November paid
+  When the user changes it to 20 installments
+  Then that of 2026-12-05 is still of 50,000.00 and overdue, and the others are those of AC-ACC-039-01
+- **AC-ACC-039-11 — Nothing left to change (A4)**
+  Given today is 2026-12-20, and a purchase of 100,000.00 of 2026-10-20 in 2 installments with the first one paid
+  When the user changes it to 6 installments
+  Then it is refused, because the one left is already in the statement of 2026-12-15
+- **AC-ACC-039-12 — Out of range (A4)**
+  Given "Laptop"
+  When the user says 0 or 61 installments, or a monthly rate of 100.5 %
+  Then it is refused and nothing changes
+- **AC-ACC-039-13 — Without installments (A3)**
+  Given the purchase of AC-ACC-039-04
+  When the user changes it to 1 installment without interest
+  Then the purchase says 1 installment, 400,000.00 are owed without installments, and it has nothing planned
+- **AC-ACC-039-14 — A card without its days (BR-ACC-042)**
+  Given a card without its days and a purchase of 300,000.00 of 2026-11-30 in 3 installments free of interest, of 2026-12-30, 2027-01-30 and 2027-02-28
+  When the user changes it to 5 installments
+  Then they are of 60,000.00, and the two added fall due on 2027-03-30 and 2027-04-30
+- **AC-ACC-039-15 — A cash advance, or another part of the debt (BR-ACC-042)**
+  Given "Visa" with 449,129.25 that it already owed, put in 10 installments of 50,000.00, and a cash advance of 100,000.00 in 36
+  When the user changes the first to 20 installments and the second to 12
+  Then the first are those of AC-ACC-039-01, and the second are 11 of 9,748.71 and one of 9,748.73, with 16,984.54 of interest instead of 52,825.59
+- **AC-ACC-039-16 — Without a connection (A5)**
+  Given "Laptop" on a device without a connection
+  When the user changes it to 20 installments and the connection returns
+  Then the device had them at once, and the server has the same ones
+
+**Edge cases**
+- With the same number and rate, nothing changes.
+- An installment due today in a card without its days is not overdue, so it changes.
+- A purchase whose installments were changed keeps them when only its note, category or tags are edited (BR-ACC-013).
+- The installments of a loan, a mortgage or a bank loan are not changed here.
+
+**Traceability:** FR-ACC-039 · BR-ACC-042, BR-ACC-041, BR-ACC-013, BR-ACC-037, BR-ACC-034, BR-ACC-029 · DEC-298

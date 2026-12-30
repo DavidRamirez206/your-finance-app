@@ -2602,3 +2602,16 @@
   - The interest paid before that day is not known, so it counts from then on.
   - Neither the balance of the card nor what was recorded changes, but the number of installments that a purchase says.
 - **Changes:** FR-ACC-038, BR-ACC-040, BR-ACC-041, AC-ACC-038-01 to AC-ACC-038-15, UI-ACC-009 (new); BR-ACC-013, BR-ACC-039, BR-PLN-014 (amended).
+
+### DEC-298 — Other installments for what a credit card has in them
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The user can change in how many installments what is left of a purchase, a cash advance or another part of the debt of a credit card is paid. Banks allow it after the purchase.
+  - Only what the bank has not charged yet changes: what is in the last closed statement, and what is overdue, stays.
+  - The monthly rate can change with them or on its own, because a purchase free of interest loses it in some banks when its installments change or after a late payment.
+  - Before confirming, the user sees how the next payments change and how much more or less interest there is.
+  - While none of its installments was charged or paid, it can also be left without installments.
+- **Changes:** FR-ACC-039, BR-ACC-042, AC-ACC-039-01 to AC-ACC-039-16, UI-ACC-010 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).

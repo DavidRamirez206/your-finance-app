@@ -66,3 +66,10 @@
 - **Detail:** In the form, one more field that can be left empty: "How much did you pay the last time?". As soon as it can be calculated, a sentence says how many installments are left, of how much, and their interest, with a switch "I already paid the one of" and the date. "They are several purchases or cash advances" hides that field and, once the card is saved, opens "By purchase". In the other places "Pay in installments" opens a sheet with how much —already written, with "All" once it is changed—, what is paid each month and how many installments are left —typing one calculates the other—, the switches "Interest" and "I already paid the one of", and how the next payments change. Whether it is a purchase or a cash advance is asked only when the card has another rate for the second. "More options" shows another monthly rate and a name, which can be left empty. The notice of the result offers to undo it, and what has no installment paid can also be taken back from its installments (UI-PLN-003).
 - **Source:** DEC-297
 - **Related:** FR-ACC-038, FR-ACC-011, FR-ACC-036
+
+### UI-ACC-010 — Other installments
+
+- **Where:** Detail of the installments of a credit card (UI-PLN-002), which "By purchase" (UI-ACC-008) and the detail of the purchase open.
+- **Detail:** "Change installments" opens a sheet with how many are left, already written, and the switch "Interest"; another monthly rate is under "More options". When a closed statement already has one, a sentence says that it does not change and its date. As something changes, the sheet says how much each installment is, how much more or less interest there is, and how the next payments change. While none was charged or paid, "No installments" is one more choice, and what is left is then paid whole.
+- **Source:** DEC-298
+- **Related:** FR-ACC-039, FR-ACC-038
