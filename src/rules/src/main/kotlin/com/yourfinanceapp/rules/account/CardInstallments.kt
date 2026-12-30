@@ -56,7 +56,7 @@ object CardInstallments {
         // In one, only what has interest is an installment (BR-TRX-032): the rest is paid whole.
         if (count == 1 && (paid != null || rate.signum() == 0)) return RuleResult.rejected(DEDUCED, "one_payment")
         if (count !in 1..Transactions.MAX_INSTALLMENTS) return RuleResult.rejected(RULE, "installments")
-        val slots = dates(count, part, card.cycle, today).mapIndexed { i, date -> Installment(i + 1, date, 0, 0) }
+        val slots = dates(count, card.cycle, today, part.purchasedOn, part.monthPaid).mapIndexed { i, date -> Installment(i + 1, date, 0, 0) }
         val plan = Amortization.spread(slots, part.amountMinor, terms, if (paid == null) Amortization.size(part.amountMinor, count, terms) else size(part.amountMinor, paid, terms))
         return RuleResult.ok(ChargedPlan(terms, if (terms.firstInterestFree) Amortization.firstWithoutInterest(plan) else plan))
     }
@@ -85,12 +85,15 @@ object CardInstallments {
         )
     }
 
-    /** BR-ACC-041: once a month from the first payment day that is not past, that of the statement of the purchase at the earliest. */
-    private fun dates(count: Int, part: CardPart, cycle: CardCycle?, today: LocalDate): List<LocalDate> {
+    /**
+     * BR-ACC-041: once a month from the first payment day that is not past, that of the statement of what was charged on
+     * [since] at the earliest, or from the one after it, [monthPaid]; without the days of the card, from a month after [today].
+     */
+    internal fun dates(count: Int, cycle: CardCycle?, today: LocalDate, since: LocalDate? = null, monthPaid: Boolean = false): List<LocalDate> {
         if (cycle == null) return (1L..count).map(today::plusMonths)
         val cut = cycle.lastCut(today)
-        val earliest = maxOf(today, part.purchasedOn?.let { cycle.dueDate(it, 1) } ?: today)
-        val first = generateSequence(1) { it + 1 }.first { cycle.dueDate(cut, it) >= earliest } + if (part.monthPaid) 1 else 0
+        val earliest = maxOf(today, since?.let { cycle.dueDate(it, 1) } ?: today)
+        val first = generateSequence(1) { it + 1 }.first { cycle.dueDate(cut, it) >= earliest } + if (monthPaid) 1 else 0
         return (0 until count).map { cycle.dueDate(cut, first + it) }
     }
 }
