@@ -330,6 +330,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-014, FR-ACC-035, FR-ACC-038
 - **Screen notes:** UI-ACC-010
 
+### FR-ACC-040 — All the debt of a credit card in a new term
+
+- **Statement:** The user can put everything that a credit card owes in a new number of installments, all of it with the same monthly rate; before they do, the system shall show that rate and how the next payments of the card and the interest change.
+- **Source:** DEC-299
+- **Status:** confirmed
+- **Rules:** BR-ACC-043, BR-ACC-013, BR-ACC-028
+- **Depends on:** FR-ACC-035, FR-ACC-038, FR-ACC-039
+- **Screen notes:** UI-ACC-011
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -438,9 +447,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-013 — Installment plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance. Editing the movement calculates them again only when its type, card, amount, number of installments, interest or date changes; otherwise they stay as they are, also when it was put in installments another day (BR-ACC-041) or in others (BR-ACC-042).
+- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance. Editing the movement calculates them again only when its type, card, amount, number of installments, interest or date changes; otherwise they stay as they are, also when it was put in installments another day (BR-ACC-041) or in others (BR-ACC-042, BR-ACC-043).
 - **On violation:** —
-- **Source:** SRC L192; DEC-046, DEC-295, DEC-297, DEC-298
+- **Source:** SRC L192; DEC-046, DEC-295, DEC-297, DEC-298, DEC-299
 - **Status:** assumed
 - **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014
@@ -456,9 +465,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-015 — Rate changes apply to new plans only
 
-- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with, unless the user changes that of one of them (BR-ACC-042).
+- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with, unless the user changes that of one of them (BR-ACC-042) or puts all the debt in a new term (BR-ACC-043).
 - **On violation:** —
-- **Source:** DEC-046, DEC-298
+- **Source:** DEC-046, DEC-298, DEC-299
 - **Status:** confirmed
 - **Applies to:** FR-ACC-009, FR-ACC-014
 
@@ -672,7 +681,7 @@ that move balances are in TRX; currencies in CUR.
 - **On violation:** Nothing changes, and the user is told whether the amount is above what is owed without installments, the number is out of range, the rate is not valid, or one of its installments was already paid.
 - **Source:** DEC-297
 - **Status:** confirmed; the first payment day and taking parts back when the debt changes are `assumed`
-- **Applies to:** FR-ACC-038, FR-ACC-039
+- **Applies to:** FR-ACC-038, FR-ACC-039, FR-ACC-040
 
 ### BR-ACC-042 — Change of installments
 
@@ -681,6 +690,14 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-298
 - **Status:** confirmed; the dates of the ones added are `assumed`
 - **Applies to:** FR-ACC-039
+
+### BR-ACC-043 — New term for the whole debt of a card
+
+- **Rule:** Everything that the card owes enters: what is pending of each plan, also what was already charged or is overdue, and what is owed without installments (BR-ACC-028). All of it is paid in the number of installments the user says, from 2 to 60, with the same monthly rate: the average of those it has, weighted by what is owed at each one, where what is free of interest counts as 0 and what has no installments has the rate of the card for purchases; or another one that the user gives, from 0 to 100 % with up to 4 decimals. The average has 12 decimals. The installments are charged as the card does (BR-ACC-037), but the first one always has its interest. Each purchase, cash advance or other part keeps its own plan, and what had no installments becomes one more part (BR-ACC-041). Each plan starts on its next payment date that is not past; one with everything overdue, on the first payment day from today on; and what had no installments, on the payment day of the last closed statement or on the one after it when that is past or all of it was bought later. Without the days of the card, the last two start on the day of the plan and one month after today. A plan gets no installment in a month that it already paid. Interest that was already charged and not paid, and that which was waiting for the second payment (BR-ACC-037), is still owed and goes with the first installment. Neither the balance nor what was paid changes. A purchase none of whose installments was paid says its new number of installments and whether it has interest. What a payment ahead or a refund replaced in those plans (BR-ACC-029, BR-TRX-031) is calculated again in the same way.
+- **On violation:** Nothing changes, and the user is told whether the card owes nothing, the number is out of range or the rate is not valid.
+- **Source:** DEC-299
+- **Status:** confirmed; the dates and the rate of what had no installments are `assumed`
+- **Applies to:** FR-ACC-040
 
 ## NFR candidates
 

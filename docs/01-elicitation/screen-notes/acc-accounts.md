@@ -73,3 +73,10 @@
 - **Detail:** "Change installments" opens a sheet with how many are left, already written, and the switch "Interest", with its monthly rate; another one is under "More options". Below, how much each one is and the interest in total, as they are now. When a closed statement already has one, or it is overdue, a sentence says its date and that it does not change. As something changes, the sheet says how much more interest there is, or how much is saved, and how the next payments of the card change. A single one without interest says that it is left without installments and is paid whole. The button of the sheet is the confirmation. While none was paid, "Take out of installments" is below it and asks first. When everything left was already charged, a message says so instead of opening the sheet.
 - **Source:** DEC-298
 - **Related:** FR-ACC-039, FR-ACC-038
+
+### UI-ACC-011 — All in a new term
+
+- **Where:** End of "By purchase" (UI-ACC-008), while the card owes something.
+- **Detail:** "Put everything in a new term" opens a sheet that says how much is owed and to do it once the bank has agreed. It asks for the number of installments, with 12, 24 and 36 at hand, and says the average rate; another one is under "More options". Below, how much is paid each month and until when, the interest in total, how much more or less it is than now, and how the next payments change. When something was free of interest, a sentence says that it starts to have it. It asks before doing it.
+- **Source:** DEC-299
+- **Related:** FR-ACC-040, FR-ACC-036

@@ -2615,3 +2615,16 @@
   - Before confirming, the user sees how the next payments change and how much more or less interest there is.
   - While none of its installments was charged or paid, it can also be left without installments.
 - **Changes:** FR-ACC-039, BR-ACC-042, AC-ACC-039-01 to AC-ACC-039-16, UI-ACC-010 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).
+
+### DEC-299 — All the debt of a credit card in a new term
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The user can put everything that a credit card owes in a new number of installments, as banks do when they extend the term of a card.
+  - All of it takes the average rate, weighted by what is owed at each one, or the one the bank gave. What was free of interest starts to pay it.
+  - What was already charged and what is overdue enter too, since banks accept it with up to a month of delay. The interest that was charged and not paid is owed with the first installment.
+  - Each purchase and each cash advance keeps its own line, so its detail, its refunds and its payments ahead are the same as before; together they add up to a single debt at that rate.
+  - Before confirming, the user sees how the next payments change and how much more or less interest there is.
+- **Changes:** FR-ACC-040, BR-ACC-043, AC-ACC-040-01 to AC-ACC-040-12, UI-ACC-011 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).

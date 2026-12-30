@@ -2340,3 +2340,94 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
 - The installments of a loan, a mortgage or a bank loan are not changed here.
 
 **Traceability:** FR-ACC-039 · BR-ACC-042, BR-ACC-041, BR-ACC-013, BR-ACC-037, BR-ACC-034, BR-ACC-029 · DEC-298
+
+### FR-ACC-040 — All the debt of a credit card in a new term
+
+**Description:** Banks let a customer extend the term of a credit card: everything it owes is paid in a new number of installments, with the average of the rates it had. The next payment goes down and the interest usually goes up.
+
+**Actor:** user · **Trigger:** putting everything that a credit card owes in a new term
+
+**Preconditions**
+- The account is an enabled credit card of the user that owes something.
+
+**Main flow**
+1. The user says in how many installments everything is paid.
+2. The system shows the average rate, how much is paid each month, how much more or less interest there is, and how the next payments of the card change.
+3. The user agrees, and the system plans it (BR-ACC-043).
+
+**Alternative and error flows**
+- **A1 — The bank gave another rate:** the user says it, and it is that of everything.
+- **A2 — Something was already charged or is overdue:** it enters too, and the interest charged and not paid goes with the first installment.
+- **A3 — Something without installments:** it becomes one more part of the debt in them (BR-ACC-041), and what was bought in one installment still says so.
+- **A4 — The card owes nothing, or a number or a rate out of range** (BR-ACC-043): nothing changes.
+- **A5 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- The balance of the card does not change, and nothing is owed without installments.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| installments | integer | yes | 2–60 | — | BR-ACC-043 |
+| monthly rate | percentage | no | 0–100 with up to 4 decimals | the average of what is owed | BR-ACC-043 |
+
+**Acceptance criteria**
+
+The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in 10 installments of 50,000.00. Today is 2026-12-14 unless it says otherwise.
+
+- **AC-ACC-040-01 — One rate and one term for everything (BR-ACC-043)**
+  Given "Visa" with a purchase of 600,000.00 in 6 installments, another one like it free of interest and a cash advance of 400,000.00 in 36, all of today
+  When the user puts everything in 36 installments
+  Then the rate is 1.375 %; the first 35 payments are of 56,647.01, from 2027-01-05: 21,242.63 of each purchase and 14,161.75 of the cash advance; the interest is 439,292.41, which is 185,296.76 more; the next payment goes from 224,096.12 to 56,647.01; and both purchases say 36 installments with interest
+- **AC-ACC-040-02 — What had no installments (A3)**
+  Given "Laptop", a cash advance of 100,000.00 of today in 36 installments and a purchase of 100,000.00 of today in one
+  When the user puts everything in 36 installments
+  Then the rate is 2.0770262625 % and 25,783.29 are paid each month: 17,839.33, 3,971.98 and 3,971.98; the interest is 279,069.15; nothing is owed without installments; the purchase of 100,000.00 still says one installment, and "Laptop" 12
+- **AC-ACC-040-03 — Only one purchase (BR-ACC-043)**
+  Given "Laptop"
+  When the user puts everything in 36 installments
+  Then 35 are of 17,620.62 and the last one of 17,620.69, with 185,213.14 of interest, which is 134,342.39 more, and the card owes the same
+- **AC-ACC-040-04 — What was charged and is overdue (A2)**
+  Given today is 2026-12-20 and "Laptop" with only the installment of November paid, so that of 2026-12-05 is overdue with 9,786.85 of interest and that of 2027-01-05 is in the last closed statement
+  When the user puts everything in 24 installments
+  Then nothing is overdue, the 489,342.40 owed are paid from 2027-01-05, the first installment is of 35,658.92 and those after it of 25,872.07, with 141,374.14 of interest
+- **AC-ACC-040-05 — Another rate, or none (A1)**
+  Given "Laptop"
+  When the user puts everything in 24 installments at 1.2 % a month, or without interest
+  Then 23 are of 21,648.96 and the last one of 21,648.90, with 70,445.73 of interest; or 23 are of 18,713.72 and the last one of 18,713.69
+- **AC-ACC-040-06 — Free of interest stays so (BR-ACC-043)**
+  Given a card that only owes a purchase of 600,000.00 of today in 6 installments free of interest
+  When the user puts everything in 12 installments
+  Then they are of 50,000.00 without interest, and the purchase says 12 installments free of interest
+- **AC-ACC-040-07 — Bought after the last cut (BR-ACC-043)**
+  Given today is 2026-12-20, "Laptop" and a purchase of 120,000.00 of 2026-12-18 in one installment
+  When the user puts everything in 12 installments
+  Then 42,469.48 are paid on 2027-01-05, 53,816.63 each month from 2027-02-05 and 11,347.18 on 2028-01-05
+- **AC-ACC-040-08 — After a payment ahead (BR-ACC-043, BR-ACC-029)**
+  Given "Laptop" bought on 2026-09-10, with those of October to December paid, and 100,000.00 paid ahead
+  When the user puts everything in 24 installments, and then deletes that payment
+  Then there are 24 of 16,290.21, but for the last one of 16,290.25, and then 24 of 21,577.32, but for the last one of 21,577.36
+- **AC-ACC-040-09 — Interest that was waiting, and installments that go down (BR-ACC-043, BR-ACC-037)**
+  Given a purchase of 600,000.00 of 2026-10-20 in 6 installments with the first one paid, on a card that charges the first payment without interest, and one like it on a card whose installments go down
+  When the user puts everything of the first card in 12 installments and everything of the second one in 10
+  Then those of the first are of 59,741.68 and 47,741.68 from then on, and those of the second of 60,000.00, 59,000.00 and so on until 51,000.00
+- **AC-ACC-040-10 — A card without its days (BR-ACC-043)**
+  Given a card without its days, with a purchase of 300,000.00 of 2026-11-30 in 3 installments free of interest and another one of 60,000.00 of 2026-12-10 in one
+  When the user puts everything in 6 installments without interest
+  Then those of the first are of 50,000.00, on 2026-12-30, 2027-01-30, 2027-02-28 and so on until 2027-05-30, and those of the second of 10,000.00, from 2027-01-14
+- **AC-ACC-040-11 — Refused (A4)**
+  Given "Laptop", and a card that owes nothing
+  When the user says 1 or 61 installments, or a monthly rate of 100.5 %, for the first, or 12 installments for the second
+  Then it is refused and nothing changes
+- **AC-ACC-040-12 — Without a connection (A5)**
+  Given the card of AC-ACC-040-02 on a device without a connection
+  When the user puts everything in 36 installments, pays one of them and the connection returns
+  Then the device had them at once, and the server has the same ones
+
+**Edge cases**
+- What was paid to the card beyond what it owes without installments still covers the first ones (BR-ACC-038).
+- A purchase recorded afterwards has the rate of the card and its own installments.
+- Each plan can still be changed on its own (FR-ACC-039).
+
+**Traceability:** FR-ACC-040 · BR-ACC-043, BR-ACC-041, BR-ACC-037, BR-ACC-034, BR-ACC-029, BR-ACC-028, BR-ACC-013 · DEC-299
