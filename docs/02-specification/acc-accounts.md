@@ -2020,13 +2020,33 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
   Given "Visa", that from today on is cut on day 25 and paid on day 10
   When the user looks at it
   Then the minimum payment is 50,000.00 until 2027-01-05, when the installment already charged is due, and the next one 50,000.00, on 2027-02-10
+- **AC-ACC-035-12 — In favor, and something bought after the cut (BR-ACC-038)**
+  Given "Visa" and a transfer of 100,000.00 to it, which does not change its installments
+  When 80,000.00 are bought in one installment on 2026-12-20
+  Then nothing is asked for until 2027-01-05, as before that purchase, the minimum payment is 80,000.00 until 2027-02-05 and the next one 50,000.00; and it is the same when the transfer was made before the cut
+- **AC-ACC-035-13 — Paid with a transfer (BR-ACC-038)**
+  Given "Visa" and a transfer of 50,000.00 to it on 2026-12-28, which does not confirm its installment of January
+  When the user looks at it on 2027-01-20, and again after buying 80,000.00 in one installment that day
+  Then both times the minimum payment is 50,000.00 until 2027-02-05 and nothing is late; the next one is 50,000.00 the first time and 130,000.00 the second
+- **AC-ACC-035-14 — Overdue without installments (A2, BR-ACC-038)**
+  Given "Visa", where 100,000.00 were bought in one installment on 2026-12-14 and 30,000.00 on 2027-01-10, and nothing was paid
+  When the user looks at it on 2027-01-20, and again after a transfer of 160,000.00
+  Then the first time the minimum payment is 230,000.00 until 2027-02-05, 150,000.00 of them late, and the second it is 70,000.00 and nothing is late
+- **AC-ACC-035-15 — A new card that already owed something (BR-ACC-034)**
+  Given a card created on 2026-12-20, cut on day 25 and paid on day 10, with a debt of 300,000.00
+  When the user looks at it that day, and on 2027-01-12 without having paid it
+  Then the first time the minimum payment is 300,000.00 until 2027-01-10 and nothing is late, and the second all of it is late
+- **AC-ACC-035-16 — What came back (BR-ACC-038, BR-TRX-031)**
+  Given "Visa", where 100,000.00 were bought in one installment on 2026-12-14 and 60,000.00 on 2026-12-18
+  When 40,000.00 of the first purchase and 10,000.00 of the second come back
+  Then the minimum payment is 110,000.00 until 2027-01-05 and the next one 100,000.00
 
 **Edge cases**
 - A payment day past without anything left to pay in it: the minimum payment is that of the following one.
 - Interest that waits for the second payment (BR-ACC-013) is in that payment, not in the first.
 - A balance in favor of the user covers the first payments; when it covers all of them, every figure but the interest expected and paid is 0.
 
-**Traceability:** FR-ACC-035 · BR-ACC-038, BR-ACC-039, BR-ACC-028, BR-ACC-034 · DEC-296, DEC-300
+**Traceability:** FR-ACC-035 · BR-ACC-038, BR-ACC-039, BR-ACC-028, BR-ACC-034, BR-TRX-031 · DEC-296, DEC-300, DEC-305
 
 ### FR-ACC-036 — What each purchase and cash advance costs
 
@@ -2229,13 +2249,21 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
   Given "Visa" and its latest purchase, of 100,000.00 on 2026-10-16, put in 4 installments on 2026-12-20, the first of 2027-01-05
   When the user edits its note, and then its amount to 200,000.00
   Then the first change keeps its installments and the second calculates them again as those of a purchase of 2026-10-16, the first of 2026-12-05
+- **AC-ACC-038-16 — More than what the last statement has (BR-ACC-038, BR-ACC-041)**
+  Given the "Visa" of FR-ACC-035 on 2026-12-20, where 100,000.00 were bought in one installment on 2026-12-14 and 80,000.00 on 2026-12-18
+  When the user puts 120,000.00 of what has no installments in 4 without interest
+  Then the minimum payment is 80,000.00 until 2027-01-05 and the next one 140,000.00: the 60,000.00 that are left without installments are of the last purchase
+- **AC-ACC-038-17 — A new card, used the same month (BR-ACC-038, BR-ACC-034)**
+  Given a card created on 2026-12-20, cut on day 15 and paid on day 5, with a debt of 500,000.00 that the user put in 10 installments without interest that day
+  When 80,000.00 are bought in one installment on 2026-12-21, and 50,000.00 are transferred to it on 2026-12-28
+  Then the first time the minimum payment is 50,000.00 until 2027-01-05 and the next one 130,000.00; and the second, 130,000.00 until 2027-02-05
 
 **Edge cases**
 - A card without its days: the first installment falls due one month after today, and nothing is asked about this month.
 - A purchase put in installments and refunded later lowers its own installments (BR-TRX-031).
 - The interest paid before that day is not known and is not part of any figure.
 
-**Traceability:** FR-ACC-038 · BR-ACC-040, BR-ACC-041, BR-ACC-028, BR-ACC-013, BR-ACC-037 · DEC-297
+**Traceability:** FR-ACC-038 · BR-ACC-040, BR-ACC-041, BR-ACC-028, BR-ACC-013, BR-ACC-037, BR-ACC-038 · DEC-297, DEC-305
 
 ### FR-ACC-039 — Other installments for what a credit card has in them
 
@@ -2525,13 +2553,17 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
   Given a card with nothing in installments, and another with only a purchase free of interest
   When the user changes the rate of each one
   Then the system does not ask what the new rate is for
+- **AC-ACC-041-14 — Bought in one installment before the change (BR-ACC-034, BR-ACC-038)**
+  Given today is 2026-12-20, "Laptop" and a purchase of 100,000.00 in one installment of 2026-11-20
+  When the card is cut on day 25 and paid on day 10 from now on
+  Then the minimum payment is 150,000.00 and nothing is late: the installment already charged is due on 2027-01-05 and the purchase on 2027-01-10, not on 2026-12-10
 
 **Edge cases**
 - A plan that got the average rate of a new term (BR-ACC-043) has a rate of its own.
 - The day of the cut alone can change: the installments keep their dates, but for a purchase that the new cut leaves in another statement.
 - An installment paid out of order keeps its month, and no other one goes to it.
 
-**Traceability:** FR-ACC-041 · BR-ACC-015, BR-ACC-034, BR-ACC-042, BR-ACC-038, BR-ACC-029 · DEC-300
+**Traceability:** FR-ACC-041 · BR-ACC-015, BR-ACC-034, BR-ACC-042, BR-ACC-038, BR-ACC-029 · DEC-300, DEC-305
 
 ### FR-ACC-042 — Pay a credit card
 
@@ -2739,6 +2771,14 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
   Given "Visa"
   When the user gives 50,200.00, 52,000.00, 49,900.00, 30,000.00, 8,982.59 and 150,000.00
   Then the first and the third ones are taken for what the bank charged unless the user says otherwise; for each one that can be interest the system shows how much more or less it is, or that only the interest was charged, and for the last one, that something may not be recorded
+- **AC-ACC-042-41 — Less than what is overdue without installments (BR-ACC-044, BR-ACC-038)**
+  Given "Visa", where 100,000.00 were bought in one installment on 2026-12-14 and nothing was paid, on 2027-01-20
+  When the user pays 120,000.00
+  Then the installment of January is paid and the other 70,000.00 go to the purchase: 80,000.00 are asked for until 2027-02-05, 30,000.00 of them late
+- **AC-ACC-042-42 — What is missing of something overdue (BR-ACC-044)**
+  Given "Visa", whose installment of January was not paid, on 2027-01-20
+  When the user pays 30,000.00, and later makes a transfer of 5,000.00 to it
+  Then the first time that installment is paid and 70,000.00 are asked for until 2027-02-05, 20,000.00 of them late; and the second, 65,000.00, 15,000.00 of them late
 
 **Edge cases**
 - A card without its days has no closed statement: it asks for its minimum payment, and what is beyond it is paid ahead.
@@ -2750,7 +2790,7 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
 - A debt with two installments in the payment cannot have been charged only its interest.
 - Late interest that is paid in part is recorded for what was paid; the rest is still asked for when the user had said it before (BR-ACC-047), and otherwise comes in the next statement.
 
-**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303, DEC-304
+**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303, DEC-304, DEC-305
 
 ### FR-ACC-043 — Say what the statement of a credit card asks for
 

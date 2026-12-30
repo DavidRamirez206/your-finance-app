@@ -4,6 +4,7 @@ import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.PlanMethod
 import com.yourfinanceapp.rules.interest.PlanTerms
+import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.statistics.CashLine
 import com.yourfinanceapp.rules.statistics.CashMove
 import com.yourfinanceapp.rules.statistics.CashStatements
@@ -49,6 +50,15 @@ class RefundsTest {
         assertEquals(PaymentMethod.CASH, Refunds.method(AccountType.CASH))
         assertEquals(PaymentMethod.BANK_TRANSFER, Refunds.method(AccountType.CREDIT_CARD))
         assertEquals(setOf(TransactionOrigin.REFUND, TransactionOrigin.CASHBACK), TransactionOrigin.entries.filter { it.givesBack }.toSet())
+    }
+
+    @Test
+    fun `BR-ACC-038 what comes back beyond the installments left of the purchase is in favor of the user`() {
+        val pending = Amortization.card(120_000_000, 3, PlanTerms(BigDecimal("0.02")), LocalDate.of(2026, 1, 15)).drop(1)
+        val left = pending.sumOf { it.principalMinor }
+        val kept = PrepaidPlan("plan", 1, pending).encode()
+        assertEquals(listOf(0L, 0L, 1L), listOf(1L, left, left + 1).map { Refunds.besideInstallments(it, kept) })
+        assertEquals(5L, Refunds.besideInstallments(5, null))
     }
 
     @Test

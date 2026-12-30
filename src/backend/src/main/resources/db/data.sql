@@ -969,6 +969,11 @@ begin
   end if;
 end
 $$;
+-- DEC-305, BR-ACC-034: since when it has those days. A card from before has them since it was created.
+alter table app.account add column if not exists cycle_since date;
+comment on column app.account.cycle_since is 'No statement whose payment day was before it is late. Null without the days, or when nobody knows.';
+update app.account a set cycle_since = (a.created_at at time zone u.time_zone)::date
+from app.app_user u where u.id = a.user_id and a.cutoff_day is not null and a.cycle_since is null;
 -- DEC-295, BR-ACC-037: how a credit card charges what is paid in installments, and the installments it remembers.
 alter table app.account add column if not exists installment_method app.plan_method;
 alter table app.account add column if not exists first_interest_free boolean not null default false;

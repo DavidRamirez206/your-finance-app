@@ -126,6 +126,7 @@ class PayCardHandler(
         val changed = paid.charges.flatMap { plans.pay(db, context.userId, byPayment.getValue(it.id).id, it, recorded.first(), interestRate) }
         val kept = changed + listOfNotNull(
             PrepaidPlan.aside(card.id.toString(), paid.asideMinor),
+            paid.unpaid?.let { PrepaidPlan.unpaid(card.id.toString(), it.on, it.amountMinor) },
             PrepaidPlan.said(card.id.toString(), card.statement?.on, paid.said.moreInterestMinor, paid.said.lateInterestMinor),
         )
         db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(kept), recorded.first()).update()

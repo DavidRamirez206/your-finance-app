@@ -93,7 +93,7 @@ class CardPaymentsTest {
         val paid = book.pay(488_111_84)
         assertEquals(41_888_16, paid.savedInterestMinor)
         // What it paid of the purchase made after the cut.
-        assertEquals(CardBook(0, emptyList(), 30_000_00, cycle = cycle, today = today, paidSinceCutMinor = 30_000_00), paid.after)
+        assertEquals(CardBook(0, emptyList(), CardPeriod(chargedMinor = 30_000_00, enteredMinor = 30_000_00), cycle = cycle, today = today), paid.after)
         assertEquals(emptyList(), paid.after.payments)
         assertEquals(CardCost(0, 0, 0, 0, 0), paid.after.cost)
         assertEquals(laptop().pending.drop(1), paid.of("laptop").replaced)
@@ -351,9 +351,11 @@ class CardPaymentsTest {
         assertEquals(plans.take(1), PrepaidPlan.decode(plans.first().encode()))
         assertNull(PrepaidPlan.encode(emptyList()))
         assertEquals(emptyList(), PrepaidPlan.decode(plans.first().encode() + "\nother"))
-        // What it put in the card aside from them, which can be less than nothing.
-        val aside = plans + listOfNotNull(PrepaidPlan.aside("card", -20_000_00), PrepaidPlan.aside("card", 0))
+        // What it put in the card aside from them, which can be less than nothing, and what was missing of the last ones.
+        val aside = plans + listOfNotNull(PrepaidPlan.aside("card", -20_000_00), PrepaidPlan.aside("card", 0), PrepaidPlan.unpaid("card", today, 7_000_00))
         assertEquals(aside, PrepaidPlan.decode(PrepaidPlan.encode(aside)))
+        assertEquals(listOf(listOf(today to 7_000_00L), emptyList(), emptyList()), listOf(PrepaidPlan.unpaidIn(PrepaidPlan.encode(aside), "card"), PrepaidPlan.unpaidIn(PrepaidPlan.encode(aside), "p"), PrepaidPlan.unpaidIn(null, "card")))
+        assertEquals(plans.map { it.paymentId }, PrepaidPlan.lowered(PrepaidPlan.encode(aside)).map { it.paymentId })
         assertEquals(listOf(-20_000_00L, 0L, 0L), listOf(PrepaidPlan.asideIn(PrepaidPlan.encode(aside), "card"), PrepaidPlan.asideIn(PrepaidPlan.encode(plans), "card"), PrepaidPlan.asideIn(null, "card")))
         assertEquals(4, listOf(CardPaymentIds.transfer("p"), CardPaymentIds.interest("p"), CardPaymentIds.cardInterest("p"), CardPaymentIds.interest("q")).toSet().size)
         assertEquals(CardPaymentIds.transfer("p"), CardPaymentIds.transfer("p"))
@@ -425,6 +427,43 @@ class CardPaymentsTest {
     }
 
     @Test
+    fun `AC-ACC-042-41 less than what is overdue without installments`() {
+        val book = visa(day("2027-01-20")).charged(100_000_00, day("2026-12-14"))
+        assertEquals(CardPayment(day("2027-02-05"), 200_000_00, lateMinor = 150_000_00), book.payments.first())
+        val paid = book.pay(120_000_00)
+        assertEquals(laptop().pending.take(1), paid.of("laptop").pays)
+        assertEquals(CardPayment(day("2027-02-05"), 80_000_00, lateMinor = 30_000_00), paid.after.payments.first())
+        assertEquals(listOf(80_000_00L, 70_000_00L), listOf(paid.missingMinor, paid.asideMinor))
+        assertNull(paid.unpaid)
+        // With the rest of what was overdue, the installment of February is next, and what is missing of it is not late.
+        val more = book.pay(160_000_00)
+        assertEquals(laptop().pending.take(2), more.of("laptop").pays)
+        assertEquals(CardPayment(day("2027-02-05"), 40_000_00), more.after.payments.first())
+        assertEquals(Unpaid(day("2027-02-05"), 40_000_00) to 100_000_00L, more.unpaid to more.asideMinor)
+        // In two parts, the same.
+        assertEquals(more.after, paid.after.pay(40_000_00).after)
+    }
+
+    @Test
+    fun `AC-ACC-042-42 what is missing of something overdue`() {
+        val book = visa(day("2027-01-20"))
+        val paid = book.pay(30_000_00)
+        assertEquals(laptop().pending.take(1), paid.of("laptop").pays)
+        assertEquals(Unpaid(day("2027-01-05"), 20_000_00) to 0L, paid.unpaid to paid.asideMinor)
+        assertEquals(CardPayment(day("2027-02-05"), 70_000_00, lateMinor = 20_000_00), paid.after.payments.first())
+        val transfer = paid.after.run { copy(balanceMinor = balanceMinor + 5_000_00, afterCut = afterCut.copy(enteredMinor = afterCut.enteredMinor + 5_000_00)) }
+        assertEquals(CardPayment(day("2027-02-05"), 65_000_00, lateMinor = 15_000_00), transfer.payments.first())
+        // What is paid next covers it before the installment of February.
+        val next = transfer.pay(25_000_00)
+        assertEquals(laptop().pending.drop(1).take(1), next.of("laptop").pays)
+        assertEquals(CardPayment(day("2027-02-05"), 40_000_00), next.after.payments.first())
+        assertEquals(listOf(Unpaid(day("2027-01-05"), 20_000_00), Unpaid(day("2027-02-05"), 40_000_00)), next.after.afterCut.unpaid)
+        // Once another statement closes, what was missing keeps its date.
+        val closed = next.after.copy(today = day("2027-02-20"), statement = next.after.afterCut, afterCut = CardPeriod())
+        assertEquals(CardPayment(day("2027-03-05"), 90_000_00, lateMinor = 40_000_00), closed.payments.first())
+    }
+
+    @Test
     fun `AC-ACC-042-28 something bought after the cut keeps its own payment`() {
         val book = visa().charged(100_000_00, day("2026-12-16")).copy(fees = listOf(FeeCharge("fee", day("2026-12-12"), 20_000_00)))
         val whole = book.pay(70_000_00)
@@ -436,7 +475,7 @@ class CardPaymentsTest {
         val little = book.pay(5_000_00)
         assertEquals(listOf(65_000_00L to "2027-01-05", 150_000_00L to "2027-02-05"), little.after.payments.take(2).map { it.amountMinor to it.date.toString() })
         // Once the next statement closes, it is all in it: what is missing, the installment and what was bought.
-        assertEquals(215_000_00L to "2027-02-05", little.after.copy(today = day("2027-01-20"), afterCutMinor = 0, paidSinceCutMinor = 0, fees = listOf(FeeCharge("fee", day("2026-12-12"), 20_000_00))).next())
+        assertEquals(215_000_00L to "2027-02-05", little.after.copy(today = day("2027-01-20"), statement = little.after.afterCut, afterCut = CardPeriod(), fees = listOf(FeeCharge("fee", day("2026-12-12"), 20_000_00))).next())
         // What was paid for it and could not be for anything else is not offered as a debt again.
         val dinner = visa(paid = 3).charged(100_000_00, day("2026-12-16")).pay(100_000_00, first = CardPayments.REST).after
         assertEquals(50_000_00L to "2027-02-05", dinner.next())
@@ -487,7 +526,16 @@ class CardPaymentsTest {
                 book += CardCharge("c$i", rows.size, rows.drop(due), rows.take(due), terms = terms)
             }
             repeat(random.nextInt(0, 3)) { book = book.charged(random.nextLong(1, 200_000_00), today.minusDays(random.nextLong(0, 60))) }
-            if (random.nextInt(4) == 0) book = book.copy(balanceMinor = book.balanceMinor + random.nextLong(1, 300_000_00))
+            if (random.nextInt(4) == 0) random.nextLong(1, 300_000_00).let { entered ->
+                val on = random.nextInt(3)
+                fun CardPeriod.with(day: Int) = if (on == day) copy(enteredMinor = enteredMinor + entered) else this
+                book = book.copy(balanceMinor = book.balanceMinor + entered, afterCut = book.afterCut.with(0), statement = book.statement.with(1))
+            }
+            if (random.nextInt(4) == 0 && book.withoutInstallmentsMinor > 0) {
+                val rows = Amortization.card(random.nextLong(1, book.withoutInstallmentsMinor + 1), random.nextInt(1, 20), free, today, cycle)
+                book = book.deferred(CardCharge("rest", rows.size, rows, terms = free))
+            }
+            if (random.nextInt(4) == 0) book = book.copy(cycleSince = today.minusDays(random.nextLong(0, 60)))
             if (random.nextInt(4) == 0) book = book.copy(fees = listOf(FeeCharge("f", today.minusDays(random.nextLong(-20, 60)), random.nextLong(1, 50_000_00))))
             var steps = 0
             while (book.payments.isNotEmpty() && steps++ < 6) {

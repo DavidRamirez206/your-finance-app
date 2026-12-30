@@ -3,9 +3,11 @@ package com.yourfinanceapp.rules.ledger
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanTerms
+import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.interest.PrepayMode
 import com.yourfinanceapp.rules.interest.Prepayment
 import com.yourfinanceapp.rules.money.Money
+import kotlin.math.max
 
 /** An expense some of whose money comes back: [refundedMinor] already did. */
 data class RefundableExpense(
@@ -56,4 +58,7 @@ object Refunds {
     fun pendingAfter(pending: List<Installment>, amountMinor: Long, terms: PlanTerms): List<Installment> =
         if (pending.isEmpty()) pending
         else Prepayment.apply(pending, minOf(amountMinor, pending.sumOf { it.principalMinor }), PrepayMode.LOWER, terms).installments
+
+    /** Of [amountMinor] that came back of a purchase, what did not lower its installments, which its movement [kept] (BR-ACC-038): there was no more left of them. */
+    fun besideInstallments(amountMinor: Long, kept: String?): Long = max(0, amountMinor - PrepaidPlan.lowered(kept).sumOf { plan -> plan.installments.sumOf { it.principalMinor } })
 }

@@ -26,7 +26,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-ACC-015 (what a change of rate reaches) | `account/CardPlans.kt` |
 | BR-ACC-029 (installments paid ahead) | `interest/Prepayment.kt` |
 | BR-ACC-037, FR-ACC-034 (how a credit card charges) | `account/CardCharging.kt` |
-| BR-ACC-038, BR-ACC-039, FR-ACC-037 (payments of a credit card and what its debt costs) | `account/CardBook.kt` |
+| BR-ACC-038, BR-ACC-039, FR-ACC-037 (payments of a credit card and what its debt costs) | `account/CardBook.kt`; what happened around its last cut, `account/CardPeriods.kt` |
 | BR-ACC-040, BR-ACC-041 (installments of what a credit card already owed) | `account/CardInstallments.kt` |
 | BR-ACC-042 (other installments for what a credit card has in them) | `account/CardPlans.kt` |
 | BR-ACC-043 (all the debt of a credit card in a new term) | `account/CardPlans.kt` |

@@ -75,11 +75,12 @@ object Prepayment {
  * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`, each
  * with `:insurance` when it has it. The payment of a whole credit card can lower several plans (BR-ACC-044), one per line;
  * one that ends in `|billed` has what was calculated of the installments it paid for which the bank charged another amount
- * (BR-ACC-046). With the id of the card, one without installments says what it put in it aside from them ([aside]), and one
- * that ends in `|said`, what it paid of what the user had said of a statement ([said]).
+ * (BR-ACC-046). With the id of the card, one without installments says what it put in it aside from them ([aside]), one that
+ * ends in `|unpaid`, what was missing of the last ones ([unpaid]), and one that ends in `|said`, what it paid of what the
+ * user had said of a statement ([said]).
  */
 data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>, val kind: Kind = Kind.LOWERED) {
-    enum class Kind { LOWERED, BILLED, SAID }
+    enum class Kind { LOWERED, BILLED, SAID, UNPAID }
 
     val billed: Boolean get() = kind == Kind.BILLED
 
@@ -95,6 +96,13 @@ data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val install
 
         /** What the movement that keeps [text] put aside in the card [accountId], as [aside] wrote it. */
         fun asideIn(text: String?, accountId: String): Long = decode(text).filter { it.paymentId == accountId && it.kind == Kind.LOWERED }.sumOf { it.amountMinor }
+
+        /** BR-ACC-044: what was missing of the installments due [on] a day that a payment of the card [accountId] paid. */
+        fun unpaid(accountId: String, on: LocalDate, amountMinor: Long): PrepaidPlan = PrepaidPlan(accountId, amountMinor, listOf(Installment(1, on, amountMinor, 0)), Kind.UNPAID)
+
+        /** What the movement that keeps [text] left missing of the installments of the card [accountId], as [unpaid] wrote it, by their date. */
+        fun unpaidIn(text: String?, accountId: String): List<Pair<LocalDate, Long>> =
+            decode(text).filter { it.paymentId == accountId && it.kind == Kind.UNPAID }.flatMap { it.installments }.map { it.dueDate to it.principalMinor }
 
         /**
          * BR-ACC-047: what a payment of the card [accountId] paid of the interest, and of the late interest, that the user had

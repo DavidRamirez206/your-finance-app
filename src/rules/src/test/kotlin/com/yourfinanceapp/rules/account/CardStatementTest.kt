@@ -267,7 +267,7 @@ class CardStatementTest {
         val random = Random(11)
         val rates = listOf(PlanTerms(BigDecimal.ZERO), purchases, advances, purchases.copy(firstInterestFree = true), PlanTerms(BigDecimal("0.0312"), PlanMethod.CONSTANT_PRINCIPAL))
         val seen = mutableMapOf<String, Int>()
-        repeat(4_000) { round ->
+        repeat(6_000) { round ->
             val cycle = CardCycle(random.nextInt(1, 32), random.nextInt(1, 32))
             val today = LocalDate.of(2026, random.nextInt(1, 13), random.nextInt(1, 29))
             var book = CardBook(0, today = today, cycle = cycle, monthlyRate = BigDecimal("0.03"))

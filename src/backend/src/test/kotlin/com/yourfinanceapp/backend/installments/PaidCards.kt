@@ -50,6 +50,14 @@ abstract class PaidCards : IntegrationTest() {
         ).param(payment).query(String::class.java).list()
     }
 
+    protected fun send(user: TestUser, card: UUID, from: UUID, amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer =
+        run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to from, "amountMinor" to amount, "askedMinor" to asked) + extra)
+    /** The next minimum payment of the [card] is [amount]: another one is refused, and this one is accepted as far as the amount goes. */
+    protected fun asksFor(user: TestUser, card: UUID, from: UUID, amount: Long) {
+        assertEquals("br_acc_044.changed", reason(send(user, card, from, amount, amount + 1)))
+        assertEquals("br_trx_001", reason(send(user, card, from, 0, amount)))
+    }
+
     /** A card like that of the specification, with its laptop: 528,767.06 in 12 of 50,000.00, with those of November and December [paid]. */
     protected inner class Visa(checking: Long = 1_000_000_00, cardExtra: Map<String, Any?> = emptyMap(), paid: Int = 2) {
         val user = registerUser()
@@ -70,18 +78,12 @@ abstract class PaidCards : IntegrationTest() {
             ok(run(user, "ConfirmOccurrence", mapOf("occurrenceId" to next, "payingAccountId" to from, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())))
         }
         fun advance(): UUID = move(user, card, account(user, "Savings", "savings", 0), 100_000_00, 36)
-        fun send(amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer =
-            run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to from, "amountMinor" to amount, "askedMinor" to asked) + extra)
+        fun send(amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer = send(user, card, from, amount, asked, *extra, id = id)
         fun pay(amount: Long, asked: Long, vararg extra: Pair<String, Any?>): UUID = UUID.randomUUID().also { ok(send(amount, asked, *extra, id = it)) }
         fun delete(transaction: String): CommandAnswer = run(user, "DeleteTransaction", mapOf("id" to transaction))
         fun balances() = balance(user, from) to balance(user, card)
         fun left(purchase: UUID = laptop) = left(user, purchase)
         fun recorded(payment: UUID) = recorded(user, payment)
-
-        /** The next minimum payment is [amount]: another one is refused, and this one is accepted as far as the amount goes. */
-        fun asksFor(amount: Long) {
-            assertEquals("br_acc_044.changed", reason(send(amount, amount + 1)))
-            assertEquals("br_trx_001", reason(send(0, amount)))
-        }
+        fun asksFor(amount: Long) = asksFor(user, card, from, amount)
     }
 }

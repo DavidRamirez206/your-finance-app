@@ -67,13 +67,19 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         }
     }
 
-    /** BR-ACC-029: the installments of a plan are calculated again on the device, with the rate and the way of charging they were made with. */
+    /**
+     * BR-ACC-029: the installments of a plan are calculated again on the device, with the rate and the way of charging they were
+     * made with. BR-ACC-038: what a credit card asks for depends on when something it owed was put in them, and how much.
+     */
     private fun planTerms(lookup: Lookup, payments: List<ObjectNode>) {
         val planned = payments.filter { it.textOrNull("installment_plan_id") != null }
-        val terms = lookup.one("select id::text, monthly_rate::text || ' ' || method || ' ' || first_interest_free from app.installment_plan where id = any(:ids::uuid[])", planned.mapNotNull { it.textOrNull("installment_plan_id") })
+        val terms = lookup.one(
+            "select id::text, concat_ws(' ', monthly_rate, method, first_interest_free::text, start_date, principal_minor) from app.installment_plan where id = any(:ids::uuid[])",
+            planned.mapNotNull { it.textOrNull("installment_plan_id") },
+        )
         planned.forEach { row ->
-            val (rate, method, firstFree) = terms[row.textOrNull("installment_plan_id")]?.split(' ') ?: return@forEach
-            row.put("plan_rate", rate).put("plan_method", method).put("plan_first_interest_free", firstFree.toBoolean())
+            val (rate, method, firstFree, start, principal) = terms[row.textOrNull("installment_plan_id")]?.split(' ') ?: return@forEach
+            row.put("plan_rate", rate).put("plan_method", method).put("plan_first_interest_free", firstFree.toBoolean()).put("plan_start_on", start).put("plan_principal_minor", principal.toLong())
         }
     }
 
@@ -132,7 +138,7 @@ class ChangeDetails(private val mapper: ObjectMapper) {
     private fun accountsOfOthers(lookup: Lookup, userId: UUID, accounts: List<ObjectNode>) {
         val usable = usableAccounts(lookup, userId, accounts.map { it.id })
         for (row in accounts) {
-            listOf("min_alert_threshold_minor", "max_alert_threshold_minor", "statement_on", "statement_more_minor", "statement_late_minor", "statement_only").forEach(row::putNull)
+            listOf("min_alert_threshold_minor", "max_alert_threshold_minor", "statement_on", "statement_more_minor", "statement_late_minor", "statement_only", "cycle_since").forEach(row::putNull)
             listOf("min_alert_enabled", "max_alert_enabled", "excluded_from_statistics").forEach { row.put(it, false) }
             row.put("access", if (row.id in usable) "joint" else "group")
         }

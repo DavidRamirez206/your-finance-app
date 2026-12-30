@@ -227,9 +227,9 @@ class CardPlansTest {
         assertFalse(visa.change(bought, 1, on = day("2026-12-20")).ok().none)
         // The whole of it is then in the next payment, or in the one after it when it was bought after the last cut.
         val charge = CardCharge("table", 4, bought.pending)
-        fun payments(on: String, afterCut: Boolean) = CardBook(-450_000_00, listOf(charge), cycle = visa.cycle, today = day(on)).takenBack(charge, afterCut).payments.map { it.date.toString() to it.amountMinor }
-        assertEquals(listOf("2026-12-05" to 50_000_00L, "2027-01-05" to 400_000_00L), payments("2026-12-14", afterCut = true))
-        assertEquals(listOf("2027-01-05" to 450_000_00L), payments("2026-12-20", afterCut = false))
+        fun payments(on: String) = CardBook(-450_000_00, listOf(charge), cycle = visa.cycle, today = day(on)).takenBack(charge, Bought(day("2026-12-14"), 400_000_00)).payments.map { it.date.toString() to it.amountMinor }
+        assertEquals(listOf("2026-12-05" to 50_000_00L, "2027-01-05" to 400_000_00L), payments("2026-12-14"))
+        assertEquals(listOf("2027-01-05" to 450_000_00L), payments("2026-12-20"))
     }
 
     @Test

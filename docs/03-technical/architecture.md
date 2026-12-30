@@ -255,11 +255,18 @@ in this order: the transfer to the card, the interest on the account that pays, 
 the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and all have origin
 `installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
 `prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no
-installments, what it put in the card besides the principal of its installments, so that it covers the closed statement
-before anything bought after it. A line that ends in `|billed` has what was calculated of the installments it paid for
-which the bank charged another amount; their occurrences have what was charged. One that ends in `|said` has the interest
-and the late interest that it paid of what the user had said of the statement. `DeleteTransaction` of any of them
-deletes them all, and the plans return as they were.
+installments, what it put in the card besides the principal of its installments. A line that ends in `|unpaid` has what
+was missing of the last installments that it paid, with their date. One that ends in `|billed` has what was calculated of
+the installments it paid for which the bank charged another amount; their occurrences have what was charged. One that
+ends in `|said` has the interest and the late interest that it paid of what the user had said of the statement.
+`DeleteTransaction` of any of them deletes them all, and the plans return as they were.
+
+What a credit card asks for on each date (BR-ACC-038) is not stored: both sides calculate it with `CardBook`, from the
+balance, the pending occurrences and what happened in two periods, between the last two cuts and since the last one: what
+was charged without installments, what entered the card, what was put in installments without being one purchase and what
+its payments left missing. For the third one, the planned payment of a plan travels with
+`plan_start_on` and `plan_principal_minor`, the day on which something was put in installments and how much.
+`account.cycle_since` is the day since when the card has its days: no statement whose payment day was before it is late.
 
 What the statement of a credit card asks for is said with `SayCardStatement` `{id, askedMinor, moreInterestMinor?,
 lateInterestMinor?, interestOnly?}` (BR-ACC-047), where `askedMinor` is the minimum payment that was calculated, without

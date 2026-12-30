@@ -2693,3 +2693,16 @@
   - The user can return at any time to what was calculated.
   - What the bank charged in a statement is not late interest because the payment day passes; only what it asks for later, above what it had already said, is.
 - **Changes:** FR-ACC-043, BR-ACC-047, AC-ACC-043-01 to AC-ACC-043-18, UI-ACC-014 (new); FR-ACC-035, FR-ACC-042, BR-ACC-038, BR-ACC-046, UI-ACC-008, UI-ACC-013 (amended).
+
+### DEC-305 — Money in favor, what is overdue and new days
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Money that enters a credit card covers its payments from the oldest on, however it enters: a payment, a transfer, a refund or a cashback. What is bought after the last cut is always in the payment of the next statement, also when the card has something in favor of the user.
+  - What was bought in one installment and was not paid on its date is overdue, like an installment.
+  - A payment that does not reach for everything goes date by date. What it leaves of an overdue installment is still overdue.
+  - What is put in installments without being one purchase is taken from the oldest that was charged without them, whatever entered the card before or after it.
+  - A card is not late for days that it did not have. When it is created, its days change or the user says again what it owed at first, what was already to be paid goes to its first payment day from then on.
+- **Changes:** AC-ACC-035-12 to AC-ACC-035-16, AC-ACC-038-16, AC-ACC-038-17, AC-ACC-041-14, AC-ACC-042-41, AC-ACC-042-42 (new); BR-ACC-034, BR-ACC-038, BR-ACC-044, BR-ACC-046 (amended).

@@ -6,6 +6,7 @@ import com.yourfinanceapp.rules.interest.PlanTerms
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 
 /** The cut-off and payment days of a credit card (BR-ACC-034). */
@@ -35,7 +36,7 @@ class CardCycleTest {
 
     @Test
     fun `AC-ACC-030-03 the last statement keeps what was not spent after its cut, and a payment covers it first`() {
-        fun asked(owed: Long, afterCut: Long) = CardBook(-owed, afterCutMinor = afterCut, cycle = card, today = day("2026-01-20")).payments.map { "${it.date}" to it.amountMinor }
+        fun asked(owed: Long, afterCut: Long) = CardBook(-owed, afterCut = CardPeriod(afterCut), cycle = card, today = day("2026-01-20")).payments.map { "${it.date}" to it.amountMinor }
         assertEquals(listOf("2026-02-05" to 60_000_000L, "2026-03-05" to 40_000_000L), asked(100_000_000, 40_000_000))
         assertEquals("2026-02-15", "${card.cutOf(day("2026-01-20"))}")
         assertEquals(listOf("2026-03-05" to 30_000_000L), asked(30_000_000, 40_000_000))
@@ -53,5 +54,17 @@ class CardCycleTest {
         assertEquals("BR-ACC-034" to "both", rule(CardCycle.check(null, 15)))
         assertEquals("BR-ACC-034" to "day", rule(CardCycle.check(0, 15)))
         assertEquals("BR-ACC-034" to "day", rule(CardCycle.check(15, 32)))
+    }
+
+    @Test
+    fun `AC-ACC-035-15 AC-ACC-041-14 since when a card has its days`() {
+        val (before, now) = CardCycle(15, 5) to CardCycle(25, 10)
+        val (created, today) = day("2026-10-01") to day("2026-12-20")
+        assertEquals(today, CardCycle.since(null, now, null, sameDebt = true, today))
+        assertEquals(today, CardCycle.since(before, now, created, sameDebt = true, today))
+        assertEquals(created, CardCycle.since(now, now, created, sameDebt = true, today))
+        // What it owed at first is what it owes today when it is said again.
+        assertEquals(today, CardCycle.since(now, now, created, sameDebt = false, today))
+        assertNull(CardCycle.since(before, null, created, sameDebt = true, today))
     }
 }

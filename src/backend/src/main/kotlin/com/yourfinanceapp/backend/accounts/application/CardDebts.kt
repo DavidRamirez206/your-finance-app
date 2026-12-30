@@ -14,17 +14,20 @@ import com.yourfinanceapp.rules.account.CardCharge
 import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardCycle
 import com.yourfinanceapp.rules.account.CardInstallments
+import com.yourfinanceapp.rules.account.CardMovement
 import com.yourfinanceapp.rules.account.CardPart
+import com.yourfinanceapp.rules.account.CardPeriod
+import com.yourfinanceapp.rules.account.CardPeriods
 import com.yourfinanceapp.rules.account.CardPlans
 import com.yourfinanceapp.rules.account.CardStatement
 import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CreditCards
 import com.yourfinanceapp.rules.account.InstallmentsChange
+import com.yourfinanceapp.rules.account.PlanStart
 import com.yourfinanceapp.rules.account.TermChange
 import com.yourfinanceapp.rules.card.FeeCharge
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanMethod
-import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -38,22 +41,29 @@ import kotlin.math.min
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 
-/** The credit card whose debt a command changes, locked so that what it owes does not change meanwhile, with what the user said of its [statement] (BR-ACC-047). */
-class DebtCard(val id: UUID, val terms: CardTerms, val balanceMinor: Long, val statement: CardStatement?)
+/**
+ * The credit card whose debt a command changes, locked so that what it owes does not change meanwhile, with what the user said
+ * of its [statement] (BR-ACC-047) and since when it has its days, [cycleSince] (BR-ACC-034).
+ */
+class DebtCard(val id: UUID, val terms: CardTerms, val balanceMinor: Long, val statement: CardStatement?, val cycleSince: LocalDate?)
 
 @Component
 class CardDebts {
     /** The enabled credit card [id] of the user; a violation of [rule] when it is another account. */
     fun lock(db: JdbcClient, id: UUID, rule: String): DebtCard {
-        val (owned, balance, statement) = db.sql(
-            "select user_id = app.current_user_id(), balance_minor, statement_on, statement_more_minor, statement_only, statement_late_minor from app.account where id = ? for update",
+        class Locked(val owned: Boolean, val balanceMinor: Long, val statement: CardStatement?, val cycleSince: LocalDate?)
+        val locked = db.sql(
+            "select user_id = app.current_user_id(), balance_minor, statement_on, statement_more_minor, statement_only, statement_late_minor, cycle_since from app.account where id = ? for update",
         ).param(id).query { rs, _ ->
-            Triple(rs.getBoolean(1), rs.getLong(2), rs.getObject(3, LocalDate::class.java)?.let { CardStatement(it, Billed(rs.getLong(4), rs.getString(5), rs.getLong(6))) })
+            Locked(
+                rs.getBoolean(1), rs.getLong(2), rs.getObject(3, LocalDate::class.java)?.let { CardStatement(it, Billed(rs.getLong(4), rs.getString(5), rs.getLong(6))) },
+                rs.getObject(7, LocalDate::class.java),
+            )
         }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
-        if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        if (!locked.owned) throw CommandRejected("BR-SHR-001", "not_owner")
         val terms = terms(db, id) ?: throw CommandRejected(rule, "credit_card_only")
         EnabledAccounts.require(db, listOf(id))
-        return DebtCard(id, terms, balance, statement)
+        return DebtCard(id, terms, locked.balanceMinor, locked.statement, locked.cycleSince)
     }
 
     /** What the installments of the credit card [id] are calculated with, as it is stored; null for another account. */
@@ -85,43 +95,36 @@ class CardDebts {
         if (db.sql("select exists (select 1 from app.installment_plan where id = ?)").param(id).query(Boolean::class.java).single()) throw CommandRejected(rule, "already")
     }
 
-    /**
-     * BR-ACC-034: what was charged to [card] without a plan of installments after its last cut: purchases less what came back,
-     * and the cash advances from before they had one. The interest that it paid with what it had in favor (BR-ACC-045) is not.
-     */
-    fun afterCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
-        val since = lastCut(card, context) ?: return 0
-        return db.sql(
+    /** What each payment of the whole [card] keeps of it (BR-ACC-045), with the day on which it was made. */
+    private fun kept(db: JdbcClient, card: DebtCard, context: CommandContext): List<Pair<LocalDate, String>> =
+        db.sql("select $DAY, prepaid_plan from app.transaction where not deleted and origin = 'installment' and prepaid_plan like ?")
+            .params(context.request.recordedZone, "%${card.id}|%").query { rs, _ -> rs.getObject(1, LocalDate::class.java) to rs.getString(2) }.list()
+
+    /** BR-ACC-038: what happened to [card] in its last closed statement and, second, since its last cut. */
+    fun periods(db: JdbcClient, card: DebtCard, context: CommandContext): Pair<CardPeriod, CardPeriod> {
+        val since = CardPeriods.since(card.terms.cycle, today(context)) ?: return CardPeriod() to CardPeriod()
+        val movements = db.sql(
             """
-            select coalesce(sum(amount_minor - refunded_minor), 0) from app.transaction
-            where not deleted and installments = 1 and not interest_in_one and origin <> 'installment' and app.happened_at(occurred_on, recorded_at, recorded_zone) >= ?
-              and ((type = 'expense' and account_id = ?) or (type = 'transfer' and source_account_id = ?))
-            """,
-        ).params(since, card.id, card.id).query(Long::class.java).single()
+            select id, $DAY, case when destination_account_id = :card then coalesce(destination_amount_minor, amount_minor) else amount_minor end,
+              type = 'income' or destination_account_id is not distinct from :card, case when origin in ('refund', 'cashback') then origin_ref end, prepaid_plan
+            from app.transaction
+            where not deleted and origin <> 'installment' and (account_id = :card or source_account_id = :card or destination_account_id = :card)
+              and app.happened_at(occurred_on, recorded_at, recorded_zone) >= :since
+            """.replace("?", ":zone"),
+        ).param("card", card.id).param("zone", context.request.recordedZone).param("since", Timestamp.from(since.atStartOfDay(ZoneId.of(context.request.recordedZone)).toInstant()))
+            .query { rs, _ -> CardMovement(rs.getString(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3), rs.getBoolean(4), rs.getString(5), rs.getString(6)) }.list()
+        val plans = db.sql("select start_date, principal_minor, origin_transaction_id from app.installment_plan where account_id = ? and debt_id is null and status <> 'cancelled' and start_date >= ?")
+            .params(card.id, since).query { rs, _ -> PlanStart(rs.getObject(1, LocalDate::class.java), rs.getLong(2), rs.getString(3)) }.list()
+        return CardPeriods.of(card.id.toString(), card.terms.cycle, today(context), movements, kept(db, card, context), plans)
     }
 
-    /** What each payment of the whole [card] keeps of it (BR-ACC-045), only those after its last cut when it says [since] when. */
-    private fun kept(db: JdbcClient, card: DebtCard, since: Timestamp? = null): List<String> =
-        db.sql("select prepaid_plan from app.transaction where not deleted and origin = 'installment' and prepaid_plan like ? and recorded_at >= coalesce(?, '-infinity'::timestamptz)")
-            .params("%${card.id}|%", since).query(String::class.java).list()
-
-    /** BR-ACC-044: what the payments of the whole [card] after its last cut put in it besides the principal of its installments. */
-    private fun paidSinceCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
-        val since = lastCut(card, context) ?: return 0
-        return kept(db, card, since).sumOf { PrepaidPlan.asideIn(it, card.id.toString()) }
-    }
-
-    /** BR-ACC-047: what those payments paid of what the user had said of the last closed statement of the [card]. */
+    /** BR-ACC-047: what its payments paid of what the user had said of the last closed statement of the [card]. */
     fun paidOfStatement(db: JdbcClient, card: DebtCard, context: CommandContext): Billed =
-        CardStatement.paidIn(kept(db, card), card.id.toString(), CardStatement.dueOn(card.terms.cycle, today(context)))
+        CardStatement.paidIn(kept(db, card, context).map { it.second }, card.id.toString(), CardStatement.dueOn(card.terms.cycle, today(context)))
 
     /** What the bank charged, as a command says it (BR-ACC-046); null when it says nothing. */
     fun billed(moreInterestMinor: Long?, lateInterestMinor: Long?, interestOnly: String?): Billed? =
         if (moreInterestMinor == null && lateInterestMinor == null && interestOnly == null) null else Billed(moreInterestMinor ?: 0, interestOnly, lateInterestMinor ?: 0)
-
-    /** When the last closed statement of [card] ended, where the user is; null without its days. */
-    private fun lastCut(card: DebtCard, context: CommandContext): Timestamp? =
-        card.terms.cycle?.lastCut(today(context))?.plusDays(1)?.atStartOfDay(ZoneId.of(context.request.recordedZone))?.let { Timestamp.from(it.toInstant()) }
 
     /** BR-ACC-028: what [card] owes without installments. */
     fun withoutInstallments(db: JdbcClient, card: DebtCard): Long {
@@ -143,8 +146,14 @@ class CardDebts {
         val fees = db.sql(
             "select o.id, o.due_date, pp.amount_minor from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where pp.card_id = ? and o.state = 'pending'",
         ).param(card.id).query { rs, _ -> FeeCharge(rs.getString(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3)) }.list()
-        val book = CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context), paidSinceCut(db, card, context), card.terms.highestRate)
+        val (statement, afterCut) = periods(db, card, context)
+        val book = CardBook(card.balanceMinor, charges, afterCut, fees, card.terms.cycle, today(context), statement, card.terms.highestRate, cycleSince = card.cycleSince)
         return if (card.statement == null) book else CardStatement.into(book, card.statement, paidOfStatement(db, card, context))
+    }
+
+    private companion object {
+        /** The day on which a transaction happened, where the user is. */
+        const val DAY = "(app.happened_at(occurred_on, recorded_at, recorded_zone) at time zone ?)::date"
     }
 }
 
@@ -273,7 +282,7 @@ class DeferCardDebtHandler(private val support: AccountSupport, private val card
         val today = cards.today(context)
         val stored = plans.inCourse(db, card.id)
         val term = CardPlans.newTerm(
-            stored.map { it.plan }, cards.withoutInstallments(db, card), cards.afterCut(db, card, context), TermChange(payload.installments, payload.ratePercent), card.terms, today,
+            stored.map { it.plan }, cards.withoutInstallments(db, card), cards.periods(db, card, context).second.chargedMinor, TermChange(payload.installments, payload.ratePercent), card.terms, today,
         ).orRejectWithReason()
         stored.zip(term.plans).filter { (before, now) -> now != before.plan }.forEach { (before, now) ->
             plans.change(db, context.userId, before, now)
