@@ -2,6 +2,7 @@ package com.yourfinanceapp.backend.installments.application
 
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.account.CardCharging
+import com.yourfinanceapp.rules.account.CardInstallments
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
 import com.yourfinanceapp.rules.interest.PlanMethod
@@ -35,6 +36,8 @@ class InstallmentPlans {
         installments: List<Installment>,
         /** DEC-172: the bank loan the plan repays; its installments repay the debt instead of a debt account. */
         debtId: UUID? = null,
+        /** BR-PLN-014: false when the user gave [name]. */
+        nameAuto: Boolean = true,
     ) {
         db.sql(
             """
@@ -52,9 +55,9 @@ class InstallmentPlans {
             """
             insert into app.planned_payment (id, user_id, type, name, category_id, account_id, amount_minor, currency, payment_method,
               frequency, payment_date, installment_plan_id, name_auto)
-            values (?, ?, 'expense', ?, ?, ?, ?, ?, 'bank_transfer', 'one_time', ?, ?, true)
+            values (?, ?, 'expense', ?, ?, ?, ?, ?, 'bank_transfer', 'one_time', ?, ?, ?)
             """,
-        ).params(paymentId, userId, name, category, accountId, first.amountMinor, currency, first.dueDate, planId).update()
+        ).params(paymentId, userId, name, category, accountId, first.amountMinor, currency, first.dueDate, planId, nameAuto).update()
 
         for (installment in installments) {
             val occurrenceId = UUID.fromString(OccurrenceIds.of(paymentId.toString(), installment.dueDate))
@@ -120,7 +123,21 @@ class InstallmentPlans {
         db.sql("update app.installment_plan set status = 'cancelled' where origin_transaction_id = ? and status = 'active'").param(transactionId).update()
     }
 
-    /** The plan of the debt a loan or mortgage account was created with; that of a bank loan which existed has no transaction either (BR-DBT-020) and stays. */
+    /**
+     * BR-ACC-041: what the plan [planId] of a credit card holds is owed without installments again, and the purchase it is
+     * of, [transactionId], is in one. Only while none of its installments was paid.
+     */
+    fun takeBack(db: JdbcClient, planId: UUID, transactionId: UUID?) {
+        val paymentId = plannedPaymentId(planId)
+        val paid = db.sql("select exists (select 1 from app.occurrence where planned_payment_id = ? and state <> 'pending')").param(paymentId).query(Boolean::class.java).single()
+        if (paid) throw CommandRejected(CardInstallments.RULE, "paid")
+        // What lowered it has no plan to return to.
+        db.sql("update app.transaction set prepaid_plan = null where split_part(prepaid_plan, '|', 1) = ?").param(paymentId.toString()).update()
+        db.sql("delete from app.installment_plan where id = ?").param(planId).update()
+        if (transactionId != null) db.sql("update app.transaction set installments = 1, interest_free = false, interest_in_one = false where id = ?").param(transactionId).update()
+    }
+
+    /** What an account owed when it was created: that of a loan or mortgage, or what a credit card has in installments of it; that of a bank loan which existed has no transaction either (BR-DBT-020) and stays. */
     fun deleteForAccount(db: JdbcClient, accountId: UUID) {
         db.sql("delete from app.installment_plan where account_id = ? and origin_transaction_id is null and debt_id is null").param(accountId).update()
     }
@@ -177,10 +194,10 @@ class InstallmentPlans {
         val plans = db.sql(
             """
             select p.id, pp.id, p.monthly_rate, p.method, p.first_interest_free,
-              t.type = 'expense' and not exists (select 1 from app.occurrence o where o.planned_payment_id = pp.id and o.state <> 'pending')
+              coalesce(t.type = 'expense', false) and not exists (select 1 from app.occurrence o where o.planned_payment_id = pp.id and o.state <> 'pending')
             from app.installment_plan p
             join app.planned_payment pp on pp.installment_plan_id = p.id
-            join app.transaction t on t.id = p.origin_transaction_id
+            left join app.transaction t on t.id = p.origin_transaction_id
             where p.account_id = ? and p.debt_id is null and p.monthly_rate > 0 and p.status <> 'cancelled' for update of p
             """,
         ).param(accountId).query { rs, _ ->

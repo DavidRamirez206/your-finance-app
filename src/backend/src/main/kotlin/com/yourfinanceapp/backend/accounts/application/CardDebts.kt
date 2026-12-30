@@ -1,0 +1,150 @@
+package com.yourfinanceapp.backend.accounts.application
+
+import com.yourfinanceapp.backend.common.commands.CommandContext
+import com.yourfinanceapp.backend.common.commands.CommandHandler
+import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.common.commands.orRejectWithReason
+import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.CardCharging
+import com.yourfinanceapp.rules.account.CardCycle
+import com.yourfinanceapp.rules.account.CardInstallments
+import com.yourfinanceapp.rules.account.CardPart
+import com.yourfinanceapp.rules.account.CardTerms
+import com.yourfinanceapp.rules.account.CreditCards
+import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.RateType
+import com.yourfinanceapp.rules.interest.Rates
+import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.text.TextLimits
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import kotlin.math.min
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+
+/** The credit card whose debt a command puts in installments, locked so that what it owes does not change meanwhile. */
+class DebtCard(val id: UUID, val terms: CardTerms, val balanceMinor: Long)
+
+@Component
+class CardDebts {
+    /** The enabled credit card [id] of the user; a violation of [rule] when it is another account. */
+    fun lock(db: JdbcClient, id: UUID, rule: String): DebtCard {
+        val card = db.sql(
+            """
+            select user_id = app.current_user_id() as owned, type, balance_minor, interest_rate, cash_advance_rate, rate_type, cutoff_day, payment_day, installment_method, first_interest_free
+            from app.account where id = ? for update
+            """,
+        ).param(id).query { rs, _ ->
+            if (!rs.getBoolean("owned")) throw CommandRejected("BR-SHR-001", "not_owner")
+            if (rs.getString("type") != AccountType.CREDIT_CARD.code) throw CommandRejected(rule, "credit_card_only")
+            val rateType = RateType.entries.first { it.code == rs.getString("rate_type") }
+            fun rate(advance: Boolean) = Rates.monthly(Accounts.cardRate(rs.getBigDecimal("interest_rate"), rs.getBigDecimal("cash_advance_rate"), advance), rateType)
+            val charging = CardCharging(PlanMethod.fromCode(rs.getString("installment_method")), rs.getBoolean("first_interest_free"))
+            val cycle = CardCycle.of(rs.getObject("cutoff_day") as Int?, rs.getObject("payment_day") as Int?)
+            DebtCard(id, CardTerms(charging, rate(advance = false), rate(advance = true), cycle), rs.getLong("balance_minor"))
+        }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        EnabledAccounts.require(db, listOf(id))
+        return card
+    }
+
+    /** BR-ACC-028: what [card] owes without installments. */
+    fun withoutInstallments(db: JdbcClient, card: DebtCard): Long {
+        val pending = db.sql(
+            """
+            select coalesce(sum(o.principal_minor), 0) from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id
+            join app.installment_plan p on p.id = pp.installment_plan_id where p.account_id = ? and p.debt_id is null and o.state = 'pending'
+            """,
+        ).param(card.id).query(Long::class.java).single()
+        return CreditCards.debt(card.balanceMinor, pending).toPayMinor
+    }
+}
+
+/**
+ * Part of what the credit card [accountId] owes without installments: a purchase or cash advance recorded in one,
+ * [transactionId], or any other, which [id] names. Either [paidMinor], what was paid the last time, or [installments].
+ */
+data class PutInInstallmentsPayload(
+    val id: UUID,
+    val accountId: UUID,
+    val amountMinor: Long,
+    val transactionId: UUID? = null,
+    val name: String? = null,
+    val paidMinor: Long? = null,
+    val installments: Int? = null,
+    val advance: Boolean = false,
+    /** Of a month, in percent; without it, that of the card. */
+    val ratePercent: BigDecimal? = null,
+    /** The payment of this month was already made. */
+    val monthPaid: Boolean = false,
+)
+
+/** FR-ACC-038, BR-ACC-041: what a credit card owes without installments gets them. No balance changes. */
+@Component
+class PutInInstallmentsHandler(private val support: AccountSupport, private val cards: CardDebts, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "PutInInstallments"
+
+    private class Recorded(val advance: Boolean, val on: LocalDate, val leftMinor: Long, val note: String?, val categoryId: UUID?)
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = support.payload(context, PutInInstallmentsPayload::class.java)
+        val db = context.db
+        val card = cards.lock(db, payload.accountId, CardInstallments.RULE)
+        val recorded = payload.transactionId?.let { recorded(db, it, card.id) }
+        val name = payload.name?.takeIf { recorded == null }?.let { TextLimits.checkRequired(it, TextLimits.NAME, CardInstallments.RULE).orReject() }
+        val today = context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
+        val owed = cards.withoutInstallments(db, card).let { if (recorded == null) it else min(it, recorded.leftMinor) }
+        val plan = CardInstallments.put(
+            CardPart(payload.amountMinor, payload.paidMinor, payload.installments, recorded?.advance ?: payload.advance, payload.ratePercent, payload.monthPaid, recorded?.takeUnless { it.advance }?.on),
+            owed, card.terms, today,
+        ).orRejectWithReason()
+        val planId = payload.transactionId?.let(InstallmentPlans::planId) ?: payload.id
+        if (db.sql("select count(*) from app.installment_plan where id = ?").param(planId).query(Long::class.java).single() > 0) throw CommandRejected(CardInstallments.RULE, "already")
+        plans.create(
+            db, context.userId, planId, card.id, payload.transactionId, name ?: plans.name(db, card.id, recorded?.note, recorded?.categoryId),
+            payload.amountMinor, plan.terms, today, plan.installments, nameAuto = name == null,
+        )
+        if (recorded != null) {
+            val interest = plan.terms.monthlyRate.signum() > 0
+            val count = plan.installments.size
+            db.sql("update app.transaction set installments = ?, interest_free = ?, interest_in_one = ? where id = ?")
+                .params(count, !interest && !recorded.advance && count > 1, interest && count == 1, payload.transactionId).update()
+        }
+        return mapOf("planId" to planId, "installments" to plan.installments.size)
+    }
+
+    /** The purchase or cash advance [id] of [cardId], recorded in one installment and without a plan. */
+    private fun recorded(db: JdbcClient, id: UUID, cardId: UUID): Recorded {
+        val (recorded, planned) = db.sql(
+            """
+            select type = 'transfer', (recorded_at at time zone recorded_zone)::date, amount_minor - refunded_minor, note, category_id, installments > 1 or interest_in_one
+            from app.transaction where id = ? and not deleted and type in ('expense', 'transfer') and ? in (account_id, source_account_id) for update
+            """,
+        ).params(id, cardId).query { rs, _ ->
+            Recorded(rs.getBoolean(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3), rs.getString(4), rs.getObject(5, UUID::class.java)) to rs.getBoolean(6)
+        }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (planned) throw CommandRejected(CardInstallments.RULE, "already")
+        return recorded
+    }
+}
+
+data class TakeBackInstallmentsPayload(val id: UUID)
+
+/** FR-ACC-038 A5: what the plan [TakeBackInstallmentsPayload.id] of a credit card holds is owed without installments again, while none of them was paid. */
+@Component
+class TakeBackInstallmentsHandler(private val support: AccountSupport, private val cards: CardDebts, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "TakeBackInstallments"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val id = support.payload(context, TakeBackInstallmentsPayload::class.java).id
+        val db = context.db
+        val (accountId, transactionId) = db.sql("select account_id, origin_transaction_id from app.installment_plan where id = ? and debt_id is null and status = 'active' for update").param(id)
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        cards.lock(db, accountId, CardInstallments.RULE)
+        plans.takeBack(db, id, transactionId)
+        return emptyMap()
+    }
+}

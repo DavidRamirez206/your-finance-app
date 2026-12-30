@@ -286,8 +286,9 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
         ).update()
         support.syncAlertStates(db, context.userId, payload.id, account)
         if (account.creditLimitMinor != current.limitMinor) support.recordLimit(db, context.userId, payload.id, account.creditLimitMinor, context.request.recordedAt)
-        // Until the account has transactions its debt, rate and term can still change, and the plan with them.
-        if (!hasTransactions) {
+        // Until the account has transactions its debt, rate and term can still change, and the plan with them. What a credit
+        // card has in installments stays while its debt is the same (BR-ACC-041).
+        if (!hasTransactions && (account.type != AccountType.CREDIT_CARD || lockedFieldChanged)) {
             val start = db.sql("select start_date from app.installment_plan where account_id = ? and origin_transaction_id is null").param(payload.id)
                 .query(LocalDate::class.java).list().firstOrNull()
                 ?: context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
