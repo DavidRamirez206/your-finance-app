@@ -91,6 +91,6 @@
 ### UI-ACC-013 — Pay card
 
 - **Where:** "Pay card" in what the debt of a card costs (UI-ACC-008), while it asks for something.
-- **Detail:** A sheet with the amount, already the minimum payment, and two shortcuts with their figures: "Minimum", with until when it is paid, and "Everything today". When the amount is above what is asked for, a sentence says how much is paid ahead, with two cards, "Finish sooner" (chosen) and "Pay less each month", each with the interest it saves, and, when more than one debt can go down, which one, with the one of the highest rate chosen. Then the account that pays, already proposed, its balance and, when it is in another currency, what leaves it. At the end, how the next payments change, or that nothing is owed. The button of the sheet is the confirmation, and the notice of the result offers to undo it.
-- **Source:** DEC-301
+- **Detail:** A sheet with the amount, already the minimum payment, and two shortcuts with their figures: "Minimum", with until when it is paid, and "Everything today". When the amount is below what is asked for, a sentence says how much is missing. When it is above, a sentence says how much is paid ahead, with two cards, "Finish sooner" (chosen) and "Pay less each month", each with the interest it saves, and, when more than one debt can go down, which one, with the one of the highest rate chosen. Then the account that pays, already proposed, its balance and, when it is in another currency, what leaves it. At the end, how the next payments change, or that nothing is owed. The button of the sheet is the confirmation, and the notice of the result offers to undo it.
+- **Source:** DEC-301, DEC-302
 - **Related:** FR-ACC-042, FR-ACC-023, FR-ACC-024

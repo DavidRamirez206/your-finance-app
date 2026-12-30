@@ -12,7 +12,6 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** A credit card paid whole, in one payment (FR-ACC-042, BR-ACC-044, BR-ACC-045, DEC-301). */
@@ -108,7 +107,8 @@ class CardPaymentIT : IntegrationTest() {
                 assertEquals(CardPaymentIds.transfer(id.toString()), one(user, "select transaction_id::text from app.occurrence where planned_payment_id = ?::uuid and due_date = '2027-01-05'", payment(purchase)))
             }
             assertEquals("financial_expenses_loans_interest", one(user, "select c.default_key from app.transaction t join app.category c on c.id = t.category_id where t.id = ?::uuid", CardPaymentIds.interest(id.toString())))
-            assertNull(one(user, "select prepaid_plan from app.transaction where id = ?::uuid", CardPaymentIds.transfer(id.toString())))
+            // Nothing was lowered: it only keeps what it paid without installments.
+            assertEquals("$card|10000000|", one(user, "select prepaid_plan from app.transaction where id = ?::uuid", CardPaymentIds.transfer(id.toString())))
             asksFor(54_245_16)
         }
     }
@@ -132,6 +132,63 @@ class CardPaymentIT : IntegrationTest() {
             assertEquals("active", status(user, laptop))
             assertEquals(emptyList(), recorded(id))
             asksFor(50_000_00)
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-21 AC-ACC-042-26 less than what it asks for, and back again`() {
+        with(Visa()) {
+            on("2026-12-20")
+            val before = rows(user, laptop) to balances()
+            val part = pay(30_000_00, 50_000_00)
+            assertEquals(listOf("transfer Checking 2101741", "expense Checking 898259"), recorded(part))
+            assertEquals(Row("2027-01-05", 41_017_41, 8_982_59, "confirmed"), rows(user, laptop)[2])
+            assertEquals(before.first.drop(3), left())
+            assertEquals(-428_111_84, balance(user, card))
+            asksFor(20_000_00)
+            ok(delete(CardPaymentIds.interest(part.toString())))
+            assertEquals(before, rows(user, laptop) to balances())
+            asksFor(50_000_00)
+            // In two parts it is as at once, and the first one stays while the second does.
+            val again = pay(30_000_00, 50_000_00)
+            assertEquals(listOf("transfer Checking 2000000"), recorded(pay(20_000_00, 20_000_00)))
+            assertEquals(-408_111_84, balance(user, card))
+            asksFor(50_000_00)
+            assertEquals("br_pln_013", reason(delete(CardPaymentIds.transfer(again.toString()))).substringBefore('.'))
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-23 not even the interest`() {
+        with(Visa()) {
+            on("2026-12-20")
+            val before = rows(user, laptop)
+            assertEquals(listOf("transfer Checking 500000"), recorded(pay(5_000_00, 50_000_00)))
+            assertEquals(before, rows(user, laptop))
+            val more = pay(10_000_00, 45_000_00)
+            assertEquals(listOf("transfer Checking 101741", "expense Checking 898259"), recorded(more))
+            assertEquals("confirmed", rows(user, laptop)[2].state)
+            asksFor(35_000_00)
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-28 something bought after the cut keeps its own payment`() {
+        with(Visa()) {
+            on("2026-12-16")
+            val dinner = buy(user, card, 100_000_00)
+            on("2026-12-20")
+            pay(5_000_00, 50_000_00)
+            asksFor(45_000_00)
+            val rest = pay(45_000_00, 45_000_00)
+            assertEquals(listOf("transfer Checking 3601741", "expense Checking 898259"), recorded(rest))
+            asksFor(150_000_00)
+            // What was paid of it is not asked for again, and comes back with its payment.
+            val early = pay(100_000_00, 150_000_00, "first" to "rest")
+            asksFor(50_000_00)
+            ok(delete(CardPaymentIds.transfer(early.toString())))
+            asksFor(150_000_00)
+            assertEquals("br_trx_010", reason(delete(dinner.toString())).substringBefore('.'))
         }
     }
 
@@ -295,7 +352,6 @@ class CardPaymentIT : IntegrationTest() {
         with(Visa(checking = 40_000_00)) {
             on("2026-12-20")
             val before = rows(user, laptop) to balances()
-            assertEquals("br_acc_044.below", reason(send(49_999_99, 50_000_00)))
             assertEquals("br_acc_004", reason(send(50_000_00, 50_000_00)), "the transfer fits and the interest does not")
             assertEquals("br_acc_044.mode", reason(send(50_000_00, 50_000_00, "mode" to "other")))
             assertEquals("br_acc_045.paying_account", reason(send(50_000_00, 50_000_00, "payingAccountId" to card)))

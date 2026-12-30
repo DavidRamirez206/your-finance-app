@@ -23,6 +23,13 @@ data class CardPay(val amountMinor: Long, val mode: PrepayMode = PrepayMode.FEWE
  */
 data class PaidCharge(val id: String, val pays: List<Installment>, val left: List<Installment>, val replaced: List<Installment>? = null) {
     val interestMinor: Long get() = pays.sumOf { it.interestMinor }
+
+    /** What it lowers of the debt: what it pays of what was asked for, and what was paid ahead. */
+    val principalMinor: Long get() {
+        val before = replaced ?: return pays.sumOf { it.principalMinor }
+        val dates = before.map { it.dueDate }.toSet()
+        return before.sumOf { it.principalMinor } - left.sumOf { it.principalMinor } + pays.filter { it.dueDate !in dates }.sumOf { it.principalMinor }
+    }
 }
 
 /**
@@ -41,6 +48,10 @@ data class CardPaid(
     val after: CardBook,
     /** The debts that what is paid ahead can lower, in the order in which it does: the ids of their charges and [CardPayments.REST]. */
     val order: List<String>,
+    /** What is still asked for of a payment that it does not cover whole. */
+    val missingMinor: Long,
+    /** What it adds to [CardBook.paidSinceCutMinor], which its main movement keeps. */
+    val asideMinor: Long,
 )
 
 /** The ids of what a payment records, derived from its own: the device and the server have the same ones, and each says what it is. */
@@ -66,7 +77,7 @@ object CardPayments {
     /** BR-ACC-044: all that is owed today: what was charged with its interest, and the rest without the interest to come. */
     fun everythingMinor(book: CardBook): Long = Covered(book, closed(book)).let { max(0, it.askedMinor + it.restMinor) }
 
-    /** What [said] does to [book]; what the closed statements charged goes first, whole. */
+    /** What [said] does to [book]; what the closed statements charged goes first, in the order of its dates. */
     fun pay(book: CardBook, said: CardPay): RuleResult<CardPaid> {
         Money.checkAmount(said.amountMinor).let { if (it is RuleResult.Rejected) return it }
         val asked = book.asked
@@ -75,11 +86,11 @@ object CardPayments {
         val closed = closed(book)
         var left = said.amountMinor
         var through = closed
+        var inPart: Asked? = null
         if (first.month <= closed) {
-            if (left < first.leftMinor) return RuleResult.rejected(RULE, "below")
+            through = first.month - 1
             for (payment in asked.filter { it.month in first.month..closed }) {
-                if (left == 0L && payment.leftMinor > 0) break
-                if (left < payment.leftMinor) return RuleResult.rejected(RULE, "below")
+                if (left < payment.leftMinor) { inPart = payment.takeIf { left > 0 }; break }
                 left -= payment.leftMinor
                 through = payment.month
             }
@@ -89,7 +100,9 @@ object CardPayments {
             left = 0
         }
 
-        val covered = Covered(book, through)
+        val covered = Covered(book, through, inPart?.reachedBy(left).orEmpty())
+        val missing = if (inPart == null) 0 else inPart.leftMinor - left
+        if (inPart != null) left = 0
         val aheadOf = left
         val order = if (left > 0) covered.order(said.first) else emptyList()
         if (left > 0) {
@@ -108,12 +121,16 @@ object CardPayments {
         }
         val interest = covered.debts.sumOf { debt -> debt.pays.sumOf { it.interestMinor } }
         val fromAccount = min(interest, said.amountMinor)
+        val charges = covered.debts.filter { it.pays.isNotEmpty() || it.replaced != null }.map { PaidCharge(it.charge.id, it.pays, it.left, it.replaced) }
+        val aside = said.amountMinor - interest - charges.sumOf { it.principalMinor }
+        val after = book.copy(
+            balanceMinor = book.balanceMinor + said.amountMinor - interest, charges = covered.debts.filter { it.left.isNotEmpty() }.map { it.after },
+            paidSinceCutMinor = book.paidSinceCutMinor + aside,
+        )
         return RuleResult.ok(
             CardPaid(
-                covered.debts.filter { it.pays.isNotEmpty() || it.replaced != null }.map { PaidCharge(it.charge.id, it.pays, it.left, it.replaced) },
-                said.amountMinor - fromAccount, fromAccount, interest - fromAccount, max(0, aheadOf - left), covered.debts.sumOf { it.savedMinor },
-                book.copy(balanceMinor = book.balanceMinor + said.amountMinor - interest, charges = covered.debts.filter { it.left.isNotEmpty() }.map { it.after }),
-                order.map { it?.charge?.id ?: REST },
+                charges, said.amountMinor - fromAccount, fromAccount, interest - fromAccount, max(0, aheadOf - left), covered.debts.sumOf { it.savedMinor },
+                after, order.map { it?.charge?.id ?: REST }, missing, aside,
             ),
         )
     }
@@ -121,16 +138,19 @@ object CardPayments {
     /** The last payment that a closed statement charged; without the days of the card nobody knows, so it is the first one. */
     private fun closed(book: CardBook): Int = if (book.cycle == null) book.asked.firstOrNull { it.leftMinor > 0 }?.month ?: 0 else 0
 
-    /** [book] with the payments up to that of month [through] covered, first by what it had in favor. */
-    private class Covered(book: CardBook, through: Int) {
+    /** [book] with the payments up to that of month [through] covered, first by what it had in favor, and the installments [reached] of the one after it. */
+    private class Covered(book: CardBook, through: Int, reached: List<Pair<String, Installment>> = emptyList()) {
         private val asked = book.asked.filter { it.month <= through }
         private val totalMinor = asked.sumOf { it.totalMinor }
-        val debts = book.charges.map { charge -> Debt(charge, asked.flatMap { it.installments }.filter { it.first == charge.id }.map { it.second }) }
+        val debts = book.charges.map { charge -> Debt(charge, (asked.flatMap { it.installments } + reached).filter { it.first == charge.id }.map { it.second }) }
 
-        /** What is still owed without installments. */
-        var withoutMinor = book.withoutInstallmentsMinor - asked.sumOf { it.withoutMinor }
-        val askedMinor = max(0, totalMinor - book.inFavorMinor)
-        val inFavorMinor = max(0, book.inFavorMinor - totalMinor)
+        val askedMinor = max(0, totalMinor - book.creditMinor)
+        private val overMinor = max(0, book.creditMinor - totalMinor)
+        private val uncoveredMinor = book.withoutMinor - asked.sumOf { it.withoutMinor }
+
+        /** What is still owed without installments, and what is in favor of the user when there is none. */
+        var withoutMinor = max(0, uncoveredMinor - overMinor)
+        val inFavorMinor = max(0, overMinor - uncoveredMinor)
 
         /** Everything else that is owed today: without the interest to come, but for what was waiting. */
         val restMinor = withoutMinor + debts.sumOf { debt -> debt.owedMinor + debt.waiting.sumOf { it.interestMinor } } - inFavorMinor

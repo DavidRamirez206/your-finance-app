@@ -69,6 +69,20 @@ data class CardPayment(val date: LocalDate?, val amountMinor: Long, val feesMino
  */
 internal class Asked(val month: Int, val leftMinor: Long, val installments: List<Pair<String, Installment>>, val withoutMinor: Long, val feesMinor: Long) {
     val totalMinor: Long get() = installments.sumOf { it.second.principalMinor + it.second.interestMinor } + withoutMinor + feesMinor
+
+    /**
+     * BR-ACC-044: the installments of it that [paidMinor], less than what it asks for, pays with what the card had in favor:
+     * date by date, and those of the last one when it reaches all their interest. What is missing of them needs no plan: it
+     * is owed without installments, because the principal of what is paid is no longer pending.
+     */
+    fun reachedBy(paidMinor: Long): List<Pair<String, Installment>> {
+        var money = paidMinor + totalMinor - leftMinor
+        return installments.groupBy { it.second.dueDate }.toSortedMap().values.takeWhile { due ->
+            val reached = money > 0 && money >= due.sumOf { it.second.interestMinor }
+            money -= due.sumOf { it.second.principalMinor + it.second.interestMinor }
+            reached
+        }.flatten()
+    }
 }
 
 /** How a payment changes with a movement (FR-ACC-037). */
@@ -86,8 +100,24 @@ data class CardBook(
     val fees: List<FeeCharge> = emptyList(),
     val cycle: CardCycle? = null,
     val today: LocalDate,
+    /**
+     * BR-ACC-044: what the payments of the whole card since its last cut put in it, besides the principal of the installments
+     * that they covered or lowered. Below 0, it is what was missing of those installments.
+     */
+    val paidSinceCutMinor: Long = 0,
 ) {
     private val inInstallmentsMinor = charges.sumOf { it.owedMinor }
+
+    private val sinceCutMinor = if (cycle == null) 0 else paidSinceCutMinor
+    /** What it owed without installments before those payments; below 0, it was in favor of the user. */
+    private val beforeThemMinor = -balanceMinor - inInstallmentsMinor + sinceCutMinor
+    /** Of that, what was charged after the last cut: a payment covers the oldest first, so it is the last to be paid. */
+    private val laterMinor = if (cycle == null) 0 else afterCutMinor.coerceIn(0, max(0, beforeThemMinor))
+    /** What is asked for without installments, in the payment of the closed statement and in the next one. */
+    internal val withoutMinor: Long get() = billedMinor + laterMinor
+    private val billedMinor = max(0, beforeThemMinor) - laterMinor + max(0, -sinceCutMinor)
+    /** What covers its first payments: what was in favor of the user, and those payments. */
+    internal val creditMinor = max(0, -beforeThemMinor) + max(0, sinceCutMinor)
 
     /** BR-ACC-028: what it owes without installments. */
     val withoutInstallmentsMinor: Long = max(0, -balanceMinor - inInstallmentsMinor)
@@ -150,12 +180,9 @@ data class CardBook(
         for (charge in charges) charge.pending.mapTo(found) { Due(dates.monthOf(it.dueDate), it.dueDate, it.principalMinor + it.interestMinor, installment = charge.id to it) }
         // A charge of the fee is paid with its statement, so it is not late from the day it was charged.
         for (fee in fees) { val paidOn = cycle?.run { paymentOf(cutOf(fee.dueDate)) }; found += Due(dates.monthOf(paidOn ?: fee.dueDate), paidOn, fee.amountMinor, fee = true) }
-        // A payment covers the oldest first, so what was charged after the cut is the last to be paid.
-        val billed = if (cycle == null) withoutInstallmentsMinor else (withoutInstallmentsMinor - afterCutMinor).coerceIn(0, withoutInstallmentsMinor)
-        if (billed > 0) found += Due(0, dates.date(0), billed)
-        if (withoutInstallmentsMinor > billed) found += Due(1, dates.date(1), withoutInstallmentsMinor - billed)
-        // What was paid beyond what has no installments goes to the first ones.
-        var credit = inFavorMinor
+        if (billedMinor > 0) found += Due(0, dates.date(0), billedMinor)
+        if (laterMinor > 0) found += Due(1, dates.date(1), laterMinor)
+        var credit = creditMinor
         // What is overdue is part of the first one.
         val from = min(0, found.mapNotNull { it.month }.minOrNull() ?: 0)
         val byMonth = found.groupBy { it.month ?: from }

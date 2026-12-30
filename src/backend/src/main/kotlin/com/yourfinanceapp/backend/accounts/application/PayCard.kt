@@ -112,7 +112,8 @@ class PayCardHandler(
         val interestRate = if (!sameCurrency && out.interestMinor > 0) Conversion.effectiveRate(out.interestMinor, paid.interestMinor) else null
         val byPayment = stored.associateBy { InstallmentPlans.plannedPaymentId(it.id).toString() }
         val replaced = paid.charges.mapNotNull { plans.pay(db, context.userId, byPayment.getValue(it.id).id, it, recorded.first(), interestRate) }
-        db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(replaced), recorded.first()).update()
+        val kept = replaced + listOfNotNull(PrepaidPlan.aside(card.id.toString(), paid.asideMinor))
+        db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(kept), recorded.first()).update()
         if (context.online) recorded.forEach { joint.recorded(db, context.userId, it) }
         return mapOf(
             "transactionIds" to recorded,

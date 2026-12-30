@@ -2534,7 +2534,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 
 ### FR-ACC-042 — Pay a credit card
 
-**Description:** A credit card is paid as in the bank: one payment for everything it asks for. The user can also pay everything that is owed, or more than what is asked for, and sees before confirming what each amount changes.
+**Description:** A credit card is paid as in the bank: one payment for everything it asks for. The user can also pay everything that is owed, or more or less than what is asked for, and sees before confirming what each amount changes.
 
 **Actor:** user · **Trigger:** asking to pay a credit card
 
@@ -2553,10 +2553,11 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - **A3 — A single debt can go down:** the system does not ask which one.
 - **A4 — More than everything that is owed:** what is left over stays in favor of the user.
 - **A5 — An account in another currency:** the system shows what leaves it for the card and for the interest (BR-PLN-010).
-- **A6 — Below what the closed statements ask for** (BR-ACC-044)**, or not enough balance** (BR-ACC-004): nothing is recorded.
+- **A6 — Not enough balance** (BR-ACC-004): nothing is recorded.
 - **A7 — What the card asked for changed meanwhile, on another device:** nothing is recorded, and the user is told.
 - **A8 — Deleting it:** while everything it recorded is the latest of its accounts, all of it returns to how it was (BR-ACC-045).
 - **A9 — Without a connection:** it is recorded on the device and uploaded later (BR-XCT-008); when the account that pays is a joint one, it needs a connection.
+- **A10 — Below what the closed statements ask for:** the system shows what is missing, which is still asked for (BR-ACC-044).
 
 **Postconditions**
 - The card owes less by the amount paid minus the interest, and the expenses change only by the interest.
@@ -2565,7 +2566,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| amount | money, in the currency of the card | yes | from what the closed statements ask for to 999,999,999.00 | the minimum payment | BR-ACC-044 |
+| amount | money, in the currency of the card | yes | 0.01–999,999,999.00 | the minimum payment | BR-ACC-044 |
 | choice | fewer or lower installments | only when something is paid ahead | — | fewer | BR-ACC-029 |
 | debt that goes down first | reference to a plan, or what is owed without installments | no | — | the one with the highest rate | BR-ACC-044 |
 | account that pays | reference | yes | an enabled account that is not a debt account | the one of BR-ACC-028 | BR-ACC-045 |
@@ -2644,7 +2645,7 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
   Then all of them are deleted, and the balances, the installments and what the card costs are those from before it; when a later transaction touches one of the accounts, nothing is deleted
 - **AC-ACC-042-18 — What is not recorded (A6, A7)**
   Given "Visa"
-  When the user pays 49,999.99, or more than what "Checking" has, or what it asked for before another device recorded a purchase
+  When the user pays more than what "Checking" has, or what it asked for before another device recorded a purchase
   Then nothing is recorded, and nothing of the card changes
 - **AC-ACC-042-19 — Without a connection (A9, BR-XCT-008)**
   Given a device without a connection
@@ -2654,10 +2655,44 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
   Given "Visa"
   When the user asks to pay it and gives other amounts
   Then the minimum payment and its account are proposed, and with each amount the system shows how the next payments change; with what is asked for nothing else is asked, and above it, what is paid ahead and what each choice saves
+- **AC-ACC-042-21 — Less than what it asks for (A10, BR-ACC-044)**
+  Given "Visa"
+  When the user pays 30,000.00
+  Then a transfer of 21,017.41 to "Visa" and an expense of 8,982.59 are recorded, and the installment of January is paid; 20,000.00 are still asked for until 2027-01-05, and 50,000.00 until 2027-02-05; "Visa" owes 428,111.84, 29,344.78 of interest are paid and the expected ones are still 71,232.94
+- **AC-ACC-042-22 — What is missing goes with the next payment (BR-ACC-044, BR-ACC-038)**
+  Given that payment of 30,000.00
+  When the user pays the 70,000.00 that are proposed on 2027-01-20
+  Then the expense is of 8,162.24, "Visa" owes 366,274.08 and its next payment is 50,000.00, until 2027-03-05
+- **AC-ACC-042-23 — Not even the interest (BR-ACC-044)**
+  Given "Visa"
+  When the user pays 5,000.00, and later 10,000.00 more
+  Then the first time only a transfer is recorded, the installment of January is still pending and 45,000.00 are asked for; the second one the expense is of 8,982.59, that installment is paid and 35,000.00 are asked for
+- **AC-ACC-042-24 — Several debts and the handling fee (BR-ACC-044)**
+  Given a card at those rates with a purchase of 600,000.00 in 6 installments, another one of 300,000.00 in one, a cash advance of 400,000.00 in 36 and a handling fee of 25,000.00 not recorded yet, which asks for 449,096.12
+  When the user pays 200,000.00
+  Then the expense is of 22,000.00 and the transfer of 178,000.00, an installment of the purchase and another of the advance are paid, 249,096.12 are still asked for and, once the next statement closes, 373,192.24
+- **AC-ACC-042-25 — Less than what is overdue and what was charged later (BR-ACC-044)**
+  Given "Visa", whose installment of January was not paid, on 2027-01-20
+  When the user pays 50,000.00, and when they pay 60,000.00 instead
+  Then the first time the installment of January is paid and that of February is still pending, with its 50,000.00; the second one both are paid and 40,000.00 are asked for until 2027-02-05
+- **AC-ACC-042-26 — Deleting it (A8, BR-ACC-045)**
+  Given that payment of 30,000.00
+  When the user deletes it
+  Then the installment of January is pending again with its 50,000.00, and "Visa" owes 449,129.25, all of it in installments
+- **AC-ACC-042-27 — Seeing what is missing**
+  Given "Visa"
+  When the user gives 30,000.00
+  Then the system shows that 20,000.00 are missing and how the next payments change
+- **AC-ACC-042-28 — Something bought after the cut (BR-ACC-044, BR-ACC-034)**
+  Given "Visa", with a purchase of 100,000.00 in one installment on 2026-12-16 and a charge of 20,000.00 of its handling fee of 2026-12-12, not recorded yet
+  When the user pays the 70,000.00 that it asks for, and when they pay 5,000.00 instead
+  Then the first time the next payment is 150,000.00, until 2027-02-05; the second one 65,000.00 are still asked for until 2027-01-05, and 150,000.00 until 2027-02-05
 
 **Edge cases**
 - A card without its days has no closed statement: it asks for its minimum payment, and what is beyond it is paid ahead.
 - A card with two payments charged, because its days changed (BR-ACC-034), covers both before anything is paid ahead.
 - What was bought after the last cut stays for its own payment, unless the user says that it goes down.
+- Paying in several parts what a card asks for leaves it as paying it at once.
+- What is missing of an installment can be put in installments again, as anything owed without them (FR-ACC-038).
 
-**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301
+**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302

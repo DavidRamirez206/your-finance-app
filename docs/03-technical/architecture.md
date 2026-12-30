@@ -249,8 +249,9 @@ down before the others, or `rest` for what has no installments, and the last two
 currency. It records at most three transactions, in this order: the transfer to the card, the interest on the account that
 pays and the interest on the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and
 all have origin `installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
-`prepaid_plan` the plans that were lowered, one per line. `DeleteTransaction` of any of them deletes them all, and the plans
-return as they were.
+`prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no installments,
+what it put in the card besides the principal of its installments, so that it covers the closed statement before anything
+bought after it. `DeleteTransaction` of any of them deletes them all, and the plans return as they were.
 
 How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
 abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is

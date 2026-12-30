@@ -2654,3 +2654,16 @@
   - What a payment recorded is deleted together, and everything returns to how it was.
   - Each installment can still be paid alone, from the planned payments.
 - **Changes:** FR-ACC-042, BR-ACC-044, BR-ACC-045, AC-ACC-042-01 to AC-ACC-042-20, UI-ACC-013 (new); FR-ACC-023, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-PLN-011, BR-PLN-013, UI-ACC-001, UI-ACC-008 (amended).
+
+### DEC-302 — Paying less than what a credit card asks for
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A credit card can be paid with any amount. What falls due first is covered first and, of what falls due on the same day, the interest goes before the debt, as banks do.
+  - What is missing is still asked for in that payment and, once another statement closes, in the next one. The other installments and the interest expected stay as they are.
+  - An installment paid in part counts as paid, as in the statement of a bank, and what is missing of it is owed without installments.
+  - An amount that does not cover that interest only lowers what the card asks for: no installment counts as paid with it.
+  - Whatever is paid lowers what the closed statements charged before anything bought after the last cut, also when it covers a handling fee that was not recorded yet.
+- **Changes:** AC-ACC-042-21 to AC-ACC-042-28 (new); FR-ACC-042, BR-ACC-028, BR-ACC-044, AC-ACC-042-18, UI-ACC-013 (amended).

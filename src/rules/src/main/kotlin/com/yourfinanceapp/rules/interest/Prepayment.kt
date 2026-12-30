@@ -73,12 +73,19 @@ object Prepayment {
 /**
  * The installments a payment ahead replaced, kept with its transaction so deleting it leaves the plan
  * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`, each
- * with `:insurance` when it has it. The payment of a whole credit card can lower several plans (BR-ACC-044), one per line.
+ * with `:insurance` when it has it. The payment of a whole credit card can lower several plans (BR-ACC-044), one per line;
+ * one with the id of the card and no installments says what it put in it aside from them ([aside]).
  */
 data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>) {
     fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" + if (it.insuranceMinor > 0) ":${it.insuranceMinor}" else "" }
 
     companion object {
+        /** What a payment put in the card [accountId] besides the principal of its installments; null when it is nothing. */
+        fun aside(accountId: String, amountMinor: Long): PrepaidPlan? = if (amountMinor == 0L) null else PrepaidPlan(accountId, amountMinor, emptyList())
+
+        /** What the movement that keeps [text] put aside in the card [accountId], as [aside] wrote it. */
+        fun asideIn(text: String?, accountId: String): Long = decode(text).filter { it.paymentId == accountId }.sumOf { it.amountMinor }
+
         /** Null when there is none, so nothing is kept. */
         fun encode(plans: List<PrepaidPlan>): String? = plans.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.encode() }
 
@@ -86,7 +93,7 @@ data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val install
         fun decode(text: String?): List<PrepaidPlan> = try {
             text?.split('\n')?.map { line ->
                 val (payment, amount, rows) = line.split('|').also { require(it.size == 3) }
-                PrepaidPlan(payment, amount.toLong(), rows.split(';').mapIndexed { i, row ->
+                PrepaidPlan(payment, amount.toLong(), if (rows.isEmpty()) emptyList() else rows.split(';').mapIndexed { i, row ->
                     val parts = row.split(':')
                     Installment(i + 1, LocalDate.parse(parts[0]), parts[1].toLong(), parts[2].toLong(), parts.getOrNull(3)?.toLong() ?: 0)
                 })

@@ -21,6 +21,7 @@ import com.yourfinanceapp.rules.account.InstallmentsChange
 import com.yourfinanceapp.rules.account.TermChange
 import com.yourfinanceapp.rules.card.FeeCharge
 import com.yourfinanceapp.rules.interest.PlanMethod
+import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
@@ -83,15 +84,26 @@ class CardDebts {
      * and the cash advances from before they had one. The interest that it paid with what it had in favor (BR-ACC-045) is not.
      */
     fun afterCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
-        val since = card.terms.cycle?.lastCut(today(context))?.plusDays(1)?.atStartOfDay(ZoneId.of(context.request.recordedZone)) ?: return 0
+        val since = lastCut(card, context) ?: return 0
         return db.sql(
             """
             select coalesce(sum(amount_minor - refunded_minor), 0) from app.transaction
             where not deleted and installments = 1 and not interest_in_one and origin <> 'installment' and app.happened_at(occurred_on, recorded_at, recorded_zone) >= ?
               and ((type = 'expense' and account_id = ?) or (type = 'transfer' and source_account_id = ?))
             """,
-        ).params(Timestamp.from(since.toInstant()), card.id, card.id).query(Long::class.java).single()
+        ).params(since, card.id, card.id).query(Long::class.java).single()
     }
+
+    /** BR-ACC-044: what the payments of the whole [card] after its last cut put in it besides the principal of its installments. */
+    private fun paidSinceCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
+        val since = lastCut(card, context) ?: return 0
+        return db.sql("select prepaid_plan from app.transaction where not deleted and origin = 'installment' and recorded_at >= ? and prepaid_plan like ?")
+            .params(since, "%${card.id}|%").query(String::class.java).list().sumOf { PrepaidPlan.asideIn(it, card.id.toString()) }
+    }
+
+    /** When the last closed statement of [card] ended, where the user is; null without its days. */
+    private fun lastCut(card: DebtCard, context: CommandContext): Timestamp? =
+        card.terms.cycle?.lastCut(today(context))?.plusDays(1)?.atStartOfDay(ZoneId.of(context.request.recordedZone))?.let { Timestamp.from(it.toInstant()) }
 
     /** BR-ACC-028: what [card] owes without installments. */
     fun withoutInstallments(db: JdbcClient, card: DebtCard): Long {
@@ -110,7 +122,7 @@ class CardDebts {
         val fees = db.sql(
             "select o.id, o.due_date, pp.amount_minor from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where pp.card_id = ? and o.state = 'pending'",
         ).param(card.id).query { rs, _ -> FeeCharge(rs.getString(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3)) }.list()
-        return CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context))
+        return CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context), paidSinceCut(db, card, context))
     }
 }
 
