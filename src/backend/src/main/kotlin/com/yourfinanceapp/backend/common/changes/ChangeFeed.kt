@@ -1,11 +1,16 @@
 package com.yourfinanceapp.backend.common.changes
 
+import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.DecimalNode
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.fasterxml.jackson.databind.node.ValueNode
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
 import jakarta.servlet.http.HttpServletRequest
+import java.math.BigDecimal
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.bind.annotation.GetMapping
@@ -28,6 +33,9 @@ data class ChangePage(val changes: List<Change>, val tombstones: List<Tombstone>
  */
 @RestController
 class ChangeFeedController(private val userTransaction: UserTransaction, private val mapper: ObjectMapper, private val details: ChangeDetails) {
+    /** Reads a row as the database wrote it: a rate has more digits than a floating point number keeps (ADR-0003). */
+    private val exact = mapper.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).with(PlainNumbers)
+
     /**
      * The first rows after the cursor of every table that carries a `version`, and of the deletions, merged by
      * version; the tables are read once from the database catalog. People of the withdrawn chats (DEC-217) stay out.
@@ -72,7 +80,7 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         val items = db.sql(query).param("since", since).param("size", size + 1)
             .query { rs, _ -> Item(rs.getString("source"), rs.getObject("id", UUID::class.java), rs.getLong("version"), rs.getString("row")) }.list()
         val taken = items.take(size)
-        val changes = taken.filter { it.row != null }.map { Change(it.table, it.version, mapper.readTree(it.row)) }
+        val changes = taken.filter { it.row != null }.map { Change(it.table, it.version, exact.readTree(it.row)) }
         details.complete(db, userId, changes.groupBy({ it.table }, { it.row as ObjectNode }))
         return ChangePage(
             changes = changes,
@@ -80,6 +88,13 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             cursor = taken.lastOrNull()?.version ?: since,
             more = items.size > size,
         )
+    }
+
+    /** 4000.000000000000 is written as 4000, never as 4E+3. */
+    private object PlainNumbers : JsonNodeFactory(true) {
+        private fun readResolve(): Any = PlainNumbers
+        override fun numberNode(value: BigDecimal?): ValueNode =
+            if (value == null) nullNode() else DecimalNode.valueOf(value.stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it })
     }
 
     private companion object {

@@ -140,8 +140,8 @@ class InstallmentPlans {
         val paymentId = plannedPaymentId(planId)
         val paid = db.sql("select exists (select 1 from app.occurrence where planned_payment_id = ? and state <> 'pending')").param(paymentId).query(Boolean::class.java).single()
         if (paid) throw CommandRejected(CardInstallments.RULE, "paid")
-        // What lowered it has no plan to return to.
-        db.sql("select id from app.transaction where prepaid_plan like ?").param("%$paymentId|%").query(UUID::class.java).list()
+        // What lowered it has no plan to return to; what a deleted movement keeps never returns.
+        db.sql("select id from app.transaction where prepaid_plan like ? and not deleted").param("%$paymentId|%").query(UUID::class.java).list()
             .forEach { movement -> keepAgain(db, movement) { it.takeIf { kept -> kept.paymentId != paymentId.toString() } } }
         db.sql("delete from app.installment_plan where id = ?").param(planId).update()
         if (transactionId != null) db.sql("update app.transaction set installments = 1, interest_free = false, interest_in_one = false where id = ?").param(transactionId).update()
@@ -226,13 +226,17 @@ class InstallmentPlans {
 
     /** [now] is what [before] becomes: how it is charged, what is pending and what each movement that lowered it gives back. What was paid stays. */
     fun change(db: JdbcClient, userId: UUID, before: StoredPlan, now: PlanInCourse) {
+        // One whose purchase came back whole has none now, and is in as many as its refund gives back.
+        val installments = (now.paid.size + now.pending.size).takeIf { it > 0 } ?: now.replaced.maxOfOrNull { it.size } ?: 1
         db.sql("update app.installment_plan set monthly_rate = ?, method = ?, first_interest_free = ?, installments = ? where id = ?")
-            .params(now.terms.monthlyRate, now.terms.method.code, now.terms.firstInterestFree, now.paid.size + now.pending.size, before.id).update()
+            .params(now.terms.monthlyRate, now.terms.method.code, now.terms.firstInterestFree, installments, before.id).update()
         before.lowered.zip(now.replaced).forEach { (movement, installments) ->
             val (transactionId, prepaid) = movement
             keepAgain(db, transactionId) { if (it == prepaid) it.copy(amountMinor = installments.first().amountMinor, installments = installments) else it }
         }
         if (now.pending.isNotEmpty()) replacePending(db, userId, before.id, now.pending.first().amountMinor, now.pending)
+        // The other devices receive how the plan is charged with its planned payment.
+        else db.sql("update app.planned_payment set updated_at = now() where id = ?").param(plannedPaymentId(before.id)).update()
     }
 
     /** What the movement [transactionId] gives back when it is deleted, each plan as [now] makes it; one that is null no longer returns. */
