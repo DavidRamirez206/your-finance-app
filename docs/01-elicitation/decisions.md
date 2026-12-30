@@ -2549,3 +2549,11 @@
 - **Answers:** —
 - **Decision:** The balance of a loan or a mortgage is negative until it is paid, so its minimum alert was always met and its maximum never. Loans and mortgages have no balance alert, and a credit card has only the minimum one, which watches its available credit. An alert turned on before this decision no longer notifies and goes away the next time the account is saved.
 - **Changes:** FR-ACC-004, FR-ACC-005, BR-ACC-006, BR-ACC-007 (amended); AC-ACC-004-05 (rewritten); AC-ACC-005-04 (new). Replaces the part of DEC-045 about loans and mortgages.
+
+### DEC-294 — The server accepts the changes of the app that is still installed
+
+- **Date:** 2026-12-29
+- **Decided by:** team, as recommended
+- **Answers:** —
+- **Decision:** People update the app on different days, and a refused change stops the ones after it. So a new server accepts what the last released app lets the user do, unless it would leave a wrong balance. Deleting a pocket with money is the only case so far (DEC-279): an app from before that decision still deletes it, and the money, which never left the account, is available again. The newer app says that it only deletes empty ones, and the server checks it.
+- **Changes:** NFR-COMP-003 (new).

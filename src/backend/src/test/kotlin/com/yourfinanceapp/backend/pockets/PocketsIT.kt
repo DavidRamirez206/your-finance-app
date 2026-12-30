@@ -58,11 +58,22 @@ class PocketsIT : IntegrationTest() {
         assertEquals("error.br_xct_008.not_found", refused(run(luis, "CreatePocket", data(UUID.randomUUID(), nequi, "Mine"))))
         assertEquals("error.br_xct_008.not_found", refused(move(luis, trip, -1)))
         // AC-ACC-027-06: what it holds goes back to the account first.
-        assertEquals("error.br_acc_032.not_empty", refused(run(ana, "DeletePocket", mapOf("id" to trip))))
+        assertEquals("error.br_acc_032.not_empty", refused(run(ana, "DeletePocket", mapOf("id" to trip, "onlyEmpty" to true))))
         ok(move(ana, trip, -20_000_000))
-        ok(run(ana, "DeletePocket", mapOf("id" to trip)))
+        ok(run(ana, "DeletePocket", mapOf("id" to trip, "onlyEmpty" to true)))
         assertTrue(changes(ana).path("tombstones").any { it.path("id").asText() == trip.toString() })
         ok(run(ana, "RecordTransaction", transaction(ana, nequi, 50_000_000)))
+    }
+
+    @Test
+    fun `DEC-294 an app that has not been updated still deletes a pocket with money, and its other changes go up`() {
+        val ana = registerUser()
+        val nequi = account(ana)
+        val trip = pocket(ana, nequi, holds = 20_000_000)
+        ok(run(ana, "DeletePocket", mapOf("id" to trip)))
+        assertEquals(50_000_000, balance(nequi))
+        ok(run(ana, "RecordTransaction", transaction(ana, nequi, 50_000_000)))
+        assertEquals(0, balance(nequi))
     }
 
     @Test

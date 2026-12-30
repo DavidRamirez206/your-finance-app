@@ -26,7 +26,8 @@ data class PocketPayload(
 /** Money put in a pocket, positive, or taken out of it, negative. */
 data class PocketMovePayload(val id: UUID, val pocketId: UUID, val deltaMinor: Long)
 
-data class PocketIdPayload(val id: UUID)
+/** [onlyEmpty] comes from the apps that know DEC-279; without it, an older app deletes a pocket with money, which never left its account (DEC-294). */
+data class PocketIdPayload(val id: UUID, val onlyEmpty: Boolean = false)
 
 /** What the pocket commands share: the pocket, read under the lock of its account, and the checks of its data. */
 @Component
@@ -111,10 +112,11 @@ class DeletePocketHandler(private val support: PocketSupport) : CommandHandler {
 
     override fun handle(context: CommandContext): Map<String, Any?> {
         val db = context.db
-        val pocket = support.lock(db, support.payload(context, PocketIdPayload::class.java).id)
+        val payload = support.payload(context, PocketIdPayload::class.java)
+        val pocket = support.lock(db, payload.id)
         val linked = db.sql("select exists (select 1 from app.goal_pocket where pocket_id = ?)").param(pocket.id).query(Boolean::class.java).single()
         if (linked) throw CommandRejected(Pockets.RULE, "goal")
-        Pockets.checkDelete(pocket.amountMinor).orRejectWithReason()
+        if (payload.onlyEmpty) Pockets.checkDelete(pocket.amountMinor).orRejectWithReason()
         db.sql("delete from app.pocket where id = ?").param(pocket.id).update()
         return mapOf("deleted" to pocket.id)
     }

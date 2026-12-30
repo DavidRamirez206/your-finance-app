@@ -35,6 +35,7 @@
 | NFR-I18N-001 | Complete bilingual content | i18n | must | confirmed |
 | NFR-COMP-001 | Supported Android versions | compatibility | must | assumed |
 | NFR-COMP-002 | Device sharing options | compatibility | must | confirmed |
+| NFR-COMP-003 | Apps that have not been updated | compatibility | must | confirmed |
 | NFR-AVAIL-001 | Backend availability | availability | should | assumed |
 | NFR-OBS-001 | Crash and error reporting without personal data | observability | should | assumed |
 | NFR-MAINT-001 | Shared rule implementation | maintainability | must | assumed |
@@ -278,6 +279,15 @@
 - **Status:** confirmed
 - **Drivers:** FR-XCT-004
 - **Related ADRs:** ADR-0015
+
+## NFR-COMP-003 — Apps that have not been updated
+
+- **Statement:** The backend shall keep accepting the changes sent by the last released version of the app.
+- **Fit criterion:** Before a release, the flows between two devices (`TwoPhonesTest`) of the last released app pass against the new backend and its database.
+- **Priority:** must
+- **Status:** confirmed
+- **Drivers:** DEC-294
+- **Related ADRs:** ADR-0002, ADR-0018
 
 ## NFR-AVAIL-001 — Backend availability
 
