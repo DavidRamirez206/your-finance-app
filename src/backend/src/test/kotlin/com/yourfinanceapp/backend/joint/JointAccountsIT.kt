@@ -668,6 +668,12 @@ class JointAccountsIT : IntegrationTest() {
         assertTrue(balance(luis, house) < 500_000_000)
         assertEquals(listOf("withdrew", "spent"), activity(house).takeLast(2).map { it.substringBefore(' ') })
         assertEquals(2, notices(luis).size)
+        // BR-PLN-013: it is deleted online too, whole.
+        val delete = mapOf("id" to confirm["interestId"])
+        assertEquals("BR-ACC-020", rule(command(ana, "DeleteTransaction", delete, recordedAt = tick())))
+        ok(online(ana, house, "DeleteTransaction", delete))
+        assertEquals(listOf(500_000_000L, -100_000_000L), listOf(balance(luis, house), balance(ana, loan)))
+        assertEquals(0, count("select count(*) from app.occurrence where id = '$occurrence' and state <> 'pending'"))
     }
 
     @Test

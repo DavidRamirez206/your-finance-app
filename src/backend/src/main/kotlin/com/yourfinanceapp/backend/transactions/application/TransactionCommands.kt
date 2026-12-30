@@ -245,14 +245,15 @@ class DeleteTransactionHandler(
         ).params(occurrenceId, occurrenceId).query(UUID::class.java).list()
         val deltas = pair.associateWith { ledger.currentDeltas(db, it) }
         val accountIds = deltas.values.flatMap { it.keys }.toSet()
-        ledger.lockAccounts(db, accountIds)
+        ledger.lockAccounts(db, accountIds, context.online)
+        joint.requireAccount(context, accountIds)
         ledger.requireLatestTogether(db, pair.toSet(), accountIds)
 
         val balances = linkedMapOf<UUID, Long>()
         for (transactionId in pair.reversed()) {
             val old = deltas.getValue(transactionId)
             // Read again: the previous deletion changed the balance of the paying account.
-            val accounts = ledger.lockAccounts(db, old.keys)
+            val accounts = ledger.lockAccounts(db, old.keys, context.online)
             val recordedAt = ledger.lockTransaction(db, transactionId).recordedAt
             balances += ledger.replaceEffects(db, context.userId, transactionId, recordedAt, accounts, old, emptyMap())
             db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
