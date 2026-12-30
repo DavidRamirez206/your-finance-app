@@ -2577,7 +2577,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 
 **Description:** A credit card is paid as in the bank: one payment for everything it asks for. The user can also pay everything that is owed, or more or less than what is asked for, and sees before confirming what each amount changes.
 
-**Actor:** user · **Trigger:** asking to pay a credit card
+**Actor:** user · **Trigger:** asking to pay a credit card, or accepting it from a transfer to it or from one of its installments
 
 **Preconditions**
 - The account is an enabled credit card of the user that has something to pay (BR-ACC-038).
@@ -2602,6 +2602,8 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - **A11 — The bank asked for another amount:** the user says so, the system shows what the difference is taken for (BR-ACC-046) and records that amount.
 - **A12 — A difference that cannot be interest:** nothing is recorded, and the user is told that something may not be recorded yet.
 - **A13 — The amount shows how the bank charges:** the system proposes it (FR-ACC-044).
+- **A14 — A transfer to a card that has installments:** the system says that it does not pay them and offers to pay the card, with the account that was given and the amount, when it is in the currency of the card. The user can also record the transfer, which changes no installment (BR-ACC-029).
+- **A15 — One of its installments:** the system offers to pay the whole card instead.
 
 **Postconditions**
 - The card owes less by the amount paid minus the interest, and the expenses change only by the interest.
@@ -2788,6 +2790,14 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
   Given "Visa", whose installment of January was not paid, on 2027-01-20
   When the user pays 30,000.00, and later makes a transfer of 5,000.00 to it
   Then the first time that installment is paid and 70,000.00 are asked for until 2027-02-05, 20,000.00 of them late; and the second, 65,000.00, 15,000.00 of them late
+- **AC-ACC-042-43 — From a transfer**
+  Given "Visa" on 2026-12-20
+  When the user starts a transfer of 80,000.00 from "Checking" to it and accepts to pay the card
+  Then 80,000.00 from "Checking" are proposed, and once they confirm, the installment of January is paid, the other 30,000.00 lower the debt and no transfer is recorded apart
+- **AC-ACC-042-44 — From one of its installments**
+  Given "Visa", with 100,000.00 bought in one installment on 2026-12-14
+  When the user is paying the installment of January of the laptop, of 50,000.00, and accepts to pay the whole card
+  Then 150,000.00 are proposed, and once they confirm, that installment is paid and nothing else is asked for until 2027-02-05
 
 **Edge cases**
 - A card without its days has no closed statement: it asks for its minimum payment, and what is beyond it is paid ahead.
@@ -2799,7 +2809,7 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
 - A debt with two installments in the payment cannot have been charged only its interest.
 - Late interest that is paid in part is recorded for what was paid; the rest is still asked for when the user had said it before (BR-ACC-047), and otherwise comes in the next statement.
 
-**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303, DEC-304, DEC-305
+**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303, DEC-304, DEC-305, DEC-308
 
 ### FR-ACC-043 — Say what the statement of a credit card asks for
 

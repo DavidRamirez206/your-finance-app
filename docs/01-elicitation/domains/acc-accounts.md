@@ -350,8 +350,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-042 — Pay a credit card
 
-- **Statement:** The user can pay a credit card from one of their accounts in a single payment: what it asks for, which the system proposes, everything that is owed, or any other amount. With more than what it asks for, they say whether to finish sooner or to pay less each month and which debt goes down. When it is the bank that asked for another amount, they say so, and the difference is interest. Before they confirm, the system shall show how the next payments of the card change and what is missing or the interest that is saved.
-- **Source:** DEC-301, DEC-302, DEC-303
+- **Statement:** The user can pay a credit card from one of their accounts in a single payment: what it asks for, which the system proposes, everything that is owed, or any other amount. With more than what it asks for, they say whether to finish sooner or to pay less each month and which debt goes down. When it is the bank that asked for another amount, they say so, and the difference is interest. Before they confirm, the system shall show how the next payments of the card change and what is missing or the interest that is saved. The system shall offer it as well to who starts a transfer to a credit card that has installments, and to who pays one of them.
+- **Source:** DEC-301, DEC-302, DEC-303, DEC-308
 - **Status:** confirmed
 - **Rules:** BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-028, BR-ACC-038, BR-ACC-004
 - **Depends on:** FR-ACC-023, FR-ACC-024, FR-ACC-035, FR-PLN-005

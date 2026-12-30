@@ -2727,3 +2727,13 @@
   - What comes back of a purchase lowers first what is still owed of it. When it is more than that, the rest lowers the other debts of the card, in the same order as a payment ahead, and only what is left after them is in favor of the user. Until now all of it was in favor of the user as soon as nothing was pending of the purchase.
   - Before recording what comes back to a card, of a purchase or as cashback of the card, the user sees how its next payments change, as with a purchase.
 - **Changes:** AC-TRX-031-10 to AC-TRX-031-13, AC-ACC-037-06, AC-ACC-037-07 (new); BR-TRX-031, BR-ACC-038, FR-ACC-037, UI-TRX-009, UI-ACC-001 (amended).
+
+### DEC-308 — Paying a credit card from a transfer or from one of its installments
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A transfer does not pay the installments of a credit card. When the user starts one to a card that has some, the system says so and offers to pay the card, with the amount and the account that were already given. The transfer can still be recorded.
+  - Where one installment of a credit card is paid, the whole card can be paid too.
+- **Changes:** AC-ACC-042-43, AC-ACC-042-44 (new); FR-ACC-042, UI-TRX-004, UI-PLN-002, UI-ACC-013 (amended).

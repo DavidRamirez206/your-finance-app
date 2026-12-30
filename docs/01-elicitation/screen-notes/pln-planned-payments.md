@@ -13,9 +13,9 @@
 ### UI-PLN-002 — Confirming a date
 
 - **Where:** "Confirm" on a pending date of a planned payment.
-- **Detail:** A panel from the bottom with the planned amount, which can be changed in the currency it was planned in, and, from an account in another currency, what is recorded there with the rate. Below, the account it is charged to, which can be changed (DEC-261), with its balance, in red when it is not enough, and how it is paid when the other account offers several ways; for a transfer, the destination and what arrives in its currency. For an installment: the total, its principal and its interest, which cannot be changed, and the account that pays, already chosen when one has enough; with its balance, what leaves it in its currency, and in red when it is not enough. Without an account that can pay, it says that one is needed. The question that follows leaves the panel behind it: declining it loses nothing.
-- **Source:** DEC-021, DEC-046, DEC-227
-- **Related:** FR-PLN-005, BR-ACC-016, BR-PLN-010
+- **Detail:** A panel from the bottom with the planned amount, which can be changed in the currency it was planned in, and, from an account in another currency, what is recorded there with the rate. Below, the account it is charged to, which can be changed (DEC-261), with its balance, in red when it is not enough, and how it is paid when the other account offers several ways; for a transfer, the destination and what arrives in its currency. For an installment: the total, its principal and its interest, which cannot be changed, and the account that pays, already chosen when one has enough; with its balance, what leaves it in its currency, and in red when it is not enough. Without an account that can pay, it says that one is needed. For one of a credit card, "Pay the whole card" opens the sheet of UI-ACC-013 instead (DEC-308). The question that follows leaves the panel behind it: declining it loses nothing.
+- **Source:** DEC-021, DEC-046, DEC-227, DEC-308
+- **Related:** FR-PLN-005, FR-ACC-042, BR-ACC-016, BR-PLN-010
 
 ### UI-PLN-003 — Paying ahead
 
