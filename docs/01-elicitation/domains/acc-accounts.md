@@ -339,6 +339,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-035, FR-ACC-038, FR-ACC-039
 - **Screen notes:** UI-ACC-011
 
+### FR-ACC-041 — Another rate or other days for what a credit card owes
+
+- **Statement:** When the user changes the rate or the days of a credit card that has something in installments, the system shall move to the new payment day what no closed statement has charged yet, and the user can say whether the new rate is only for what is recorded from then on, which is what the system proposes, or also for what is already owed; before they confirm, the system shall show how the next payments of the card and the interest change.
+- **Source:** DEC-300
+- **Status:** confirmed
+- **Rules:** BR-ACC-015, BR-ACC-034, BR-ACC-042
+- **Depends on:** FR-ACC-009, FR-ACC-014, FR-ACC-030, FR-ACC-035
+- **Screen notes:** UI-ACC-012
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -463,13 +472,13 @@ that move balances are in TRX; currencies in CUR.
 - **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-015
 
-### BR-ACC-015 — Rate changes apply to new plans only
+### BR-ACC-015 — What a change of rate reaches
 
-- **Rule:** Changing the interest rate or rate type of an account affects only plans created afterwards; existing plans keep the rate they started with, unless the user changes that of one of them (BR-ACC-042) or puts all the debt in a new term (BR-ACC-043).
+- **Rule:** Changing the interest rate, that of cash advances or the rate type of an account affects only plans created afterwards; existing plans keep the rate they started with, unless the user changes that of one of them (BR-ACC-042), puts all the debt in a new term (BR-ACC-043) or, in a credit card, says that the new rate is also for what is already owed. In this last case each plan whose rate was the one that changed has the new one: that of purchases for a purchase, that of cash advances for a cash advance, and either of them for another part of the debt (BR-ACC-041). The new rate is charged on what no closed statement has charged yet (BR-ACC-042), over the same number of installments and the same dates. Plans free of interest, and those with another rate, keep theirs. What a payment ahead or a refund replaced in the ones that change (BR-ACC-029, BR-TRX-031) is calculated again in the same way.
 - **On violation:** —
-- **Source:** DEC-046, DEC-298, DEC-299
+- **Source:** DEC-046, DEC-298, DEC-299, DEC-300
 - **Status:** confirmed
-- **Applies to:** FR-ACC-009, FR-ACC-014
+- **Applies to:** FR-ACC-009, FR-ACC-014, FR-ACC-041
 
 ### BR-ACC-016 — How installments are recorded
 
@@ -619,11 +628,11 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-034 — Billing cycle of a credit card
 
-- **Rule:** The cut-off day and the payment day are whole numbers from 1 to 31, both given or none; a month without that day uses its last one. What happens on a day enters the statement cut on that day or the first one after it, which is paid until the first payment day after the cut. The installments of a purchase or a cash advance fall due on the payment day of its statement and of each following month; without the days, the first falls due one month after the purchase. Changing the days affects only plans created afterwards (as BR-ACC-015). Of what is paid by a transfer (BR-ACC-028), the last statement holds what was not charged after its cut, so a payment covers the oldest first; that amount is the one proposed to pay while it is above 0.
+- **Rule:** The cut-off day and the payment day are whole numbers from 1 to 31, both given or none; a month without that day uses its last one. What happens on a day enters the statement cut on that day or the first one after it, which is paid until the first payment day after the cut. The installments of a purchase or a cash advance fall due on the payment day of its statement and of each following month; without the days, the first falls due one month after the purchase. Changing the days moves the pending installments that no closed statement has charged yet (BR-ACC-042) to the new payment day, with the same amounts. Each one stays in its month or, when that day is already past, goes to the next one; from the first of them on there is one a month, and none in a month that has one charged or paid. A purchase or cash advance of which nothing was charged or paid falls due as one made with the new days. In a card that had no days, each one falls due as if the card had always had them, and one that would be past stays where it was. Taking the days away moves nothing. What a payment ahead or a refund replaced (BR-ACC-029, BR-TRX-031) moves in the same way. Of what is paid by a transfer (BR-ACC-028), the last statement holds what was not charged after its cut, so a payment covers the oldest first; that amount is the one proposed to pay while it is above 0.
 - **On violation:** The card is not saved and the user is told whether one of the days is missing or out of range.
-- **Source:** DEC-268
-- **Status:** confirmed; paying the oldest first and one purchase not changing its dates are `assumed`
-- **Applies to:** FR-ACC-030, FR-ACC-014, FR-ACC-023
+- **Source:** DEC-268, DEC-300
+- **Status:** confirmed; paying the oldest first and the month that an installment goes to when the days change are `assumed`
+- **Applies to:** FR-ACC-030, FR-ACC-014, FR-ACC-023, FR-ACC-041
 
 ### BR-ACC-035 — How an income is shared with the pockets
 
@@ -653,9 +662,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-038 — Payments of a credit card
 
-- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due until its date and after the one before it: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). What is overdue is part of the first one. The minimum payment is the first one with something to pay, and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money paid to the card beyond what is owed without installments covers the first payments. Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
+- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due in its month: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). An installment that falls due on another day, because it was charged before the days of the card changed (BR-ACC-034), is in the payment of its month, also when that month is before the one of the last closed statement, and that payment is due on the first of its days that is not past. What is overdue is part of the first one. The minimum payment is the first one with something to pay, and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money paid to the card beyond what is owed without installments covers the first payments. Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
 - **On violation:** —
-- **Source:** DEC-296
+- **Source:** DEC-296, DEC-300
 - **Status:** confirmed; the charges of the handling fee not recorded yet and the payments of a card without its days are `assumed`
 - **Applies to:** FR-ACC-035, FR-ACC-037
 

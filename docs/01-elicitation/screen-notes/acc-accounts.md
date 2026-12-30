@@ -80,3 +80,10 @@
 - **Detail:** "Put everything in a new term" opens a sheet that says how much is owed and to do it once the bank has agreed. It asks for the number of installments, with 12, 24 and 36 at hand, and says the average rate; another one is under "More options". Below, how much is paid each month and until when, the interest in total, how much more or less it is than now, and how the next payments change. When something was free of interest, a sentence says that it starts to have it. It asks before doing it.
 - **Source:** DEC-299
 - **Related:** FR-ACC-040, FR-ACC-036
+
+### UI-ACC-012 — Another rate or other days
+
+- **Where:** Saving the form of a credit card (UI-ACC-002) with another rate or other days, when something it has in installments follows them.
+- **Detail:** A sheet takes the place of the usual question. When the rate changed, "What is the new rate for?" with "Only what is new", chosen, and "Also what I already owe", each with a short text; with the second one, how much more or less interest there is and how the next payments change, and a sentence when some have another rate and keep it. When the days changed, a sentence says on which day of the month the installments left are paid and from which date, and another one, when something was already charged, that it is paid on the date of its statement. The button of the sheet is the confirmation. When nothing in installments follows the change, the usual question is asked.
+- **Source:** DEC-300
+- **Related:** FR-ACC-041, FR-ACC-009

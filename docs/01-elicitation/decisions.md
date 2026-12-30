@@ -2628,3 +2628,16 @@
   - Each purchase and each cash advance keeps its own line, so its detail, its refunds and its payments ahead are the same as before; together they add up to a single debt at that rate.
   - Before confirming, the user sees how the next payments change and how much more or less interest there is.
 - **Changes:** FR-ACC-040, BR-ACC-043, AC-ACC-040-01 to AC-ACC-040-12, UI-ACC-011 (new); BR-ACC-013, BR-ACC-015, BR-PLN-011 (amended).
+
+### DEC-300 — Another rate or other days reach what a credit card owes
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Some banks charge a new rate only on what is bought from then on and others on all the debt. When the rate of a credit card changes, the user says which one it is; only what is new is proposed.
+  - The new rate reaches what had the one that changed. What is free of interest or has a rate of its own keeps it.
+  - When the cut-off and payment days change, what is left to charge moves to the new ones with the same amounts. Each installment stays in its month when it can, and there are never two in the same month.
+  - What the bank already charged keeps its amount and its date, since it is paid with the statement that charged it.
+  - A card that had no days gets the dates it would have had with them from the start.
+- **Changes:** FR-ACC-041, AC-ACC-041-01 to AC-ACC-041-13, AC-ACC-035-11, UI-ACC-012 (new); BR-ACC-015, BR-ACC-034, BR-ACC-038, BR-PLN-011 (amended).

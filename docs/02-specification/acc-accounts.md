@@ -66,7 +66,7 @@ Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 o
 | origin | What generated the plan | reference | yes | a purchase (expense), a cash advance (transfer), a loan disbursement or the initial debt of a loan or mortgage | — | system |
 | principal | Amount financed | money | yes | > 0 | — | system |
 | installments | Number of installments | integer | yes | 1–60 for cards (BR-TRX-022); termMonths for loans and mortgages | — | user / account |
-| monthlyRate | Monthly effective rate at creation | decimal | yes | ≥ 0; never recalculated (BR-ACC-015) | — | system |
+| monthlyRate | Monthly effective rate at creation | decimal | yes | ≥ 0; changes only when the user says so (BR-ACC-015) | — | system |
 | method | Amortization method | enum | yes | fixed installment; constant principal for the cards whose installments go down (BR-ACC-037) | — | system |
 | startDate | Date the plan starts | date | yes | date of the origin transaction | — | system |
 | status | Lifecycle state | enum | yes | see section 3 | active | system |
@@ -131,7 +131,7 @@ transactions are newer on the same account (BR-TRX-010).
 - BR-ACC-005 — Sufficiency is checked on the affected account only.
 - BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
 - BR-ACC-009 — An account referenced by anything cannot be deleted.
-- BR-ACC-015 — An installment plan's rate never changes after creation.
+- BR-ACC-015 — An installment plan keeps the rate it was created with unless the user says otherwise.
 - BR-ACC-027 — A debit card always has a savings or checking account and no balance of its own; a credit card may have the one it is paid from.
 - BR-ACC-030 — A card has at most one handling fee, in the currency of the account it is charged to.
 - balance = initialBalance + Σ effects of non-deleted transactions, at all times.
@@ -635,7 +635,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 1. The user changes any of: name, description, color, alerts, exclusion, credit limit, interest rate, rate type, term; and, only while the account has no transactions, currency, type and initial balance.
 2. The system validates (BR-ACC-001, BR-ACC-002, BR-ACC-010, BR-ACC-011, BR-ACC-008).
 3. The system asks to confirm (BR-XCT-010); the user confirms; the system saves.
-4. A changed rate, rate type or term applies to plans created from now on (BR-ACC-015).
+4. A changed rate, rate type or term applies to plans created from now on (BR-ACC-015); what a credit card already has in installments follows FR-ACC-041.
 
 **Alternative and error flows**
 - **A1 — Locked field** (BR-ACC-008): changing currency, type or initial balance on an account with transactions is rejected with the reason.
@@ -643,7 +643,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - **A3 — Cancel** (BR-XCT-010): changes are discarded.
 
 **Postconditions**
-- Existing plans keep their rate; alert states are re-evaluated with the new thresholds.
+- Existing plans keep their rate, unless the user said that the new one is also for them (FR-ACC-041); alert states are re-evaluated with the new thresholds.
 
 **Data and validations**
 
@@ -688,7 +688,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Assumptions**
 - Locking type and initial balance (BR-ACC-008) is a team proposal.
 
-**Traceability:** FR-ACC-009 · BR-ACC-001, BR-ACC-002, BR-ACC-008, BR-ACC-015, BR-XCT-010 · DEC-020, DEC-046 · SRC L278
+**Traceability:** FR-ACC-009 · BR-ACC-001, BR-ACC-002, BR-ACC-008, BR-ACC-015, BR-XCT-010 · DEC-020, DEC-046, DEC-300 · SRC L278
 
 ### FR-ACC-010 — Delete an account
 
@@ -1704,7 +1704,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 | payment day | integer | with the cut-off day | 1–31 | none | BR-ACC-034 |
 
 **Postconditions**
-- Plans that already existed keep their dates.
+- In plans that already existed, what no closed statement has charged yet moves to the new days (FR-ACC-041).
 
 **Acceptance criteria**
 
@@ -1733,7 +1733,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - On the day of the cut, its statement is still open.
 - A statement that was not paid in time is shown as due; the app calculates no late interest.
 
-**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268, DEC-276
+**Traceability:** FR-ACC-030 · BR-ACC-034, BR-ACC-013, BR-ACC-028 · DEC-268, DEC-276, DEC-300
 
 ### FR-ACC-031 — Part of each income to a pocket
 
@@ -2015,13 +2015,17 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
   Given the user hides the amounts
   When they look at "Visa"
   Then no figure of what it costs is shown
+- **AC-ACC-035-11 — Something charged with other days (BR-ACC-038)**
+  Given "Visa", that from today on is cut on day 25 and paid on day 10
+  When the user looks at it
+  Then the minimum payment is 50,000.00 until 2027-01-05, when the installment already charged is due, and the next one 50,000.00, on 2027-02-10
 
 **Edge cases**
 - A payment day past without anything left to pay in it: the minimum payment is that of the following one.
 - Interest that waits for the second payment (BR-ACC-013) is in that payment, not in the first.
 - A balance in favor of the user covers the first payments; when it covers all of them, every figure but the interest expected and paid is 0.
 
-**Traceability:** FR-ACC-035 · BR-ACC-038, BR-ACC-039, BR-ACC-028, BR-ACC-034 · DEC-296
+**Traceability:** FR-ACC-035 · BR-ACC-038, BR-ACC-039, BR-ACC-028, BR-ACC-034 · DEC-296, DEC-300
 
 ### FR-ACC-036 — What each purchase and cash advance costs
 
@@ -2431,3 +2435,99 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - Each plan can still be changed on its own (FR-ACC-039).
 
 **Traceability:** FR-ACC-040 · BR-ACC-043, BR-ACC-041, BR-ACC-037, BR-ACC-034, BR-ACC-029, BR-ACC-028, BR-ACC-013 · DEC-299
+
+### FR-ACC-041 — Another rate or other days for what a credit card owes
+
+**Description:** Banks change the rate of their cards, and some of them charge the new one on all the debt; they also let a customer choose other cut-off and payment days. What the card already has in installments follows the change, except for what a statement already charged.
+
+**Actor:** user · **Trigger:** changing the rate, that of cash advances, or the cut-off and payment days of a credit card
+
+**Preconditions**
+- The account is an enabled credit card of the user with something pending in installments.
+
+**Main flow**
+1. The user changes the rate, the days or both (FR-ACC-009, FR-ACC-030).
+2. When the rate changed, the system asks what the new one is for: only what is recorded from now on, which it proposes, or also what is already owed; for the second one it shows how much more or less interest there is and how the next payments of the card change.
+3. When the days changed, the system says on which day the installments left are paid, and from which date.
+4. The user confirms, and the system saves the card and plans them again (BR-ACC-015, BR-ACC-034).
+
+**Alternative and error flows**
+- **A1 — Only what is new:** what is owed keeps its rate, and what is recorded from then on has the new one.
+- **A2 — Something was already charged:** it keeps its amount and its date.
+- **A3 — The card had no days:** each installment falls due as if it had always had them.
+- **A4 — The days are taken away:** the installments keep their dates.
+- **A5 — Nothing in installments follows the change:** the system only asks to confirm it.
+- **A6 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- Neither the balance of the card nor what was paid changes.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| the new rate, also for what is owed | yes or no | no | — | no | BR-ACC-015 |
+
+**Acceptance criteria**
+
+The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in 10 installments of 50,000.00, on a card cut on day 15 and paid on day 5. Today is 2026-12-14 unless it says otherwise.
+
+- **AC-ACC-041-01 — Also what is owed (BR-ACC-015)**
+  Given "Laptop"
+  When the user changes the rate of the card to 2.3 % a month, also for what they already owe
+  Then 9 installments are of 50,788.03 and the last one of 50,788.06, on the same dates, with 7,880.33 more of interest, and the next payment goes from 50,000.00 to 50,788.03
+- **AC-ACC-041-02 — Only what is new (A1)**
+  Given "Laptop"
+  When the user changes the rate of the card to 2.3 % a month only for what is new, and buys something of 100,000.00 in 4 installments
+  Then those of "Laptop" are the same, and those of the purchase are 3 of 26,453.84 and one of 26,453.85
+- **AC-ACC-041-03 — What was charged stays (A2)**
+  Given today is 2026-12-20 and "Laptop", whose installment of 2027-01-05 is in the last closed statement
+  When the user changes the rate of the card to 2.3 % a month, also for what they already owe
+  Then that one is still of 50,000.00, the 8 after it are of 50,718.52 and the last one of 50,718.51, with 6,466.67 more of interest
+- **AC-ACC-041-04 — Each one by its rate (BR-ACC-015)**
+  Given "Laptop", a purchase of 100,000.00 at 1.2 % a month, another one free of interest and a cash advance of 100,000.00 in 36 installments at 2.5 %, all three of today
+  When the user changes the rate of purchases to 2.3 %, and then that of cash advances to 2.8 %, both also for what they already owe
+  Then the first time only "Laptop" changes, and the second one only the cash advance, whose installments go from 4,245.16 to 4,444.72
+- **AC-ACC-041-05 — After a payment ahead (BR-ACC-015, BR-ACC-029)**
+  Given "Laptop" with 100,000.00 paid ahead, which left 8 installments
+  When the user changes the rate of the card to 2.3 % a month, also for what they already owe, and then deletes that payment
+  Then there are 7 of 48,277.78 and one of 48,277.75, and then 9 of 50,788.03 and one of 50,788.06
+- **AC-ACC-041-06 — Other days (BR-ACC-034)**
+  Given "Laptop"
+  When the card is cut on day 25 and paid on day 10 from 2026-12-20 on, or from 2026-12-14 on, before the installment of 2027-01-05 is charged
+  Then the first time that installment stays and the others fall due on 2027-02-10, 2027-03-10 and so on until 2027-10-10, and the second time they do from 2027-01-10, always with the same amounts
+- **AC-ACC-041-07 — A purchase not charged yet (BR-ACC-034)**
+  Given today is 2026-12-20 and a purchase of 2026-12-18 in 6 installments, the first one due on 2027-02-05
+  When the card is cut on day 25 and paid on day 10 from now on
+  Then the first one falls due on 2027-01-10, as if it had been bought with those days
+- **AC-ACC-041-08 — A new day that is already past (BR-ACC-034)**
+  Given today is 2026-12-04 and a card cut on day 5 and paid on day 25, with a purchase of 2026-10-10 in 12 installments whose first one, of 2026-11-25, was paid
+  When the card is cut on day 15 and paid on day 2 from now on
+  Then the one of 2026-12-25 falls due on 2027-01-02, and the others once a month from then on
+- **AC-ACC-041-09 — A card that had no days (A3)**
+  Given today is 2026-12-20 and a card without its days, with a purchase of 2026-10-18 and another of 2026-10-10, both in 12 installments with the first one paid, so those of 2026-12-18 and 2026-12-10 are overdue
+  When the user says that the card is cut on day 15 and paid on day 5
+  Then those of the first purchase fall due from 2027-01-05 and none is overdue; in the second, that of 2026-12-10 is still overdue and the others fall due from 2027-01-05
+- **AC-ACC-041-10 — Without its days (A4)**
+  Given "Laptop"
+  When the user takes away the days of the card
+  Then its installments keep their dates
+- **AC-ACC-041-11 — The rate and the days at once (BR-ACC-015, BR-ACC-034)**
+  Given today is 2026-12-20 and "Laptop"
+  When the card is cut on day 25, is paid on day 10 and has a rate of 2.3 % a month, also for what is already owed
+  Then its installments have the amounts of AC-ACC-041-03 and the first dates of AC-ACC-041-06
+- **AC-ACC-041-12 — Without a connection (A6)**
+  Given "Laptop" on a device without a connection
+  When the user changes the rate and the days of the card, also for what they already owe, pays the next installment and the connection returns
+  Then the device had the new ones at once, and the server has the same ones
+- **AC-ACC-041-13 — Nothing follows the change (A5)**
+  Given a card with nothing in installments, and another with only a purchase free of interest
+  When the user changes the rate of each one
+  Then the system does not ask what the new rate is for
+
+**Edge cases**
+- A plan that got the average rate of a new term (BR-ACC-043) has a rate of its own.
+- The day of the cut alone can change: the installments keep their dates, but for a purchase that the new cut leaves in another statement.
+- An installment paid out of order keeps its month, and no other one goes to it.
+
+**Traceability:** FR-ACC-041 · BR-ACC-015, BR-ACC-034, BR-ACC-042, BR-ACC-038, BR-ACC-029 · DEC-300
