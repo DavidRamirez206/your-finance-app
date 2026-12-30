@@ -39,6 +39,8 @@ data class CardPaid(
     val aheadMinor: Long,
     val savedInterestMinor: Long,
     val after: CardBook,
+    /** The debts that what is paid ahead can lower, in the order in which it does: the ids of their charges and [CardPayments.REST]. */
+    val order: List<String>,
 )
 
 /** The ids of what a payment records, derived from its own: the device and the server have the same ones, and each says what it is. */
@@ -46,6 +48,9 @@ object CardPaymentIds {
     fun transfer(paymentId: String): String = derive("transfer", paymentId)
     fun interest(paymentId: String): String = derive("interest", paymentId)
     fun cardInterest(paymentId: String): String = derive("card-interest", paymentId)
+
+    /** All that it can have recorded. */
+    fun of(paymentId: String): List<String> = listOf(transfer(paymentId), interest(paymentId), cardInterest(paymentId))
 
     private fun derive(part: String, paymentId: String) = UUID.nameUUIDFromBytes("card-payment:$part:$paymentId".toByteArray(Charsets.UTF_8)).toString()
 }
@@ -86,10 +91,11 @@ object CardPayments {
 
         val covered = Covered(book, through)
         val aheadOf = left
+        val order = if (left > 0) covered.order(said.first) else emptyList()
         if (left > 0) {
             // To pay everything, what is in favor is used too.
             if (left >= covered.restMinor) left += covered.inFavorMinor
-            for (debt in covered.order(said.first)) {
+            for (debt in order) {
                 if (left == 0L) break
                 if (debt == null) { val part = min(left, covered.withoutMinor); covered.withoutMinor -= part; left -= part; continue }
                 val part = min(left, debt.owedMinor)
@@ -107,6 +113,7 @@ object CardPayments {
                 covered.debts.filter { it.pays.isNotEmpty() || it.replaced != null }.map { PaidCharge(it.charge.id, it.pays, it.left, it.replaced) },
                 said.amountMinor - fromAccount, fromAccount, interest - fromAccount, max(0, aheadOf - left), covered.debts.sumOf { it.savedMinor },
                 book.copy(balanceMinor = book.balanceMinor + said.amountMinor - interest, charges = covered.debts.filter { it.left.isNotEmpty() }.map { it.after }),
+                order.map { it?.charge?.id ?: REST },
             ),
         )
     }
@@ -129,7 +136,7 @@ object CardPayments {
         val restMinor = withoutMinor + debts.sumOf { debt -> debt.owedMinor + debt.waiting.sumOf { it.interestMinor } } - inFavorMinor
 
         /** BR-ACC-044: the debt to lower first, and then those after it; null is what has no installments. */
-        fun order(first: String?): List<Debt?> = (debts.filter { it.owedMinor > 0 } + null).sortedWith(
+        fun order(first: String?): List<Debt?> = (debts.filter { it.owedMinor > 0 } + if (withoutMinor > 0) listOf(null) else emptyList()).sortedWith(
             compareBy<Debt?>({ (it?.charge?.id ?: REST) != first }, { if (it == null) 1 else if (it.rate.signum() > 0) 0 else 2 })
                 .thenByDescending { it?.rate ?: BigDecimal.ZERO }.thenByDescending { it?.left?.last()?.dueDate }.thenBy { it?.charge?.id },
         )

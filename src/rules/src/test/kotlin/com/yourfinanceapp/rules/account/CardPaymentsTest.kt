@@ -69,7 +69,7 @@ class CardPaymentsTest {
         assertEquals(PaidCharge("laptop", laptop().pending.take(1), laptop().pending.drop(1)), paid.charges.single())
         assertEquals(-408_111_84, paid.after.balanceMinor)
         assertEquals(50_000_00L to "2027-02-05", paid.after.next())
-        assertEquals(listOf(0L, 0L), listOf(paid.aheadMinor, paid.savedInterestMinor))
+        assertEquals(listOf(0L, 0L) to emptyList(), listOf(paid.aheadMinor, paid.savedInterestMinor) to paid.order)
         // The payments after it are those that there were.
         assertEquals(book.payments.drop(1), paid.after.payments)
         assertEquals(71_232_94, paid.after.cost.expectedInterestMinor)
@@ -105,6 +105,7 @@ class CardPaymentsTest {
         val paid = visa().pay(150_000_00)
         assertEquals(100_000_00, paid.aheadMinor)
         assertEquals(17_790_50, paid.savedInterestMinor)
+        assertEquals(listOf("laptop"), paid.order, "a single debt can go down")
         assertEquals(List(6) { 50_000_00L } + 32_209_50L, paid.of("laptop").left.map { it.amountMinor })
         assertEquals(50_000_00L to "2027-02-05", paid.after.next())
         // As in FR-ACC-035, the interest expected stays and what is left to pay goes down.
@@ -129,6 +130,7 @@ class CardPaymentsTest {
         assertEquals(98_254_84, paid.of("advance").replaced!!.sumOf { it.principalMinor })
         assertEquals(List(7) { 50_000_00L } + 38_391_90L, paid.of("laptop").left.map { it.amountMinor })
         assertEquals(listOf("laptop"), paid.after.charges.map { it.id })
+        assertEquals(listOf("advance", "laptop"), paid.order)
     }
 
     @Test
@@ -139,6 +141,7 @@ class CardPaymentsTest {
         assertEquals(List(5) { 50_000_00L } + 25_269_81L, paid.of("laptop").left.map { it.amountMinor })
         assertEquals(35, paid.of("advance").left.size)
         assertNull(paid.of("advance").replaced)
+        assertEquals(listOf("laptop", "advance"), paid.order)
         // What the first one does not need goes to the next one.
         val both = book.pay(54_245_16L + 408_111_84 + 50_000_00, first = "laptop")
         assertEquals(emptyList(), both.of("laptop").left)
@@ -167,12 +170,15 @@ class CardPaymentsTest {
         assertEquals(50_000_00L to "2027-02-05", chosen.after.next())
         assertEquals(0, chosen.savedInterestMinor)
         assertNull(chosen.of("laptop").replaced)
+        assertEquals(listOf(CardPayments.REST, "laptop"), chosen.order)
         // It goes before what is free of interest, and after what has it.
         val mixed = card().charged(100_000_00, day("2026-12-16")) + charge("desk", 120_000_00, 12, free, "2026-12-14")
         val paid = mixed.pay(60_000_00)
         assertEquals(50_000_00, paid.after.withoutInstallmentsMinor)
         assertEquals(110_000_00, paid.after.of("desk").owedMinor)
         assertEquals(60_000_00, mixed.pay(60_000_00, first = "desk").after.of("desk").owedMinor)
+        // What has no installments and was asked for cannot go down any more.
+        assertEquals(listOf("desk"), (card().charged(100_000_00, day("2026-12-14")) + charge("desk", 120_000_00, 12, free, "2026-12-14")).pay(140_000_00).order)
     }
 
     @Test

@@ -35,12 +35,14 @@ class CardCycleTest {
 
     @Test
     fun `AC-ACC-030-03 the last statement keeps what was not spent after its cut, and a payment covers it first`() {
-        assertEquals(CardStatement(60_000_000, day("2026-02-05"), day("2026-02-15")), CreditCards.statement(100_000_000, 40_000_000, card, day("2026-01-20")))
-        assertEquals(0, CreditCards.statement(30_000_000, 40_000_000, card, day("2026-01-20")).billedMinor)
-        assertEquals(30_000_000, CreditCards.statement(30_000_000, -5, card, day("2026-01-20")).billedMinor)
+        fun asked(owed: Long, afterCut: Long) = CardBook(-owed, afterCutMinor = afterCut, cycle = card, today = day("2026-01-20")).payments.map { "${it.date}" to it.amountMinor }
+        assertEquals(listOf("2026-02-05" to 60_000_000L, "2026-03-05" to 40_000_000L), asked(100_000_000, 40_000_000))
+        assertEquals("2026-02-15", "${card.cutOf(day("2026-01-20"))}")
+        assertEquals(listOf("2026-03-05" to 30_000_000L), asked(30_000_000, 40_000_000))
+        assertEquals(listOf("2026-02-05" to 30_000_000L), asked(30_000_000, -5))
         // On the day of the cut its statement is still open.
         assertEquals(listOf("2025-12-15", "2026-01-15"), listOf("2026-01-15", "2026-01-16").map { "${card.lastCut(day(it))}" })
-        assertEquals("2026-01-15", "${CreditCards.statement(1, 0, card, day("2026-01-15")).nextCut}")
+        assertEquals("2026-01-15", "${card.cutOf(day("2026-01-15"))}")
     }
 
     @Test

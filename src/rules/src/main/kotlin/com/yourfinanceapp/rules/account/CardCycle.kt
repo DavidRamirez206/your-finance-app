@@ -44,6 +44,3 @@ data class CardCycle(val cutoffDay: Int, val paymentDay: Int) {
         fun of(cutoffDay: Int?, paymentDay: Int?): CardCycle? = if (cutoffDay == null || paymentDay == null) null else CardCycle(cutoffDay, paymentDay)
     }
 }
-
-/** The last closed statement of a card (BR-ACC-034): what of it is still owed, until when it is paid, and when the next one is cut. */
-data class CardStatement(val billedMinor: Long, val payBy: LocalDate, val nextCut: LocalDate)
