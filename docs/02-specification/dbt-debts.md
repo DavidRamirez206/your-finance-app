@@ -235,7 +235,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 1. The user picks the source (bank loan or credit card) and an existing account of that type, or creates one in the flow (FR-ACC-001 with the type preset) and returns.
 2. The user enters the receiving account, the amount and, for a credit card, the number of installments.
 3. The system checks the source account's bound (BR-ACC-004, BR-DBT-006), asks to confirm and records a transfer from the loan or card account to the receiving account (BR-DBT-001).
-4. The system generates the plan: fixed installments with the loan's term (FR-ACC-015) or constant principal for the card (FR-ACC-014).
+4. The system generates the plan: fixed installments with the loan's term (FR-ACC-015) or those of the card (FR-ACC-014).
 
 **Alternative and error flows**
 - **A1 — Above available credit** (BR-ACC-004): rejected.

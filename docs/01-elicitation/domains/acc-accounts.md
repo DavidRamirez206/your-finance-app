@@ -117,9 +117,9 @@ that move balances are in TRX; currencies in CUR.
 ### FR-ACC-014 — Installment plan for credit card purchases and cash advances
 
 - **Statement:** For each credit card expense or cash advance with more than one installment, the system shall calculate the installment plan (principal and interest per installment) and create one planned payment per installment.
-- **Source:** SRC L192; DEC-044, DEC-046
+- **Source:** SRC L192; DEC-044, DEC-046, DEC-295
 - **Status:** confirmed
-- **Rules:** BR-ACC-012, BR-ACC-013, BR-ACC-015, BR-ACC-016
+- **Rules:** BR-ACC-012, BR-ACC-013, BR-ACC-015, BR-ACC-016, BR-ACC-037
 - **Depends on:** FR-TRX-028, FR-TRX-029, FR-PLN-005
 
 ### FR-ACC-015 — Installment plan for loans and mortgages
@@ -266,6 +266,25 @@ that move balances are in TRX; currencies in CUR.
 - **Rules:** BR-ACC-036
 - **Depends on:** FR-ACC-001
 
+### FR-ACC-033 — How a credit card charges
+
+- **Statement:** The user can say how a credit card charges what is paid in installments: the same every month or less each month, whether the first payment of a purchase has interest, how many installments the bank sets for cash advances, for purchases in another currency and for the other purchases, and whether a purchase in one installment has interest. They can say it in the card or, for the number of installments and the interest of one, while recording a movement.
+- **Source:** DEC-295
+- **Status:** confirmed
+- **Rules:** BR-ACC-037, BR-ACC-013
+- **Depends on:** FR-ACC-011, FR-ACC-014
+- **Screen notes:** UI-ACC-007, UI-TRX-004
+- **Notes:** The system does not ask for it when the card is created.
+
+### FR-ACC-034 — Installments recorded before saying how the card charges
+
+- **Statement:** When a credit card has pending installments that go down and the user never said how it charges, the system shall ask whether the bank charges the same every month, and calculate the pending ones again when it does.
+- **Source:** DEC-295
+- **Status:** confirmed
+- **Rules:** BR-ACC-037
+- **Depends on:** FR-ACC-033
+- **Screen notes:** UI-ACC-007
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -372,11 +391,11 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Applies to:** FR-ACC-011, FR-ACC-012, FR-ACC-014, FR-ACC-015
 
-### BR-ACC-013 — Constant-principal plan for credit card purchases and cash advances
+### BR-ACC-013 — Installment plan for credit card purchases and cash advances
 
-- **Rule:** For an amount P in n installments with monthly rate i: installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance.
+- **Rule:** For an amount P in n installments with monthly rate i, every installment is the same, calculated as in BR-ACC-014. On a card whose installments go down (BR-ACC-037), installment k repays principal P ÷ n plus interest i × (outstanding principal before installment k). On a card that charges the first payment without interest (BR-ACC-037), the first installment of a purchase in 2 or more has principal only and the second one has the interest of both. A movement in one installment has a plan only when it has interest, which is then i × P (BR-TRX-032); a purchase free of interest has principal only. Amounts are rounded to two decimals and the last installment absorbs rounding differences. The installments fall due with the statements of the card (BR-ACC-034); without its days, the first one month after the purchase or advance.
 - **On violation:** —
-- **Source:** SRC L192; DEC-046
+- **Source:** SRC L192; DEC-046, DEC-295
 - **Status:** assumed
 - **Assumption:** The method is decided; the first due date and rounding treatment are team proposals.
 - **Applies to:** FR-ACC-014
@@ -506,9 +525,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-029 — Installments paid ahead
 
-- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts.
+- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. Interest of the first month that was waiting for the second payment (BR-ACC-013) is still owed: it stays in the next installment, which has nothing else when everything was paid ahead. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts.
 - **On violation:** Nothing is recorded, and the user is told whether nothing is pending, there are overdue installments, or the amount is above what is pending.
-- **Source:** DEC-241
+- **Source:** DEC-241, DEC-295
 - **Status:** confirmed
 - **Applies to:** FR-ACC-024
 
@@ -569,6 +588,14 @@ that move balances are in TRX; currencies in CUR.
 - **Status:** confirmed
 - **Applies to:** FR-ACC-032
 - **Note:** DEC-177, DEC-194 and DEC-195 named this rule BR-ACC-026 and its requirement FR-ACC-022, identifiers that hold other items. The refusals still travel with the code BR-ACC-026 and the detail `balance_not_zero`, `disabled` or `closed`, which the published versions of the app know.
+
+### BR-ACC-037 — How a credit card charges
+
+- **Rule:** Only a credit card says how it charges, and nothing of it is required. Unless the user says otherwise, its installments are the same every month, the first payment has interest, 1 installment is proposed for everything, and a purchase in one installment has no interest. The installments it remembers for cash advances, for purchases in a currency other than the card's and for the other purchases are whole numbers from 1 to 60. What it remembers is a proposal: each movement can have another number or the opposite interest. A change applies to the movements recorded from then on. The user can also have what is pending calculated again: the pending principal of each plan with interest is spread as the card now charges, with the rate of the plan, over the same number of installments and the same dates. What was paid and the plans free of interest do not change. The installments that a payment ahead or a refund replaced (BR-ACC-029, BR-TRX-031) are calculated again as well, so they return in the same way when it is deleted.
+- **On violation:** Nothing changes, and the user is told that the number of installments is from 1 to 60.
+- **Source:** DEC-295
+- **Status:** confirmed
+- **Applies to:** FR-ACC-033, FR-ACC-034, FR-ACC-014
 
 ## NFR candidates
 

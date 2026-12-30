@@ -45,3 +45,10 @@
 - **Detail:** Under the balance, how much is available and how much is in pockets. A container with each pocket: icon in its color, name and what it holds, and a button to add another; without any, what they are for. Choosing one opens it: what it holds, buttons to put money in and take it out, its history with dates, and edit and delete. The form has a switch to take part of each new income, with the usual percentages at a touch and a field for another; an income says, before it is saved, how much goes to the pockets. Deleting a pocket with money says so and leaves everything ready to take it out. When an amount does not fit because the money is in pockets, the message says to take it out first.
 - **Source:** DEC-253, DEC-278, DEC-279
 - **Related:** FR-ACC-027, FR-ACC-028, FR-GOL-001
+
+### UI-ACC-007 — How the bank charges
+
+- **Where:** Detail of a credit card.
+- **Detail:** "How your bank charges" opens a panel that says that most cards need no change. It has the two ways the installments can go, each with an example in one line; a switch for the first payment without interest; how many installments the bank sets for cash advances, for purchases in another currency and for the other purchases, where empty is "I choose each time"; and a switch for the interest of a purchase in one installment. When something pending would change, a switch asks whether it is calculated again and shows what the next payment becomes. A card with installments from before has, in its detail, the question "Does your bank charge you the same every month?" with "Yes, the same" and "No, it goes down". When a purchase or a cash advance is recorded with other installments than the card remembers, a switch offers to always use them on this card.
+- **Source:** DEC-295
+- **Related:** FR-ACC-033, FR-ACC-034

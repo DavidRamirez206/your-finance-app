@@ -451,11 +451,10 @@ upload in XCT.
 
 ### BR-TRX-022 — Number of installments
 
-- **Rule:** Installments are asked only for expenses on credit card accounts and cash advances. The number is 1 to 48, default 1.
+- **Rule:** Installments are asked only for expenses on credit card accounts and cash advances. The number is 1 to 60; by default, the one the card remembers (BR-ACC-037), or 1.
 - **On violation:** The value is rejected.
-- **Source:** SRC L192; DEC-046
-- **Status:** assumed
-- **Assumption:** The maximum of 48 is a team proposal (a usual credit card limit).
+- **Source:** SRC L192; DEC-046, DEC-295
+- **Status:** confirmed
 - **Applies to:** FR-TRX-028, FR-TRX-029
 
 ### BR-TRX-023 — Gross amount
@@ -535,9 +534,9 @@ upload in XCT.
 
 ### BR-TRX-032 — Interest of a card movement
 
-- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it: it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
+- **Rule:** An expense on a credit card account with more than one installment has the interest of the card unless the user says it is free of it; its plan has then principal only (BR-ACC-013 with rate 0), whatever the rate of the card. With one installment it has none unless the user says the card charges it, or the card remembers that it does (BR-ACC-037): it then has a plan of one installment. A cash advance always has the interest of the card, also in one installment. No other transaction has interest. What was recorded before DEC-271 stays as it was.
 - **On violation:** The transaction is not saved.
-- **Source:** DEC-264, DEC-271
+- **Source:** DEC-264, DEC-271, DEC-295
 - **Status:** confirmed
 - **Applies to:** FR-TRX-032, FR-TRX-028
 

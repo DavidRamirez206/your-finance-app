@@ -37,8 +37,8 @@
 | rate type | tipo de tasa | How the interest rate is expressed: EA (effective annual), MV (monthly effective) or NAMV (nominal annual compounded monthly). | DEC-046 | defined |
 | installment | cuota | One periodic payment of an installment plan. | SRC L192 | defined |
 | installment plan | plan de cuotas | Schedule of installments generated for a credit card purchase, a cash advance, a loan or a mortgage. | DEC-046 | defined |
-| constant-principal amortization | abono a capital constante | Each installment repays the same principal plus interest on the outstanding balance. Used for credit card purchases and cash advances. | DEC-046 | defined |
-| fixed-installment amortization | cuota fija (sistema francés) | Every installment has the same amount. Used for loans and mortgages. | DEC-046 | defined |
+| constant-principal amortization | abono a capital constante | Each installment repays the same principal plus interest on the outstanding balance, so it goes down every month. Used on the credit cards that charge that way. | DEC-046, DEC-295 | defined |
+| fixed-installment amortization | cuota fija (sistema francés) | Every installment has the same amount. Used for credit cards, loans and mortgages. | DEC-046, DEC-295 | defined |
 | local currency | moneda local | Currency chosen at registration in which totals and statistics are shown; editable in settings. | SRC L88; DEC-008 | defined |
 | exchange rate / inverse rate | tasa de cambio / tasa inversa | Conversion factor between a currency and the local currency, and its reciprocal. | SRC L34 | defined |
 | category / subcategory | categoría / subcategoría | Two-level classification of income and expenses. | SRC L105-107, L279 | defined |

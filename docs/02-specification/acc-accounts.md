@@ -40,6 +40,10 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | interestRate | Interest rate (credit card, loan, mortgage) | percentage | those types | 0 to 100, up to four decimals | — | user |
 | rateType | How the rate is expressed | enum | those types | EA, MV, NAMV | — | user |
 | termMonths | Term (loan, mortgage) | integer | those types | 1 to 480 | — | user |
+| installmentMethod | How the installments of a credit card go | enum | no | the same every month, or going down (BR-ACC-037) | the same | user |
+| firstInterestFree | Whether the first payment of a purchase has no interest | boolean | no | credit cards | no | user |
+| advanceInstallments, abroadInstallments, purchaseInstallments | Installments the bank sets for cash advances, purchases in another currency and other purchases | integer | no | credit cards, 1–60 | — | user |
+| interestInOne | Whether a purchase in one installment has interest | boolean | no | credit cards | no | user |
 | createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
 
 Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 on credit cards);
@@ -61,9 +65,9 @@ Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 o
 | account | Credit card, loan or mortgage account | reference | yes | debt-type account | — | system |
 | origin | What generated the plan | reference | yes | a purchase (expense), a cash advance (transfer), a loan disbursement or the initial debt of a loan or mortgage | — | system |
 | principal | Amount financed | money | yes | > 0 | — | system |
-| installments | Number of installments | integer | yes | 2–48 for cards (BR-TRX-022); termMonths for loans and mortgages | — | user / account |
+| installments | Number of installments | integer | yes | 1–60 for cards (BR-TRX-022); termMonths for loans and mortgages | — | user / account |
 | monthlyRate | Monthly effective rate at creation | decimal | yes | ≥ 0; never recalculated (BR-ACC-015) | — | system |
-| method | Amortization method | enum | yes | constant principal (cards), fixed installment (loans, mortgages) | — | system |
+| method | Amortization method | enum | yes | fixed installment; constant principal for the cards whose installments go down (BR-ACC-037) | — | system |
 | startDate | Date the plan starts | date | yes | date of the origin transaction | — | system |
 | status | Lifecycle state | enum | yes | see section 3 | active | system |
 
@@ -888,7 +892,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 ### FR-ACC-014 — Installment plan for credit card purchases and cash advances
 
-**Description:** A credit card expense or cash advance with more than one installment, or with one that has interest, produces a constant-principal plan whose installments become planned payments.
+**Description:** A credit card expense or cash advance with more than one installment, or with one that has interest, produces a plan, charged as the card does, whose installments become planned payments.
 
 **Actor:** system · **Trigger:** a purchase or cash advance with installments > 1 or with interest is accepted (FR-TRX-028, FR-TRX-029)
 
@@ -897,7 +901,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Main flow**
 1. The system takes P (amount), n (installments) and the card's monthly rate i (BR-ACC-012) at that moment.
-2. It computes each installment: principal P ÷ n (last absorbs rounding), interest i × outstanding principal (BR-ACC-013).
+2. It computes the installments as the card charges (BR-ACC-037): the same every month, or going down (BR-ACC-013).
 3. It sets due dates one month apart, the first one month after the transaction.
 4. It creates one planned payment occurrence per installment (FR-PLN-005), marked as an installment (BR-PLN-011).
 5. When an installment is confirmed, the system records the principal as a transfer from the chosen paying account to the card, and the interest as an expense in "Loans, interest" (BR-ACC-016).
@@ -914,16 +918,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | amount | money | yes | BR-TRX-001 | — | BR-TRX-001 |
-| installments | integer | yes | 1–48 | 1 | BR-TRX-022 |
+| installments | integer | yes | 1–60 | 1 | BR-TRX-022 |
 
 **Acceptance criteria**
 
-- **AC-ACC-014-01 — Constant principal with interest (BR-ACC-013)**
-  Given a credit card at NAMV 24% (monthly 2%)
+- **AC-ACC-014-01 — Installments that go down (BR-ACC-013)**
+  Given a credit card at NAMV 24% (monthly 2%) whose installments go down
   When a purchase of 1,200,000.00 in 3 installments is recorded on 2026-01-15
   Then installments are 424,000.00 (400,000.00 + 24,000.00) due 2026-02-15, 416,000.00 (400,000.00 + 16,000.00) due 2026-03-15 and 408,000.00 (400,000.00 + 8,000.00) due 2026-04-15
 - **AC-ACC-014-02 — Rounding absorbed by the last installment (BR-ACC-013)**
-  Given a credit card at monthly 2%
+  Given a credit card at monthly 2% whose installments go down
   When a purchase of 100,000.00 in 3 installments is recorded
   Then principals are 33,333.33, 33,333.33 and 33,333.34 and interests 2,000.00, 1,333.33 and 666.67
 - **AC-ACC-014-03 — Single installment without interest (BR-ACC-013)**
@@ -949,7 +953,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - **AC-ACC-014-08 — Planned payment named after the purchase (BR-PLN-014)**
   Given the card "Visa" and a purchase in 3 installments with the note "Laptop"
   When the plan is generated
-  Then its planned payment is named "Visa · Laptop", its amount is 424,000.00 and its payment method is bank transfer
+  Then its planned payment is named "Visa · Laptop", its amount is that of its first installment and its payment method is bank transfer
 - **AC-ACC-014-09 — Category when there is no note, cut to 30 characters (BR-PLN-014)**
   Given the card "Visa Platinum Banco" and a purchase in 3 installments without a note in the category "Restaurant, fast food"
   When the plan is generated
@@ -958,6 +962,18 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given the card "Visa" and a purchase in 3 installments without a note in the default category "Groceries", with language English
   When the user changes the language to Spanish
   Then its planned payment is named "Visa · Comestibles"; a planned payment whose name the user edited keeps its name
+- **AC-ACC-014-11 — The same every month (BR-ACC-013)**
+  Given a credit card at monthly 2% that never said how it charges
+  When a purchase of 600,000.00 in 6 installments is recorded
+  Then the first five are 107,115.49 and the last one 107,115.46; the first repays 95,115.49 and has 12,000.00 of interest, and the interest adds up to 42,692.91
+- **AC-ACC-014-12 — First payment without interest (BR-ACC-013)**
+  Given that card, which charges the first payment of a purchase without interest
+  When the same purchase is recorded
+  Then the first one is 95,115.49, without interest, the second one 119,115.49, with 22,097.69 of interest, and the others and the interest in total are those of AC-ACC-014-11
+- **AC-ACC-014-13 — A cash advance pays from the first (BR-ACC-013)**
+  Given that same card, at monthly 2.5% for cash advances
+  When a cash advance of 400,000.00 in 36 installments is recorded
+  Then its installments are 16,980.63 and the first one already has 10,000.00 of interest
 
 **Edge cases**
 - Purchase on the 31st → due dates on the last day of shorter months (BR-WAR-002 convention is reused).
@@ -1398,7 +1414,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Acceptance criteria**
 
 - **AC-ACC-024-01 — Finishing sooner (BR-ACC-029)**
-  Given a purchase of 1,200,000.00 with "Visa" in 12 installments at 2 % a month, none paid
+  Given a purchase of 1,200,000.00 with "Visa", whose installments go down, in 12 installments at 2 % a month, none paid
   When the user pays 400,000.00 ahead with fewer installments
   Then 8 installments of 100,000.00 of principal are left on their first dates, the next one with 16,000.00 of interest; 84,000.00 of interest are saved, and the debt is 800,000.00
 - **AC-ACC-024-02 — Paying less in each (BR-ACC-029)**
@@ -1433,6 +1449,14 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a plan with pending installments
   When the user gives an amount
   Then what each choice leaves is shown; with everything pending no choice is asked, and an amount above it is said before confirming
+- **AC-ACC-024-10 — A purchase with equal installments (BR-ACC-029, BR-ACC-013)**
+  Given the purchase of AC-ACC-014-11 with its first installment paid
+  When the user pays 200,000.00 ahead
+  Then with fewer installments 3 are left, two of 107,115.49 and one of 102,845.12, and 18,501.32 of interest are saved; with lower ones 5 are left, of 64,683.81 but the last one, and 12,158.38 are saved
+- **AC-ACC-024-11 — Interest that was waiting (BR-ACC-029, BR-ACC-013)**
+  Given the purchase of AC-ACC-014-12 with its first installment paid
+  When the user pays 200,000.00 ahead, or everything
+  Then the next installment still has the 12,000.00 of the first month besides its own interest; when everything was paid, it has only them
 
 **Edge cases**
 - A transfer to the card or loan made without this flow lowers the debt and does not change the installments; the system says so before recording it.
@@ -1809,3 +1833,116 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - An account changed on another device while this one was offline is checked again by the server.
 
 **Traceability:** FR-ACC-032 · BR-ACC-036 · DEC-177, DEC-194, DEC-195
+
+### FR-ACC-033 — How a credit card charges
+
+**Description:** Banks charge in different ways. The card starts with the usual one and the user changes what is different in theirs, when they find out.
+
+**Actor:** user · **Trigger:** saying how the card charges, or keeping for the card what is being recorded
+
+**Preconditions**
+- The account is an enabled credit card of the user.
+
+**Main flow**
+1. The user says what is different in their bank: whether the installments go down, whether the first payment of a purchase has no interest, how many installments the bank sets, and whether a purchase in one installment has interest.
+2. When something pending would change, the user chooses whether it is calculated again (BR-ACC-037).
+3. The system saves it, and proposes it in each new purchase or cash advance.
+
+**Alternative and error flows**
+- **A1 — While recording:** the number of installments of a cash advance or of a purchase in another currency, and the interest of a purchase in one installment, can be kept for the card when they are not what it remembers.
+- **A2 — Out of range** (BR-ACC-037): nothing changes.
+- **A3 — A disabled account, or one that is not a credit card** (BR-ACC-036, BR-ACC-037): it is refused.
+- **A4 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- No balance and no transaction changes.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| installments go | enum | no | the same every month, going down | the same | BR-ACC-037 |
+| first payment without interest | yes/no | no | — | no | BR-ACC-037 |
+| installments of cash advances, of purchases in another currency, of other purchases | integer | no | 1–60 | none | BR-ACC-037 |
+| interest in one installment | yes/no | no | — | no | BR-ACC-037 |
+| what is pending too | yes/no | no | — | no | BR-ACC-037 |
+
+**Acceptance criteria**
+
+- **AC-ACC-033-01 — What a card proposes (BR-ACC-037)**
+  Given "Visa", which remembers 36 installments for cash advances and 24 for purchases in another currency
+  When the user starts a cash advance, a purchase in another currency and one in its own
+  Then 36, 24 and 1 installments are proposed, and each one can be changed
+- **AC-ACC-033-02 — Keeping it while recording (A1)**
+  Given "Visa", which remembers nothing
+  When the user records a cash advance in 36 installments and says that it is always so on this card
+  Then the next cash advance proposes 36, and a purchase still proposes 1
+- **AC-ACC-033-03 — Range and kind of account (A2, A3)**
+  Given a card and a savings account
+  When 0 or 61 installments are given, or anything is given to the savings account
+  Then it is refused; 1 and 60 are accepted
+- **AC-ACC-033-04 — A purchase in one installment with interest (BR-TRX-032)**
+  Given a card at 2 % a month that remembers that one installment has interest
+  When the user records a purchase of 300,000.00 in 1 installment as it is proposed
+  Then one installment of 306,000.00 is planned
+- **AC-ACC-033-05 — Only what comes next (BR-ACC-037)**
+  Given a purchase in 6 equal installments
+  When the user says that the installments go down, without calculating again what is pending
+  Then those of that purchase stay and those of the next purchase go down
+- **AC-ACC-033-06 — What is pending too (BR-ACC-037)**
+  Given a purchase of 1,200,000.00 in 12 installments at 2 % a month that go down, with 3 paid, and one of 400,000.00 in 4 free of interest
+  When the user says that they are the same every month, also what is pending
+  Then the 9 left keep their dates and are 110,263.89 but the last one, 110,263.92; the 3 paid and the purchase free of interest stay as they were
+- **AC-ACC-033-07 — What a payment ahead replaced (BR-ACC-037, BR-ACC-029)**
+  Given that purchase with a payment ahead made after its third installment
+  When the user has what is pending calculated again and then deletes that payment
+  Then the 9 installments return as in AC-ACC-033-06
+
+**Edge cases**
+- The first payment without interest applies again only to purchases with none of their installments paid.
+- A version of the app from before this decision does not send how the card charges: what the card has stays (NFR-COMP-003).
+
+**Traceability:** FR-ACC-033 · BR-ACC-037, BR-ACC-013, BR-ACC-029, BR-TRX-022, BR-TRX-032 · DEC-295
+
+### FR-ACC-034 — Installments recorded before saying how the card charges
+
+**Description:** Until DEC-295 the installments of every card went down. The system cannot know whether the bank charges that way, so it asks.
+
+**Actor:** user · **Trigger:** opening a credit card with pending installments that go down
+
+**Preconditions**
+- The user never said how the card charges, and one of its plans with interest has 2 or more pending installments that go down.
+
+**Main flow**
+1. The system asks whether the bank charges the same every month.
+2. The user says yes: what is pending is calculated again (BR-ACC-037).
+
+**Alternative and error flows**
+- **A1 — No:** the card keeps charging installments that go down, also in new movements.
+
+**Postconditions**
+- The card says how it charges, so the system does not ask again.
+
+**Data and validations**
+- None.
+
+**Acceptance criteria**
+
+- **AC-ACC-034-01 — When it asks (FR-ACC-034)**
+  Given a card with a purchase in 12 installments that go down
+  When the user opens it
+  Then the system asks; it does not ask on a card without them, with one left, free of interest, or that already said how it charges
+- **AC-ACC-034-02 — Yes (BR-ACC-037)**
+  Given that card
+  When the user says yes
+  Then the pending installments are the same every month, and the system does not ask again
+- **AC-ACC-034-03 — No (A1)**
+  Given that card
+  When the user says no
+  Then nothing pending changes, the next purchase goes down too, and the system does not ask again
+- **AC-ACC-034-04 — A card from before with a new purchase (BR-ACC-013)**
+  Given that card, whose user has not answered
+  When a new purchase in installments is recorded
+  Then its installments are the same every month and the earlier ones still go down
+
+**Traceability:** FR-ACC-034 · BR-ACC-037, BR-ACC-013 · DEC-295

@@ -2557,3 +2557,18 @@
 - **Answers:** —
 - **Decision:** People update the app on different days, and a refused change stops the ones after it. So a new server accepts what the last released app lets the user do, unless it would leave a wrong balance. Deleting a pocket with money is the only case so far (DEC-279): an app from before that decision still deletes it, and the money, which never left the account, is available again. The newer app says that it only deletes empty ones, and the server checks it.
 - **Changes:** NFR-COMP-003 (new).
+
+### DEC-295 — How a credit card charges its installments
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The installments of a purchase or a cash advance are the same every month. A card can have them go down instead, which until now was the only way.
+  - A card can charge the first payment of a purchase without interest, and that of both months with the second one. A cash advance pays it from the first.
+  - The number of installments is from 1 to 60.
+  - A card remembers how many installments the bank sets for cash advances, for purchases in another currency and for the other purchases, and whether a purchase in one installment has interest. What it remembers is proposed in each new movement, where the user can change it, and can be kept while recording one.
+  - None of this is asked when the card is created: few people know it, and most cards charge in the usual way.
+  - What was recorded before keeps installments that go down until the user says whether the bank charges the same every month. If it does, the pending ones are calculated again; those already paid do not change.
+- **Supersedes:** the method of DEC-046 for credit cards and the 48 installments of DEC-077.
+- **Changes:** FR-ACC-033, FR-ACC-034, BR-ACC-037, AC-ACC-014-11 to AC-ACC-014-13, AC-ACC-024-10, AC-ACC-024-11, AC-ACC-033-01 to AC-ACC-033-07, AC-ACC-034-01 to AC-ACC-034-04, AC-TRX-031-09, UI-ACC-007 (new); FR-ACC-014, BR-ACC-013, BR-ACC-029, BR-TRX-022, BR-TRX-032, AC-ACC-014-01, AC-ACC-014-02, AC-ACC-014-05, AC-ACC-014-08, AC-ACC-024-01, AC-ACC-024-02, AC-TRX-028-02, AC-TRX-029-01, AC-TRX-029-03, AC-TRX-031-05, UI-TRX-004 (amended).
