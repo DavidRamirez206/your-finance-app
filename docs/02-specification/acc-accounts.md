@@ -1976,7 +1976,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for cash advances, cut on day 15 and paid on day 5. Its laptop, a purchase of 528,767.06 in 12 installments of 50,000.00 recorded on 2026-10-10, has 2 paid. Today is 2026-12-20.
 
 - **AC-ACC-035-01 — Nothing owed (A1)**
-  Given a new card, and another whose only purchase was paid whole
+  Given a new card, another whose only purchase was paid whole, and another whose handling fee is charged tomorrow
   When the user looks at them
   Then the minimum payment, what is owed, the interest expected, the interest paid and the total of both are 0
 - **AC-ACC-035-02 — Installments and a purchase in one (BR-ACC-038, BR-ACC-039)**

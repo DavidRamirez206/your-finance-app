@@ -23,7 +23,7 @@ class CardBookTest {
     private fun day(text: String) = LocalDate.parse(text)
 
     private fun plan(amount: Long, installments: Int, terms: PlanTerms, day: String) = Amortization.card(amount, installments, terms, day(day), cycle)
-    private fun charge(id: String, plan: List<Installment>, paid: Int = 0) = CardCharge(id, plan.size, plan.drop(paid), plan.take(paid).sumOf { it.interestMinor })
+    private fun charge(id: String, plan: List<Installment>, paid: Int = 0) = CardCharge(id, plan.size, plan.drop(paid), plan.take(paid))
 
     /** 12 installments of 50,000.00, of which 2 are paid. */
     private val laptop = plan(528_767_06, 12, purchases, "2026-10-10")
@@ -34,7 +34,8 @@ class CardBookTest {
 
     /** Whatever was done, the payments add up to what is left to pay and the charges of the fee. */
     private fun CardBook.sound() {
-        if (-balanceMinor + charges.sumOf { it.leftInterestMinor } + fees.sumOf { it.amountMinor } >= 0) {
+        val nothing = balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today }
+        if (nothing) assertEquals(emptyList(), payments) else if (-balanceMinor + charges.sumOf { it.leftInterestMinor } + fees.sumOf { it.amountMinor } >= 0) {
             assertEquals(charges.sumOf { it.leftInterestMinor } - balanceMinor + fees.sumOf { it.amountMinor }, payments.sumOf { it.amountMinor }, "$this")
         }
         assertTrue(payments.all { it.amountMinor >= 0 && it.lateMinor in 0..it.amountMinor && it.feesMinor in 0..it.amountMinor })
@@ -46,6 +47,9 @@ class CardBookTest {
         for (book in listOf(CardBook(0, today = today, cycle = cycle), CardBook(0, today = today))) {
             assertEquals(emptyList(), book.payments)
             assertEquals(CardCost(0, 0, 0, 0, 0), book.cost)
+            // A charge of the fee that is still to come is not owed yet.
+            assertEquals(emptyList(), book.copy(fees = listOf(FeeCharge("f", today.plusDays(1), 20_000_00))).payments)
+            assertEquals(listOf(20_000_00L), book.copy(fees = listOf(FeeCharge("f", today, 20_000_00))).payments.map { it.amountMinor })
         }
     }
 
@@ -80,7 +84,7 @@ class CardBookTest {
         for ((mode, next, left, saved) in listOf(Ahead(PrepayMode.FEWER, 50_000_00, 7, 17_790_50), Ahead(PrepayMode.LOWER, 37_748_46, 9, 10_263_88))) {
             val after = Prepayment.apply(before, 100_000_00, mode, purchases)
             assertEquals(left, after.installments.size)
-            val charge = CardCharge("laptop", 12, after.installments, paid.sumOf { it.interestMinor }, LoweredPlan.savedInterest(listOf(LoweredPlan(before, ahead = true)), paid, after.installments))
+            val charge = CardCharge("laptop", 12, after.installments, paid, listOf(LoweredPlan(before, ahead = true)))
             val book = CardBook(0, today = today, cycle = cycle) + charge
             assertEquals(next, book.due().first())
             assertEquals(listOf(308_111_84, 71_232_94, saved), book.cost.run { listOf(owedMinor, expectedInterestMinor, savedInterestMinor) })
@@ -132,7 +136,6 @@ class CardBookTest {
         assertEquals(visa().cost, book.cost)
         // One of after the cut goes with the next payment, and one of months ago with the first.
         assertEquals(listOf(70_000_00L, 70_000_00), visa().copy(fees = listOf(FeeCharge("f", day("2026-12-28"), 20_000_00), FeeCharge("e", day("2026-08-12"), 20_000_00))).due().take(2))
-        assertEquals(listOf(20_000_00L), CardBook(0, fees = listOf(FeeCharge("f", day("2026-12-12"), 20_000_00)), today = today).due())
         book.sound()
     }
 
@@ -178,7 +181,7 @@ class CardBookTest {
     @Test
     fun `AC-ACC-036-03 a refund`() {
         val before = laptop.drop(2); val after = Refunds.pendingAfter(before, 100_000_00, purchases); val paid = laptop.take(2)
-        val charge = CardCharge("laptop", 12, after, paid.sumOf { it.interestMinor }, LoweredPlan.savedInterest(listOf(LoweredPlan(before, ahead = false)), paid, after))
+        val charge = CardCharge("laptop", 12, after, paid, listOf(LoweredPlan(before, ahead = false)))
         assertEquals(38_867_35, charge.pending.first().amountMinor)
         assertEquals(listOf(71_232_94 - 11_326_52, 0L), listOf(charge.cost.expectedInterestMinor, charge.cost.savedInterestMinor))
     }

@@ -14,23 +14,25 @@ import kotlin.math.min
  */
 data class CardCost(val owedMinor: Long, val expectedInterestMinor: Long, val paidInterestMinor: Long, val savedInterestMinor: Long, val totalMinor: Long)
 
-/** A purchase or a cash advance of a credit card that still has something [pending], by date. */
+/** A purchase or a cash advance of a credit card that still has something [pending]; its installments go by date. */
 data class CardCharge(
     val id: String,
     /** How many it was recorded in: nothing is expected of one in a single installment. */
     val installments: Int,
     val pending: List<Installment>,
-    val paidInterestMinor: Long = 0,
-    /** What [LoweredPlan.savedInterest] tells. */
-    val savedInterestMinor: Long = 0,
+    val paid: List<Installment> = emptyList(),
+    /** Its payments ahead and refunds, the oldest first. */
+    val lowered: List<LoweredPlan> = emptyList(),
 ) {
-    val owedMinor: Long = pending.sumOf { it.principalMinor }
-    val leftInterestMinor: Long = pending.sumOf { it.interestMinor }
+    val owedMinor: Long get() = pending.sumOf { it.principalMinor }
+    val leftInterestMinor: Long get() = pending.sumOf { it.interestMinor }
 
     val cost: CardCost get() {
-        val total = owedMinor + leftInterestMinor
-        return if (installments < 2) CardCost(owedMinor, 0, 0, 0, total)
-        else CardCost(owedMinor, paidInterestMinor + leftInterestMinor + savedInterestMinor, paidInterestMinor, savedInterestMinor, total)
+        val left = leftInterestMinor
+        if (installments < 2) return CardCost(owedMinor, 0, 0, 0, owedMinor + left)
+        val given = paid.sumOf { it.interestMinor }
+        val saved = LoweredPlan.savedInterest(lowered, paid, pending)
+        return CardCost(owedMinor, given + left + saved, given, saved, owedMinor + left)
     }
 }
 
@@ -89,8 +91,12 @@ data class CardBook(
     /** One a month, from the statement that is being paid, with nothing in some. */
     private val months: List<CardPayment> by lazy(LazyThreadSafetyMode.NONE) { calendar() }
 
-    /** BR-ACC-038: the minimum payment, the next one and those after it; none when there is nothing to pay. */
-    val payments: List<CardPayment> get() = months.dropWhile { it.amountMinor == 0L }
+    /**
+     * BR-ACC-038: the minimum payment, the next one and those after it; none when there is nothing to pay. A charge of the
+     * fee that is still to come adds to its payment, but a card that owes nothing yet has none.
+     */
+    val payments: List<CardPayment> get() =
+        if (balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today }) emptyList() else months.dropWhile { it.amountMinor == 0L }
 
     /** It with a new purchase or cash advance in installments. */
     operator fun plus(charge: CardCharge): CardBook = copy(balanceMinor = balanceMinor - charge.owedMinor, charges = charges + charge)
