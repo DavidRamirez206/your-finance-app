@@ -1,0 +1,169 @@
+package com.yourfinanceapp.rules.account
+
+import com.yourfinanceapp.rules.card.FeeCharge
+import com.yourfinanceapp.rules.interest.Installment
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * What a debt costs (BR-ACC-039): the interest expected when the minimum is always paid, what of it was paid and what
+ * paying ahead saved, and [totalMinor], what is left to pay.
+ */
+data class CardCost(val owedMinor: Long, val expectedInterestMinor: Long, val paidInterestMinor: Long, val savedInterestMinor: Long, val totalMinor: Long)
+
+/** A purchase or a cash advance of a credit card that still has something [pending], by date. */
+data class CardCharge(
+    val id: String,
+    /** How many it was recorded in: nothing is expected of one in a single installment. */
+    val installments: Int,
+    val pending: List<Installment>,
+    val paidInterestMinor: Long = 0,
+    /** What [LoweredPlan.savedInterest] tells. */
+    val savedInterestMinor: Long = 0,
+) {
+    val owedMinor: Long = pending.sumOf { it.principalMinor }
+    val leftInterestMinor: Long = pending.sumOf { it.interestMinor }
+
+    val cost: CardCost get() {
+        val total = owedMinor + leftInterestMinor
+        return if (installments < 2) CardCost(owedMinor, 0, 0, 0, total)
+        else CardCost(owedMinor, paidInterestMinor + leftInterestMinor + savedInterestMinor, paidInterestMinor, savedInterestMinor, total)
+    }
+}
+
+/** Something that lowered a plan: the pending installments it [replaced], and whether it paid them [ahead] or was a refund. */
+data class LoweredPlan(val replaced: List<Installment>, val ahead: Boolean) {
+    companion object {
+        /**
+         * BR-ACC-039: what the payments ahead among [lowered], the oldest first, saved in a plan that now has [paid] and
+         * [pending] installments. What took the place of each one is what the next one replaced, or what is pending now,
+         * with those that were paid in between.
+         */
+        fun savedInterest(lowered: List<LoweredPlan>, paid: List<Installment>, pending: List<Installment>): Long = lowered.withIndex().sumOf { (i, step) ->
+            if (!step.ahead) return@sumOf 0L
+            val left = lowered.getOrNull(i + 1)?.replaced ?: pending
+            val dates = step.replaced.map { it.dueDate }.toSet() - left.map { it.dueDate }.toSet()
+            max(0, step.replaced.sumOf { it.interestMinor } - left.sumOf { it.interestMinor } - paid.filter { it.dueDate in dates }.sumOf { it.interestMinor })
+        }
+    }
+}
+
+/**
+ * A payment of a credit card (BR-ACC-038): all it asks for until [date], which is null when nothing in it has one.
+ * [feesMinor] of it are charges of its handling fee that were not recorded yet, and [lateMinor], what was due before today.
+ */
+data class CardPayment(val date: LocalDate?, val amountMinor: Long, val feesMinor: Long = 0, val lateMinor: Long = 0)
+
+/** How a payment changes with a movement (FR-ACC-037). */
+data class PaymentChange(val date: LocalDate?, val beforeMinor: Long, val afterMinor: Long)
+
+/**
+ * What a credit card owes on a day: its [charges] in installments, what else it owes, of which [afterCutMinor] was
+ * charged after its last cut (BR-ACC-034), and the charges of its handling fee that were not recorded yet. Its payments
+ * and what it costs come from adding it up: a new charge never changes the others.
+ */
+data class CardBook(
+    val balanceMinor: Long,
+    val charges: List<CardCharge> = emptyList(),
+    val afterCutMinor: Long = 0,
+    val fees: List<FeeCharge> = emptyList(),
+    val cycle: CardCycle? = null,
+    val today: LocalDate,
+) {
+    private val inInstallmentsMinor = charges.sumOf { it.owedMinor }
+
+    /** BR-ACC-028: what it owes without installments. */
+    val withoutInstallmentsMinor: Long = max(0, -balanceMinor - inInstallmentsMinor)
+
+    val cost: CardCost get() {
+        val parts = charges.map { it.cost }
+        return CardCost(
+            max(0, -balanceMinor), parts.sumOf { it.expectedInterestMinor }, parts.sumOf { it.paidInterestMinor }, parts.sumOf { it.savedInterestMinor },
+            max(0, charges.sumOf { it.leftInterestMinor } - balanceMinor),
+        )
+    }
+
+    /** One a month, from the statement that is being paid, with nothing in some. */
+    private val months: List<CardPayment> by lazy(LazyThreadSafetyMode.NONE) { calendar() }
+
+    /** BR-ACC-038: the minimum payment, the next one and those after it; none when there is nothing to pay. */
+    val payments: List<CardPayment> get() = months.dropWhile { it.amountMinor == 0L }
+
+    /** It with a new purchase or cash advance in installments. */
+    operator fun plus(charge: CardCharge): CardBook = copy(balanceMinor = balanceMinor - charge.owedMinor, charges = charges + charge)
+
+    /** It with [amountMinor] more charged on [day] without installments. */
+    fun charged(amountMinor: Long, day: LocalDate): CardBook =
+        copy(balanceMinor = balanceMinor - amountMinor, afterCutMinor = afterCutMinor + if (cycle != null && day > cycle.lastCut(today)) amountMinor else 0)
+
+    /** FR-ACC-037: the first payment that [after] has and the one of the month after it, against what they are now. */
+    fun changes(after: CardBook): List<PaymentChange> {
+        val first = after.months.indexOfFirst { it.amountMinor > 0 }.takeIf { it >= 0 } ?: return emptyList()
+        return listOf(first, first + 1).map { i ->
+            val then = after.months.getOrNull(i)
+            PaymentChange(then?.date ?: after.dates.date(i), months.getOrNull(i)?.amountMinor ?: 0, then?.amountMinor ?: 0)
+        }
+    }
+
+    private val dates: Dates get() = cycle?.let { ByCycle(it, today) } ?: ByMonth(charges.mapNotNull { it.pending.firstOrNull()?.dueDate }.minOrNull(), today)
+
+    private fun calendar(): List<CardPayment> {
+        val dates = dates
+        val found = mutableListOf<Due>()
+        for (charge in charges) charge.pending.mapTo(found) { Due(dates.monthOf(it.dueDate), it.dueDate, it.principalMinor + it.interestMinor) }
+        // A charge of the fee is paid with its statement, so it is not late from the day it was charged.
+        for (fee in fees) { val paidOn = cycle?.run { paymentOf(cutOf(fee.dueDate)) }; found += Due(dates.monthOf(paidOn ?: fee.dueDate), paidOn, fee.amountMinor, fee = true) }
+        // A payment covers the oldest first, so what was charged after the cut is the last to be paid.
+        val billed = if (cycle == null) withoutInstallmentsMinor else (withoutInstallmentsMinor - afterCutMinor).coerceIn(0, withoutInstallmentsMinor)
+        if (billed > 0) found += Due(0, dates.date(0), billed)
+        if (withoutInstallmentsMinor > billed) found += Due(1, dates.date(1), withoutInstallmentsMinor - billed)
+        // What was paid beyond what has no installments goes to the first ones.
+        var credit = max(0, inInstallmentsMinor + balanceMinor)
+        return (0..(found.maxOfOrNull { it.month } ?: return emptyList())).map { month ->
+            val due = found.filter { it.month == month }
+            val amount = due.sumOf { it.amountMinor }
+            val covered = min(credit, amount)
+            credit -= covered
+            val left = amount - covered
+            CardPayment(
+                dates.date(month) ?: due.mapNotNull { it.date }.minOrNull(), left, min(left, due.filter { it.fee }.sumOf { it.amountMinor }),
+                min(left, due.filter { it.date != null && it.date < today }.sumOf { it.amountMinor }),
+            )
+        }
+    }
+
+    private class Due(val month: Int, val date: LocalDate?, val amountMinor: Long, val fee: Boolean = false)
+
+    /** Which payment, from 0, something due on a day belongs to. */
+    private interface Dates {
+        /** When payment [month] is made; null when it depends on what is in it. */
+        fun date(month: Int): LocalDate?
+        fun monthOf(due: LocalDate): Int
+    }
+
+    /** The payment days of the card, from that of its last closed statement (BR-ACC-034). */
+    private class ByCycle(private val cycle: CardCycle, today: LocalDate) : Dates {
+        private val cut = cycle.lastCut(today)
+        private val first = date(0)
+        override fun date(month: Int): LocalDate = cycle.dueDate(cut, month + 1)
+        override fun monthOf(due: LocalDate): Int {
+            if (due <= first) return 0
+            val month = ChronoUnit.MONTHS.between(YearMonth.from(first), YearMonth.from(due)).toInt()
+            return if (due <= date(month)) month else month + 1
+        }
+    }
+
+    /** Without its days: months counted from [first], the first installment pending, or from today. All that is late is in the first one. */
+    private class ByMonth(first: LocalDate?, today: LocalDate) : Dates {
+        private val end = maxOf((first ?: today).plusMonths(1).minusDays(1), today)
+        override fun date(month: Int): LocalDate? = null
+        override fun monthOf(due: LocalDate): Int {
+            if (due <= end) return 0
+            val month = ChronoUnit.MONTHS.between(end, due).toInt()
+            return if (due <= end.plusMonths(month.toLong())) month else month + 1
+        }
+    }
+}

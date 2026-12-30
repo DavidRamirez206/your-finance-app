@@ -25,6 +25,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-ACC-012, BR-ACC-013, BR-ACC-014, BR-ACC-015, BR-TRX-022 | `interest/Interest.kt`, `interest/PlanTerms.kt` |
 | BR-ACC-029 (installments paid ahead) | `interest/Prepayment.kt` |
 | BR-ACC-037, FR-ACC-034 (how a credit card charges) | `account/CardCharging.kt` |
+| BR-ACC-038, BR-ACC-039, FR-ACC-037 (payments of a credit card and what its debt costs) | `account/CardBook.kt` |
 | BR-ACC-001 to BR-ACC-003, BR-ACC-010, BR-ACC-011, FR-ACC-003 | `account/Accounts.kt` |
 | BR-ACC-018 to BR-ACC-021, BR-ACC-026, FR-CHT-003 (joint account events) | `account/JointAccounts.kt` |
 | BR-ACC-004, BR-TRX-003, BR-TRX-008, BR-TRX-009, BR-TRX-010, BR-TRX-012 | `ledger/Ledger.kt` |

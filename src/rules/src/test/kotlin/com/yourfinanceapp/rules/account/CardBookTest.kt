@@ -1,0 +1,226 @@
+package com.yourfinanceapp.rules.account
+
+import com.yourfinanceapp.rules.card.FeeCharge
+import com.yourfinanceapp.rules.interest.Amortization
+import com.yourfinanceapp.rules.interest.Installment
+import com.yourfinanceapp.rules.interest.PlanTerms
+import com.yourfinanceapp.rules.interest.PrepayMode
+import com.yourfinanceapp.rules.interest.Prepayment
+import com.yourfinanceapp.rules.ledger.Refunds
+import java.math.BigDecimal
+import java.time.LocalDate
+import kotlin.random.Random
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
+
+class CardBookTest {
+    private val cycle = CardCycle(cutoffDay = 15, paymentDay = 5)
+    private val today = LocalDate.of(2026, 12, 20)
+    private val purchases = PlanTerms(BigDecimal("0.02"))
+    private val advances = PlanTerms(BigDecimal("0.025"))
+    private val free = PlanTerms(BigDecimal.ZERO)
+    private fun day(text: String) = LocalDate.parse(text)
+
+    private fun plan(amount: Long, installments: Int, terms: PlanTerms, day: String) = Amortization.card(amount, installments, terms, day(day), cycle)
+    private fun charge(id: String, plan: List<Installment>, paid: Int = 0) = CardCharge(id, plan.size, plan.drop(paid), plan.take(paid).sumOf { it.interestMinor })
+
+    /** 12 installments of 50,000.00, of which 2 are paid. */
+    private val laptop = plan(528_767_06, 12, purchases, "2026-10-10")
+    private fun visa(on: LocalDate = today, paid: Int = 2) = CardBook(0, today = on, cycle = cycle) + charge("laptop", laptop, paid)
+
+    private fun CardBook.due() = payments.map { it.amountMinor }
+    private fun CardCost.all() = listOf(owedMinor, expectedInterestMinor, paidInterestMinor, savedInterestMinor, totalMinor)
+
+    /** Whatever was done, the payments add up to what is left to pay and the charges of the fee. */
+    private fun CardBook.sound() {
+        if (-balanceMinor + charges.sumOf { it.leftInterestMinor } + fees.sumOf { it.amountMinor } >= 0) {
+            assertEquals(charges.sumOf { it.leftInterestMinor } - balanceMinor + fees.sumOf { it.amountMinor }, payments.sumOf { it.amountMinor }, "$this")
+        }
+        assertTrue(payments.all { it.amountMinor >= 0 && it.lateMinor in 0..it.amountMinor && it.feesMinor in 0..it.amountMinor })
+        assertTrue(cost.paidInterestMinor + cost.savedInterestMinor <= cost.expectedInterestMinor)
+    }
+
+    @Test
+    fun `AC-ACC-035-01 nothing owed`() {
+        for (book in listOf(CardBook(0, today = today, cycle = cycle), CardBook(0, today = today))) {
+            assertEquals(emptyList(), book.payments)
+            assertEquals(CardCost(0, 0, 0, 0, 0), book.cost)
+        }
+    }
+
+    @Test
+    fun `AC-ACC-035-02 installments and a purchase in one`() {
+        assertEquals(List(10) { 50_000_00L }, laptop.drop(2).map { it.amountMinor })
+        val book = visa().charged(100_000_00, day("2026-12-14"))
+        assertEquals(listOf(CardPayment(day("2027-01-05"), 150_000_00), CardPayment(day("2027-02-05"), 50_000_00)), book.payments.take(2))
+        assertEquals(CardCost(549_129_25, 71_232_94, 20_362_19, 0, 600_000_00), book.cost)
+        assertEquals(100_000_00, book.withoutInstallmentsMinor)
+        book.sound()
+    }
+
+    @Test
+    fun `AC-ACC-035-03 bought after the cut`() {
+        assertEquals(listOf(50_000_00L, 150_000_00, 50_000_00), visa().charged(100_000_00, day("2026-12-16")).due().take(3))
+        // The day of the cut is still in the statement.
+        assertEquals(listOf(150_000_00L, 50_000_00), visa().charged(100_000_00, day("2026-12-15")).due().take(2))
+    }
+
+    @Test
+    fun `AC-ACC-035-04 what raises the interest expected`() {
+        val book = visa() + charge("phone", plan(100_000_00, 1, purchases, "2026-12-14")) + charge("desk", plan(100_000_00, 4, free, "2026-12-14"))
+        assertEquals(CardCost(649_129_25, 71_232_94, 20_362_19, 0, 702_000_00), book.cost)
+        assertEquals(50_000_00L + 102_000_00 + 25_000_00, book.due().first())
+        assertEquals(124_058_53, (book + charge("cash", plan(100_000_00, 36, advances, "2026-12-14"))).cost.expectedInterestMinor)
+    }
+
+    @Test
+    fun `AC-ACC-035-05 paying ahead`() {
+        val paid = laptop.take(3); val before = laptop.drop(3)
+        for ((mode, next, left, saved) in listOf(Ahead(PrepayMode.FEWER, 50_000_00, 7, 17_790_50), Ahead(PrepayMode.LOWER, 37_748_46, 9, 10_263_88))) {
+            val after = Prepayment.apply(before, 100_000_00, mode, purchases)
+            assertEquals(left, after.installments.size)
+            val charge = CardCharge("laptop", 12, after.installments, paid.sumOf { it.interestMinor }, LoweredPlan.savedInterest(listOf(LoweredPlan(before, ahead = true)), paid, after.installments))
+            val book = CardBook(0, today = today, cycle = cycle) + charge
+            assertEquals(next, book.due().first())
+            assertEquals(listOf(308_111_84, 71_232_94, saved), book.cost.run { listOf(owedMinor, expectedInterestMinor, savedInterestMinor) })
+            assertEquals(308_111_84 + 41_888_16 - saved, book.cost.totalMinor)
+        }
+    }
+
+    private data class Ahead(val mode: PrepayMode, val nextMinor: Long, val left: Int, val savedMinor: Long)
+
+    @Test
+    fun `BR-ACC-039 several payments ahead, a refund and installments paid in between`() {
+        var pending = laptop
+        val paid = mutableListOf<Installment>(); val lowered = mutableListOf<LoweredPlan>(); var saved = 0L
+        fun pay() { paid += pending.first(); pending = pending.drop(1) }
+        fun ahead(amount: Long, mode: PrepayMode) {
+            lowered += LoweredPlan(pending, ahead = true)
+            Prepayment.apply(pending, amount, mode, purchases).let { saved += it.savedInterestMinor; pending = it.installments }
+            assertEquals(saved, LoweredPlan.savedInterest(lowered, paid, pending))
+        }
+        pay(); ahead(50_000_00, PrepayMode.LOWER); pay(); pay(); ahead(60_000_00, PrepayMode.FEWER)
+        lowered += LoweredPlan(pending, ahead = false); pending = Refunds.pendingAfter(pending, 40_000_00, purchases)
+        // A refund saves nothing, and does not change what was saved before it.
+        assertEquals(saved, LoweredPlan.savedInterest(lowered, paid, pending))
+        pay(); ahead(10_000_00, PrepayMode.LOWER); pay()
+        assertEquals(saved, LoweredPlan.savedInterest(lowered, paid, pending))
+        ahead(pending.sumOf { it.principalMinor }, PrepayMode.FEWER)
+        assertEquals(emptyList(), pending)
+        assertTrue(saved > 0)
+        assertEquals(0, LoweredPlan.savedInterest(emptyList(), paid, pending))
+    }
+
+    @Test
+    fun `AC-ACC-035-06 something overdue`() {
+        val late = visa(on = day("2027-01-08"))
+        assertEquals(CardPayment(day("2027-01-05"), 50_000_00, lateMinor = 50_000_00), late.payments.first())
+        val later = visa(on = day("2027-01-20"))
+        assertEquals(listOf(CardPayment(day("2027-02-05"), 100_000_00, lateMinor = 50_000_00), CardPayment(day("2027-03-05"), 50_000_00)), later.payments.take(2))
+        assertEquals(visa().cost, later.cost)
+        // What has no installments is late with its statement too.
+        assertEquals(CardPayment(day("2027-01-05"), 80_000_00, lateMinor = 80_000_00), CardBook(-80_000_00, today = day("2027-01-08"), cycle = cycle).payments.single())
+        // Once it is paid, the minimum is that of the month after.
+        assertEquals(CardPayment(day("2027-02-05"), 50_000_00), visa(on = day("2027-01-08"), paid = 3).payments.first())
+    }
+
+    @Test
+    fun `AC-ACC-035-07 charges of the handling fee`() {
+        val book = visa().copy(fees = listOf(FeeCharge("f", day("2026-12-12"), 20_000_00)))
+        assertEquals(listOf(CardPayment(day("2027-01-05"), 70_000_00, feesMinor = 20_000_00), CardPayment(day("2027-02-05"), 50_000_00)), book.payments.take(2))
+        assertEquals(visa().cost, book.cost)
+        // One of after the cut goes with the next payment, and one of months ago with the first.
+        assertEquals(listOf(70_000_00L, 70_000_00), visa().copy(fees = listOf(FeeCharge("f", day("2026-12-28"), 20_000_00), FeeCharge("e", day("2026-08-12"), 20_000_00))).due().take(2))
+        assertEquals(listOf(20_000_00L), CardBook(0, fees = listOf(FeeCharge("f", day("2026-12-12"), 20_000_00)), today = today).due())
+        book.sound()
+    }
+
+    @Test
+    fun `AC-ACC-035-08 a card without its days`() {
+        val on = day("2027-01-05")
+        fun monthly(from: String) = CardCharge(from, 6, Amortization.card(600_00, 6, free, day(from).minusMonths(1)))
+        val book = (CardBook(-30_000_00, today = on) + monthly("2027-01-10") + monthly("2027-01-28"))
+        assertEquals(listOf(CardPayment(day("2027-01-10"), 30_200_00), CardPayment(day("2027-02-10"), 200_00)), book.payments.take(2))
+        assertEquals(6, book.payments.size)
+        // Everything late is in the first one, however long ago it was due.
+        val late = CardBook(0, today = day("2027-03-20")) + monthly("2027-01-10")
+        assertEquals(listOf(CardPayment(day("2027-01-10"), 300_00, lateMinor = 300_00), CardPayment(day("2027-04-10"), 100_00)), late.payments.take(2))
+        // Without installments nothing has a date.
+        assertEquals(listOf(CardPayment(null, 30_000_00)), CardBook(-30_000_00, today = on).payments)
+        book.sound(); late.sound()
+    }
+
+    @Test
+    fun `AC-ACC-035-09 more paid than what has no installments`() {
+        val book = visa().let { it.copy(balanceMinor = it.balanceMinor + 30_000_00) }
+        assertEquals(listOf(20_000_00L, 50_000_00), book.due().take(2))
+        assertEquals(CardCost(419_129_25, 71_232_94, 20_362_19, 0, 470_000_00), book.cost)
+        book.sound()
+        // In favor of the user, it covers everything.
+        val favor = visa().copy(balanceMinor = 90_000_00)
+        assertEquals(emptyList(), favor.payments)
+        assertEquals(listOf(0L, 0L), listOf(favor.cost.owedMinor, favor.cost.totalMinor))
+    }
+
+    @Test
+    fun `AC-ACC-036-01 each one apart and AC-ACC-036-02 they add up to the card`() {
+        val book = (visa() + charge("cash", plan(100_000_00, 36, advances, "2026-12-14"))).charged(30_000_00, day("2026-12-14"))
+        val (first, second) = book.charges
+        assertEquals(CardCost(449_129_25, 71_232_94, 20_362_19, 0, 500_000_00), first.cost)
+        assertEquals(Triple(10, 50_000_00L, day("2027-10-05")), Triple(first.pending.size, first.pending.first().amountMinor, first.pending.last().dueDate))
+        assertEquals(CardCost(100_000_00, 52_825_59, 0, 0, 152_825_59), second.cost)
+        assertEquals(36 to 4_245_16L, second.pending.size to second.pending.first().amountMinor)
+        val sum = book.charges.map { it.cost.all() }.reduce { a, b -> a.zip(b, Long::plus) }
+        assertEquals(listOf(sum[0] + 30_000_00, sum[1], sum[2], sum[3], sum[4] + 30_000_00), book.cost.all())
+    }
+
+    @Test
+    fun `AC-ACC-036-03 a refund`() {
+        val before = laptop.drop(2); val after = Refunds.pendingAfter(before, 100_000_00, purchases); val paid = laptop.take(2)
+        val charge = CardCharge("laptop", 12, after, paid.sumOf { it.interestMinor }, LoweredPlan.savedInterest(listOf(LoweredPlan(before, ahead = false)), paid, after))
+        assertEquals(38_867_35, charge.pending.first().amountMinor)
+        assertEquals(listOf(71_232_94 - 11_326_52, 0L), listOf(charge.cost.expectedInterestMinor, charge.cost.savedInterestMinor))
+    }
+
+    @Test
+    fun `AC-ACC-037-01 in one installment, AC-ACC-037-02 after the cut and AC-ACC-037-03 in several`() {
+        fun changes(after: CardBook) = visa().changes(after).map { Triple(it.date.toString(), it.beforeMinor, it.afterMinor) }
+        assertEquals(listOf(Triple("2027-01-05", 50_000_00L, 150_000_00L), Triple("2027-02-05", 50_000_00L, 50_000_00L)), changes(visa().charged(100_000_00, day("2026-12-14"))))
+        assertEquals(listOf(Triple("2027-01-05", 50_000_00L, 50_000_00L), Triple("2027-02-05", 50_000_00L, 150_000_00L)), changes(visa().charged(100_000_00, today)))
+        for ((terms, amount) in listOf(purchases to 76_262_38L, free to 75_000_00L)) {
+            assertEquals(listOf(50_000_00L to amount, 50_000_00L to amount), visa().changes(visa() + charge("desk", plan(100_000_00, 4, terms, "2026-12-14"))).map { it.beforeMinor to it.afterMinor })
+        }
+    }
+
+    @Test
+    fun `AC-ACC-037-04 a card with nothing to pay`() {
+        val empty = CardBook(0, today = today, cycle = cycle)
+        assertEquals(listOf(PaymentChange(day("2027-01-05"), 0, 100_000_00), PaymentChange(day("2027-02-05"), 0, 0)), empty.changes(empty.charged(100_000_00, day("2026-12-14"))))
+        // After the cut, its first payment is that of the next statement.
+        assertEquals(listOf(PaymentChange(day("2027-02-05"), 0, 100_000_00), PaymentChange(day("2027-03-05"), 0, 0)), empty.changes(empty.charged(100_000_00, today)))
+        assertEquals(emptyList(), empty.changes(empty))
+        assertEquals(listOf(PaymentChange(null, 0, 100_000_00), PaymentChange(null, 0, 0)), CardBook(0, today = today).run { changes(charged(100_000_00, today)) })
+    }
+
+    @Test
+    fun `BR-ACC-038 whatever the days of the card and what is owed, the payments add up to all of it, one a month`() {
+        val random = Random(38)
+        repeat(3_000) {
+            val cycle = CardCycle(random.nextInt(1, 32), random.nextInt(1, 32)).takeIf { random.nextInt(4) > 0 }
+            val on = today.plusDays(random.nextLong(0, 800))
+            var book = CardBook(random.nextLong(-900_000_00, 200_000_00), today = on, cycle = cycle)
+            repeat(random.nextInt(0, 5)) { i ->
+                val installments = random.nextInt(1, 25)
+                val all = Amortization.card(random.nextLong(1, 900_000_00), installments, listOf(purchases, advances, free, purchases.copy(firstInterestFree = true)).random(random), on.minusDays(random.nextLong(0, 200)), cycle)
+                book += charge("$i", all, random.nextInt(0, installments))
+            }
+            repeat(random.nextInt(0, 4)) { book = book.charged(random.nextLong(1, 300_000_00), on.minusDays(random.nextLong(0, 60))) }
+            repeat(random.nextInt(0, 3)) { i -> book = book.copy(fees = book.fees + FeeCharge("f$i", on.plusDays(random.nextLong(-90, 90)), 15_000_00)) }
+            book.sound()
+            val dates = book.payments.mapNotNull { it.date }
+            assertEquals(dates.sorted().distinct(), dates)
+            if (cycle != null) assertTrue(book.payments.zipWithNext { a, b -> java.time.YearMonth.from(a.date).plusMonths(1) == java.time.YearMonth.from(b.date) }.all { it })
+        }
+    }
+}
