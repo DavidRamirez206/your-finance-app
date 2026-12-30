@@ -2601,4 +2601,4 @@
   - A purchase recorded in one installment can be put in installments in the same way, since banks allow it after the purchase.
   - The interest paid before that day is not known, so it counts from then on.
   - Neither the balance of the card nor what was recorded changes, but the number of installments that a purchase says.
-- **Changes:** FR-ACC-038, BR-ACC-040, BR-ACC-041, AC-ACC-038-01 to AC-ACC-038-14, UI-ACC-009 (new); BR-ACC-039, BR-PLN-014 (amended).
+- **Changes:** FR-ACC-038, BR-ACC-040, BR-ACC-041, AC-ACC-038-01 to AC-ACC-038-15, UI-ACC-009 (new); BR-ACC-013, BR-ACC-039, BR-PLN-014 (amended).
