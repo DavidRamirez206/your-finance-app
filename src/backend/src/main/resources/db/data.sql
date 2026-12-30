@@ -704,7 +704,7 @@ create table if not exists app.installment_plan (
   constraint installment_plan_account_fk foreign key (user_id, account_id) references app.account (user_id, id),
   constraint installment_plan_origin_fk foreign key (user_id, origin_transaction_id) references app.transaction (user_id, id)
 );
-comment on table app.installment_plan is 'Installments of card purchases, cash advances, loans and mortgages; the monthly rate stays when that of the account changes (BR-ACC-015).';
+comment on table app.installment_plan is 'Installments of card purchases, cash advances, loans and mortgages; the monthly rate stays when that of the account changes, unless the user says that it is also for what is owed (BR-ACC-015).';
 
 -- -----------------------------------------------------------------------------
 -- 9. Planned payments

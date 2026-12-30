@@ -37,23 +37,23 @@ class DebtCard(val id: UUID, val terms: CardTerms, val balanceMinor: Long)
 class CardDebts {
     /** The enabled credit card [id] of the user; a violation of [rule] when it is another account. */
     fun lock(db: JdbcClient, id: UUID, rule: String): DebtCard {
-        val card = db.sql(
-            """
-            select user_id = app.current_user_id() as owned, type, balance_minor, interest_rate, cash_advance_rate, rate_type, cutoff_day, payment_day, installment_method, first_interest_free
-            from app.account where id = ? for update
-            """,
-        ).param(id).query { rs, _ ->
-            if (!rs.getBoolean("owned")) throw CommandRejected("BR-SHR-001", "not_owner")
-            if (rs.getString("type") != AccountType.CREDIT_CARD.code) throw CommandRejected(rule, "credit_card_only")
-            val rateType = RateType.entries.first { it.code == rs.getString("rate_type") }
-            fun rate(advance: Boolean) = Rates.monthly(Accounts.cardRate(rs.getBigDecimal("interest_rate"), rs.getBigDecimal("cash_advance_rate"), advance), rateType)
-            val charging = CardCharging(PlanMethod.fromCode(rs.getString("installment_method")), rs.getBoolean("first_interest_free"))
-            val cycle = CardCycle.of(rs.getObject("cutoff_day") as Int?, rs.getObject("payment_day") as Int?)
-            DebtCard(id, CardTerms(charging, rate(advance = false), rate(advance = true), cycle), rs.getLong("balance_minor"))
-        }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        val (owned, balance) = db.sql("select user_id = app.current_user_id(), balance_minor from app.account where id = ? for update").param(id)
+            .query { rs, _ -> rs.getBoolean(1) to rs.getLong(2) }.list().firstOrNull() ?: throw CommandRejected("BR-XCT-008", "not_found")
+        if (!owned) throw CommandRejected("BR-SHR-001", "not_owner")
+        val terms = terms(db, id) ?: throw CommandRejected(rule, "credit_card_only")
         EnabledAccounts.require(db, listOf(id))
-        return card
+        return DebtCard(id, terms, balance)
     }
+
+    /** What the installments of the credit card [id] are calculated with, as it is stored; null for another account. */
+    fun terms(db: JdbcClient, id: UUID): CardTerms? = db.sql(
+        "select interest_rate, cash_advance_rate, rate_type, cutoff_day, payment_day, installment_method, first_interest_free from app.account where id = ? and type = ?",
+    ).params(id, AccountType.CREDIT_CARD.code).query { rs, _ ->
+        val rateType = RateType.entries.first { it.code == rs.getString("rate_type") }
+        fun rate(advance: Boolean) = Rates.monthly(Accounts.cardRate(rs.getBigDecimal("interest_rate"), rs.getBigDecimal("cash_advance_rate"), advance), rateType)
+        val charging = CardCharging(PlanMethod.fromCode(rs.getString("installment_method")), rs.getBoolean("first_interest_free"))
+        CardTerms(charging, rate(advance = false), rate(advance = true), CardCycle.of(rs.getObject("cutoff_day") as Int?, rs.getObject("payment_day") as Int?))
+    }.list().firstOrNull()
 
     /** The credit card of the plan [id], which is not cancelled nor paid, and the purchase or cash advance it is of. */
     fun ofPlan(db: JdbcClient, id: UUID): Pair<UUID, UUID?> =

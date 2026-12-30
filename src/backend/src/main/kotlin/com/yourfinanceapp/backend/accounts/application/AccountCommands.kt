@@ -53,6 +53,11 @@ data class AccountPayload(
     /** BR-ACC-034. */
     val cutoffDay: Int? = null,
     val paymentDay: Int? = null,
+    /**
+     * FR-ACC-041: whether the new rate of a credit card is also for what it already has in installments. An app from before
+     * them sends nothing, and its installments stay as they are on that phone.
+     */
+    val pendingToo: Boolean? = null,
 )
 
 data class AccountIdPayload(val id: UUID)
@@ -211,7 +216,7 @@ private val CARD_TYPES = AccountType.entries.filter { it.acceptsDebitCard }.map 
 
 /** FR-ACC-009: saves the editable data; currency, type and initial balance only while there are no transactions. */
 @Component
-class UpdateAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans) : CommandHandler {
+class UpdateAccountHandler(private val support: AccountSupport, private val plans: InstallmentPlans, private val cards: CardDebts) : CommandHandler {
     override val type = "UpdateAccount"
 
     /** A joint account's lock (ADR-0030): its members' feeds see the change in order. */
@@ -270,6 +275,7 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
         support.requireUniqueName(db, account.name, payload.id)
         // BR-ACC-037: how it charges is only of a credit card.
         if (account.type != AccountType.CREDIT_CARD) support.setCharging(db, payload.id, CardCharging())
+        val before = cards.terms(db, payload.id)
         db.sql(
             """
             update app.account set name = ?, description = ?, type = ?, currency = ?, color = ?, initial_balance_minor = ?,
@@ -294,6 +300,9 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
                 ?: context.request.recordedAt.atZone(ZoneId.of(context.request.recordedZone)).toLocalDate()
             support.replaceDebtPlan(db, plans, context.userId, payload.id, account, start)
         }
+        // FR-ACC-041: what a credit card has in installments follows its new days and, when the user says so, its new rate.
+        val now = cards.terms(db, payload.id)
+        if (before != null && now != null && payload.pendingToo != null) plans.follow(db, context.userId, payload.id, before, now, payload.pendingToo, cards.today(context))
         return support.version(db, payload.id)
     }
 }

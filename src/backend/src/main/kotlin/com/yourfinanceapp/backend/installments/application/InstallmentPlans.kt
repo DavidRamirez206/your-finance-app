@@ -3,6 +3,8 @@ package com.yourfinanceapp.backend.installments.application
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardInstallments
+import com.yourfinanceapp.rules.account.CardPlans
+import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CardUse
 import com.yourfinanceapp.rules.account.PlanInCourse
 import com.yourfinanceapp.rules.interest.Installment
@@ -191,10 +193,10 @@ class InstallmentPlans {
 
     /** The plans of the credit card [accountId], or only [planId], with what can still change of them (BR-ACC-037, BR-ACC-042). */
     fun inCourse(db: JdbcClient, accountId: UUID, planId: UUID? = null): List<StoredPlan> {
-        class Row(val id: UUID, val paymentId: UUID, val origin: UUID?, val use: CardUse?, val terms: PlanTerms)
+        class Row(val id: UUID, val paymentId: UUID, val origin: UUID?, val use: CardUse?, val usedOn: LocalDate?, val terms: PlanTerms)
         val rows = db.sql(
             """
-            select p.id, pp.id, p.origin_transaction_id, t.type, p.monthly_rate, p.method, p.first_interest_free
+            select p.id, pp.id, p.origin_transaction_id, t.type, coalesce(t.occurred_on, (t.recorded_at at time zone t.recorded_zone)::date), p.monthly_rate, p.method, p.first_interest_free
             from app.installment_plan p
             join app.planned_payment pp on pp.installment_plan_id = p.id
             left join app.transaction t on t.id = p.origin_transaction_id
@@ -203,7 +205,7 @@ class InstallmentPlans {
         ).params(accountId, planId).query { rs, _ ->
             Row(
                 rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), rs.getString(4)?.let { CardUse.of(advance = it == "transfer", abroad = false) },
-                PlanTerms(rs.getBigDecimal(5), PlanMethod.fromCode(rs.getString(6))!!, rs.getBoolean(7)),
+                rs.getObject(5, LocalDate::class.java), PlanTerms(rs.getBigDecimal(6), PlanMethod.fromCode(rs.getString(7))!!, rs.getBoolean(8)),
             )
         }.list()
         val lowered = db.sql(
@@ -212,7 +214,7 @@ class InstallmentPlans {
         return rows.map { row ->
             val paid = db.sql("select due_date from app.occurrence where planned_payment_id = ? and state <> 'pending' order by due_date").param(row.paymentId).query(LocalDate::class.java).list()
             val by = lowered[row.paymentId.toString()].orEmpty()
-            StoredPlan(row.id, row.origin, by, PlanInCourse(row.terms, pending(db, row.paymentId), paid, row.use, by.map { it.second.installments }))
+            StoredPlan(row.id, row.origin, by, PlanInCourse(row.terms, pending(db, row.paymentId), paid, row.use, by.map { it.second.installments }, row.usedOn))
         }
     }
 
@@ -237,6 +239,18 @@ class InstallmentPlans {
         val changes = now != plan.plan && (now.pending.isNotEmpty() || now.replaced.isNotEmpty())
         if (changes) change(db, userId, plan, now)
         changes
+    }
+
+    /**
+     * FR-ACC-041: the credit card [accountId] charged as [before] says and does as [now] from [today] on: its plans have its new
+     * days and, when it is for what is [pendingToo], its new rate.
+     */
+    fun follow(db: JdbcClient, userId: UUID, accountId: UUID, before: CardTerms, now: CardTerms, pendingToo: Boolean, today: LocalDate) {
+        if (now == before) return
+        for (stored in inCourse(db, accountId)) {
+            val plan = CardPlans.follow(stored.plan, before, now, pendingToo, today)
+            if (plan != stored.plan) change(db, userId, stored, plan)
+        }
     }
 
     /** BR-ACC-029: the payment ahead [transactionId] is deleted, so its plan is again as it was before it. */

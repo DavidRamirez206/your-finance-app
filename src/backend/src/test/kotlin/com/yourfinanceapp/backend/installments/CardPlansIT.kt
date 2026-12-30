@@ -7,14 +7,19 @@ import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
 import com.yourfinanceapp.rules.interest.PlanIds
+import com.yourfinanceapp.rules.planned.OccurrenceIds
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
-/** Other installments for what a credit card has in them (FR-ACC-039, BR-ACC-042, DEC-298), and all it owes in a new term (FR-ACC-040, BR-ACC-043, DEC-299). */
+/**
+ * Other installments for what a credit card has in them (FR-ACC-039, BR-ACC-042, DEC-298), all it owes in a new term
+ * (FR-ACC-040, BR-ACC-043, DEC-299) and what follows another rate or other days of the card (FR-ACC-041, DEC-300).
+ */
 class CardPlansIT : IntegrationTest() {
     private data class Row(val due: String, val principal: Long, val interest: Long, val state: String) { val amount get() = principal + interest }
 
@@ -28,8 +33,12 @@ class CardPlansIT : IntegrationTest() {
     private fun account(user: TestUser, name: String, type: String, balance: Long, vararg extra: Pair<String, Any?>): UUID = UUID.randomUUID().also {
         ok(run(user, "CreateAccount", mapOf("id" to it, "name" to name, "description" to "", "type" to type, "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to balance) + extra))
     }
-    private fun visa(user: TestUser, owed: Long = 0, vararg extra: Pair<String, Any?>): UUID =
-        account(user, "Visa", "credit_card", -owed, "creditLimitMinor" to 1_000_000_000L, "interestRate" to "2", "rateType" to "mv", "cashAdvanceRate" to "2.5", "cutoffDay" to 15, "paymentDay" to 5, *extra)
+    private val terms = mapOf("creditLimitMinor" to 1_000_000_000L, "interestRate" to "2", "rateType" to "mv", "cashAdvanceRate" to "2.5", "cutoffDay" to 15, "paymentDay" to 5)
+    private fun visa(user: TestUser, owed: Long = 0, vararg extra: Pair<String, Any?>): UUID = account(user, "Visa", "credit_card", -owed, *(terms + extra).toList().toTypedArray())
+    /** The card with other [terms]; [too], whether its new rate is also for what it already owes. */
+    private fun edit(user: TestUser, card: UUID, vararg extra: Pair<String, Any?>, too: Boolean = false, owed: Long = 0) = ok(
+        run(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to -owed, "pendingToo" to too) + terms + extra),
+    )
 
     private fun buy(user: TestUser, card: UUID, amount: Long, installments: Int, free: Boolean = false, happened: String? = null): UUID = UUID.randomUUID().also { id ->
         val category = one(user, "select id::text from app.category where default_key = 'food_drinks_restaurant'")
@@ -374,5 +383,181 @@ class CardPlansIT : IntegrationTest() {
         val loan = account(user, "Loan", "loan", -1_000_000_00, "creditLimitMinor" to 1_000_000_00, "interestRate" to "1", "rateType" to "mv", "termMonths" to 12)
         assertEquals("error.br_acc_043.credit_card_only", reason(defer(user, loan, 12)))
         assertEquals(before, rows(user, plan))
+    }
+
+    private val otherDays = arrayOf<Pair<String, Any?>>("cutoffDay" to 25, "paymentDay" to 10)
+    private fun monthly(from: String, count: Int) = (0L until count).map { "${LocalDate.parse(from).plusMonths(it)}" }
+    private fun days(rows: List<Row>) = rows.map { it.due }
+    private fun amounts(rows: List<Row>) = rows.map { it.amount }
+
+    @Test
+    fun `AC-ACC-041-01 AC-ACC-041-02 the new rate also for what is owed, or only for what is new`() {
+        val user = registerUser()
+        val card = visa(user)
+        val from = account(user, "Checking", "checking", 5_000_000_00)
+        val plan = planOf(laptop(user, card, from))
+        val before = rows(user, plan)
+        on("2026-12-14")
+        edit(user, card, "interestRate" to "2.3", too = true)
+        val after = rows(user, plan)
+        assertEquals(List(9) { 50_788_03L } + 50_788_06, amounts(after.filter { it.state == "pending" }))
+        assertEquals(7_880_33, after.sumOf { it.interest } - before.sumOf { it.interest })
+        assertEquals(before.take(2) to days(before), after.take(2) to days(after))
+        assertEquals("0.023" to 50_788_03L, planned(user, plan).let { it["plan_rate"].asText().toBigDecimal().stripTrailingZeros().toPlainString() to it["amount_minor"].asLong() })
+        assertEquals(-449_129_25, balance(user, card))
+        // What is new has the rate of the card either way, and the next change can leave what is owed alone.
+        val phone = planOf(buy(user, card, 100_000_00, 4))
+        assertEquals(List(3) { 26_453_84L } + 26_453_85, amounts(left(user, phone)))
+        edit(user, card, "interestRate" to "3")
+        assertEquals(after, rows(user, plan))
+        assertEquals(5_815_37, left(user, phone).sumOf { it.interest })
+    }
+
+    @Test
+    fun `AC-ACC-041-03 AC-ACC-041-06 AC-ACC-041-11 what was charged stays, and the rest has the new days and the new rate`() {
+        val user = registerUser()
+        val card = visa(user)
+        val from = account(user, "Checking", "checking", 5_000_000_00)
+        val plan = planOf(laptop(user, card, from))
+        val paid = rows(user, plan).take(2)
+        on("2026-12-20")
+        edit(user, card, "interestRate" to "2.3", *otherDays, too = true)
+        assertEquals(listOf(50_000_00L) + List(8) { 50_718_52L } + 50_718_51, amounts(left(user, plan)))
+        assertEquals(listOf("2027-01-05") + monthly("2027-02-10", 9), days(left(user, plan)))
+        assertEquals(paid, rows(user, plan).take(2))
+        // It is paid on its new date, and the numbers follow the dates.
+        on("2026-12-21")
+        pay(user, plan, from); pay(user, plan, from)
+        assertEquals(monthly("2027-03-10", 8), days(left(user, plan)))
+        assertEquals("1 2026-11-05,2 2026-12-05,3 2027-01-05,4 2027-02-10,5 2027-03-10,12 2027-10-10",
+            one(user, "select string_agg(number || ' ' || due_date, ',' order by number) from app.installment where plan_id = ? and (number < 6 or number = 12)", plan))
+        // Back to the other days, only what is left moves.
+        edit(user, card)
+        assertEquals(monthly("2027-03-05", 8), days(left(user, plan)))
+        assertEquals("0.023", one(user, "select trim_scale(monthly_rate)::text from app.installment_plan where id = ?", plan))
+    }
+
+    @Test
+    fun `AC-ACC-041-04 each one by its rate, and only those of that card`() {
+        val user = registerUser()
+        val card = visa(user)
+        val other = account(user, "Gold", "credit_card", 0, *terms.toList().toTypedArray())
+        on("2026-12-14")
+        val plain = planOf(buy(user, card, 100_000_00, 6))
+        val special = planOf(buy(user, card, 100_000_00, 6)).also { ok(change(user, it, 6, "1.2")) }
+        val free = planOf(buy(user, card, 100_000_00, 6, free = true))
+        val advance = planOf(advance(user, card, 100_000_00))
+        val elsewhere = planOf(buy(user, other, 100_000_00, 6))
+        fun all() = listOf(plain, special, free, advance, elsewhere).map { left(user, it) }
+        val before = all()
+        edit(user, card, "interestRate" to "2.3", too = true)
+        val then = all()
+        assertEquals(listOf(true, false, false, false, false), before.zip(then) { a, b -> a != b })
+        edit(user, card, "interestRate" to "2.3", "cashAdvanceRate" to "2.8", too = true)
+        assertEquals(listOf(false, false, false, true, false), then.zip(all()) { a, b -> a != b })
+        assertEquals(4_245_16L to 4_444_72L, before[3].first().amount to left(user, advance).first().amount)
+    }
+
+    @Test
+    fun `AC-ACC-041-05 deleting a payment ahead gives back the plan with the new rate and the new days`() {
+        val user = registerUser()
+        val card = visa(user)
+        val from = account(user, "Checking", "checking", 5_000_000_00)
+        val plan = planOf(laptop(user, card, from))
+        on("2026-12-14")
+        val ahead = UUID.randomUUID()
+        ok(run(user, "PrepayOccurrences", mapOf("plannedPaymentId" to payment(plan), "transactionId" to ahead, "payingAccountId" to from, "amountMinor" to 100_000_00, "mode" to "fewer")))
+        edit(user, card, "interestRate" to "2.3", *otherDays, too = true)
+        assertEquals(List(7) { 48_277_78L } + 48_277_75, amounts(left(user, plan)))
+        assertEquals(monthly("2027-01-10", 8), days(left(user, plan)))
+        ok(run(user, "DeleteTransaction", mapOf("id" to ahead)))
+        assertEquals(List(9) { 50_788_03L } + 50_788_06, amounts(left(user, plan)))
+        assertEquals(monthly("2027-01-10", 10), days(left(user, plan)))
+        assertEquals(-449_129_25, balance(user, card))
+    }
+
+    @Test
+    fun `AC-ACC-041-07 AC-ACC-041-08 a purchase not charged yet, by the day it happened, and a new day that is already past`() {
+        val user = registerUser()
+        val card = visa(user)
+        on("2026-12-18")
+        val plan = planOf(buy(user, card, 600_000_00, 6))
+        assertEquals("2027-02-05", left(user, plan).first().due)
+        on("2026-12-20")
+        edit(user, card, *otherDays)
+        assertEquals(monthly("2027-01-10", 6), days(left(user, plan)))
+
+        // Bought on the 8th and recorded on the 12th: with a cut on the 10th it is in the statement of that month.
+        val late = registerUser()
+        val visa = visa(late)
+        on("2026-12-12")
+        val dinner = planOf(buy(late, visa, 600_000_00, 6, happened = "2026-12-08"))
+        edit(late, visa, "cutoffDay" to 10)
+        assertEquals(monthly("2027-01-05", 6), days(left(late, dinner)))
+
+        val third = registerUser()
+        on("2026-10-01")
+        val end = visa(third, 0, "cutoffDay" to 5, "paymentDay" to 25)
+        val from = account(third, "Checking", "checking", 5_000_000_00)
+        val bought = planOf(laptop(third, end, from, paid = listOf("2026-11-25")))
+        on("2026-12-04")
+        edit(third, end, "paymentDay" to 2)
+        assertEquals(monthly("2027-01-02", 11), days(left(third, bought)))
+    }
+
+    @Test
+    fun `AC-ACC-041-09 AC-ACC-041-10 a card that had no days gets them, and one that has them loses them`() {
+        val none = arrayOf<Pair<String, Any?>>("cutoffDay" to null, "paymentDay" to null)
+        fun card(bought: String): Triple<TestUser, UUID, UUID> {
+            val user = registerUser()
+            on("2026-10-01")
+            val card = visa(user, 0, *none)
+            val from = account(user, "Checking", "checking", 5_000_000_00)
+            return Triple(user, card, planOf(laptop(user, card, from, day = bought, paid = listOf("2026-11-20"))))
+        }
+        val (user, visa, plan) = card("2026-10-18")
+        assertEquals("2026-12-18", left(user, plan).first().due)
+        on("2026-12-20")
+        edit(user, visa)
+        assertEquals(monthly("2027-01-05", 11), days(left(user, plan)))
+        edit(user, visa, *none)
+        assertEquals(monthly("2027-01-05", 11), days(left(user, plan)))
+
+        val (other, gold, older) = card("2026-10-10")
+        on("2026-12-20")
+        edit(other, gold)
+        assertEquals(listOf("2026-12-10") + monthly("2027-01-05", 10), days(left(other, older)))
+    }
+
+    @Test
+    fun `AC-ACC-041-12 an installment paid without a connection after the change is the one of the new date`() {
+        val user = registerUser()
+        val card = visa(user)
+        val from = account(user, "Checking", "checking", 5_000_000_00)
+        val plan = planOf(laptop(user, card, from))
+        on("2026-12-14")
+        edit(user, card, "interestRate" to "2.3", *otherDays, too = true)
+        // The phone knows its id before the server answers: it comes from the plan and the date.
+        val first = OccurrenceIds.of(payment(plan).toString(), LocalDate.parse("2027-01-10"))
+        ok(run(user, "ConfirmOccurrence", mapOf("occurrenceId" to first, "payingAccountId" to from, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())))
+        assertEquals(monthly("2027-02-10", 9), days(left(user, plan)))
+        assertEquals(-449_129_25 + rows(user, plan).first { it.due == "2027-01-10" }.principal, balance(user, card))
+    }
+
+    @Test
+    fun `BR-ACC-015 BR-ACC-034 what the card already owed follows it too, also before it has movements`() {
+        val user = registerUser()
+        on("2026-12-14")
+        val card = visa(user, 449_129_25)
+        val part = UUID.randomUUID()
+        ok(run(user, "PutInInstallments", mapOf("id" to part, "accountId" to card, "amountMinor" to 449_129_25, "paidMinor" to 50_000_00)))
+        assertEquals(monthly("2027-01-05", 10), days(left(user, part)))
+        edit(user, card, "interestRate" to "2.3", *otherDays, too = true, owed = 449_129_25)
+        assertEquals(List(9) { 50_788_03L } + 50_788_06, amounts(left(user, part)))
+        assertEquals(monthly("2027-01-10", 10), days(left(user, part)))
+        // Another limit or name alone changes nothing of it.
+        val before = rows(user, part)
+        edit(user, card, "interestRate" to "2.3", *otherDays, "creditLimitMinor" to 900_000_000L, too = true, owed = 449_129_25)
+        assertEquals(before, rows(user, part))
     }
 }

@@ -670,14 +670,14 @@ class InstallmentPlansIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-030-01 with the days of the card, the installments are due with its statements, and changing them changes only new plans`() {
+    fun `AC-ACC-030-01 with the days of the card, the installments are due with its statements, and an app from before FR-ACC-041 only changes those of new plans`() {
         val user = registerUser()
         val days = mapOf("creditLimitMinor" to 500_000_000, "interestRate" to "24", "rateType" to "namv", "cutoffDay" to 20, "paymentDay" to 5)
         val card = account(user, "Visa", "credit_card", extra = days)
         purchase(user, card)
         val first = occurrences(user, card).map { it.id }
         assertEquals(listOf("2026-02-05", "2026-03-05", "2026-04-05"), occurrences(user, card).map { "${it.due}" })
-        val answer = command(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "Visa", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + days + ("cutoffDay" to 10))
+        val answer = command(user, "UpdateAccount", mapOf("id" to card, "name" to "Visa", "description" to "Visa", "type" to "credit_card", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 0) + days + ("cutoffDay" to 10), recordedAt = purchaseTime.plusSeconds(30))
         assertEquals("accepted", answer.outcome, answer.body.toString())
         purchase(user, card, at = purchaseTime.plusSeconds(60))
         val (before, after) = occurrences(user, card).partition { it.id in first }
