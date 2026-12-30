@@ -184,8 +184,9 @@ class DeleteTransactionHandler(
         val db = context.db
         val stored = ledger.lockTransaction(db, id)
         if (stored.origin == TransactionOrigin.INSTALLMENT.code) {
-            val prepaid = db.sql("select prepaid_plan is not null from app.transaction where id = ?").param(id).query(Boolean::class.java).single()
-            return if (prepaid) deletePrepayment(context, id, stored.recordedAt) else deleteInstallment(context, id)
+            // A payment ahead of one plan is alone; what pays an installment, or a whole card, goes together.
+            val alone = db.sql("select origin_ref is null from app.transaction where id = ?").param(id).query(Boolean::class.java).single()
+            return if (alone) deletePrepayment(context, id, stored.recordedAt) else deleteTogether(context, id)
         }
         if (stored.origin == TransactionOrigin.CARD_CASHBACK.code) return deletePrepayment(context, id, stored.recordedAt)
         if (TransactionOrigin.fromCode(stored.origin).givesBack) return deletePrepayment(context, id, stored.recordedAt).also {
@@ -223,18 +224,19 @@ class DeleteTransactionHandler(
         ledger.requireLatest(db, id, old.keys)
         val balances = ledger.replaceEffects(db, context.userId, id, recordedAt, accounts, old, emptyMap())
         db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?").params(context.receivedAt.atOffset(ZoneOffset.UTC), id).update()
-        plans.restorePrepaid(db, context.userId, id)
+        plans.giveBack(db, context.userId, id)
         return result(db, id, balances)
     }
 
     /**
      * BR-PLN-013: the principal, the interest and the insurance of a confirmed installment are deleted
      * together, the repayment of a bank loan with them, when together they are the latest of every account they affect; the occurrence is pending again.
+     * BR-ACC-045: so is everything that the payment of a whole credit card recorded, whose origin is that payment.
      */
-    private fun deleteInstallment(context: CommandContext, id: UUID): Map<String, Any?> {
+    private fun deleteTogether(context: CommandContext, id: UUID): Map<String, Any?> {
         val db = context.db
-        val occurrenceId = db.sql("select origin_ref from app.transaction where id = ?").param(id).query(UUID::class.java).single()
-        db.sql("select id from app.occurrence where id = ? for update").param(occurrenceId).query(UUID::class.java).list()
+        val origin = db.sql("select origin_ref from app.transaction where id = ?").param(id).query(UUID::class.java).single()
+        db.sql("select id from app.occurrence where id = ? for update").param(origin).query(UUID::class.java).list()
         // In the order they were recorded: the principal, then the interest and the insurance.
         val pair = db.sql(
             """
@@ -242,7 +244,7 @@ class DeleteTransactionHandler(
             where not t.deleted and ((t.origin = 'installment' and t.origin_ref = ?) or t.id = (select o.transaction_id from app.occurrence o where o.id = ?))
             order by t.type desc, (select min(e.sequence) from app.account_entry e where e.transaction_id = t.id) for update
             """,
-        ).params(occurrenceId, occurrenceId).query(UUID::class.java).list()
+        ).params(origin, origin).query(UUID::class.java).list()
         val deltas = pair.associateWith { ledger.currentDeltas(db, it) }
         val accountIds = deltas.values.flatMap { it.keys }.toSet()
         ledger.lockAccounts(db, accountIds, context.online)
@@ -259,14 +261,8 @@ class DeleteTransactionHandler(
             db.sql("update app.transaction set deleted = true, deleted_at = ? where id = ?")
                 .params(context.receivedAt.atOffset(ZoneOffset.UTC), transactionId).update()
             debts.revertRecordOf(db, transactionId)
+            plans.giveBack(db, context.userId, transactionId)
         }
-        db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where id = ?").param(occurrenceId).update()
-        db.sql(
-            """
-            update app.installment_plan set status = 'active' where status = 'completed' and id =
-              (select pp.installment_plan_id from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where o.id = ?)
-            """,
-        ).param(occurrenceId).update()
         return mapOf(
             "deleted" to pair,
             "balances" to balances.map { (accountId, balance) -> mapOf("accountId" to accountId, "balanceMinor" to balance) },

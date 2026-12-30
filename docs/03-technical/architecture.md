@@ -65,7 +65,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `PUT/DELETE /v1/blocks/{userId}`, `POST /v1/reports` | Safety (FR-SOC-006, FR-SOC-007). |
 | `POST /v1/invitations`, `POST /v1/invitations/{id}/answer`, `DELETE /v1/invitations/{id}` | Invite friends to any shared thing (`kind`, `thingId`, `userIds`; all or none), answer, cancel (FR-SHR-001, FR-SHR-002). Online only. ADR-0030 |
 | `DELETE /v1/memberships/{kind}/{thingId}`, `DELETE /v1/memberships/{kind}/{thingId}/members/{userId}` | Leave a shared thing, with succession; the owner removes a member (FR-SHR-003, BR-SHR-004). Online only. ADR-0030 |
-| `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction` or `ConfirmOccurrence`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
+| `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`, `ConfirmOccurrence`, `PrepayOccurrences` or `PayCard`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
 | `PUT /v1/joint-accounts/{id}/alerts` | A member who is not the owner sets their own balance alerts on the joint account (FR-ACC-020) |
 | `DELETE /v1/devices/{installationId}` | Signing out forgets this installation for the signed-in user, so its pushes stop (DEC-159) |
 | `POST /v1/streak/opened`, `GET /v1/streak` | Personal streak (FR-STK-001, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. The streak is computed when read, by the server's clock. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
@@ -81,6 +81,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 |---|---|
 | `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
 | `SetCardCharging` | FR-ACC-033, FR-ACC-034. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
+| `PayCard` | FR-ACC-042. A credit card is paid whole, and what is beyond what it asks for lowers its debt (BR-ACC-044, BR-ACC-045) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
@@ -240,6 +241,16 @@ another currency. The transfer has origin `installment` without `origin_ref`; fo
 occurrences replaced are kept as text in `transaction.prepaid_plan`, and `DeleteTransaction` or `DeleteDebtMovement`
 restores them. The planned payment of a plan travels in the change feed with `plan_rate`, `plan_method` and
 `plan_first_interest_free`, so the device calculates the same offline.
+
+A credit card is paid whole with `PayCard` `{id, accountId, payingAccountId, amountMinor, askedMinor, mode?, first?,
+paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044, BR-ACC-045). `askedMinor` is the minimum payment that the user saw:
+when the server has another one, the command is refused with the reason `changed`. `first` is the planned payment that goes
+down before the others, or `rest` for what has no installments, and the last two are what leaves an account in another
+currency. It records at most three transactions, in this order: the transfer to the card, the interest on the account that
+pays and the interest on the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and
+all have origin `installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
+`prepaid_plan` the plans that were lowered, one per line. `DeleteTransaction` of any of them deletes them all, and the plans
+return as they were.
 
 How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
 abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is

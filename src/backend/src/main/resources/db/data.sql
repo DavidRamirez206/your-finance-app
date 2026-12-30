@@ -2124,15 +2124,16 @@ returns timestamptz language sql stable set search_path = ''
 as $$ select case when p_day is null then p_recorded else (p_day + (p_recorded at time zone p_zone)::time) at time zone p_zone end $$;
 comment on function app.happened_at(date, timestamptz, text) is 'When a transaction happened, for periods, rates and warranties (BR-TRX-030); the same as OccurredOn.instant of the rules module.';
 
--- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan).
+-- DEC-241, BR-ACC-029: the installments a payment ahead replaced, as the rules module writes them (PrepaidPlan). DEC-301: the
+-- payment of a whole credit card can replace those of several plans.
 alter table app.transaction add column if not exists prepaid_plan text;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'transaction_prepaid_plan' and conrelid = 'app.transaction'::regclass
-                 and pg_get_constraintdef(oid) like '%refund%') then
+                 and pg_get_constraintdef(oid) like '%400000%') then
     alter table app.transaction drop constraint if exists transaction_prepaid_plan;
     alter table app.transaction add constraint transaction_prepaid_plan check (
-      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 40000));
+      prepaid_plan is null or (origin in ('installment', 'debt', 'refund', 'cashback') and length(prepaid_plan) between 1 and 400000));
   end if;
 end $$;
 

@@ -151,8 +151,8 @@ class PrepaymentTest {
     @Test
     fun `BR-ACC-029 the replaced installments are written and read back the same`() {
         val plan = PrepaidPlan("p1", 888_487_89, loan.drop(2).mapIndexed { i, it -> it.copy(number = i + 1) })
-        assertEquals(plan, PrepaidPlan.decode(plan.encode()))
-        for (bad in listOf(null, "", "p1|1", "p1|x|2026-01-01:1:1", "p1|1|2026-01-01:1", "p1|1|soon:1:1")) assertNull(PrepaidPlan.decode(bad))
+        assertEquals(listOf(plan), PrepaidPlan.decode(plan.encode()))
+        for (bad in listOf(null, "", "p1|1", "p1|x|2026-01-01:1:1", "p1|1|2026-01-01:1", "p1|1|soon:1:1")) assertEquals(emptyList(), PrepaidPlan.decode(bad))
         assertNull(PlanMethod.fromCode("other"))
         assertNull(PrepayMode.fromCode(null))
         assertEquals(PlanMethod.FIXED_INSTALLMENT to PrepayMode.LOWER, PlanMethod.fromCode("fixed_installment") to PrepayMode.fromCode("lower"))

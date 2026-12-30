@@ -406,10 +406,8 @@ class DeleteDebtMovementHandler(
         if (record != null) {
             db.sql("delete from app.debt_record where id = ?").param(record.first).update()
             movements.save(db, debt.id, Debts.revertRecord(debt.state, record.second, record.third))
-            // BR-ACC-029: one that paid installments of a bank loan ahead gives them back.
-            plans.restorePrepaid(db, context.userId, transactionId)
-            // BR-PLN-013: one that paid an installment, without interest or insurance after it, leaves it pending again.
-            plans.reopen(db, transactionId)
+            // BR-ACC-029, BR-PLN-013: one that paid installments of a bank loan ahead gives them back, and the one it paid is pending again.
+            plans.giveBack(db, context.userId, transactionId)
         } else {
             db.sql("delete from app.debt where id = ?").param(debt.id).update()
         }

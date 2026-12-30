@@ -6,6 +6,7 @@ import com.yourfinanceapp.rules.account.CardInstallments
 import com.yourfinanceapp.rules.account.CardPlans
 import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CardUse
+import com.yourfinanceapp.rules.account.PaidCharge
 import com.yourfinanceapp.rules.account.PlanInCourse
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
@@ -14,6 +15,7 @@ import com.yourfinanceapp.rules.interest.PlanNames
 import com.yourfinanceapp.rules.interest.PlanTerms
 import com.yourfinanceapp.rules.interest.PrepaidPlan
 import com.yourfinanceapp.rules.planned.OccurrenceIds
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -139,7 +141,8 @@ class InstallmentPlans {
         val paid = db.sql("select exists (select 1 from app.occurrence where planned_payment_id = ? and state <> 'pending')").param(paymentId).query(Boolean::class.java).single()
         if (paid) throw CommandRejected(CardInstallments.RULE, "paid")
         // What lowered it has no plan to return to.
-        db.sql("update app.transaction set prepaid_plan = null where split_part(prepaid_plan, '|', 1) = ?").param(paymentId.toString()).update()
+        db.sql("select id from app.transaction where prepaid_plan like ?").param("%$paymentId|%").query(UUID::class.java).list()
+            .forEach { movement -> keepAgain(db, movement) { it.takeIf { kept -> kept.paymentId != paymentId.toString() } } }
         db.sql("delete from app.installment_plan where id = ?").param(planId).update()
         if (transactionId != null) db.sql("update app.transaction set installments = 1, interest_free = false, interest_in_one = false where id = ?").param(transactionId).update()
     }
@@ -208,9 +211,9 @@ class InstallmentPlans {
                 rs.getObject(5, LocalDate::class.java), PlanTerms(rs.getBigDecimal(6), PlanMethod.fromCode(rs.getString(7))!!, rs.getBoolean(8)),
             )
         }.list()
-        val lowered = db.sql(
-            "select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted and ? in (account_id, destination_account_id) order by recorded_at, id",
-        ).param(accountId).query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2))!! }.list().groupBy { it.second.paymentId }
+        // Of any account: a payment of the card that only paid interest is a movement of the one that paid (BR-ACC-045).
+        val lowered = db.sql("select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted order by recorded_at, id")
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2)) }.list().flatMap { (id, plans) -> plans.map { id to it } }.groupBy { it.second.paymentId }
         return rows.map { row ->
             val paid = db.sql("select due_date from app.occurrence where planned_payment_id = ? and state <> 'pending' order by due_date").param(row.paymentId).query(LocalDate::class.java).list()
             val by = lowered[row.paymentId.toString()].orEmpty()
@@ -224,9 +227,37 @@ class InstallmentPlans {
             .params(now.terms.monthlyRate, now.terms.method.code, now.terms.firstInterestFree, now.paid.size + now.pending.size, before.id).update()
         before.lowered.zip(now.replaced).forEach { (movement, installments) ->
             val (transactionId, prepaid) = movement
-            db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(prepaid.copy(amountMinor = installments.first().amountMinor, installments = installments).encode(), transactionId).update()
+            keepAgain(db, transactionId) { if (it.paymentId == prepaid.paymentId) it.copy(amountMinor = installments.first().amountMinor, installments = installments) else it }
         }
         if (now.pending.isNotEmpty()) replacePending(db, userId, before.id, now.pending.first().amountMinor, now.pending)
+    }
+
+    /** What the movement [transactionId] gives back when it is deleted, each plan as [now] makes it; one that is null no longer returns. */
+    private fun keepAgain(db: JdbcClient, transactionId: UUID, now: (PrepaidPlan) -> PrepaidPlan?) {
+        db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(kept(db, transactionId).mapNotNull(now)), transactionId).update()
+    }
+
+    private fun kept(db: JdbcClient, transactionId: UUID): List<PrepaidPlan> =
+        PrepaidPlan.decode(db.sql("select prepaid_plan from app.transaction where id = ?").param(transactionId).query { rs, _ -> rs.getString(1).orEmpty() }.single())
+
+    /**
+     * BR-ACC-044: what the payment of a whole card, whose main movement is [transactionId], does to the plan [planId]: the
+     * installments that it paid are confirmed and, when it was lowered, the rest are calculated again. Returns what it gives
+     * back when the payment is deleted, if it was lowered.
+     */
+    fun pay(db: JdbcClient, userId: UUID, planId: UUID, paid: PaidCharge, transactionId: UUID, interestRate: BigDecimal?): PrepaidPlan? {
+        val paymentId = plannedPaymentId(planId)
+        val replaced = paid.replaced?.let { replaced ->
+            val shown = db.sql("select amount_minor from app.planned_payment where id = ?").param(paymentId).query(Long::class.java).single()
+            replacePending(db, userId, planId, paid.left.firstOrNull()?.amountMinor ?: shown, (paid.pays + paid.left).sortedBy { it.dueDate })
+            PrepaidPlan(paymentId.toString(), shown, replaced)
+        }
+        for (installment in paid.pays) {
+            db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where planned_payment_id = ? and due_date = ? and state = 'pending'")
+                .params(transactionId, interestRate.takeIf { installment.interestMinor > 0 }, paymentId, installment.dueDate).update()
+        }
+        if (paid.left.isEmpty()) db.sql("update app.installment_plan set status = 'completed' where id = ?").param(planId).update()
+        return replaced
     }
 
     /**
@@ -253,25 +284,27 @@ class InstallmentPlans {
         }
     }
 
-    /** BR-ACC-029: the payment ahead [transactionId] is deleted, so its plan is again as it was before it. */
-    fun restorePrepaid(db: JdbcClient, userId: UUID, transactionId: UUID) {
-        val prepaid = PrepaidPlan.decode(
-            db.sql("select prepaid_plan from app.transaction where id = ?").param(transactionId).query { rs, _ -> rs.getString(1).orEmpty() }.single(),
-        ) ?: return
-        val planId = db.sql("select installment_plan_id from app.planned_payment where id = ?").param(UUID.fromString(prepaid.paymentId))
-            .query(UUID::class.java).list().firstOrNull() ?: return
-        replacePending(db, userId, planId, prepaid.amountMinor, prepaid.installments)
-    }
-
-    /** BR-PLN-013: the installment that [transactionId] paid is pending again, and its plan active. */
-    fun reopen(db: JdbcClient, transactionId: UUID) {
+    /**
+     * BR-ACC-029, BR-ACC-045, BR-PLN-013: the movement [transactionId] is deleted: the installments that it paid are pending
+     * again, and the plans that it lowered are as they were before it.
+     */
+    fun giveBack(db: JdbcClient, userId: UUID, transactionId: UUID) {
+        val paid = db.sql("select planned_payment_id, due_date from app.occurrence where transaction_id = ?").param(transactionId)
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, LocalDate::class.java) }.list().groupBy({ it.first }, { it.second })
         db.sql(
             """
-            update app.installment_plan set status = 'active' where status = 'completed' and id =
+            update app.installment_plan set status = 'active' where status = 'completed' and id in
               (select pp.installment_plan_id from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where o.transaction_id = ?)
             """,
         ).param(transactionId).update()
         db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(transactionId).update()
+        for (prepaid in kept(db, transactionId)) {
+            val paymentId = UUID.fromString(prepaid.paymentId)
+            val planId = db.sql("select installment_plan_id from app.planned_payment where id = ?").param(paymentId).query(UUID::class.java).list().firstOrNull() ?: continue
+            val dates = prepaid.installments.map { it.dueDate }.toSet()
+            val asked = pending(db, paymentId).filter { it.dueDate in paid[paymentId].orEmpty() && it.dueDate !in dates }
+            replacePending(db, userId, planId, prepaid.amountMinor, (asked + prepaid.installments).sortedBy { it.dueDate })
+        }
     }
 
     companion object {

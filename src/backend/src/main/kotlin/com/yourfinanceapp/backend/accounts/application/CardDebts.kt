@@ -6,7 +6,10 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.installments.application.InstallmentPlans
+import com.yourfinanceapp.backend.installments.application.StoredPlan
 import com.yourfinanceapp.rules.account.Accounts
+import com.yourfinanceapp.rules.account.CardBook
+import com.yourfinanceapp.rules.account.CardCharge
 import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardCycle
 import com.yourfinanceapp.rules.account.CardInstallments
@@ -16,6 +19,7 @@ import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CreditCards
 import com.yourfinanceapp.rules.account.InstallmentsChange
 import com.yourfinanceapp.rules.account.TermChange
+import com.yourfinanceapp.rules.card.FeeCharge
 import com.yourfinanceapp.rules.interest.PlanMethod
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
@@ -74,13 +78,16 @@ class CardDebts {
         if (db.sql("select exists (select 1 from app.installment_plan where id = ?)").param(id).query(Boolean::class.java).single()) throw CommandRejected(rule, "already")
     }
 
-    /** BR-ACC-034: what was charged to [card] without a plan of installments after its last cut: purchases less what came back, and the cash advances from before they had one. */
+    /**
+     * BR-ACC-034: what was charged to [card] without a plan of installments after its last cut: purchases less what came back,
+     * and the cash advances from before they had one. The interest that it paid with what it had in favor (BR-ACC-045) is not.
+     */
     fun afterCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
         val since = card.terms.cycle?.lastCut(today(context))?.plusDays(1)?.atStartOfDay(ZoneId.of(context.request.recordedZone)) ?: return 0
         return db.sql(
             """
             select coalesce(sum(amount_minor - refunded_minor), 0) from app.transaction
-            where not deleted and installments = 1 and not interest_in_one and app.happened_at(occurred_on, recorded_at, recorded_zone) >= ?
+            where not deleted and installments = 1 and not interest_in_one and origin <> 'installment' and app.happened_at(occurred_on, recorded_at, recorded_zone) >= ?
               and ((type = 'expense' and account_id = ?) or (type = 'transfer' and source_account_id = ?))
             """,
         ).params(Timestamp.from(since.toInstant()), card.id, card.id).query(Long::class.java).single()
@@ -95,6 +102,15 @@ class CardDebts {
             """,
         ).param(card.id).query(Long::class.java).single()
         return CreditCards.debt(card.balanceMinor, pending).toPayMinor
+    }
+
+    /** What [card], with its [plans] in course, owes today, as paying it takes it (BR-ACC-044). The id of each charge is that of its planned payment. */
+    fun book(db: JdbcClient, card: DebtCard, plans: List<StoredPlan>, context: CommandContext): CardBook {
+        val charges = plans.filter { it.plan.pending.isNotEmpty() }.map { CardCharge(InstallmentPlans.plannedPaymentId(it.id).toString(), it.plan.pending.size, it.plan.pending, terms = it.plan.terms) }
+        val fees = db.sql(
+            "select o.id, o.due_date, pp.amount_minor from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where pp.card_id = ? and o.state = 'pending'",
+        ).param(card.id).query { rs, _ -> FeeCharge(rs.getString(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3)) }.list()
+        return CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context))
     }
 }
 

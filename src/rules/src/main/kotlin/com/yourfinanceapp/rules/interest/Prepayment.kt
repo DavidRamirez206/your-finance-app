@@ -73,22 +73,26 @@ object Prepayment {
 /**
  * The installments a payment ahead replaced, kept with its transaction so deleting it leaves the plan
  * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`, each
- * with `:insurance` when it has it.
+ * with `:insurance` when it has it. The payment of a whole credit card can lower several plans (BR-ACC-044), one per line.
  */
 data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>) {
     fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" + if (it.insuranceMinor > 0) ":${it.insuranceMinor}" else "" }
 
     companion object {
-        /** Null for anything that is not a plan written by [encode]. */
-        fun decode(text: String?): PrepaidPlan? = try {
-            text?.split('|')?.takeIf { it.size == 3 }?.let { (payment, amount, rows) ->
+        /** Null when there is none, so nothing is kept. */
+        fun encode(plans: List<PrepaidPlan>): String? = plans.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.encode() }
+
+        /** The plans written by [encode]; none for anything else. */
+        fun decode(text: String?): List<PrepaidPlan> = try {
+            text?.split('\n')?.map { line ->
+                val (payment, amount, rows) = line.split('|').also { require(it.size == 3) }
                 PrepaidPlan(payment, amount.toLong(), rows.split(';').mapIndexed { i, row ->
                     val parts = row.split(':')
                     Installment(i + 1, LocalDate.parse(parts[0]), parts[1].toLong(), parts[2].toLong(), parts.getOrNull(3)?.toLong() ?: 0)
                 })
-            }
+            }.orEmpty()
         } catch (_: RuntimeException) {
-            null
+            emptyList()
         }
     }
 }

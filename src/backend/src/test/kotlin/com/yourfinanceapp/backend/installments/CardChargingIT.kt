@@ -180,7 +180,7 @@ class CardChargingIT : IntegrationTest() {
         val left = rows(user, laptop).filter { it.state == "pending" }
         assertEquals(7 to 630_000_00L, left.size to left.sumOf { it.principal })
         assertEquals(1, left.dropLast(1).map { it.amount }.distinct().size)
-        val kept = PrepaidPlan.decode(row(user, "transaction", ahead)["prepaid_plan"].asText())!!
+        val kept = PrepaidPlan.decode(row(user, "transaction", ahead)["prepaid_plan"].asText()).single()
         assertEquals(110_263_89L to List(8) { 110_263_89L } + 110_263_92L, kept.amountMinor to kept.installments.map { it.amountMinor })
 
         ok(run(user, "DeleteTransaction", mapOf("id" to back)))

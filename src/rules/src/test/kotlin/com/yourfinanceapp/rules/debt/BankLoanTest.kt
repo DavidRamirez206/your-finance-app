@@ -54,8 +54,8 @@ class BankLoanTest {
         }
         // What a payment ahead replaced is kept with its insurance, and one written before there was any is still read.
         val kept = com.yourfinanceapp.rules.interest.PrepaidPlan("p", 1, insured)
-        kotlin.test.assertEquals(kept, com.yourfinanceapp.rules.interest.PrepaidPlan.decode(kept.encode()))
-        kotlin.test.assertEquals(0L, com.yourfinanceapp.rules.interest.PrepaidPlan.decode("p|1|2026-04-10:100:2")!!.installments.single().insuranceMinor)
+        kotlin.test.assertEquals(listOf(kept), com.yourfinanceapp.rules.interest.PrepaidPlan.decode(kept.encode()))
+        kotlin.test.assertEquals(0L, com.yourfinanceapp.rules.interest.PrepaidPlan.decode("p|1|2026-04-10:100:2").single().installments.single().insuranceMinor)
         fun detail(result: com.yourfinanceapp.rules.RuleResult<*>) = (result as com.yourfinanceapp.rules.RuleResult.Rejected).violation.let { it.ruleId to it.detail }
         kotlin.test.assertEquals("BR-DBT-021" to "amount", detail(plan(-1)))
         kotlin.test.assertEquals("BR-DBT-021" to "bank_only", detail(Debts.checkInsurance(false, 1)))

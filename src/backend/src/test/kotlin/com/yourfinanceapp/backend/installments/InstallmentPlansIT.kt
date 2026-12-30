@@ -665,7 +665,7 @@ class InstallmentPlansIT : IntegrationTest() {
         val rows = com.fasterxml.jackson.databind.ObjectMapper().readTree(body)["changes"]
         val plan = rows.first { it["table"].asText() == "planned_payment" }["row"]
         assertEquals("0.020000000000" to "constant_principal", plan["plan_rate"].asText() to plan["plan_method"].asText())
-        val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText())!!
+        val replaced = com.yourfinanceapp.rules.interest.PrepaidPlan.decode(rows.first { it["table"].asText() == "transaction" && it["row"]["id"].asText() == id.toString() }["row"]["prepaid_plan"].asText()).single()
         assertEquals(paymentOf(user, card).toString() to listOf(40_000_000L, 40_000_000L, 40_000_000L), replaced.paymentId to replaced.installments.map { it.principalMinor })
     }
 

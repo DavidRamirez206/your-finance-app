@@ -677,6 +677,24 @@ class JointAccountsIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-ACC-022 BR-ACC-045 a credit card is paid online from the joint account and posted`() {
+        val (ana, luis, house) = house(500_000_000)
+        val card = account(ana, "Visa", 0, "credit_card", "creditLimitMinor" to 1_000_000_000L, "interestRate" to "2", "rateType" to "mv")
+        ok(command(ana, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 60_000_000, "accountId" to card, "categoryId" to category(ana), "paymentMethod" to "credit_card", "installments" to 6), recordedAt = tick()))
+        val pay = mapOf("id" to UUID.randomUUID(), "accountId" to card, "payingAccountId" to house, "amountMinor" to 10_711_549, "askedMinor" to 10_711_549)
+        assertEquals("BR-ACC-020", rule(command(ana, "PayCard", pay, recordedAt = tick())))
+        assertEquals("BR-XCT-008", rule(online(luis, house, "PayCard", pay)))
+        ok(online(ana, house, "PayCard", pay))
+        assertEquals(500_000_000 - 10_711_549, balance(luis, house))
+        assertEquals(listOf("withdrew", "spent"), activity(house).takeLast(2).map { it.substringBefore(' ') })
+        val delete = mapOf("id" to com.yourfinanceapp.rules.account.CardPaymentIds.transfer(pay["id"].toString()))
+        assertEquals("BR-ACC-020", rule(command(ana, "DeleteTransaction", delete, recordedAt = tick())))
+        ok(online(ana, house, "DeleteTransaction", delete))
+        assertEquals(listOf(500_000_000L, -60_000_000L), listOf(balance(luis, house), balance(ana, card)))
+        assertEquals(0, count("select count(*) from app.transaction where origin_ref = '${pay["id"]}' and not deleted"))
+    }
+
+    @Test
     fun `FR-ACC-020 a member's maximum alert, and alerts turned off`() {
         val (ana, luis, house) = house(1_000)
         val wallet = account(ana, "Wallet", 10_000_000)
