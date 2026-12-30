@@ -23,8 +23,8 @@ enum class CardUse {
 /** A plan of a card with something pending: how it is charged and how many installments are left. */
 data class CardPlan(val terms: PlanTerms, val pending: Int)
 
-/** A plan charged in another way from now on. */
-data class ChargedAgain(val terms: PlanTerms, val installments: List<Installment>)
+/** The pending installments of a plan of a credit card and how they are charged. */
+data class ChargedPlan(val terms: PlanTerms, val installments: List<Installment>)
 
 /**
  * How a credit card charges what is paid in installments (FR-ACC-033, BR-ACC-037). Nothing is required: without anything
@@ -68,12 +68,12 @@ data class CardCharging(
      * One already charged in that way stays as it is, also when a payment ahead left its last installment lower. The first payment has no interest only in a purchase none of whose installments was paid ([untouchedPurchase]); in
      * any other, interest that was waiting is still owed.
      */
-    fun again(pending: List<Installment>, terms: PlanTerms, untouchedPurchase: Boolean): ChargedAgain {
+    fun again(pending: List<Installment>, terms: PlanTerms, untouchedPurchase: Boolean): ChargedPlan {
         val now = PlanTerms(terms.monthlyRate, method ?: PlanMethod.FIXED_INSTALLMENT, if (untouchedPurchase) firstInterestFree else terms.firstInterestFree)
-        if (pending.isEmpty() || now == terms) return ChargedAgain(now, pending)
+        if (pending.isEmpty() || now == terms) return ChargedPlan(now, pending)
         val owed = pending.sumOf { it.principalMinor }
-        if (untouchedPurchase) return ChargedAgain(now, Amortization.whole(pending, owed, now))
-        return ChargedAgain(now, Prepayment.keepOwedInterest(pending, Amortization.spread(pending, owed, now, Amortization.size(owed, pending.size, now)), now))
+        if (untouchedPurchase) return ChargedPlan(now, Amortization.whole(pending, owed, now))
+        return ChargedPlan(now, Prepayment.keepOwedInterest(pending, Amortization.spread(pending, owed, now, Amortization.size(owed, pending.size, now)), now))
     }
 
     /** FR-ACC-034: whether to ask if the bank charges the same every month: nobody said it, and something pending goes down. */

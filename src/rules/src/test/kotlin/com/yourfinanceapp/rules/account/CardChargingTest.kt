@@ -106,8 +106,8 @@ class CardChargingTest {
         val same = PlanTerms(two)
         val left = Prepayment.apply(Amortization.card(600_000_00, 6, same, start).drop(1), 200_000_00, PrepayMode.FEWER, same).installments
         assertTrue(left.last().amountMinor < left.first().amountMinor)
-        assertEquals(ChargedAgain(same, left), equal.again(left, same, untouchedPurchase = false))
-        assertEquals(ChargedAgain(goingDown, left), CardCharging(PlanMethod.CONSTANT_PRINCIPAL).again(left, goingDown, untouchedPurchase = false))
+        assertEquals(ChargedPlan(same, left), equal.again(left, same, untouchedPurchase = false))
+        assertEquals(ChargedPlan(goingDown, left), CardCharging(PlanMethod.CONSTANT_PRINCIPAL).again(left, goingDown, untouchedPurchase = false))
     }
 
     @Test
