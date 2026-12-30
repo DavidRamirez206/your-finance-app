@@ -1373,7 +1373,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - A card paid ahead of its installments owes less than their principal: nothing else is left to pay. A transfer does not change its installments; paying them ahead does (FR-ACC-024).
 - A card created with a debt from before: that debt has no installments, so all of it is to pay.
 
-**Traceability:** FR-ACC-023 · BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003 · DEC-236 · SRC L192-193
+**Traceability:** FR-ACC-023 · BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003 · DEC-236, DEC-296 · SRC L192-193
 
 ### FR-ACC-024 — Paying installments ahead
 
@@ -1946,3 +1946,178 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then its installments are the same every month and the earlier ones still go down
 
 **Traceability:** FR-ACC-034 · BR-ACC-037, BR-ACC-013 · DEC-295
+
+### FR-ACC-035 — What the debt of a credit card costs
+
+**Description:** A credit card says how much is paid on its next date, how much is owed and what that debt costs: the interest expected when the minimum is always paid, the interest already paid and the total. The figures follow what is recorded; nothing else is asked.
+
+**Actor:** user · **Trigger:** consulting a credit card
+
+**Preconditions**
+- The account is a credit card of the user.
+
+**Main flow**
+1. The system shows the minimum payment, until when it is paid and what the payment after it will be (BR-ACC-038).
+2. The system shows what is owed (BR-ACC-028), the interest expected, the interest paid, what was saved by paying ahead when there is something, and what is left to pay in total (BR-ACC-039).
+
+**Alternative and error flows**
+- **A1 — The card owes nothing:** every figure is 0.
+- **A2 — The date of the payment is past:** the system says that it is late.
+- **A3 — The card has no days** (BR-ACC-034): the date is that of the next installment, or none; the system says that its days are missing.
+
+**Postconditions**
+- Nothing changes.
+
+**Data and validations**
+- None.
+
+**Acceptance criteria**
+
+The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for cash advances, cut on day 15 and paid on day 5. Its laptop, a purchase of 528,767.06 in 12 installments of 50,000.00 recorded on 2026-10-10, has 2 paid. Today is 2026-12-20.
+
+- **AC-ACC-035-01 — Nothing owed (A1)**
+  Given a new card, and another whose only purchase was paid whole
+  When the user looks at them
+  Then the minimum payment, what is owed, the interest expected, the interest paid and the total of both are 0
+- **AC-ACC-035-02 — Installments and a purchase in one (BR-ACC-038, BR-ACC-039)**
+  Given "Visa", where 100,000.00 were bought in one installment on 2026-12-14
+  When the user looks at it
+  Then the minimum payment is 150,000.00 until 2027-01-05 and the next one 50,000.00; it owes 549,129.25, the interest expected is 71,232.94, the interest paid 20,362.19 and the total 600,000.00
+- **AC-ACC-035-03 — Bought after the cut (BR-ACC-034)**
+  Given "Visa", where 100,000.00 were bought in one installment on 2026-12-16
+  When the user looks at it
+  Then the minimum payment is 50,000.00 until 2027-01-05 and the next one 150,000.00
+- **AC-ACC-035-04 — What raises the interest expected (BR-ACC-039)**
+  Given "Visa"
+  When a purchase of 100,000.00 in one installment with interest and another in 4 free of interest are recorded, the interest expected is still 71,232.94, and the total has the 2,000.00 of interest of the first
+  Then a cash advance of 100,000.00 in 36 installments raises it to 124,058.53
+- **AC-ACC-035-05 — Paying ahead (BR-ACC-039)**
+  Given "Visa" after its installment of January was paid, with 408,111.84 owed
+  When the user pays 100,000.00 ahead with fewer installments
+  Then the next payment is still 50,000.00, the interest expected is still 71,232.94, 17,790.50 of it are saved, and the total is 332,209.50
+- **AC-ACC-035-06 — Something overdue (A2)**
+  Given "Visa", whose installment of January was not paid
+  When the user looks at it on 2027-01-08, and again on 2027-01-20, after the next cut
+  Then the first time the minimum payment is 50,000.00 and is late, and the second it is 100,000.00 until 2027-02-05, 50,000.00 of them late; the interest expected does not change
+- **AC-ACC-035-07 — Charges of the handling fee (BR-ACC-038)**
+  Given "Visa" with a handling fee of 20,000.00 a year charged on 2026-12-12 and not recorded yet
+  When the user looks at it
+  Then the minimum payment is 70,000.00, of which 20,000.00 are of the fee, and the next one 50,000.00; what is owed does not have the fee
+- **AC-ACC-035-08 — A card without its days (A3)**
+  Given a card without its days, with one purchase in installments due on the 10th of each month, another due on the 28th, and 30,000.00 without installments
+  When the user looks at it on the 5th
+  Then the minimum payment has one installment of each and the 30,000.00, until the 10th, and the next one has one installment of each
+- **AC-ACC-035-09 — More paid than what has no installments (BR-ACC-038)**
+  Given "Visa" and a transfer of 30,000.00 to it, which does not change its installments
+  When the user looks at it
+  Then the minimum payment is 20,000.00, the next one 50,000.00, and the total 470,000.00
+- **AC-ACC-035-10 — Hidden amounts (BR-SET-002)**
+  Given the user hides the amounts
+  When they look at "Visa"
+  Then no figure of what it costs is shown
+
+**Edge cases**
+- A payment day past without anything left to pay in it: the minimum payment is that of the following one.
+- Interest that waits for the second payment (BR-ACC-013) is in that payment, not in the first.
+- A balance in favor of the user covers the first payments; when it covers all of them, every figure but the interest expected and paid is 0.
+
+**Traceability:** FR-ACC-035 · BR-ACC-038, BR-ACC-039, BR-ACC-028, BR-ACC-034 · DEC-296
+
+### FR-ACC-036 — What each purchase and cash advance costs
+
+**Description:** The figures of a card, one purchase and one cash advance at a time, to know which one costs more and when it ends.
+
+**Actor:** user · **Trigger:** asking for the detail of what a card owes
+
+**Preconditions**
+- The credit card has purchases or cash advances with pending installments, or something owed without them.
+
+**Main flow**
+1. The system lists each purchase and cash advance with pending installments, the newest first: how many are left of how many, the amount of the next one, the date of the last one, what is owed of it, the interest expected and paid, what was saved by paying ahead, and what is left to pay (BR-ACC-039).
+2. The system adds, apart, what the card owes without installments (BR-ACC-028).
+3. The user can go from each one to its installments (FR-PLN-005, FR-ACC-024).
+
+**Alternative and error flows**
+- **A1 — Nothing in installments:** only what is owed without them is listed.
+
+**Postconditions**
+- Nothing changes.
+
+**Data and validations**
+- None.
+
+**Acceptance criteria**
+
+The card is that of FR-ACC-035.
+
+- **AC-ACC-036-01 — Each one apart (BR-ACC-039)**
+  Given "Visa" with, besides its laptop, a cash advance of 100,000.00 in 36 installments and 30,000.00 bought in one
+  When the user asks for the detail
+  Then the laptop has 10 of 12 installments left, the next one of 50,000.00 and the last one on 2027-10-05, 449,129.25 owed, 71,232.94 of interest expected and 20,362.19 paid; the advance has 36 of 36, of 4,245.16, 100,000.00 owed and 52,825.59 expected; and 30,000.00 are owed without installments
+- **AC-ACC-036-02 — They add up to the card (BR-ACC-039)**
+  Given that card
+  When the figures of each one and what is owed without installments are added up
+  Then they are those of FR-ACC-035
+- **AC-ACC-036-03 — A refund (BR-TRX-031)**
+  Given 100,000.00 of the laptop come back
+  When the user asks for the detail
+  Then its next installment is of 38,867.35, the interest expected drops 11,326.52 and nothing is saved
+- **AC-ACC-036-04 — One paid whole (BR-ACC-039)**
+  Given the last installment of a purchase is paid
+  When the user asks for the detail
+  Then that purchase is no longer listed
+
+**Edge cases**
+- A purchase whose plan was calculated again (BR-ACC-037) keeps the interest it paid; the interest expected is that of its new installments.
+
+**Traceability:** FR-ACC-036 · BR-ACC-039, BR-ACC-028 · DEC-296
+
+### FR-ACC-037 — How a movement changes the next payments
+
+**Description:** While a purchase or a cash advance is being recorded, the system says what the next payment of the card will be with it, and the one after it.
+
+**Actor:** user · **Trigger:** giving the amount, the installments, the interest or the day of a purchase or cash advance with a credit card
+
+**Preconditions**
+- A new movement is being recorded, with a credit card and an amount above 0.
+
+**Main flow**
+1. The system calculates the payments of the card with the movement (BR-ACC-013, BR-ACC-038) and shows the first one and the one after it against what they are now.
+
+**Alternative and error flows**
+- **A1 — The movement enters the following statement:** the first payment stays as it is and the one after it changes.
+- **A2 — The card had nothing to pay:** only what the payment will be is said.
+- **A3 — A movement that already exists is being changed, or its amount is in another currency without a rate:** nothing is said.
+
+**Postconditions**
+- Nothing is recorded.
+
+**Data and validations**
+- None.
+
+**Acceptance criteria**
+
+The card is that of FR-ACC-035.
+
+- **AC-ACC-037-01 — In one installment (BR-ACC-038)**
+  Given a purchase of 100,000.00 that happened on 2026-12-14
+  When the user gives its amount
+  Then the system says that the payment of 2027-01-05 goes from 50,000.00 to 150,000.00 and that the next one is 50,000.00 again
+- **AC-ACC-037-02 — After the cut (A1)**
+  Given the same purchase, of today
+  When the user gives its amount
+  Then the payment of 2027-01-05 is still 50,000.00 and the next one goes from 50,000.00 to 150,000.00
+- **AC-ACC-037-03 — In several installments (BR-ACC-013)**
+  Given a purchase of 100,000.00 in 4 installments that happened on 2026-12-14
+  When it has interest, and when it is free of interest
+  Then both payments go from 50,000.00 to 76,262.38 with interest, and to 75,000.00 without it
+- **AC-ACC-037-04 — A card with nothing to pay (A2)**
+  Given a card that owes nothing, paid on day 5
+  When the user gives 100,000.00 for a purchase in one installment
+  Then the system says that its first payment will be of 100,000.00, and nothing of the one after it
+- **AC-ACC-037-05 — Changing a movement (A3)**
+  Given the last purchase of "Visa"
+  When the user changes it
+  Then nothing is said of the next payments
+
+**Traceability:** FR-ACC-037 · BR-ACC-038, BR-ACC-013 · DEC-296

@@ -52,3 +52,10 @@
 - **Detail:** "How your bank charges" opens a panel that says that most cards need no change. It has the two ways the installments can go, each with an example in one line; a switch for the first payment without interest; how many installments the bank sets for cash advances, for purchases in another currency and for the other purchases, where empty is "I choose each time"; and a switch for the interest of a purchase in one installment. When something pending would change, a switch asks whether it is calculated again and shows what the next payment becomes. A card with installments from before has, in its detail, the question "Does your bank charge you the same every month?" with "Yes, the same" and "No, it goes down". When a purchase or a cash advance is recorded with other installments than the card remembers, a switch offers to always use them on this card.
 - **Source:** DEC-295
 - **Related:** FR-ACC-033, FR-ACC-034
+
+### UI-ACC-008 — What the debt of a card costs
+
+- **Where:** Detail of a credit card, right below its header, also when it owes nothing.
+- **Detail:** First, large, the minimum payment with "Until" and its date, or that it is late, and "The next one will be". Then, one per line, what is owed, "Interest expected to be paid", "Interest paid", "Saved by paying ahead" only when there is something saved, and the total. A short text says that the interest expected is that of what is in 2 or more installments when the minimum is always paid, and that the statement of the bank prevails. "See by purchase" opens a list with a container for each purchase and cash advance: its name, how many installments are left and of how much, when the last one is, and the same figures; choosing one opens its installments. At the end, what is owed without installments. A card without its days says that with them it can tell until when to pay.
+- **Source:** DEC-296
+- **Related:** FR-ACC-035, FR-ACC-036, FR-ACC-023, FR-ACC-030

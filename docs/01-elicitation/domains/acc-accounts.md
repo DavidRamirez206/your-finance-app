@@ -285,6 +285,33 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-033
 - **Screen notes:** UI-ACC-007
 
+### FR-ACC-035 — What the debt of a credit card costs
+
+- **Statement:** The user can see, for each of their credit cards, the minimum payment and until when it is paid, what the payment after it will be, what is owed, the interest expected to be paid, the interest already paid, the interest saved by paying ahead, and what is left to pay in total.
+- **Source:** DEC-296
+- **Status:** confirmed
+- **Rules:** BR-ACC-038, BR-ACC-039, BR-ACC-028
+- **Depends on:** FR-ACC-023, FR-ACC-030
+- **Screen notes:** UI-ACC-008
+
+### FR-ACC-036 — What each purchase and cash advance costs
+
+- **Statement:** The user can see the figures of FR-ACC-035 for each purchase and each cash advance of a credit card with pending installments, with how many are left, what the next one is and when the last one falls due, and apart from them what the card owes without installments.
+- **Source:** DEC-296
+- **Status:** confirmed
+- **Rules:** BR-ACC-039, BR-ACC-028
+- **Depends on:** FR-ACC-035
+- **Screen notes:** UI-ACC-008
+
+### FR-ACC-037 — How a movement changes the next payments
+
+- **Statement:** Before recording a purchase or a cash advance with a credit card, the user can see how the next payment of the card and the one after it change.
+- **Source:** DEC-296
+- **Status:** confirmed
+- **Rules:** BR-ACC-038, BR-ACC-013
+- **Depends on:** FR-ACC-035, FR-TRX-008
+- **Screen notes:** UI-TRX-004
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -596,6 +623,22 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-295
 - **Status:** confirmed
 - **Applies to:** FR-ACC-033, FR-ACC-034, FR-ACC-014
+
+### BR-ACC-038 — Payments of a credit card
+
+- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due until its date and after the one before it: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). What is overdue is part of the first one. The minimum payment is the first one with something to pay, and the next payment is that of the month after it. Money paid to the card beyond what is owed without installments covers the first payments. Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
+- **On violation:** —
+- **Source:** DEC-296
+- **Status:** confirmed; the charges of the handling fee not recorded yet and the payments of a card without its days are `assumed`
+- **Applies to:** FR-ACC-035, FR-ACC-037
+
+### BR-ACC-039 — Interest of a credit card
+
+- **Rule:** The interest expected of a purchase or a cash advance recorded in 2 or more installments is what was already paid of it, that of its pending installments and what was saved by paying ahead: what it costs when the minimum is always paid. A payment ahead saves the interest of the installments it replaced less that of the ones that took their place (BR-ACC-029); a refund lowers the interest expected and saves nothing. The interest expected, paid and saved of a card is that of its purchases and cash advances with something pending, added up: one paid whole no longer counts, and one recorded in a single installment never does. What is left to pay in total is what the card owes (BR-ACC-028) plus the interest of every pending installment, and it is never below 0. Late interest is not part of the interest expected.
+- **On violation:** —
+- **Source:** DEC-296
+- **Status:** confirmed
+- **Applies to:** FR-ACC-035, FR-ACC-036
 
 ## NFR candidates
 

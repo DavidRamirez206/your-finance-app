@@ -2572,3 +2572,18 @@
   - What was recorded before keeps installments that go down until the user says whether the bank charges the same every month. If it does, the pending ones are calculated again; those already paid do not change.
 - **Supersedes:** the method of DEC-046 for credit cards and the 48 installments of DEC-077.
 - **Changes:** FR-ACC-033, FR-ACC-034, BR-ACC-037, AC-ACC-014-11 to AC-ACC-014-13, AC-ACC-024-10, AC-ACC-024-11, AC-ACC-033-01 to AC-ACC-033-07, AC-ACC-034-01 to AC-ACC-034-04, AC-TRX-031-09, UI-ACC-007 (new); FR-ACC-014, BR-ACC-013, BR-ACC-029, BR-TRX-022, BR-TRX-032, AC-ACC-014-01, AC-ACC-014-02, AC-ACC-014-05, AC-ACC-014-08, AC-ACC-024-01, AC-ACC-024-02, AC-TRX-028-02, AC-TRX-029-01, AC-TRX-029-03, AC-TRX-031-05, UI-TRX-004 (amended).
+
+### DEC-296 — What the debt of a credit card costs
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - A credit card says its minimum payment and until when it is paid, what the payment after it will be, what it owes, the interest expected to be paid, the interest already paid, and the debt and the interest added up.
+  - The minimum payment is everything the card asks for on that date: the installments, what was bought in one, the charges of the bank and what is overdue. A purchase in one installment raises it once and the next payment goes back to what it was.
+  - The interest expected is that of the purchases and cash advances in 2 or more installments when the minimum is always paid. Paying ahead does not lower it: what is really paid ends up being less, and the difference is shown as saved.
+  - Everything is 0 when the card owes nothing, because it is new or because all of it was paid. What a finished purchase cost stays in its own detail.
+  - The same figures are given for each purchase and each cash advance.
+  - Before a purchase or a cash advance is recorded, the user sees how the next payment and the one after it change.
+  - The figures are an estimate: banks charge interest by days, and the statement of the bank prevails.
+- **Changes:** FR-ACC-035, FR-ACC-036, FR-ACC-037, BR-ACC-038, BR-ACC-039, AC-ACC-035-01 to AC-ACC-035-10, AC-ACC-036-01 to AC-ACC-036-04, AC-ACC-037-01 to AC-ACC-037-05, UI-ACC-008 (new); FR-ACC-023, UI-TRX-004 (amended).
