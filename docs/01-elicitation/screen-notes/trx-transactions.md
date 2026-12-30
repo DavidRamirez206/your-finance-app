@@ -41,8 +41,8 @@
 ### UI-TRX-006 — Transaction details dialog
 
 - **Where:** Tapping a transaction.
-- **Detail:** A pop-up with the transaction's information and the actions "Close", "Edit" and, for one the user recorded, "Repeat" (FR-TRX-030). For a transaction that is not the latest, "Edit" allows only note, category and tags, and the pop-up says that it is because there are later transactions (DEC-256). An expense offers "Refund", or "Refund or cashback" on a credit card, and shows what came back and what was spent (UI-TRX-009).
-- **Source:** DEC-003, DEC-256, DEC-263
+- **Detail:** A pop-up with the transaction's information and the actions "Close", "Edit" and, for one the user recorded, "Repeat" (FR-TRX-030). For a transaction that is not the latest, "Edit" allows only note, category and tags, and the pop-up says that it is because there are later transactions (DEC-256). An expense offers "Refund", or "Refund or cashback" on a credit card, and shows what came back and what was spent (UI-TRX-009). While a purchase or cash advance of a credit card has installments to pay, "See its installments" opens them (UI-ACC-010).
+- **Source:** DEC-003, DEC-256, DEC-263, DEC-298
 - **Related:** FR-TRX-024, FR-TRX-025, FR-TRX-026, BR-TRX-011
 
 ### UI-TRX-009 — Refund or cashback
