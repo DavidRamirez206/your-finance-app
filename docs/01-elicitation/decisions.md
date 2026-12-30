@@ -2641,3 +2641,16 @@
   - What the bank already charged keeps its amount and its date, since it is paid with the statement that charged it.
   - A card that had no days gets the dates it would have had with them from the start.
 - **Changes:** FR-ACC-041, AC-ACC-041-01 to AC-ACC-041-13, AC-ACC-035-11, UI-ACC-012 (new); BR-ACC-015, BR-ACC-034, BR-ACC-038, BR-PLN-011 (amended).
+
+### DEC-301 — A credit card is paid whole, in one payment
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - One payment covers everything that a credit card asks for: the installments of each purchase and cash advance, what has no installments and what is overdue. The minimum payment is proposed, and everything that is owed today is one choice away.
+  - What is paid beyond that lowers the debt. It finishes sooner, unless the user prefers to pay less each month, and goes to the debt with the highest rate, unless the user says another one. What is overdue is covered first.
+  - While no closed statement asks for anything, the next payment can be made in advance; any other amount lowers the debt.
+  - What a payment recorded is deleted together, and everything returns to how it was.
+  - Each installment can still be paid alone, from the planned payments.
+- **Changes:** FR-ACC-042, BR-ACC-044, BR-ACC-045, AC-ACC-042-01 to AC-ACC-042-20, UI-ACC-013 (new); FR-ACC-023, BR-ACC-016, BR-ACC-028, BR-ACC-029, BR-PLN-011, BR-PLN-013, UI-ACC-001, UI-ACC-008 (amended).

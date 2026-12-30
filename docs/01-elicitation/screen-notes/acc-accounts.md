@@ -6,8 +6,8 @@
 ### UI-ACC-001 — Account detail
 
 - **Where:** Account detail.
-- **Detail:** A horizontal container with name, logo, and account type. "The balance is off" asks what the account really holds and says which movement is missing (FR-ACC-029). An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005) and "Record cashback", which asks for the amount the bank credited (DEC-273). A credit card that owes something has next a container with what it owes and, when part of it goes by installments, both parts; a button to pay the rest, another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). With the days of the card, it also has what the last statement still asks for, until when it is paid, in red once it is late, and the next cut-off (DEC-268). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
-- **Source:** SRC L18-20; DEC-235, DEC-236, DEC-268, DEC-273, DEC-281
+- **Detail:** A horizontal container with name, logo, and account type. "The balance is off" asks what the account really holds and says which movement is missing (FR-ACC-029). An account with debit cards lists them, each leading to its own screen; a credit card has the container of its handling fee (UI-ACC-005) and "Record cashback", which asks for the amount the bank credited (DEC-273). A credit card has next what its debt costs (UI-ACC-008), with the button to pay it (UI-ACC-013), another that leads to its installments, and the sentence that says that paying it is not an expense (DEC-236). With the days of the card, it also has what the last statement still asks for, until when it is paid, in red once it is late, and the next cut-off (DEC-268). Below it, the 30-day balance chart. Below the chart, the 5 most recent transactions and a "Show more" option at the bottom left that opens the history filtered by the account.
+- **Source:** SRC L18-20; DEC-235, DEC-236, DEC-268, DEC-273, DEC-281, DEC-301
 - **Related:** FR-ACC-008, FR-ACC-023, BR-ACC-017
 
 ### UI-ACC-002 — New account form
@@ -56,9 +56,9 @@
 ### UI-ACC-008 — What the debt of a card costs
 
 - **Where:** Detail of a credit card, right below its header, also when it owes nothing.
-- **Detail:** First, large, the minimum payment with "Until" and its date, or that it is late, and "The next one will be". Then, one per line, what is owed, with how much of it is in installments and how much is not when it has both, "Interest expected to be paid", "Interest paid", "Saved by paying ahead" only when there is something saved, and the total. A short text says that the interest expected is that of what is in 2 or more installments when the minimum is always paid, and that the statement of the bank prevails. "See by purchase" opens a list with a container for each purchase and cash advance: its name, how many installments are left and of how much, when the last one is, and the same figures; choosing one opens its installments. At the end, what is owed without installments. A card without its days says that with them it can tell until when to pay.
-- **Source:** DEC-296
-- **Related:** FR-ACC-035, FR-ACC-036, FR-ACC-023, FR-ACC-030
+- **Detail:** First, large, the minimum payment with "Until" and its date, or that it is late, and "The next one will be", with "Pay card" (UI-ACC-013). Then, one per line, what is owed, with how much of it is in installments and how much is not when it has both, "Interest expected to be paid", "Interest paid", "Saved by paying ahead" only when there is something saved, and the total. A short text says that the interest expected is that of what is in 2 or more installments when the minimum is always paid, and that the statement of the bank prevails. "See by purchase" opens a list with a container for each purchase and cash advance: its name, how many installments are left and of how much, when the last one is, and the same figures; choosing one opens its installments. At the end, what is owed without installments. A card without its days says that with them it can tell until when to pay.
+- **Source:** DEC-296, DEC-301
+- **Related:** FR-ACC-035, FR-ACC-036, FR-ACC-023, FR-ACC-030, FR-ACC-042
 
 ### UI-ACC-009 — Installments of what a card already owed
 
@@ -87,3 +87,10 @@
 - **Detail:** A sheet takes the place of the usual question. When the rate changed, "What is the new rate for?" with "Only what is new", chosen, and "Also what I already owe", each with a short text; with the second one, how much more or less interest there is and how the next payments change, and a sentence when some have another rate and keep it. When the days changed, a sentence says on which day of the month the installments left are paid and from which date, and another one, when something was already charged, that it is paid on the date of its statement. The button of the sheet is the confirmation. When nothing in installments follows the change, the usual question is asked.
 - **Source:** DEC-300
 - **Related:** FR-ACC-041, FR-ACC-009
+
+### UI-ACC-013 — Pay card
+
+- **Where:** "Pay card" in what the debt of a card costs (UI-ACC-008), while it asks for something.
+- **Detail:** A sheet with the amount, already the minimum payment, and two shortcuts with their figures: "Minimum", with until when it is paid, and "Everything today". When the amount is above what is asked for, a sentence says how much is paid ahead, with two cards, "Finish sooner" (chosen) and "Pay less each month", each with the interest it saves, and, when more than one debt can go down, which one, with the one of the highest rate chosen. Then the account that pays, already proposed, its balance and, when it is in another currency, what leaves it. At the end, how the next payments change, or that nothing is owed. The button of the sheet is the confirmation, and the notice of the result offers to undo it.
+- **Source:** DEC-301
+- **Related:** FR-ACC-042, FR-ACC-023, FR-ACC-024

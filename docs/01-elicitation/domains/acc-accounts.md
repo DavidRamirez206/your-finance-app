@@ -183,8 +183,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-023 — What a credit card owes and its payment
 
-- **Statement:** The user can see what each of their credit cards owes, separating what is paid by installments from the rest, and pay the rest from another account with the amount and the account already proposed. Paying a card is a transfer: it is never an expense, because what was bought with the card already is.
-- **Source:** SRC L192-193; DEC-236
+- **Statement:** The user can see what each of their credit cards owes, separating what is paid by installments from the rest, and pay it from another account with the amount and the account already proposed (FR-ACC-042). Paying a card is a transfer: it is never an expense, because what was bought with the card already is; only its interest is.
+- **Source:** SRC L192-193; DEC-236, DEC-301
 - **Status:** confirmed
 - **Rules:** BR-ACC-016, BR-ACC-028, BR-STA-002, BR-TRX-003
 - **Depends on:** FR-TRX-003, FR-PLN-005
@@ -348,6 +348,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-009, FR-ACC-014, FR-ACC-030, FR-ACC-035
 - **Screen notes:** UI-ACC-012
 
+### FR-ACC-042 — Pay a credit card
+
+- **Statement:** The user can pay a credit card from one of their accounts in a single payment: what it asks for, which the system proposes, everything that is owed, or more than what it asks for, saying in that case whether to finish sooner or to pay less each month and which debt goes down. Before they confirm, the system shall show how the next payments of the card change and the interest that is saved.
+- **Source:** DEC-301
+- **Status:** confirmed
+- **Rules:** BR-ACC-044, BR-ACC-045, BR-ACC-028, BR-ACC-038, BR-ACC-004
+- **Depends on:** FR-ACC-023, FR-ACC-024, FR-ACC-035, FR-PLN-005
+- **Screen notes:** UI-ACC-013
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -482,9 +491,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-016 — How installments are recorded
 
-- **Rule:** A credit card purchase is an expense on the card for its full amount at the moment it is recorded. Confirming an installment records a transfer from the paying account to the debt-type account for the principal, plus an expense for the interest in the "Loans, interest" category. The paying account is chosen at confirmation.
+- **Rule:** A credit card purchase is an expense on the card for its full amount at the moment it is recorded. Confirming an installment records a transfer from the paying account to the debt-type account for the principal, plus an expense for the interest in the "Loans, interest" category. The paying account is chosen at confirmation. Paying a credit card whole records all its installments at once (BR-ACC-045).
 - **On violation:** —
-- **Source:** DEC-046
+- **Source:** DEC-046, DEC-301
 - **Status:** assumed
 - **Assumption:** Choosing the paying account at confirmation is a team proposal; the recording scheme is decided.
 - **Applies to:** FR-ACC-014, FR-ACC-015, FR-PLN-005
@@ -580,19 +589,19 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-028 — What a card owes and who pays it
 
-- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer. The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. For a credit card with the account it is paid from (FR-ACC-022), that account takes the place of the one that paid last. The amount is proposed only when the account is in the currency of the card. The user can change both.
+- **Rule:** A credit card owes its negative balance; one with a balance of 0 or more owes nothing. Of what it owes, the principal of its pending installments is paid by them (BR-ACC-016) and the rest by a transfer, or all of it in one payment (BR-ACC-045). The account proposed to pay a card, or an installment of a card, loan or mortgage, is the one that paid it last; when that one is in the same currency and has less than what is to be paid, the first account in that currency that has enough, and without any the one that paid last or the first in that currency. Debt accounts and disabled ones are never proposed. For a credit card with the account it is paid from (FR-ACC-022), that account takes the place of the one that paid last. The amount is proposed only when the account is in the currency of the card. The user can change both.
 - **On violation:** —
-- **Source:** DEC-236
+- **Source:** DEC-236, DEC-301
 - **Status:** confirmed
-- **Applies to:** FR-ACC-023, FR-PLN-005
+- **Applies to:** FR-ACC-023, FR-ACC-042, FR-PLN-005
 
 ### BR-ACC-029 — Installments paid ahead
 
-- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. Interest of the first month that was waiting for the second payment (BR-ACC-013) is still owed: it stays in the next installment, which has nothing else when everything was paid ahead. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts.
+- **Rule:** The amount paid ahead is from 0.01 to the pending principal of the plan, and is accepted only when the plan has pending installments and none of them is overdue. It goes whole to the principal. The pending installments are then calculated again from the principal left, with the monthly rate and the method of the plan (BR-ACC-013, BR-ACC-014), on the same dates, starting with the next one, whose interest is a whole month on the principal left. With "fewer installments" each one keeps its size and the last ones disappear; with "lower installments" their number is kept. A payment of the whole pending principal leaves none. Interest of the first month that was waiting for the second payment (BR-ACC-013) is still owed: it stays in the next installment, which has nothing else when everything was paid ahead. The payment is a transfer to the card, loan or mortgage account, or a repayment of a bank loan, whose due date becomes that of its last installment when it was that before. From an account in another currency, what leaves it is converted (BR-PLN-010); a bank loan is paid in its own currency (BR-DBT-003). It can be deleted while it is the latest transaction of its accounts (BR-TRX-010), and then the installments it replaced return with their dates and amounts. What is paid ahead with a payment of a whole credit card, which covers what is overdue first, changes the installments in the same way (BR-ACC-044).
 - **On violation:** Nothing is recorded, and the user is told whether nothing is pending, there are overdue installments, or the amount is above what is pending.
-- **Source:** DEC-241, DEC-295
+- **Source:** DEC-241, DEC-295, DEC-301
 - **Status:** confirmed
-- **Applies to:** FR-ACC-024
+- **Applies to:** FR-ACC-024, FR-ACC-042
 
 ### BR-ACC-030 — Handling fee
 
@@ -707,6 +716,22 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-299
 - **Status:** confirmed; the dates and the rate of what had no installments are `assumed`
 - **Applies to:** FR-ACC-040
+
+### BR-ACC-044 — What a payment of a credit card covers
+
+- **Rule:** What the closed statements of the card charged, the overdue included, is covered first and whole: installments, what was charged without them and the charges of the handling fee (BR-ACC-038). A card without its days asks for its minimum payment instead. What is paid beyond that is paid ahead and goes whole to the principal: first to the debt that the user says or, when they say none, to the plan with the highest monthly rate and, among equal ones, to the one that ends last. What one of them does not need goes to the next one in that order; what is owed without installments goes after the plans with interest and before those free of it. Each plan it reaches is calculated again as in BR-ACC-029, with fewer installments unless the user prefers lower ones. Interest that was waiting for the second payment (BR-ACC-013) is not owed when the first installment is paid together with all the rest of its plan; any other is still owed, and what is paid beyond all the principal pays it, plan by plan, while it covers it whole. What is left after that stays in favor of the user. While no closed statement has anything to pay, a payment for the exact amount of the minimum payment covers it in advance, and any other amount is paid ahead whole. What the card has in favor beyond what is owed without installments lowers what is asked for (BR-ACC-038). Everything that is owed today is what the closed statements charged, the principal of all the rest and the interest that is waiting, less what is in favor.
+- **On violation:** Nothing is recorded, and the user is told whether the card has nothing to pay, the amount is below what its closed statements ask for, or what it asked for is no longer the same.
+- **Source:** DEC-301
+- **Status:** confirmed; the order among equal rates, what is owed without installments in it and the interest that was waiting are `assumed`
+- **Applies to:** FR-ACC-042
+
+### BR-ACC-045 — How a payment of a credit card is recorded
+
+- **Rule:** The payment leaves one enabled account that is not a debt account, proposed as in BR-ACC-028. It records an expense for all the interest it pays, in "Loans, interest" (BR-ACC-016), and a transfer to the card for the rest; neither exists when its amount would be 0. When what the card had in favor pays part of the interest, that part is an expense on the card in the same category. Each installment that is paid is confirmed (FR-PLN-005). A charge of the handling fee that was not recorded yet (BR-ACC-030) stays in favor of the user until it is. From an account in another currency, the amounts that leave it for the card and for the interest are converted (BR-PLN-010). What a payment records is one thing: only note, category and tags of each transaction can be changed, deleting one of them deletes all, and only while all of them, taken together, are the latest of every account they affect (BR-TRX-010, BR-PLN-013). Then the installments it paid are pending again and those it changed return with their dates and amounts.
+- **On violation:** Nothing is recorded, or deleted, and the user is told why.
+- **Source:** DEC-301
+- **Status:** confirmed; that the handling fee stays in favor until it is recorded is `assumed`
+- **Applies to:** FR-ACC-042, FR-TRX-027
 
 ## NFR candidates
 
