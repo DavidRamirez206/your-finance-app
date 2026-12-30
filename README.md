@@ -22,7 +22,7 @@ your-finance-app/
 |---|---|
 | [`src/rules/`](src/rules/README.md) | Business rules shared by the backend and the app: pure Kotlin, tests named after acceptance criteria (ADR-0007) |
 | [`src/backend/`](src/backend/README.md) | Spring Boot service: commands, change feed, scheduled jobs, rates and push notifications |
-| [`src/backend/src/main/resources/db/data.sql`](src/backend/src/main/resources/db/data.sql) | The only schema script: idempotent, applied to Supabase after every change (ADR-0022); how to run it: [`docs/03-technical/database.md`](docs/03-technical/database.md) |
+| [`src/backend/src/main/resources/db/data.sql`](src/backend/src/main/resources/db/data.sql) | The only schema script: idempotent, applied to Supabase by the CI before each deployment (ADR-0022, ADR-0042); how: [`docs/03-technical/database.md`](docs/03-technical/database.md) |
 | [`docs/01-elicitation/`](docs/01-elicitation/README.md) | Requirements catalog by domain, decisions, glossary, open questions, screen notes |
 | [`docs/02-specification/`](docs/02-specification/README.md) | Specification by domain with acceptance criteria |
 | [`docs/03-technical/`](docs/03-technical/README.md) | Architecture, data model, non-functional requirements, decision records (ADR) |

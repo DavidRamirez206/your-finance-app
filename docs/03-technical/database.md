@@ -5,14 +5,29 @@ catalog tables, user tables, indexes, triggers, row level security, sharing view
 roles, the profile-photo bucket and the fixed catalog data (currencies, account types, transaction
 types, payment methods, notification types, home cards, 260 icon keys and the 85 default categories).
 
-The script is idempotent: run it again after every change. It creates what is missing, replaces
+The script is idempotent: it can run again at any time. It creates what is missing, replaces
 functions, triggers, views and policies, refreshes the catalogs and never deletes user data. Changing
 the type of an existing column or dropping a column still needs an explicit migration.
 
 ## Run it
 
-1. Supabase dashboard → SQL editor → paste `data.sql` → Run. Or, with the connection string of the
-   `postgres` user: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f src/backend/src/main/resources/db/data.sql`.
+The CI runs it on `master`, after the tests and before Render deploys the server (ADR-0042). It needs two
+secrets, added once in GitHub, in Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_DB_URL` | Supabase → Connect → Session pooler: the string as it is shown, without writing the password in it |
+| `SUPABASE_DB_PASSWORD` | The password of the database. If nobody has it, Supabase → Database Settings → Reset database password: the server does not use it |
+
+When the check fails in the step "Update the database", nothing changed and the previous server goes on. Its log says
+what is missing, or the line of `data.sql` and the PostgreSQL code of the error, without the text of the error because
+the log is public. After correcting it, run the check again in GitHub and, if Render does not deploy by itself, deploy
+the last commit from its dashboard.
+
+By hand, for a new project:
+
+1. Supabase dashboard → SQL editor → paste `data.sql` → Run. Or, with the same two values as variables:
+   `scripts/update-database.sh`.
 2. The first time only, give the two roles a password (never stored in the repository):
 
    ```sql
