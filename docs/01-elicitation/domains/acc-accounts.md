@@ -288,9 +288,9 @@ that move balances are in TRX; currencies in CUR.
 ### FR-ACC-035 — What the debt of a credit card costs
 
 - **Statement:** The user can see, for each of their credit cards, the minimum payment and until when it is paid, what the payment after it will be, what is owed, the interest expected to be paid, the interest already paid, the interest saved by paying ahead, and what is left to pay in total.
-- **Source:** DEC-296
+- **Source:** DEC-296, DEC-304
 - **Status:** confirmed
-- **Rules:** BR-ACC-038, BR-ACC-039, BR-ACC-028
+- **Rules:** BR-ACC-038, BR-ACC-039, BR-ACC-047, BR-ACC-028
 - **Depends on:** FR-ACC-023, FR-ACC-030
 - **Screen notes:** UI-ACC-008
 
@@ -353,9 +353,18 @@ that move balances are in TRX; currencies in CUR.
 - **Statement:** The user can pay a credit card from one of their accounts in a single payment: what it asks for, which the system proposes, everything that is owed, or any other amount. With more than what it asks for, they say whether to finish sooner or to pay less each month and which debt goes down. When it is the bank that asked for another amount, they say so, and the difference is interest. Before they confirm, the system shall show how the next payments of the card change and what is missing or the interest that is saved.
 - **Source:** DEC-301, DEC-302, DEC-303
 - **Status:** confirmed
-- **Rules:** BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-028, BR-ACC-038, BR-ACC-004
+- **Rules:** BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-028, BR-ACC-038, BR-ACC-004
 - **Depends on:** FR-ACC-023, FR-ACC-024, FR-ACC-035, FR-PLN-005
 - **Screen notes:** UI-ACC-013
+
+### FR-ACC-043 — Say what the statement of a credit card asks for
+
+- **Statement:** The user can say how much the last statement of a credit card asks for before paying it, and return to what was calculated. The system shall show what the difference is, ask for that amount as the minimum payment until it is paid or another statement closes, and calculate the next payments as before.
+- **Source:** DEC-304
+- **Status:** confirmed
+- **Rules:** BR-ACC-047, BR-ACC-046, BR-ACC-034, BR-ACC-038
+- **Depends on:** FR-ACC-030, FR-ACC-035, FR-ACC-042
+- **Screen notes:** UI-ACC-014
 
 ## Business rules
 
@@ -671,9 +680,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-038 — Payments of a credit card
 
-- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due in its month: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). An installment that falls due on another day, because it was charged before the days of the card changed (BR-ACC-034), is in the payment of its month, also when that month is before the one of the last closed statement, and that payment is due on the first of its days that is not past. What is overdue is part of the first one. The minimum payment is the first one with something to pay, and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money paid to the card beyond what is owed without installments covers the first payments. Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
+- **Rule:** A credit card has one payment a month, on its payment day (BR-ACC-034). The first one is that of the last closed statement. Each payment adds up what falls due in its month: the installments, what was charged without installments in the statement it pays (BR-ACC-028) and the charges of the handling fee of that statement that were not recorded yet (BR-ACC-030). An installment that falls due on another day, because it was charged before the days of the card changed (BR-ACC-034), is in the payment of its month, also when that month is before the one of the last closed statement, and that payment is due on the first of its days that is not past. What is overdue is part of the first one. The minimum payment is the first one with something to pay, as the user says that its statement asks for it when they did (BR-ACC-047), and the next payment is that of the month after it. A card that owes nothing has no payments while no charge of its handling fee was made. Money paid to the card beyond what is owed without installments covers the first payments. Without the days of the card, a payment is what falls due in the month that starts with the first pending installment, its date is that of the first installment in it, and what is owed without installments is part of the first one.
 - **On violation:** —
-- **Source:** DEC-296, DEC-300
+- **Source:** DEC-296, DEC-300, DEC-304
 - **Status:** confirmed; the charges of the handling fee not recorded yet and the payments of a card without its days are `assumed`
 - **Applies to:** FR-ACC-035, FR-ACC-037
 
@@ -753,8 +762,16 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-046 — When the bank charges another amount
 
-- **Rule:** When the user says that the bank asked for another amount than the minimum payment, or than everything that is owed today, the difference is interest of that payment. With something overdue, what is above is late interest. Otherwise the interest of the installments in the payment changes, shared in proportion to what each one had or, when none had any, to their principal; when the payment has no installments it is interest of its own. The bank can also have charged only the interest of a debt, or of all of them: that installment has no principal, and those that are left keep their amounts and fall due one month later, so there is one more. Of all these, an amount is taken for the one that changes the interest the least. Nothing else changes, and the next installments are calculated as before. Below, the difference is at most all the interest of the payment. Above, it is at most what makes it the interest of two months on everything that is owed, at the highest rate of the card, or all that is overdue when that is more; beyond that it is not interest, but something that was not recorded. As a help, the late interest of an installment is about its principal at its monthly rate for the days since its date, in months of 30 days.
+- **Rule:** When the user says that the bank asked for another amount than the minimum payment, or than everything that is owed today, the difference is interest of that payment. With something overdue, what is above is late interest, except for the interest that the user had said before (BR-ACC-047). Otherwise the interest of the installments in the payment changes, shared in proportion to what each one had or, when none had any, to their principal; when the payment has no installments it is interest of its own. The bank can also have charged only the interest of a debt, or of all of them: that installment has no principal, and those that are left keep their amounts and fall due one month later, so there is one more. Of all these, an amount is taken for the one that changes the interest the least. Nothing else changes, and the next installments are calculated as before. Below, the difference is at most all the interest of the payment. Above, it is at most what makes it the interest of two months on everything that is owed, at the highest rate of the card, or all that is overdue when that is more; beyond that it is not interest, but something that was not recorded. As a help, the late interest of an installment is about its principal at its monthly rate for the days since its date, in months of 30 days.
 - **On violation:** Nothing is recorded, and the user is told that something may be missing, such as a purchase, a cash advance or a charge.
-- **Source:** DEC-303
+- **Source:** DEC-303, DEC-304
 - **Status:** confirmed; the limits, how the difference is shared and the late interest shown as a help are `assumed`
-- **Applies to:** FR-ACC-042
+- **Applies to:** FR-ACC-042, FR-ACC-043
+
+### BR-ACC-047 — What the user says that a statement asks for
+
+- **Rule:** While the last closed statement of a credit card with its days (BR-ACC-034) has something to pay, the user can say how much it asks for. The difference with the minimum payment that was calculated is read as in BR-ACC-046, and an amount equal to that payment leaves it as calculated. What the user said is of that payment alone: until it is paid, or until another statement closes, the minimum payment (BR-ACC-038) is what was calculated with that difference, and the payments after it do not change, but for the month more of a debt that was charged only its interest. Paying it, whole or in part, is paying what the bank charged. A part uses first the late interest and the interest that is of no installment, and what is left of them is still asked for; the difference in the interest of an installment is used when that installment is paid. What was said before the payment was overdue is still interest after it, and only what is above it is late interest. Saying another amount replaces it. When a payment is deleted, what it used of it is asked for again.
+- **On violation:** Nothing changes, and the user is told that no statement asks for anything, that the card has no days, that the difference cannot be interest or that what was calculated changed on another device.
+- **Source:** DEC-304
+- **Status:** confirmed; that the difference stays when something else changes what was calculated for that payment is `assumed`
+- **Applies to:** FR-ACC-043, FR-ACC-042, FR-ACC-035

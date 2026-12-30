@@ -2680,3 +2680,16 @@
   - A small difference, up to 0.5 % of what was calculated, is proposed as charged by the bank; so is any above it when something is overdue.
   - What cannot be interest is something that was not recorded, and the user is told so.
 - **Changes:** BR-ACC-046, AC-ACC-042-29 to AC-ACC-042-40 (new); FR-ACC-042, BR-ACC-039, BR-ACC-044, BR-ACC-045, BR-PLN-011, UI-ACC-013 (amended).
+
+### DEC-304 — What the statement asks for, said before paying it
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - When its statement arrives, the user can say how much a credit card asks for without paying it yet. It is the same question as when they pay another amount (DEC-303), and the difference is read in the same way.
+  - Until it is paid, that amount is the minimum payment. Paying it, or only a part of it, is paying what the bank charged, and what is above it lowers the debt.
+  - Only that payment changes: the next ones are calculated as before, and once another statement closes nothing is left of what was said.
+  - The user can return at any time to what was calculated.
+  - What the bank charged in a statement is not late interest because the payment day passes; only what it asks for later, above what it had already said, is.
+- **Changes:** FR-ACC-043, BR-ACC-047, AC-ACC-043-01 to AC-ACC-043-18, UI-ACC-014 (new); FR-ACC-035, FR-ACC-042, BR-ACC-038, BR-ACC-046, UI-ACC-008, UI-ACC-013 (amended).

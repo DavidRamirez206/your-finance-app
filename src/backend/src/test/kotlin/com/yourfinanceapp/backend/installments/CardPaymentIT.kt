@@ -2,95 +2,15 @@ package com.yourfinanceapp.backend.installments
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
-import com.yourfinanceapp.backend.support.CommandAnswer
-import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
-import com.yourfinanceapp.backend.support.TestUser
 import com.yourfinanceapp.rules.account.CardPaymentIds
-import com.yourfinanceapp.rules.interest.PlanIds
-import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** A credit card paid whole, in one payment (FR-ACC-042, BR-ACC-044, BR-ACC-045, DEC-301). */
-class CardPaymentIT : IntegrationTest() {
-    private data class Row(val due: String, val principal: Long, val interest: Long, val state: String) { val amount get() = principal + interest }
-
-    private var clock: Instant = Instant.parse("2026-10-10T17:00:00Z")
-    private fun tick(): Instant = clock.plusSeconds(60).also { clock = it }
-    private fun on(day: String) { clock = Instant.parse("${day}T17:00:00Z") }
-    private fun run(user: TestUser, type: String, payload: Map<String, Any?>): CommandAnswer = command(user, type, payload, recordedAt = tick())
-    private fun ok(answer: CommandAnswer) = answer.also { assertEquals("accepted", it.outcome, it.body.toString()) }
-    private fun reason(answer: CommandAnswer): String = answer.also { assertEquals("rejected", it.outcome, it.body.toString()) }.body.path("messageKey").asText().removePrefix("error.")
-
-    private fun account(user: TestUser, name: String, type: String, balance: Long, vararg extra: Pair<String, Any?>): UUID = UUID.randomUUID().also {
-        ok(run(user, "CreateAccount", mapOf("id" to it, "name" to name, "description" to "", "type" to type, "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to balance) + extra))
-    }
-    private val terms = mapOf("creditLimitMinor" to 1_000_000_000L, "interestRate" to "2", "rateType" to "mv", "cashAdvanceRate" to "2.5", "cutoffDay" to 15, "paymentDay" to 5)
-    private fun category(user: TestUser, key: String): UUID = asUser(user) { it.sql("select id from app.category where default_key = ?").param(key).query(UUID::class.java).single() }
-
-    private fun buy(user: TestUser, card: UUID, amount: Long, installments: Int = 1, happened: String? = null, free: Boolean = false): UUID = UUID.randomUUID().also { id ->
-        ok(run(user, "RecordTransaction", mapOf("id" to id, "type" to "expense", "amountMinor" to amount, "accountId" to card, "categoryId" to category(user, "food_drinks_restaurant"), "note" to "Laptop", "paymentMethod" to "credit_card", "installments" to installments, "interestFree" to free, "occurredOn" to happened)))
-    }
-    private fun move(user: TestUser, from: UUID, to: UUID, amount: Long, installments: Int = 1): UUID = UUID.randomUUID().also {
-        ok(run(user, "RecordTransaction", mapOf("id" to it, "type" to "transfer", "amountMinor" to amount, "sourceAccountId" to from, "destinationAccountId" to to, "paymentMethod" to "bank_transfer", "installments" to installments)))
-    }
-
-    private fun one(user: TestUser, sql: String, vararg params: Any): String? = asUser(user) { it.sql(sql).params(*params).query(String::class.java).list().firstOrNull() }
-    private fun balance(user: TestUser, account: UUID) = one(user, "select balance_minor::text from app.account where id = ?", account)!!.toLong()
-    private fun planOf(purchase: UUID) = UUID.fromString(PlanIds.forTransaction(purchase.toString()))
-    private fun payment(purchase: UUID) = PlanIds.payment(planOf(purchase).toString())
-    private fun rows(user: TestUser, purchase: UUID): List<Row> = asUser(user) { db ->
-        db.sql("select o.due_date::text, o.principal_minor, o.interest_minor, o.state from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id where p.installment_plan_id = ? order by o.due_date")
-            .param(planOf(purchase)).query { rs, _ -> Row(rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getString(4)) }.list()
-    }
-    private fun left(user: TestUser, purchase: UUID) = rows(user, purchase).filter { it.state == "pending" }
-    private fun status(user: TestUser, purchase: UUID) = one(user, "select status from app.installment_plan where id = ?", planOf(purchase))
-    /** What a payment recorded, in order: its kind, the account it leaves or is charged to, and its amount. */
-    private fun recorded(user: TestUser, payment: UUID): List<String> = asUser(user) { db ->
-        db.sql(
-            "select t.type || ' ' || a.name || ' ' || t.amount_minor from app.transaction t join app.account a on a.id = coalesce(t.account_id, t.source_account_id) " +
-                "where t.origin = 'installment' and t.origin_ref = ? and not t.deleted order by t.type desc, a.name",
-        ).param(payment).query(String::class.java).list()
-    }
-
-    /** A card like that of the specification, with its laptop: 528,767.06 in 12 of 50,000.00, with those of November and December [paid]. */
-    private inner class Visa(checking: Long = 1_000_000_00, cardExtra: Map<String, Any?> = emptyMap(), paid: Int = 2) {
-        val user = registerUser()
-        val card = account(user, "Visa", "credit_card", 0, *(terms + cardExtra).toList().toTypedArray())
-        val from = account(user, "Checking", "checking", checking + 100_000_00)
-        val laptop: UUID
-
-        init {
-            on("2026-10-10")
-            laptop = buy(user, card, 528_767_06, 12)
-            for (day in listOf("2026-11-05", "2026-12-05").take(paid)) { on(day); installment(laptop) }
-            on("2026-12-14")
-        }
-
-        /** One installment, from the planned payments. */
-        fun installment(purchase: UUID) {
-            val next = one(user, "select id::text from app.occurrence where planned_payment_id = ?::uuid and state = 'pending' order by due_date limit 1", payment(purchase))
-            ok(run(user, "ConfirmOccurrence", mapOf("occurrenceId" to next, "payingAccountId" to from, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID())))
-        }
-        fun advance(): UUID = move(user, card, account(user, "Savings", "savings", 0), 100_000_00, 36)
-        fun send(amount: Long, asked: Long, vararg extra: Pair<String, Any?>, id: UUID = UUID.randomUUID()): CommandAnswer =
-            run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to from, "amountMinor" to amount, "askedMinor" to asked) + extra)
-        fun pay(amount: Long, asked: Long, vararg extra: Pair<String, Any?>): UUID = UUID.randomUUID().also { ok(send(amount, asked, *extra, id = it)) }
-        fun delete(transaction: String): CommandAnswer = run(user, "DeleteTransaction", mapOf("id" to transaction))
-        fun balances() = balance(user, from) to balance(user, card)
-        fun left(purchase: UUID = laptop) = left(user, purchase)
-        fun recorded(payment: UUID) = recorded(user, payment)
-
-        /** The next minimum payment is [amount]: another one is refused, and this one is accepted as far as the amount goes. */
-        fun asksFor(amount: Long) {
-            assertEquals("br_acc_044.changed", reason(send(amount, amount + 1)))
-            assertEquals("br_trx_001", reason(send(0, amount)))
-        }
-    }
-
+class CardPaymentIT : PaidCards() {
     @Test
     fun `AC-ACC-042-01 AC-ACC-042-02 what it asks for is one transfer and its interest`() {
         with(Visa()) {
@@ -398,11 +318,27 @@ class CardPaymentIT : IntegrationTest() {
     }
 
     @Test
+    fun `BR-ACC-046 the month more of only the interest is never one that was already paid`() {
+        with(Visa()) {
+            on("2026-12-20")
+            installment(laptop, "2027-10-05")
+            val before = rows(user, laptop)
+            val id = pay(8_982_59, 50_000_00, "interestOnly" to payment(laptop))
+            assertEquals(listOf("expense Checking 898259"), recorded(id))
+            assertEquals(before.last(), rows(user, laptop).single { it.due == "2027-10-05" })
+            assertEquals(listOf("2027-09-05", "2027-11-05"), left().takeLast(2).map { it.due })
+            assertEquals(before.filter { it.state == "pending" }.map { it.principal to it.interest }, left().map { it.principal to it.interest })
+            ok(delete(CardPaymentIds.interest(id.toString())))
+            assertEquals(before, rows(user, laptop))
+        }
+    }
+
+    @Test
     fun `AC-ACC-042-32 AC-ACC-042-38 late interest is an expense of its own`() {
         with(Visa(paid = 1)) {
             on("2026-12-20")
             val before = rows(user, laptop) to balances()
-            val id = pay(100_402_13, 100_000_00, "moreInterestMinor" to 402_13)
+            val id = pay(100_402_13, 100_000_00, "lateInterestMinor" to 402_13)
             assertEquals(listOf("transfer Checking 8123056", "expense Checking 1876944", "expense Checking 40213"), recorded(id).sortedDescending().let { listOf(it[0], it[2], it[1]) })
             assertEquals("financial_expenses_loans_interest 40213", one(user, "select c.default_key || ' ' || t.amount_minor from app.transaction t join app.category c on c.id = t.category_id where t.id = ?::uuid", CardPaymentIds.lateInterest(id.toString())))
             assertEquals(before.first.drop(1).take(2).map { it.copy(state = "confirmed") }, rows(user, laptop).drop(1).take(2))
@@ -436,13 +372,13 @@ class CardPaymentIT : IntegrationTest() {
             val dollars = account(user, "Dollars", "savings", 100_00, "currency" to "USD")
             on("2026-12-20")
             val id = UUID.randomUUID()
-            ok(run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "moreInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 4_79)))
+            ok(run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "lateInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 4_79)))
             assertEquals(setOf("transfer Dollars 2031", "expense Dollars 469", "expense Dollars 10"), recorded(id).toSet())
             assertEquals("COP 40213", one(user, "select trim(original_currency) || ' ' || original_amount_minor from app.transaction where id = ?::uuid", CardPaymentIds.lateInterest(id.toString())))
             // When there is not 0.01 for it, it is part of the interest.
             ok(delete(CardPaymentIds.transfer(id.toString())))
             val other = UUID.randomUUID()
-            ok(run(user, "PayCard", mapOf("id" to other, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "moreInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 1)))
+            ok(run(user, "PayCard", mapOf("id" to other, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "lateInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 1)))
             assertEquals(listOf("transfer Dollars 2031", "expense Dollars 1"), recorded(other))
             assertEquals("COP 1917157", one(user, "select trim(original_currency) || ' ' || original_amount_minor from app.transaction where id = ?::uuid", CardPaymentIds.interest(other.toString())))
         }

@@ -44,6 +44,7 @@ Monetary amounts in examples use "1,234.56" notation; the user's number format o
 | firstInterestFree | Whether the first payment of a purchase has no interest | boolean | no | credit cards | no | user |
 | advanceInstallments, abroadInstallments, purchaseInstallments | Installments the bank sets for cash advances, purchases in another currency and other purchases | integer | no | credit cards, 1–60 | — | user |
 | interestInOne | Whether a purchase in one installment has interest | boolean | no | credit cards | no | user |
+| statement | What the user said that the last closed statement asks for: the day its payment is due, how much more interest and how much late interest it has than what was calculated, and the debt of which it only has the interest | group | no | credit cards with their days (BR-ACC-047) | what was calculated | user |
 | createdAt / updatedAt | Timestamps | datetime | yes | UTC | — | system |
 
 Derived values: **available credit** = creditLimit + balance (balance is ≤ 0 on credit cards);
@@ -2542,7 +2543,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - The account is an enabled credit card of the user that has something to pay (BR-ACC-038).
 
 **Main flow**
-1. The system proposes the minimum payment and the account that pays it (BR-ACC-028), and offers everything that is owed today.
+1. The system proposes the minimum payment, with what the user said of its statement (BR-ACC-047), and the account that pays it (BR-ACC-028), and offers everything that is owed today.
 2. The user changes what they need. When the amount is above what is asked for, they can say whether to finish sooner, which is what the system proposes, or to pay less each month, and which debt goes down first.
 3. The system shows how the next payments of the card change and the interest that is saved (BR-ACC-044).
 4. The user confirms, and the system records the payment (BR-ACC-045).
@@ -2747,6 +2748,124 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
 - What is missing of an installment can be put in installments again, as anything owed without them (FR-ACC-038).
 - With something overdue, a statement below what was calculated has less interest, never less of what is overdue.
 - A debt with two installments in the payment cannot have been charged only its interest.
-- Late interest that is paid in part is recorded for what was paid; the rest comes in the next statement.
+- Late interest that is paid in part is recorded for what was paid; the rest is still asked for when the user had said it before (BR-ACC-047), and otherwise comes in the next statement.
 
-**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303
+**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-047, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303, DEC-304
+
+### FR-ACC-043 — Say what the statement of a credit card asks for
+
+**Description:** The statement of the bank arrives days before it is paid, and it can ask for something else than what was calculated. The user says how much it asks for, and until it is paid the card asks for that amount.
+
+**Actor:** user · **Trigger:** changing the minimum payment of a credit card
+
+**Preconditions**
+- The account is an enabled credit card of the user with its days, whose last closed statement still asks for something (BR-ACC-034, BR-ACC-038).
+
+**Main flow**
+1. The system shows what the card asks for now.
+2. The user gives what the statement asks for.
+3. The system says what the difference with what was calculated is taken for (BR-ACC-046) and how the next payments of the card change.
+4. The user confirms, and that amount is the minimum payment until it is paid or another statement closes (BR-ACC-047).
+
+**Alternative and error flows**
+- **A1 — Saying another one:** it takes the place of the one before.
+- **A2 — Back to what was calculated:** the user takes away what they said, or gives the amount that was calculated.
+- **A3 — It is paid in part:** what is left of it is still asked for.
+- **A4 — A payment that used it is deleted:** the card asks for it again.
+- **A5 — A difference that cannot be interest:** nothing changes, and the user is told that something may not be recorded yet.
+- **A6 — What was calculated changed meanwhile, on another device:** nothing changes, and the user is told.
+- **A7 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- Neither the balance of the card nor any transaction changes.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| what the statement asks for | money, in the currency of the card | yes | the limits of BR-ACC-046 | what the card asks for now | BR-ACC-047 |
+
+**Acceptance criteria**
+
+The card is that of FR-ACC-042: "Visa", cut on day 15 and paid on day 5, which asks for 50,000.00 of a laptop with 10 installments left and 449,129.25 of principal. Today is 2026-12-20 unless it says otherwise.
+
+- **AC-ACC-043-01 — The minimum payment (BR-ACC-047, BR-ACC-038)**
+  Given "Visa"
+  When the user says that its statement asks for 52,000.00
+  Then its minimum payment is 52,000.00, until 2027-01-05, and the next one is still 50,000.00; "Visa" owes 449,129.25, 73,232.94 of interest are expected and 502,000.00 are left to pay in total
+- **AC-ACC-043-02 — Paying it (BR-ACC-047, BR-ACC-045)**
+  Given that statement of 52,000.00
+  When the user pays the 52,000.00 that are proposed
+  Then nothing else is asked, the expense is of 10,982.59 and the transfer of 41,017.41, and the next payment is 50,000.00, until 2027-02-05
+- **AC-ACC-043-03 — A part of it (A3, BR-ACC-044)**
+  Given that statement
+  When the user pays 30,000.00, and later the 22,000.00 that are still asked for until 2027-01-05
+  Then the first time the expense is of 10,982.59, the transfer of 19,017.41 and the installment of January is paid; the second one 22,000.00 are transferred and the next payment is 50,000.00
+- **AC-ACC-043-04 — More than it (BR-ACC-044)**
+  Given that statement
+  When the user pays 152,000.00
+  Then 100,000.00 are paid ahead: 7 installments are left, the last one of 32,209.50, and 17,790.50 of interest are saved
+- **AC-ACC-043-05 — Not even its interest (A3, BR-ACC-044)**
+  Given that statement
+  When the user pays 5,000.00, and later 20,000.00 more
+  Then the first time no installment is paid and 47,000.00 are asked for; the second one the expense is of 10,982.59 and 27,000.00 are asked for
+- **AC-ACC-043-06 — Only the interest (BR-ACC-047, BR-ACC-046)**
+  Given "Visa"
+  When the user says that its statement asks for 8,982.59
+  Then the minimum payment is 8,982.59 and the next one 50,000.00, the last installment falls due on 2027-11-05 and 80,215.53 of interest are expected
+- **AC-ACC-043-07 — Late interest (BR-ACC-047, BR-ACC-046)**
+  Given "Visa", whose installment of January was not paid, on 2027-01-20
+  When the user says that its statement asks for 100,410.17, pays 200.00 and later the rest
+  Then 410.17 of the minimum payment are late interest and 71,232.94 of interest are still expected; the first payment is an expense of 200.00 for late interest and leaves 100,210.17 asked for; the second one has 82,855.17 for the card, 17,144.83 of interest and 210.17 of late interest
+- **AC-ACC-043-08 — Overdue after saying it (BR-ACC-047)**
+  Given that statement of 52,000.00, which was not paid on time
+  When the user pays 52,300.00 on 2027-01-08, which is what the bank asks for then
+  Then the expense for interest is of 10,982.59, and only 300.00 are late interest
+- **AC-ACC-043-09 — Everything that is owed (BR-ACC-044)**
+  Given that statement of 52,000.00
+  When the user pays everything that is owed today
+  Then it is 460,111.84, 10,982.59 of them interest, and "Visa" owes nothing
+- **AC-ACC-043-10 — The next statement (BR-ACC-047)**
+  Given that statement of 52,000.00, which was not paid
+  When it is 2027-01-15, and when it is 2027-01-16
+  Then the first day "Visa" asks for 52,000.00, and the second one for the 100,000.00 that are calculated, until 2027-02-05
+- **AC-ACC-043-11 — Back to what was calculated (A2)**
+  Given that statement of 52,000.00
+  When the user returns to what was calculated, or says that it asks for 50,000.00
+  Then the minimum payment is 50,000.00 and what the card costs is what it was
+- **AC-ACC-043-12 — Deleting a payment (A4, BR-ACC-045)**
+  Given that statement of 52,000.00 and a payment of 52,000.00 or of 30,000.00, or that of 100,410.17 and one of 200.00
+  When the user deletes the payment
+  Then the card asks again for 52,000.00, or for 100,410.17
+- **AC-ACC-043-13 — Interest of what has no installments (A3, BR-ACC-046)**
+  Given a card at those rates where only 100,000.00 were bought, in one installment, on 2026-12-14, whose statement asks for 102,000.00
+  When the user pays 1,000.00
+  Then an expense of 1,000.00 is recorded, the card still owes 100,000.00 and asks for 101,000.00
+- **AC-ACC-043-14 — The bank asks for another amount in the end (BR-ACC-046)**
+  Given that statement of 52,000.00
+  When the user pays 52,500.00, or 50,000.00, and says that the bank asked for them
+  Then the expense is of 11,482.59 the first time and of 8,982.59 the second one, and nothing else is asked for until 2027-02-05
+- **AC-ACC-043-15 — What cannot be said (A5)**
+  Given "Visa", the same card without its days, and the same one with the installment of January paid
+  When the user says that the statement of each one asks for 150,000.00, 52,000.00 and 1,000.00
+  Then nothing changes, and the user is told that something may not be recorded, that the card has no days and that no statement asks for anything
+- **AC-ACC-043-16 — Something changed meanwhile (A6)**
+  Given that another device paid the installment of January, or bought something that this one does not know, before the cut
+  When this one says that the statement asks for 52,000.00
+  Then the server refuses it and nothing changes
+- **AC-ACC-043-17 — Without a connection (A7)**
+  Given "Visa" on a device without a connection
+  When the user says that its statement asks for 52,000.00, pays 30,000.00 and the connection returns
+  Then the device had the new figures at once, and the server has the same ones
+- **AC-ACC-043-18 — Seeing before saving**
+  Given "Visa"
+  When the user changes its minimum payment and gives 52,000.00, 8,982.59 and 150,000.00
+  Then for each one the system says that it is 2,000.00 more of interest, that only the interest was charged, or that something may not be recorded, and how the next payments change; once 52,000.00 are saved, the card says that they have 2,000.00 more of interest, and offers to return to the 50,000.00 that were calculated
+
+**Edge cases**
+- What the user said is a difference: when a purchase of before the cut is recorded late or an installment is paid apart, the card still asks for it over what is calculated then.
+- With an installment paid apart, the interest that the bank charged besides is still asked for; less interest than calculated is of nobody.
+- Changing the days of the card starts another statement, and what was said of the one before is lost.
+- What was bought after the cut does not change what the statement asks for.
+
+**Traceability:** FR-ACC-043 · BR-ACC-047, BR-ACC-046, BR-ACC-034, BR-ACC-038, BR-ACC-044, BR-ACC-045 · DEC-304

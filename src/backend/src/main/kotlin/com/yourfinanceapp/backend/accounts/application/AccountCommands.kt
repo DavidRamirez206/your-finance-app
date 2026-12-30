@@ -17,6 +17,7 @@ import com.yourfinanceapp.backend.sharing.application.Thing
 import com.yourfinanceapp.rules.account.AccountDefinition
 import com.yourfinanceapp.rules.account.Accounts
 import com.yourfinanceapp.rules.account.CardCharging
+import com.yourfinanceapp.rules.account.CardStatement
 import com.yourfinanceapp.rules.account.Pockets
 import com.yourfinanceapp.rules.interest.Amortization
 import com.yourfinanceapp.rules.interest.PlanTerms
@@ -174,6 +175,12 @@ class AccountSupport(private val mapper: ObjectMapper, private val alerts: Alert
         ).update()
     }
 
+    /** BR-ACC-047. */
+    fun setStatement(db: JdbcClient, accountId: UUID, statement: CardStatement?) {
+        db.sql("update app.account set statement_on = ?, statement_more_minor = ?, statement_late_minor = ?, statement_only = ? where id = ?")
+            .params(statement?.on, statement?.billed?.moreInterestMinor, statement?.billed?.lateInterestMinor, statement?.billed?.interestOnly, accountId).update()
+    }
+
     fun version(db: JdbcClient, accountId: UUID): Map<String, Any?> =
         mapOf("version" to db.sql("select version from app.account where id = ?").param(accountId).query(Long::class.java).single())
 }
@@ -273,8 +280,11 @@ class UpdateAccountHandler(private val support: AccountSupport, private val plan
 
         support.requireUserCurrency(db, payload.currency)
         support.requireUniqueName(db, account.name, payload.id)
-        // BR-ACC-037: how it charges is only of a credit card.
-        if (account.type != AccountType.CREDIT_CARD) support.setCharging(db, payload.id, CardCharging())
+        // BR-ACC-037, BR-ACC-047: how it charges and what its statement asks for are only of a credit card.
+        if (account.type != AccountType.CREDIT_CARD) {
+            support.setCharging(db, payload.id, CardCharging())
+            support.setStatement(db, payload.id, null)
+        }
         val before = cards.terms(db, payload.id)
         db.sql(
             """

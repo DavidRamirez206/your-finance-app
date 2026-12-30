@@ -82,6 +82,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
 | `SetCardCharging` | FR-ACC-033, FR-ACC-034. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
 | `PayCard` | FR-ACC-042. A credit card is paid whole, and what is beyond what it asks for lowers its debt (BR-ACC-044, BR-ACC-045) |
+| `SayCardStatement` | FR-ACC-043. What the last closed statement of a credit card asks for, or what was calculated again (BR-ACC-047) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |
 | `EditTransaction` (full), `ReclassifyTransaction` (note, category, tags) | FR-TRX-025, FR-TRX-026 |
 | `DeleteTransaction` | FR-TRX-027 |
@@ -243,20 +244,30 @@ restores them. The planned payment of a plan travels in the change feed with `pl
 `plan_first_interest_free`, so the device calculates the same offline.
 
 A credit card is paid whole with `PayCard` `{id, accountId, payingAccountId, amountMinor, askedMinor, mode?, first?,
-moreInterestMinor?, interestOnly?, paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044, BR-ACC-045). `askedMinor` is
-the minimum payment that was calculated: when the server has another one, the command is refused with the reason
-`changed`. `first` is the planned payment that goes down before the others, or `rest` for what has no installments. When
-the bank charged another amount (BR-ACC-046), `moreInterestMinor` is how much more interest it was, below 0 when it was
-less, and `interestOnly`, the planned payment of which only the interest was charged, or `all`. The last two are what
-leaves an account in another currency, for the card and for all the interest. It records at most four transactions, in
-this order: the transfer to the card, the interest on the account that pays, the late interest and the interest on the
-card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and all have origin
+moreInterestMinor?, lateInterestMinor?, interestOnly?, paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044,
+BR-ACC-045). `askedMinor` is the minimum payment that the user saw: when the server has another one, the command is
+refused with the reason `changed`. `first` is the planned payment that goes down before the others, or `rest` for what
+has no installments. When the bank charged another amount (BR-ACC-046), `moreInterestMinor` is how much more interest it
+was, below 0 when it was less, `lateInterestMinor`, how much late interest, and `interestOnly`, the planned payment of
+which only the interest was charged, or `all`; without any of the three, the card is paid as it asks. The last two are
+what leaves an account in another currency, for the card and for all the interest. It records at most four transactions,
+in this order: the transfer to the card, the interest on the account that pays, the late interest and the interest on
+the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and all have origin
 `installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
 `prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no
 installments, what it put in the card besides the principal of its installments, so that it covers the closed statement
 before anything bought after it. A line that ends in `|billed` has what was calculated of the installments it paid for
-which the bank charged another amount; their occurrences have what was charged. `DeleteTransaction` of any of them
+which the bank charged another amount; their occurrences have what was charged. One that ends in `|said` has the interest
+and the late interest that it paid of what the user had said of the statement. `DeleteTransaction` of any of them
 deletes them all, and the plans return as they were.
+
+What the statement of a credit card asks for is said with `SayCardStatement` `{id, askedMinor, moreInterestMinor?,
+lateInterestMinor?, interestOnly?}` (BR-ACC-047), where `askedMinor` is the minimum payment that was calculated, without
+anything said before, and none of the last three returns to it. The account keeps it as a difference in `statement_on`,
+the day that payment is due, `statement_more_minor`, `statement_late_minor` and `statement_only`. A payment does not
+change these columns: what is left of them is what was said less the `|said` lines of that day, so deleting the payment
+needs nothing else. With another day of payment, because another statement closed or the days of the card changed, they
+say nothing. Both sides calculate it with `CardStatement`.
 
 How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
 abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is

@@ -23,7 +23,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 |---|---|---|---|---|---|---|---|
 | AUT | Authentication & user profile | built | 16 | 17 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
-| ACC | Accounts | specified | 31 | 35 | 6 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
+| ACC | Accounts | specified | 43 | 47 | 14 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 7 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
 | TRX | Transactions | built | 34 | 34 | 7 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |

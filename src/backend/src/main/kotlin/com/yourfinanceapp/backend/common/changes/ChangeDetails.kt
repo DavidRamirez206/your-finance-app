@@ -128,11 +128,11 @@ class ChangeDetails(private val mapper: ObjectMapper) {
         grouped.forEach { row -> row.put("access", "group") }
     }
 
-    /** The account of another owner comes without the owner's alerts and statistics choice: each member's alerts are their own. */
+    /** The account of another owner comes without the owner's alerts, statistics choice nor statement (BR-ACC-047): each member's alerts are their own. */
     private fun accountsOfOthers(lookup: Lookup, userId: UUID, accounts: List<ObjectNode>) {
         val usable = usableAccounts(lookup, userId, accounts.map { it.id })
         for (row in accounts) {
-            listOf("min_alert_threshold_minor", "max_alert_threshold_minor").forEach(row::putNull)
+            listOf("min_alert_threshold_minor", "max_alert_threshold_minor", "statement_on", "statement_more_minor", "statement_late_minor", "statement_only").forEach(row::putNull)
             listOf("min_alert_enabled", "max_alert_enabled", "excluded_from_statistics").forEach { row.put(it, false) }
             row.put("access", if (row.id in usable) "joint" else "group")
         }

@@ -9,7 +9,6 @@ import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.transactions.application.TransactionPayload
-import com.yourfinanceapp.rules.account.Billed
 import com.yourfinanceapp.rules.account.CardPay
 import com.yourfinanceapp.rules.account.CardPaymentIds
 import com.yourfinanceapp.rules.account.CardPayments
@@ -28,8 +27,9 @@ import org.springframework.stereotype.Component
 /**
  * A payment [id] of the credit card [accountId] from [payingAccountId]. [askedMinor] is the minimum payment that the user
  * saw: another one means that something changed on another device. [mode] and [first] say how what is beyond it lowers the
- * debt; [moreInterestMinor] and [interestOnly], what the bank charged instead of what was calculated (BR-ACC-046); and the
- * last two, what leaves an account in another currency for the card and for all the interest (BR-PLN-010).
+ * debt; [moreInterestMinor], [lateInterestMinor] and [interestOnly], what the bank charged instead of what was calculated
+ * (BR-ACC-046); and the last two, what leaves an account in another currency for the card and for all the interest
+ * (BR-PLN-010).
  */
 data class PayCardPayload(
     val id: UUID,
@@ -40,6 +40,7 @@ data class PayCardPayload(
     val mode: String? = null,
     val first: String? = null,
     val moreInterestMinor: Long? = null,
+    val lateInterestMinor: Long? = null,
     val interestOnly: String? = null,
     val paidTransferMinor: Long? = null,
     val paidInterestMinor: Long? = null,
@@ -74,7 +75,7 @@ class PayCardHandler(
         val stored = plans.inCourse(db, card.id)
         val book = cards.book(db, card, stored, context)
         if (book.payments.firstOrNull()?.amountMinor != payload.askedMinor) throw CommandRejected(CardPayments.RULE, "changed")
-        val billed = if (payload.moreInterestMinor == null && payload.interestOnly == null) null else Billed(payload.moreInterestMinor ?: 0, payload.interestOnly)
+        val billed = cards.billed(payload.moreInterestMinor, payload.lateInterestMinor, payload.interestOnly)
         val paid = CardPayments.pay(book, CardPay(payload.amountMinor, mode, payload.first, billed)).orRejectWithReason()
 
         val currency = accounts.getValue(card.id).currency
@@ -123,7 +124,10 @@ class PayCardHandler(
         val interestRate = if (!sameCurrency && out.interestMinor > 0) Conversion.effectiveRate(out.interestMinor, owedInterest) else null
         val byPayment = stored.associateBy { InstallmentPlans.plannedPaymentId(it.id).toString() }
         val changed = paid.charges.flatMap { plans.pay(db, context.userId, byPayment.getValue(it.id).id, it, recorded.first(), interestRate) }
-        val kept = changed + listOfNotNull(PrepaidPlan.aside(card.id.toString(), paid.asideMinor))
+        val kept = changed + listOfNotNull(
+            PrepaidPlan.aside(card.id.toString(), paid.asideMinor),
+            PrepaidPlan.said(card.id.toString(), card.statement?.on, paid.said.moreInterestMinor, paid.said.lateInterestMinor),
+        )
         db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(kept), recorded.first()).update()
         if (context.online) recorded.forEach { joint.recorded(db, context.userId, it) }
         return mapOf(

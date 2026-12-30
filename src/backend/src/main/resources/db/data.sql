@@ -988,6 +988,24 @@ begin
   end if;
 end
 $$;
+-- DEC-304, BR-ACC-047: what the user said that the last closed statement of a credit card asks for, as what it has besides what was calculated.
+alter table app.account add column if not exists statement_on date;
+alter table app.account add column if not exists statement_more_minor bigint;
+alter table app.account add column if not exists statement_late_minor bigint;
+alter table app.account add column if not exists statement_only text;
+comment on column app.account.statement_on is 'When the payment of that statement is due. Once another one closes, it says nothing.';
+comment on column app.account.statement_more_minor is 'More interest than what was calculated, also what was already paid of it; below 0, less.';
+comment on column app.account.statement_only is 'The planned payment of which it only has the interest, or all.';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'account_card_statement' and conrelid = 'app.account'::regclass) then
+    alter table app.account add constraint account_card_statement check (
+      (statement_on is null and statement_more_minor is null and statement_late_minor is null and statement_only is null)
+      or (type = 'credit_card' and statement_on is not null and statement_more_minor is not null and statement_late_minor is not null
+          and statement_late_minor >= 0 and char_length(coalesce(statement_only, '')) <= 36));
+  end if;
+end
+$$;
 -- How each plan is charged stays with it (BR-ACC-015).
 alter table app.installment_plan add column if not exists first_interest_free boolean not null default false;
 -- DEC-177, DEC-194: a disabled account is no longer offered for new movements; it keeps its history.

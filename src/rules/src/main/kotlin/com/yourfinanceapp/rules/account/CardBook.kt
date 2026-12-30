@@ -69,11 +69,14 @@ data class CardPayment(val date: LocalDate?, val amountMinor: Long, val feesMino
 
 /**
  * What is in the payment of [month] (BR-ACC-038), 0 for that of the last closed statement: [installments], each with the id
- * of its charge, what was charged [withoutMinor] them and the charges of the fee, [feesMinor]. [leftMinor] is what it asks
- * for once what the card has in favor covers the first ones.
+ * of its charge, what was charged [withoutMinor] them and the charges of the fee, [feesMinor]. [inFavorMinor] is what the
+ * card has in favor once it covers the payments before it.
  */
-internal class Asked(val month: Int, val leftMinor: Long, val installments: List<Pair<String, Installment>>, val withoutMinor: Long, val feesMinor: Long) {
+internal class Asked(val month: Int, val inFavorMinor: Long, val installments: List<Pair<String, Installment>>, val withoutMinor: Long, val feesMinor: Long) {
     val totalMinor: Long get() = installments.sumOf { it.second.principalMinor + it.second.interestMinor } + withoutMinor + feesMinor
+
+    /** What it asks for. */
+    val leftMinor: Long get() = max(0, totalMinor - inFavorMinor)
 
     /**
      * BR-ACC-044: the installments of it that [paidMinor], less than what it asks for, pays with what the card had in favor:
@@ -115,7 +118,15 @@ data class CardBook(
     /** BR-ACC-046: late interest that the bank charged in the payment that is being made, and other interest that is of no installment. */
     val lateInterestMinor: Long = 0,
     val otherInterestMinor: Long = 0,
+    /** BR-ACC-047: what the user said that its last closed statement has besides what was calculated, and is still to be paid. */
+    val said: Billed? = null,
 ) {
+    /** BR-ACC-047: what of [said] still changes what it asks for; null when nothing does. */
+    val saidLeft: Billed? by lazy(LazyThreadSafetyMode.NONE) { said?.let { CardBilling.left(this, it) } }
+
+    /** BR-ACC-047: it as the user said that its last closed statement asks for it; itself when nothing they said is left to pay. */
+    val asSaid: CardBook by lazy(LazyThreadSafetyMode.NONE) { saidLeft?.let { CardBilling.withLeft(this, it) } ?: this }
+
     private val inInstallmentsMinor = charges.sumOf { it.owedMinor }
 
     private val sinceCutMinor = if (cycle == null) 0 else paidSinceCutMinor
@@ -135,7 +146,9 @@ data class CardBook(
     /** BR-ACC-038: what was paid to it beyond that, which covers its first payments. */
     val inFavorMinor: Long = max(0, inInstallmentsMinor + balanceMinor)
 
-    val cost: CardCost get() {
+    val cost: CardCost get() = asSaid.ownCost
+
+    private val ownCost: CardCost get() {
         val parts = charges.map { it.cost }
         return CardCost(
             max(0, -balanceMinor), parts.sumOf { it.expectedInterestMinor }, parts.sumOf { it.paidInterestMinor }, parts.sumOf { it.savedInterestMinor },
@@ -149,9 +162,11 @@ data class CardBook(
      * BR-ACC-038: the minimum payment, the next one and those after it; none when there is nothing to pay. A charge of the
      * fee that is still to come adds to its payment, but a card that owes nothing yet has none.
      */
-    val payments: List<CardPayment> get() = if (owesNothing) emptyList() else months.payments.dropWhile { it.amountMinor == 0L }
+    val payments: List<CardPayment> get() = asSaid.ownPayments
 
-    private val owesNothing: Boolean get() = balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today }
+    private val ownPayments: List<CardPayment> get() = if (owesNothing) emptyList() else months.payments.dropWhile { it.amountMinor == 0L }
+
+    private val owesNothing: Boolean get() = balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today } && lateInterestMinor + otherInterestMinor == 0L
 
     /** What each payment has in it, the oldest first. */
     internal val asked: List<Asked> get() = if (owesNothing) emptyList() else months.asked
@@ -173,8 +188,8 @@ data class CardBook(
     /** The first day whatever is due on is in a later payment than that of the last closed statement. */
     internal val nextPaymentFrom: LocalDate get() = dates.next
 
-    /** It without what the bank charged instead of what was calculated (BR-ACC-046). */
-    internal val asCalculated: CardBook get() = copy(charges = charges.map { it.copy(pending = it.calculated ?: it.pending, calculated = null) }, lateInterestMinor = 0, otherInterestMinor = 0)
+    /** It without what the bank charged instead of what was calculated (BR-ACC-046), nor what the user said of it. */
+    val asCalculated: CardBook get() = copy(charges = charges.map { it.copy(pending = it.calculated ?: it.pending, calculated = null) }, lateInterestMinor = 0, otherInterestMinor = 0, said = null)
 
     /** It with a new purchase or cash advance in installments. */
     operator fun plus(charge: CardCharge): CardBook = copy(balanceMinor = balanceMinor - charge.owedMinor, charges = charges + charge)
@@ -194,7 +209,9 @@ data class CardBook(
         copy(balanceMinor = balanceMinor - amountMinor, afterCutMinor = afterCutMinor + if (cycle != null && day > cycle.lastCut(today)) amountMinor else 0)
 
     /** FR-ACC-037: the first payment that [after] has and the one of the month after it, against what they are now. */
-    fun changes(after: CardBook): List<PaymentChange> {
+    fun changes(after: CardBook): List<PaymentChange> = asSaid.ownChanges(after.asSaid)
+
+    private fun ownChanges(after: CardBook): List<PaymentChange> {
         val first = after.months.payments.indexOfFirst { it.amountMinor > 0 }.takeIf { it >= 0 }?.plus(after.months.from) ?: return emptyList()
         return listOf(first, first + 1).map { month ->
             val then = after.months[month]
@@ -222,10 +239,10 @@ data class CardBook(
             val due = byMonth[month].orEmpty()
             val amount = due.sumOf { it.amountMinor }
             val covered = min(credit, amount)
-            credit -= covered
             val left = amount - covered
             val fees = due.filter { it.fee }.sumOf { it.amountMinor }
-            asked += Asked(month, left, due.mapNotNull { it.installment }, due.filter { !it.fee && it.installment == null }.sumOf { it.amountMinor }, fees)
+            asked += Asked(month, credit, due.mapNotNull { it.installment }, due.filter { !it.fee && it.installment == null }.sumOf { it.amountMinor }, fees)
+            credit -= covered
             CardPayment(dates.payBy(month, due.mapNotNull { it.date }), left, min(left, fees), min(left, due.filter { it.date != null && it.date < today }.sumOf { it.amountMinor }))
         }, asked)
     }

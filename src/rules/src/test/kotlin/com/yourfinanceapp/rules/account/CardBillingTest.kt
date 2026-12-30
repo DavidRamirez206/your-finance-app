@@ -34,7 +34,7 @@ class CardBillingTest {
 
     /** It pays [amount], which the bank asked for. */
     private fun CardBook.bank(amount: Long): CardPaid = (CardPayments.pay(this, CardPay(amount, billed = CardBilling.read(this, amount)!!.billed)) as RuleResult.Ok).value
-    private fun CardBook.read(amount: Long) = CardBilling.read(this, amount)?.let { it.billed.moreInterestMinor to (it.billed.interestOnly ?: if (it.everything) "everything" else "payment") }
+    private fun CardBook.read(amount: Long) = CardBilling.read(this, amount)?.let { it.billed.totalMinor to (it.billed.interestOnly ?: if (it.everything) "everything" else "payment") }
     private fun refused(r: RuleResult<*>) = (r as RuleResult.Rejected).violation.let { it.ruleId to it.detail }
     private fun CardBook.next() = payments.first().let { it.amountMinor to it.date.toString() }
     private fun CardBook.of(id: String) = charges.single { it.id == id }
@@ -177,7 +177,7 @@ class CardBillingTest {
         assertEquals(emptyList<Installment>() to null, only.of("laptop").calculated to only.of("laptop").replaced)
         assertEquals(41_017_41L to 0L, only.charges.sumOf { it.principalMinor } to only.asideMinor)
         // How a movement keeps them.
-        val kept = listOf(PrepaidPlan("p", 4_245_16, only.of("advance").replaced!!), PrepaidPlan("p", 4_245_16, advance.pending.take(1), billed = true), PrepaidPlan.aside("card", 1)!!)
+        val kept = listOf(PrepaidPlan("p", 4_245_16, only.of("advance").replaced!!), PrepaidPlan("p", 4_245_16, advance.pending.take(1), PrepaidPlan.Kind.BILLED), PrepaidPlan.aside("card", 1)!!)
             .map { it.copy(installments = it.installments.mapIndexed { i, row -> row.copy(number = i + 1) }) }
         assertEquals(kept, PrepaidPlan.decode(PrepaidPlan.encode(kept)))
         assertEquals(kept.take(1), PrepaidPlan.lowered(PrepaidPlan.encode(kept)))
@@ -238,8 +238,8 @@ class CardBillingTest {
         assertEquals(laptop, little.after.of("laptop"))
         // Late interest goes first, up to what is paid.
         val late = visa(day("2027-01-20"))
-        assertEquals(listOf(42_855_17L, 17_144_83L, 2_000_00L, 0L), late.part(62_000_00, Billed(2_000_00)).parts())
-        val none = late.part(300_00, Billed(410_17))
+        assertEquals(listOf(42_855_17L, 17_144_83L, 2_000_00L, 0L), late.part(62_000_00, Billed(lateInterestMinor = 2_000_00)).parts())
+        val none = late.part(300_00, Billed(lateInterestMinor = 410_17))
         assertEquals(listOf(0L, 0L, 300_00L, 0L) to 100_000_00L, none.parts() to none.missingMinor)
         assertEquals(late.payments, none.after.payments)
     }
@@ -251,7 +251,7 @@ class CardBillingTest {
         assertEquals(52_000_00L to "2027-01-05", more.next())
         assertEquals(CardCost(449_129_25, 73_232_94, 20_362_19, 0, 502_000_00), more.cost)
         assertEquals(460_111_84, CardPayments.everythingMinor(more))
-        val late = (CardBilling.apply(visa(day("2027-01-20")), Billed(410_17)) as RuleResult.Ok).value
+        val late = (CardBilling.apply(visa(day("2027-01-20")), Billed(lateInterestMinor = 410_17)) as RuleResult.Ok).value
         assertEquals(100_410_17L to "2027-02-05", late.next())
         assertEquals(71_232_94L to 500_410_17L, late.cost.let { it.expectedInterestMinor to it.totalMinor })
         // Paying it then is the same as saying it when it is paid.
@@ -289,7 +289,7 @@ class CardBillingTest {
             val billed = (CardBilling.apply(book, read.billed) as RuleResult.Ok).value
             val paid = (CardPayments.pay(book, CardPay(amount, billed = read.billed)) as RuleResult.Ok).value
             val case = "$round $book ${read.billed} $amount"
-            val kind = if (read.everything) "everything" else if (read.billed.interestOnly != null) "interest only" else if (paid.lateInterestMinor > 0) "late" else if (read.billed.moreInterestMinor > 0) "more" else "less"
+            val kind = if (read.everything) "everything" else if (read.billed.interestOnly != null) "interest only" else if (paid.lateInterestMinor > 0) "late" else if (read.billed.totalMinor > 0) "more" else "less"
             seen.merge(kind, 1, Int::plus)
             // What it asks for is what the bank said, and paying it leaves nothing of it.
             if (read.everything) assertEquals(0L to emptyList(), paid.after.balanceMinor to paid.after.charges, case)
@@ -302,7 +302,7 @@ class CardBillingTest {
             // The interest changes in what the bank charged besides, plus that of a month for each debt that lasts one more.
             fun CardBook.interest() = charges.sumOf { it.leftInterestMinor } + lateInterestMinor + otherInterestMinor
             val longer = billed.charges.filter { it.calculated != null && it.pending.size > it.calculated!!.size }
-            assertEquals(book.interest() + read.billed.moreInterestMinor + longer.sumOf { it.calculated!!.first().interestMinor }, billed.interest(), case)
+            assertEquals(book.interest() + read.billed.totalMinor + longer.sumOf { it.calculated!!.first().interestMinor }, billed.interest(), case)
             assertEquals(longer.isNotEmpty(), read.billed.interestOnly != null, case)
             for (before in book.charges) {
                 val now = billed.of(before.id)

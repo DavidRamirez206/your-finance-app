@@ -27,6 +27,9 @@ data class CardPay(val amountMinor: Long, val mode: PrepayMode = PrepayMode.FEWE
 data class PaidCharge(val id: String, val pays: List<Installment>, val left: List<Installment>, val replaced: List<Installment>? = null, val calculated: List<Installment> = emptyList()) {
     val interestMinor: Long get() = pays.sumOf { it.interestMinor }
 
+    /** What the bank charged of interest in the installments it pays, besides what was calculated (BR-ACC-046). */
+    internal val moreInterestMinor: Long get() = calculated.map { it.dueDate }.toSet().let { dates -> pays.filter { it.dueDate in dates }.sumOf { it.interestMinor } - calculated.sumOf { it.interestMinor } }
+
     /** What it lowers of the debt: what it pays of what was asked for, and what was paid ahead. */
     val principalMinor: Long get() {
         val before = replaced ?: return pays.sumOf { it.principalMinor }
@@ -58,6 +61,8 @@ data class CardPaid(
     /** What it adds to [CardBook.paidSinceCutMinor], which its main movement keeps. */
     val asideMinor: Long,
     val lateInterestMinor: Long = 0,
+    /** What it paid of what the user had said of the statement (BR-ACC-047), which its main movement keeps too. */
+    val said: Billed = Billed(),
 ) {
     /** BR-ACC-045: of [outMinor], what leaves an account for all the interest, the part that is late interest: in proportion, and none when there is not 0.01 for each. */
     fun lateOf(outMinor: Long): Long = when {
@@ -91,26 +96,31 @@ object CardPayments {
 
     /** BR-ACC-044: all that is owed today: what was charged with its interest, and the rest without the interest to come. */
     fun everythingMinor(book: CardBook): Long {
-        val owes = book.copy(lateInterestMinor = 0, otherInterestMinor = 0)
-        return Covered(owes, owes.closedMonth).let { max(0, it.askedMinor + it.restMinor) } + book.lateInterestMinor + book.otherInterestMinor
+        val owes = book.asSaid
+        return owes.copy(lateInterestMinor = 0, otherInterestMinor = 0).let { Covered(it, it.closedMonth) }.let { max(0, it.askedMinor + it.restMinor) } + owes.lateInterestMinor + owes.otherInterestMinor
     }
 
     /** What [said] does to [book]; what the closed statements charged goes first, in the order of its dates. */
     fun pay(book: CardBook, said: CardPay): RuleResult<CardPaid> {
         Money.checkAmount(said.amountMinor).let { if (it is RuleResult.Rejected) return it }
-        val billed = if (said.billed == null) book else CardBilling.apply(book, said.billed).let { if (it is RuleResult.Rejected) return it else (it as RuleResult.Ok).value }
+        val billed = if (said.billed == null) book.asSaid else CardBilling.apply(book, said.billed).let { if (it is RuleResult.Rejected) return it else (it as RuleResult.Ok).value }
         // Interest that is of no installment goes before anything else.
         val late = min(billed.lateInterestMinor, said.amountMinor)
         val other = min(billed.otherInterestMinor, said.amountMinor - late)
-        return pay(billed.copy(lateInterestMinor = 0, otherInterestMinor = 0), said, said.amountMinor - late - other).let { paid ->
-            if (paid is RuleResult.Ok) RuleResult.ok(paid.value.copy(interestMinor = paid.value.interestMinor + other, lateInterestMinor = late)) else paid
-        }
+        val paid = pay(billed.copy(lateInterestMinor = 0, otherInterestMinor = 0, said = null), said, said.amountMinor - late - other).let { if (it is RuleResult.Rejected) return it else (it as RuleResult.Ok).value }
+        val outcome = paid.copy(interestMinor = paid.interestMinor + other, lateInterestMinor = late)
+        val statement = book.said ?: return RuleResult.ok(outcome)
+        // BR-ACC-047: what the bank charged takes the place of what was said before; otherwise, what is not paid of it is still asked for.
+        val used = if (said.billed != null) statement.copy(interestOnly = null) else Billed(paid.charges.sumOf { it.moreInterestMinor } + other, lateInterestMinor = late)
+        val waits = if (said.billed != null) 0 else billed.lateInterestMinor - late + billed.otherInterestMinor - other
+        return RuleResult.ok(outcome.copy(said = used, missingMinor = paid.missingMinor + waits, after = paid.after.copy(said = statement - used)))
     }
 
     /** [amountMinor] of what is [said], which goes to what [book] owes. */
     private fun pay(book: CardBook, said: CardPay, amountMinor: Long): RuleResult<CardPaid> {
         val asked = book.asked
-        val first = asked.firstOrNull { it.leftMinor > 0 } ?: return RuleResult.rejected(RULE, "nothing")
+        // Nothing else can be left when what was paid is interest of the statement.
+        val first = asked.firstOrNull { it.leftMinor > 0 } ?: Asked(book.closedMonth + 1, 0, emptyList(), 0, 0).takeIf { amountMinor < said.amountMinor } ?: return RuleResult.rejected(RULE, "nothing")
         if (said.first != null && said.first != REST && book.charges.none { it.id == said.first }) return RuleResult.rejected(RULE, "debt")
         val closed = book.closedMonth
         var left = amountMinor
@@ -197,7 +207,8 @@ object CardPayments {
         private var lowered: List<Installment>? = null
         var pays: List<Installment> = asked
             private set
-        var left: List<Installment> = (charge.calculated?.takeIf { asked.isEmpty() } ?: charge.pending).filter { it.dueDate !in dates }
+        /** Those that it does not pay are as they were calculated, unless all of them moved because the one it pays had only interest. */
+        var left: List<Installment> = (charge.calculated?.takeIf { asked.isEmpty() || it.size == charge.pending.size } ?: charge.pending).filter { it.dueDate !in dates }
             private set
 
         /** What was pending besides those that were asked for, when it is no longer what is left; and what was calculated of those it pays, when it is not that. */

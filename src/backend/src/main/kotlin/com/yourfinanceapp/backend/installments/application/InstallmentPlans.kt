@@ -258,7 +258,7 @@ class InstallmentPlans {
                 .params(transactionId, interestRate.takeIf { installment.interestMinor > 0 }, paymentId, installment.dueDate).update()
         }
         if (paid.left.isEmpty()) db.sql("update app.installment_plan set status = 'completed' where id = ?").param(planId).update()
-        return listOfNotNull(replaced, paid.calculated.takeIf { it.isNotEmpty() }?.let { PrepaidPlan(paymentId.toString(), shown, it, billed = true) })
+        return listOfNotNull(replaced, paid.calculated.takeIf { it.isNotEmpty() }?.let { PrepaidPlan(paymentId.toString(), shown, it, PrepaidPlan.Kind.BILLED) })
     }
 
     /** The principal and the interest of the [installments] of the plan [planId] that are on their dates. */
