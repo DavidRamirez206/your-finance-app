@@ -243,6 +243,12 @@ data class CardBook(
         if (bought == null) it.on(today) { copy(deferredMinor = deferredMinor + charge.owedMinor) } else it.recorded(-bought.amountMinor, bought.on)
     }
 
+    /** BR-ACC-037: it with what is pending, and what lowered it, as [plans] have it by the id of each charge. */
+    internal fun inPlans(plans: Map<String, PlanInCourse>): CardBook = copy(charges = charges.map { charge ->
+        val plan = plans[charge.id] ?: return@map charge
+        charge.copy(pending = plan.pending, terms = plan.terms, lowered = charge.lowered.zip(plan.replaced) { step, rows -> step.copy(replaced = rows) })
+    })
+
     /** BR-ACC-042: it with the plan of [charge] changed. */
     fun changed(charge: CardCharge): CardBook = copy(charges = charges.map { if (it.id == charge.id) charge else it })
 

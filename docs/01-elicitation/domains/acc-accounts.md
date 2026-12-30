@@ -274,7 +274,7 @@ that move balances are in TRX; currencies in CUR.
 - **Rules:** BR-ACC-037, BR-ACC-013
 - **Depends on:** FR-ACC-011, FR-ACC-014
 - **Screen notes:** UI-ACC-007, UI-TRX-004
-- **Notes:** The system does not ask for it when the card is created.
+- **Notes:** The system does not ask for it when the card is created. It proposes it when the bank asks for an amount that shows it (FR-ACC-044).
 
 ### FR-ACC-034 — Installments recorded before saying how the card charges
 
@@ -365,6 +365,15 @@ that move balances are in TRX; currencies in CUR.
 - **Rules:** BR-ACC-047, BR-ACC-046, BR-ACC-034, BR-ACC-038
 - **Depends on:** FR-ACC-030, FR-ACC-035, FR-ACC-042
 - **Screen notes:** UI-ACC-014
+
+### FR-ACC-044 — How the bank charges, seen in what it asks for
+
+- **Statement:** When the user pays a credit card, or says how much its statement asks for, with the amount that the card would ask for if its bank charged in another way, the system shall propose that the bank always charges in that way. The user accepts it, and the card charges so from then on and for what is pending, or says that it is only this time.
+- **Source:** DEC-306
+- **Status:** confirmed
+- **Rules:** BR-ACC-048, BR-ACC-037, BR-ACC-046, BR-ACC-047
+- **Depends on:** FR-ACC-033, FR-ACC-042, FR-ACC-043
+- **Screen notes:** UI-ACC-013, UI-ACC-014
 
 ## Business rules
 
@@ -775,3 +784,11 @@ that move balances are in TRX; currencies in CUR.
 - **Source:** DEC-304
 - **Status:** confirmed; that the difference stays when something else changes what was calculated for that payment is `assumed`
 - **Applies to:** FR-ACC-043, FR-ACC-042, FR-ACC-035
+
+### BR-ACC-048 — A way of charging that an amount shows
+
+- **Rule:** While a closed statement of a credit card asks for something, an amount that the user pays, or says that the statement asks for, can show how its bank charges. It is compared with what the minimum payment would be if everything pending with interest were charged again (BR-ACC-037) in each of these ways: the same every month, going down, and with or without interest in the first payment of a purchase. The amount shows one of them when that payment is not the one that was calculated, when what the amount differs from it is at most a twentieth of what it differs from the one that was calculated, and when nothing but that changes in any plan; of several, it shows the one it differs from the least. When the user accepts it, the card charges in that way and what is pending is charged again, nothing is left of what they had said of its last closed statement (BR-ACC-047), and what the amount still differs in is interest of that payment (BR-ACC-046).
+- **On violation:** Nothing is proposed, and the amount is read as in BR-ACC-046.
+- **Source:** DEC-306
+- **Status:** confirmed; how close the amount has to be is `assumed`
+- **Applies to:** FR-ACC-044, FR-ACC-042, FR-ACC-043

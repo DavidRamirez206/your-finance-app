@@ -2706,3 +2706,14 @@
   - What is put in installments without being one purchase is taken from the oldest that was charged without them, whatever entered the card before or after it.
   - A card is not late for days that it did not have. When it is created, its days change or the user says again what it owed at first, what was already to be paid goes to its first payment day from then on.
 - **Changes:** AC-ACC-035-12 to AC-ACC-035-16, AC-ACC-038-16, AC-ACC-038-17, AC-ACC-041-14, AC-ACC-042-41, AC-ACC-042-42 (new); BR-ACC-034, BR-ACC-038, BR-ACC-044, BR-ACC-046 (amended).
+
+### DEC-306 — How a bank charges is seen in what it asks for
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - The system still does not ask how a bank charges (DEC-295). When the amount that the user pays, or says that a statement asks for, is what the card would ask for if its bank charged in another way, the system proposes that the bank always charges in that way. The user accepts it or says that it is only this time.
+  - What it recognizes is that the installments are the same every month, that they go down, and that the first payment of a purchase has interest or does not. It recognizes one of them at a time: two at once can also be a purchase without interest, so nothing is proposed.
+  - Accepting it is saying how the card charges, from then on and for what is pending too.
+- **Changes:** FR-ACC-044, BR-ACC-048, AC-ACC-044-01 to AC-ACC-044-14 (new); FR-ACC-033, FR-ACC-042, FR-ACC-043, UI-ACC-013, UI-ACC-014 (amended).

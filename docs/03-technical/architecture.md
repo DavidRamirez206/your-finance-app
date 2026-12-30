@@ -80,7 +80,7 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | Command | Covers |
 |---|---|
 | `CreateAccount`, `UpdateAccount`, `DeleteAccount` | FR-ACC-001, FR-ACC-009, FR-ACC-010; on a joint account only the owner updates or deletes it (BR-SHR-001), under the account's lock, and members are told of a deletion (FR-ACC-021) |
-| `SetCardCharging` | FR-ACC-033, FR-ACC-034. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
+| `SetCardCharging` | FR-ACC-033, FR-ACC-034, FR-ACC-044. How a credit card charges what is paid in installments; `pendingToo` also charges again what is pending (BR-ACC-037) |
 | `PayCard` | FR-ACC-042. A credit card is paid whole, and what is beyond what it asks for lowers its debt (BR-ACC-044, BR-ACC-045) |
 | `SayCardStatement` | FR-ACC-043. What the last closed statement of a credit card asks for, or what was calculated again (BR-ACC-047) |
 | `RecordTransaction` (income, expense, transfer, cash advance) | FR-TRX-001 to FR-TRX-003, FR-TRX-028, FR-TRX-029 |

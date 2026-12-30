@@ -2593,6 +2593,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - **A10 — Below what the closed statements ask for:** the system shows what is missing, which is still asked for (BR-ACC-044).
 - **A11 — The bank asked for another amount:** the user says so, the system shows what the difference is taken for (BR-ACC-046) and records that amount.
 - **A12 — A difference that cannot be interest:** nothing is recorded, and the user is told that something may not be recorded yet.
+- **A13 — The amount shows how the bank charges:** the system proposes it (FR-ACC-044).
 
 **Postconditions**
 - The card owes less by the amount paid minus the interest, and the expenses change only by the interest.
@@ -2815,6 +2816,7 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
 - **A5 — A difference that cannot be interest:** nothing changes, and the user is told that something may not be recorded yet.
 - **A6 — What was calculated changed meanwhile, on another device:** nothing changes, and the user is told.
 - **A7 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+- **A8 — The amount shows how the bank charges:** the system proposes it (FR-ACC-044).
 
 **Postconditions**
 - Neither the balance of the card nor any transaction changes.
@@ -2909,3 +2911,103 @@ The card is that of FR-ACC-042: "Visa", cut on day 15 and paid on day 5, which a
 - What was bought after the cut does not change what the statement asks for.
 
 **Traceability:** FR-ACC-043 · BR-ACC-047, BR-ACC-046, BR-ACC-034, BR-ACC-038, BR-ACC-044, BR-ACC-045 · DEC-304
+
+### FR-ACC-044 — How the bank charges, seen in what it asks for
+
+**Description:** A card starts with the usual way of charging (FR-ACC-033). When its bank does something else, the amount of the statement shows it, and the user says so with one answer.
+
+**Actor:** user · **Trigger:** paying a credit card, or saying what its statement asks for, with another amount than the minimum payment
+
+**Preconditions**
+- The account is an enabled credit card of the user, with a closed statement that still asks for something (BR-ACC-034, BR-ACC-038).
+
+**Main flow**
+1. The user gives an amount that shows another way of charging (BR-ACC-048).
+2. The system proposes that the bank always charges in that way, and shows how the next payments change.
+3. The user confirms.
+4. The system saves how the card charges, also for what is pending (BR-ACC-037), and records the payment (FR-ACC-042) or what the statement asks for (FR-ACC-043).
+
+**Alternative and error flows**
+- **A1 — Only this time:** how the card charges does not change, and the difference is interest of that payment (BR-ACC-046).
+- **A2 — The user pays it for another reason:** what they pay below or above is read as in FR-ACC-042.
+- **A3 — The amount shows no other way:** nothing is proposed.
+- **A4 — The payment is refused:** how the card charges does not change either.
+- **A5 — The payment is deleted:** the card still charges as the user accepted.
+- **A6 — Without a connection:** everything is saved on the device and uploaded later, in the same order (BR-XCT-008).
+
+**Postconditions**
+- The card charges in that way what is pending and what is recorded from then on, and the system does not propose it again.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | that of FR-ACC-042 or FR-ACC-043 | yes | — | — | BR-ACC-048 |
+| the bank always charges in that way | yes/no | only when the amount shows one | — | yes | BR-ACC-048 |
+
+**Acceptance criteria**
+
+The card is that of FR-ACC-042: "Visa", cut on day 15 and paid on day 5, at 2 % a month for purchases and 2.5 % for cash advances, which asks for 50,000.00 of a laptop with 10 installments left and 449,129.25 of principal. "Checking" has 1,000,000.00. Today is 2026-12-20.
+
+- **AC-ACC-044-01 — The installments go down (BR-ACC-048, BR-ACC-037)**
+  Given "Visa"
+  When the user pays 53,895.52 and accepts that its installments go down
+  Then the expense is of 8,982.59 and the transfer of 44,912.93, the next payment is 52,997.26, the last one 45,811.14, and what is bought from then on goes down too
+- **AC-ACC-044-02 — Only this time (A1)**
+  Given "Visa"
+  When the user pays 53,895.52 and says that it is only this time
+  Then the expense is of 12,878.11 and the transfer of 41,017.41, the next payment is 50,000.00 and how the card charges does not change
+- **AC-ACC-044-03 — The first payment without interest (BR-ACC-048, BR-ACC-013)**
+  Given "Visa", where 600,000.00 were bought in 6 installments on 2026-12-10
+  When the user pays 145,115.49 and accepts that the first payment of a purchase has no interest
+  Then the expense is of 8,982.59 and the transfer of 136,132.90, and the next payments are 169,115.49 and 157,115.49
+- **AC-ACC-044-04 — In what the statement asks for (FR-ACC-043)**
+  Given "Visa"
+  When the user says that its statement asks for 53,895.52 and accepts that its installments go down
+  Then the minimum payment is 53,895.52 and the next one 52,997.26, 69,766.41 of interest are expected, and the statement asks for nothing besides what is calculated
+- **AC-ACC-044-05 — Almost the same amount (BR-ACC-048, BR-ACC-046)**
+  Given "Visa"
+  When the user pays 53,900.00 and accepts that its installments go down
+  Then the expense is of 8,987.07 and the transfer of 44,912.93, and the next payment is 52,997.26
+- **AC-ACC-044-06 — How close it has to be (A3, BR-ACC-048)**
+  Given "Visa"
+  When the user gives 53,710.01 or 54,100.55
+  Then no way of charging is proposed; with 53,710.02 and 54,100.54 it is
+- **AC-ACC-044-07 — The same every month again (BR-ACC-048)**
+  Given "Visa", whose user had said that its installments go down, also what is pending, and which asks for 53,895.52
+  When the user pays 50,000.00 and accepts that they are the same every month
+  Then the expense is of 8,982.59 and the transfer of 41,017.41, and the next payment is 50,000.00
+- **AC-ACC-044-08 — Several debts (BR-ACC-048)**
+  Given "Visa" with a cash advance of 100,000.00 in 36 installments, of 2026-12-14
+  When the user pays 59,173.30 and accepts that its installments go down
+  Then the expense is of 11,482.59 and the transfer of 47,690.71, and the next payment is 58,205.60
+- **AC-ACC-044-09 — Two things at once (A3, BR-ACC-048)**
+  Given a card that owes only a purchase of 600,000.00 in 6 installments, none of them paid, and asks for 107,115.49
+  When the user gives 100,000.00, which would be installments that go down with the first one free of interest, or a purchase without interest
+  Then no way of charging is proposed; with 112,000.00, the installments go down, and with 95,115.49, the first payment has no interest
+- **AC-ACC-044-10 — A card that nobody said how it charges (FR-ACC-034)**
+  Given a card whose user never said how it charges, with that purchase recorded in installments that go down, which asks for 112,000.00
+  When the user pays 107,115.49 and accepts that the installments are the same every month
+  Then 5 are left, of 107,115.49 but the last one, 107,115.46, and the system no longer asks how the bank charges
+- **AC-ACC-044-11 — After saying another amount (BR-ACC-047)**
+  Given "Visa", whose user had said that its statement asks for 52,000.00
+  When they pay 53,895.52 and accept that its installments go down
+  Then the payment is that of AC-ACC-044-01, and nothing is left of what they had said
+- **AC-ACC-044-12 — The payment is deleted (A5)**
+  Given the payment of AC-ACC-044-01
+  When the user deletes it
+  Then "Visa" owes 449,129.25 again and asks for 53,895.52
+- **AC-ACC-044-13 — The payment is refused (A4, BR-ACC-004)**
+  Given "Visa" and an account with 10,000.00
+  When the user pays 53,895.52 from that account and accepts that its installments go down
+  Then nothing is recorded, and "Visa" still charges the same every month and asks for 50,000.00
+- **AC-ACC-044-14 — Without a connection (A6)**
+  Given a device without a connection
+  When the user pays as in AC-ACC-044-01, and the connection returns
+  Then how the card charges is uploaded before the payment, and the server and the device end with the same installments
+
+**Edge cases**
+- The first payment of a purchase that already has one paid does not change, so an amount never shows it.
+- Everything that is owed today is an amount of its own, which shows no way of charging.
+
+**Traceability:** FR-ACC-044 · BR-ACC-048, BR-ACC-037, BR-ACC-046, BR-ACC-047, BR-ACC-013, BR-ACC-004 · DEC-306
