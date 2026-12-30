@@ -15,12 +15,14 @@ import com.yourfinanceapp.rules.account.CardPlans
 import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CreditCards
 import com.yourfinanceapp.rules.account.InstallmentsChange
+import com.yourfinanceapp.rules.account.TermChange
 import com.yourfinanceapp.rules.interest.PlanMethod
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.text.TextLimits
 import java.math.BigDecimal
+import java.sql.Timestamp
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -65,6 +67,23 @@ class CardDebts {
     fun say(db: JdbcClient, id: UUID, installments: Int, interest: Boolean) {
         db.sql("update app.transaction set installments = ?, interest_free = type = 'expense' and ?, interest_in_one = ? where id = ?")
             .params(installments, !interest && installments > 1, interest && installments == 1, id).update()
+    }
+
+    /** The plan [id] that a command is about to create is not another one's; a violation of [rule] when it is. */
+    fun requireNew(db: JdbcClient, id: UUID, rule: String) {
+        if (db.sql("select exists (select 1 from app.installment_plan where id = ?)").param(id).query(Boolean::class.java).single()) throw CommandRejected(rule, "already")
+    }
+
+    /** BR-ACC-034: what was charged to [card] without a plan of installments after its last cut: purchases less what came back, and the cash advances from before they had one. */
+    fun afterCut(db: JdbcClient, card: DebtCard, context: CommandContext): Long {
+        val since = card.terms.cycle?.lastCut(today(context))?.plusDays(1)?.atStartOfDay(ZoneId.of(context.request.recordedZone)) ?: return 0
+        return db.sql(
+            """
+            select coalesce(sum(amount_minor - refunded_minor), 0) from app.transaction
+            where not deleted and installments = 1 and not interest_in_one and app.happened_at(occurred_on, recorded_at, recorded_zone) >= ?
+              and ((type = 'expense' and account_id = ?) or (type = 'transfer' and source_account_id = ?))
+            """,
+        ).params(Timestamp.from(since.toInstant()), card.id, card.id).query(Long::class.java).single()
     }
 
     /** BR-ACC-028: what [card] owes without installments. */
@@ -118,7 +137,7 @@ class PutInInstallmentsHandler(private val support: AccountSupport, private val 
             owed, card.terms, today,
         ).orRejectWithReason()
         val planId = payload.transactionId?.let(InstallmentPlans::planId) ?: payload.id
-        if (db.sql("select count(*) from app.installment_plan where id = ?").param(planId).query(Long::class.java).single() > 0) throw CommandRejected(CardInstallments.RULE, "already")
+        cards.requireNew(db, planId, CardInstallments.RULE)
         plans.create(
             db, context.userId, planId, card.id, payload.transactionId, name ?: plans.name(db, card.id, recorded?.note, recorded?.categoryId),
             payload.amountMinor, plan.terms, today, plan.installments, nameAuto = name == null,
@@ -182,5 +201,37 @@ class ChangeInstallmentsHandler(private val support: AccountSupport, private val
             if (change.whole && stored.transactionId != null) cards.say(db, stored.transactionId, change.plan.pending.size, interest = change.plan.terms.monthlyRate.signum() > 0)
         }
         return mapOf("installments" to if (change.none) 0 else change.plan.pending.size)
+    }
+}
+
+/**
+ * Everything that the credit card [accountId] owes, in [installments], at [ratePercent], of a month, or else at the average
+ * of what it owes. [id] is that of the part which what had no installments becomes.
+ */
+data class DeferCardDebtPayload(val accountId: UUID, val id: UUID, val installments: Int, val ratePercent: BigDecimal? = null)
+
+/** FR-ACC-040, BR-ACC-043: all the debt of a credit card in a new term. No balance changes. */
+@Component
+class DeferCardDebtHandler(private val support: AccountSupport, private val cards: CardDebts, private val plans: InstallmentPlans) : CommandHandler {
+    override val type = "DeferCardDebt"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = support.payload(context, DeferCardDebtPayload::class.java)
+        val db = context.db
+        val card = cards.lock(db, payload.accountId, CardPlans.TERM)
+        cards.requireNew(db, payload.id, CardPlans.TERM)
+        val today = cards.today(context)
+        val stored = plans.inCourse(db, card.id)
+        val term = CardPlans.newTerm(
+            stored.map { it.plan }, cards.withoutInstallments(db, card), cards.afterCut(db, card, context), TermChange(payload.installments, payload.ratePercent), card.terms, today,
+        ).orRejectWithReason()
+        stored.zip(term.plans).filter { (before, now) -> now != before.plan }.forEach { (before, now) ->
+            plans.change(db, context.userId, before, now)
+            if (before.transactionId != null && now.paid.isEmpty()) cards.say(db, before.transactionId, now.pending.size, interest = now.terms.monthlyRate.signum() > 0)
+        }
+        term.rest?.let { rest ->
+            plans.create(db, context.userId, payload.id, card.id, null, plans.name(db, card.id), rest.installments.sumOf { it.principalMinor }, rest.terms, today, rest.installments)
+        }
+        return mapOf("installments" to payload.installments, "monthlyRate" to term.monthlyRate)
     }
 }
