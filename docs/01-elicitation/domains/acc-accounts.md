@@ -312,6 +312,15 @@ that move balances are in TRX; currencies in CUR.
 - **Depends on:** FR-ACC-035, FR-TRX-008
 - **Screen notes:** UI-TRX-004
 
+### FR-ACC-038 — Installments of what a credit card already owed
+
+- **Statement:** The user can say, when they create a credit card with a debt or later, that all or part of what the card owes without installments is paid in installments, giving what they paid the last time or how many are left; the system shall plan them. They can take it back while none of them was paid.
+- **Source:** DEC-297
+- **Status:** confirmed
+- **Rules:** BR-ACC-040, BR-ACC-041, BR-ACC-028
+- **Depends on:** FR-ACC-011, FR-ACC-014, FR-ACC-035
+- **Screen notes:** UI-ACC-009
+
 ## Business rules
 
 ### BR-ACC-001 — Account name
@@ -634,11 +643,27 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-039 — Interest of a credit card
 
-- **Rule:** The interest expected of a purchase or a cash advance recorded in 2 or more installments is what was already paid of it, that of its pending installments and what was saved by paying ahead: what it costs when the minimum is always paid. A payment ahead saves the interest of the installments it replaced less that of the ones that took their place (BR-ACC-029); a refund lowers the interest expected and saves nothing. The interest expected, paid and saved of a card is that of its purchases and cash advances with something pending, added up: one paid whole no longer counts, and one recorded in a single installment never does. What is left to pay in total is what the card owes (BR-ACC-028) plus the interest of every pending installment, and it is never below 0. Late interest is not part of the interest expected.
+- **Rule:** The interest expected of a purchase, a cash advance or a debt that the card already had (BR-ACC-041), in 2 or more installments, is what was already paid of it, that of its pending installments and what was saved by paying ahead: what it costs when the minimum is always paid. A payment ahead saves the interest of the installments it replaced less that of the ones that took their place (BR-ACC-029); a refund lowers the interest expected and saves nothing. The interest expected, paid and saved of a card is that of those with something pending, added up: one paid whole no longer counts, and one in a single installment never does. That of a debt the card already had counts from the day it was put in installments. What is left to pay in total is what the card owes (BR-ACC-028) plus the interest of every pending installment, and it is never below 0. Late interest is not part of the interest expected.
 - **On violation:** —
-- **Source:** DEC-296
+- **Source:** DEC-296, DEC-297
 - **Status:** confirmed
 - **Applies to:** FR-ACC-035, FR-ACC-036
+
+### BR-ACC-040 — Installments deduced from the last payment
+
+- **Rule:** Of a debt D at monthly rate i whose last payment was P, each month pays the interest of what is owed and the rest of P lowers it, until nothing is owed; on a card whose installments go down (BR-ACC-037) every month lowers it by (P − i × D) ÷ (1 + i). The number of installments is that of the months it takes. The last one takes what is left; when after one of them what is left with its interest is under a tenth of P, that one takes it too. When a single month is enough the debt is paid whole in the next payment and has no installments.
+- **On violation:** P is refused when it does not cover the interest of a month, or when more than 60 months are needed, and the user is told which of both.
+- **Source:** DEC-297
+- **Status:** confirmed; the tenth of an installment is `assumed`
+- **Applies to:** FR-ACC-038
+
+### BR-ACC-041 — What is put in installments
+
+- **Rule:** What a credit card owes without installments (BR-ACC-028) can be put in installments whole or in parts, each part from 0.01 to what is owed that way, and that of a purchase recorded in one installment also up to its amount. Its installments are from 1 to 60, or those deduced from the last payment (BR-ACC-040), and are charged as the card does (BR-ACC-013, BR-ACC-037): with its rate for purchases, with that for cash advances when the user says it is one, without interest, or with another monthly rate from 0 to 100 % with up to 4 decimals. Only a purchase can have the first payment without interest. The first installment falls due on the first payment day of the card from today on, or on the one after it when the user already made that payment; without its days, one month after today. The user can name each part with 1 to 30 characters. Neither the balance nor any transaction changes, but a purchase says its new number of installments. While none of its installments was paid a part can be taken back, and is owed without installments again. In an account without transactions, changing its debt, its type or its currency takes back every part.
+- **On violation:** Nothing changes, and the user is told whether the amount is above what is owed without installments, the number is out of range, the rate is not valid, or one of its installments was already paid.
+- **Source:** DEC-297
+- **Status:** confirmed; the first payment day and taking parts back when the debt changes are `assumed`
+- **Applies to:** FR-ACC-038
 
 ## NFR candidates
 

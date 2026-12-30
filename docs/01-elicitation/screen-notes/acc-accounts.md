@@ -59,3 +59,10 @@
 - **Detail:** First, large, the minimum payment with "Until" and its date, or that it is late, and "The next one will be". Then, one per line, what is owed, with how much of it is in installments and how much is not when it has both, "Interest expected to be paid", "Interest paid", "Saved by paying ahead" only when there is something saved, and the total. A short text says that the interest expected is that of what is in 2 or more installments when the minimum is always paid, and that the statement of the bank prevails. "See by purchase" opens a list with a container for each purchase and cash advance: its name, how many installments are left and of how much, when the last one is, and the same figures; choosing one opens its installments. At the end, what is owed without installments. A card without its days says that with them it can tell until when to pay.
 - **Source:** DEC-296
 - **Related:** FR-ACC-035, FR-ACC-036, FR-ACC-023, FR-ACC-030
+
+### UI-ACC-009 — Installments of what a card already owed
+
+- **Where:** Form of a new credit card, right below what it owes, only when it owes something; and "By purchase" (UI-ACC-008), in what is owed without installments.
+- **Detail:** In the form, one more field that can be left empty: "How much did you pay the last time?". As soon as it can be calculated, a sentence says how many installments are left, of how much, and their interest, with a switch "I already paid the one of" and the date. "They are several purchases or cash advances" saves the card and then opens "By purchase". There, "Pay in installments" opens a sheet with how much, what is paid each month and how many installments are left —typing one calculates the other—, whether it is a purchase, a cash advance or has no interest, a name that can be left empty, and how the next payments change. What was put in installments and has none paid can be taken back from its installments. While the debt a card was created with has nothing said, its detail offers to say it.
+- **Source:** DEC-297
+- **Related:** FR-ACC-038, FR-ACC-011, FR-ACC-036

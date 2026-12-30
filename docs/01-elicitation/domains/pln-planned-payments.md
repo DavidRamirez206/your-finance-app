@@ -215,9 +215,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-014 — Name and data of an installment plan's planned payment
 
-- **Rule:** The planned payment of an installment plan is named "<account name> · <detail>", where the detail is the note of the purchase or cash advance, or the name of its category when it has no note; without a detail, and for loans and mortgages, the name is the account name. The name has 1 to 30 characters: the detail is cut to fit, and it is left out with its separator when fewer than 1 character of it would fit. The amount is the total of the first installment and the payment method is bank transfer. The name is automatic until the user edits it: while automatic it is written again when the note or the category of the purchase changes and when the user's language changes (a default category gives its catalog name in that language, BR-CAT-007); a name edited by the user stays.
+- **Rule:** The planned payment of an installment plan is named "<account name> · <detail>", where the detail is the note of the purchase or cash advance, or the name of its category when it has no note; without a detail, for loans and mortgages, and for what a credit card already owed (BR-ACC-041) when the user did not name it, the name is the account name. The name has 1 to 30 characters: the detail is cut to fit, and it is left out with its separator when fewer than 1 character of it would fit. The amount is the total of the first installment and the payment method is bank transfer. The name is automatic until the user edits it: while automatic it is written again when the note or the category of the purchase changes and when the user's language changes (a default category gives its catalog name in that language, BR-CAT-007); a name edited by the user stays.
 - **On violation:** —
-- **Source:** DEC-081, DEC-083
+- **Source:** DEC-081, DEC-083, DEC-297
 - **Status:** assumed
 - **Assumption:** Team decision; the source does not say how these planned payments are named.
 - **Applies to:** FR-ACC-014, FR-ACC-015

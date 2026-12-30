@@ -2121,3 +2121,109 @@ The card is that of FR-ACC-035.
   Then nothing is said of the next payments
 
 **Traceability:** FR-ACC-037 · BR-ACC-038, BR-ACC-013 · DEC-296
+
+### FR-ACC-038 — Installments of what a credit card already owed
+
+**Description:** A card that already had a debt when it was recorded says nothing of how it is paid. With what the user paid the last time the system knows how many installments are left and what they will cost.
+
+**Actor:** user · **Trigger:** creating a credit card with a debt, or saying how something that the card owes without installments is paid
+
+**Preconditions**
+- The account is an enabled credit card of the user that owes something without installments (BR-ACC-028).
+
+**Main flow**
+1. The user says how much they paid the last time.
+2. The system deduces how many installments are left (BR-ACC-040) and shows them with their interest.
+3. The user agrees, and the system plans them (BR-ACC-041).
+
+**Alternative and error flows**
+- **A1 — They do not know it:** the card is saved, and all it owes is without installments until the user says it.
+- **A2 — This month was already paid:** the first installment is that of the following month.
+- **A3 — Several purchases or cash advances:** the user says each one apart, with what is left of it and what is paid each month or how many installments are left. What is not said is owed without installments.
+- **A4 — A purchase recorded in one installment:** the user says in how many it is paid now, and the purchase says that number.
+- **A5 — Taken back:** while none of its installments was paid, it is owed without installments again.
+- **A6 — A payment that is not enough, an amount above what is owed without installments, or a number out of range** (BR-ACC-040, BR-ACC-041): nothing changes.
+- **A7 — Without a connection:** it is saved on the device and uploaded later (BR-XCT-008).
+
+**Postconditions**
+- The balance of the card does not change.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| amount | money | yes | 0.01 to what is owed without installments; of a purchase, also up to its amount | all of it | BR-ACC-041 |
+| last payment | money | this or the number of installments | covers the interest of a month and needs 60 months at most | none | BR-ACC-040 |
+| installments left | integer | this or the last payment | 1–60 | none | BR-ACC-041 |
+| kind | enum | no | purchase, cash advance | purchase | BR-ACC-041 |
+| monthly rate | percentage | no | 0–100 with up to 4 decimals | that of the card for its kind | BR-ACC-041 |
+| this month was already paid | yes/no | no | — | no | BR-ACC-041 |
+| name | text | no | 1–30 characters | none | BR-ACC-041 |
+
+**Acceptance criteria**
+
+The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for cash advances, cut on day 15 and paid on day 5. Today is 2026-12-20.
+
+- **AC-ACC-038-01 — From the last payment (BR-ACC-040)**
+  Given a new "Visa" that owes 449,129.25
+  When the user says that they paid 50,000.00 the last time
+  Then 10 installments of 50,000.00 are left, from 2027-01-05 to 2027-10-05, with 50,870.75 of interest; once saved, the card owes 449,129.25, its minimum payment is 50,000.00, and the interest expected is 50,870.75 with nothing paid
+- **AC-ACC-038-02 — Left for later (A1)**
+  Given that card saved without saying it, whose minimum payment is 449,129.25
+  When the user says it another day
+  Then it has the same installments as in AC-ACC-038-01
+- **AC-ACC-038-03 — The last one takes what is left (BR-ACC-040)**
+  Given a debt of 549,129.25
+  When the last payment was 54,245.16
+  Then 12 installments are left, 11 of 54,245.16 and one of 23,132.88, with 70,700.39 of interest
+- **AC-ACC-038-04 — Less than a tenth of an installment (BR-ACC-040)**
+  Given a debt of 449,129.25
+  When the last payment was 49,800.00
+  Then 10 installments are left, the last one of 51,989.95
+- **AC-ACC-038-05 — This month was already paid (A2)**
+  Given the card of AC-ACC-038-01
+  When the user says that the payment of January was already made
+  Then the 10 installments go from 2027-02-05 to 2027-11-05
+- **AC-ACC-038-06 — A payment that is not enough (BR-ACC-040)**
+  Given a debt of 1,000,000.00
+  When the last payment was 20,000.00, or 24,000.00
+  Then the first is refused because it only covers the interest, and the second because it needs more than 60 installments; with 28,800.00 there are 60
+- **AC-ACC-038-07 — Paid whole in the next payment (BR-ACC-040)**
+  Given a debt of 100,000.00
+  When the last payment was 300,000.00
+  Then nothing is put in installments and the minimum payment is 100,000.00
+- **AC-ACC-038-08 — Several debts (A3)**
+  Given "Visa" that owes 649,129.25
+  When the user says that 449,129.25 are paid with 50,000.00 a month and 100,000.00 are a cash advance with 36 installments left
+  Then the minimum payment is 154,245.16 and the next one 54,245.16; 100,000.00 are without installments and the interest expected is 103,696.34
+- **AC-ACC-038-09 — More than what has no installments (BR-ACC-041)**
+  Given the card of AC-ACC-038-08, with 100,000.00 left without installments
+  When the user puts 100,000.01 in installments, or 100,000.00 in 0 or 61
+  Then it is refused and nothing changes
+- **AC-ACC-038-10 — A card whose installments go down (BR-ACC-040, BR-ACC-037)**
+  Given a card at 2 % a month whose installments go down, that owes 900,000.00
+  When the last payment was 120,000.00
+  Then 9 installments are left, of 118,000.00, 116,000.00 and so on, each with 100,000.00 of principal, and 90,000.00 of interest
+- **AC-ACC-038-11 — A purchase recorded in one installment (A4)**
+  Given "Visa" with a laptop paid with 50,000.00 a month and a purchase of 100,000.00 in one installment of 2026-12-14
+  When the user puts that purchase in 4 installments
+  Then the minimum payment goes from 150,000.00 to 76,262.38, the purchase says 4 installments, and its amount and the balance do not change
+- **AC-ACC-038-12 — Taken back (A5)**
+  Given the cash advance of AC-ACC-038-08
+  When the user takes it back
+  Then 200,000.00 are owed without installments; with one of its installments paid it is refused
+- **AC-ACC-038-13 — A card without transactions changes its debt (BR-ACC-041, BR-ACC-008)**
+  Given the card of AC-ACC-038-01, without transactions
+  When the user changes its name, and then what it owes
+  Then the first change keeps its installments and the second takes them back
+- **AC-ACC-038-14 — Another rate (BR-ACC-041)**
+  Given "Visa" that owes 800,000.00 which came from another bank at 1.2 % a month
+  When the user puts them in 24 installments with that rate
+  Then each installment is 38,561.65 but the last one, 38,561.70, and the interest is 125,479.65
+
+**Edge cases**
+- A card without its days: the first installment falls due one month after today, and nothing is asked about this month.
+- A purchase put in installments and refunded later lowers its own installments (BR-TRX-031).
+- The interest paid before that day is not known and is not part of any figure.
+
+**Traceability:** FR-ACC-038 · BR-ACC-040, BR-ACC-041, BR-ACC-028, BR-ACC-013, BR-ACC-037 · DEC-297

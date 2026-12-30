@@ -2587,3 +2587,18 @@
   - Before a purchase or a cash advance is recorded, the user sees how the next payment and the one after it change.
   - The figures are an estimate: banks charge interest by days, and the statement of the bank prevails.
 - **Changes:** FR-ACC-035, FR-ACC-036, FR-ACC-037, BR-ACC-038, BR-ACC-039, AC-ACC-035-01 to AC-ACC-035-10, AC-ACC-036-01 to AC-ACC-036-04, AC-ACC-037-01 to AC-ACC-037-05, UI-ACC-008 (new); FR-ACC-023, UI-TRX-004 (amended).
+
+### DEC-297 — Installments of what a credit card already owed
+
+- **Date:** 2026-12-29
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - When a credit card is created with a debt, the user can say how much they paid the last time. The number of installments left and their interest come from that figure; nothing else is asked, and it can be left empty.
+  - It can also be said another day, in any credit card that owes something without installments.
+  - A debt made of several purchases or cash advances is said one by one, with what is left of each and either what is paid each month or how many installments are left. A single total for different debts gives a wrong number of installments and a wrong interest. What is not said counts as bought in one installment.
+  - The installments keep the amount the user paid, and the last one takes what is left.
+  - A purchase recorded in one installment can be put in installments in the same way, since banks allow it after the purchase.
+  - The interest paid before that day is not known, so it counts from then on.
+  - Neither the balance of the card nor what was recorded changes, but the number of installments that a purchase says.
+- **Changes:** FR-ACC-038, BR-ACC-040, BR-ACC-041, AC-ACC-038-01 to AC-ACC-038-14, UI-ACC-009 (new); BR-ACC-039, BR-PLN-014 (amended).
