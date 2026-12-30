@@ -13,21 +13,23 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * A plan of a credit card in course: how it is charged, what is [pending] of it by date, when the rest was [paid], whether
- * it is of a [purchase], and the installments that each payment ahead or refund [replaced], which return when that movement
- * is deleted. So whatever changes the plan changes them as well.
+ * A plan of a credit card in course: how it is charged, what is [pending] of it by date, when the rest was [paid], what the
+ * card was used for, null for another part of its debt, and the installments that each payment ahead or refund [replaced],
+ * which return when that movement is deleted. So whatever changes the plan changes them as well.
  */
 data class PlanInCourse(
     val terms: PlanTerms,
     val pending: List<Installment>,
     val paid: List<LocalDate> = emptyList(),
-    val purchase: Boolean = false,
+    val use: CardUse? = null,
     val replaced: List<List<Installment>> = emptyList(),
 ) {
+    internal val isPurchase: Boolean get() = use != null && use != CardUse.ADVANCE
+
     /** BR-ACC-037: it charged as [charging] says, or the same one when it already is, or has no interest. */
     fun charged(charging: CardCharging): PlanInCourse {
         if (terms.monthlyRate.signum() == 0) return this
-        val untouched = purchase && paid.isEmpty()
+        val untouched = isPurchase && paid.isEmpty()
         val now = charging.again(pending, terms, untouched)
         return if (now.terms == terms) this else copy(terms = now.terms, pending = now.installments, replaced = replaced.map { charging.again(it, terms, untouched).installments })
     }
@@ -35,6 +37,12 @@ data class PlanInCourse(
     /** BR-ACC-042: what of [pending] a closed statement of the card already charged, or is overdue, which stays; and the rest, which can change. */
     fun split(cycle: CardCycle?, today: LocalDate): Pair<List<Installment>, List<Installment>> = pending.partition { CardPlans.isCharged(it.dueDate, cycle, today) }
 }
+
+/**
+ * What the user says of the installments of a plan (FR-ACC-039): how many are left, and whether they have [interest], with
+ * the rate the plan has, that of the card for its use when it has none, or [ratePercent], of a month and as typed.
+ */
+data class InstallmentsChange(val installments: Int, val interest: Boolean, val ratePercent: BigDecimal? = null)
 
 /**
  * A [plan] after a change of its installments (FR-ACC-039). It is [whole] when none of them had been charged or paid, so its
@@ -52,23 +60,26 @@ object CardPlans {
     /** What is due on [date] is in a closed statement (BR-ACC-034), or is overdue. */
     internal fun isCharged(date: LocalDate, cycle: CardCycle?, today: LocalDate): Boolean = date < today || cycle != null && date <= cycle.paymentOf(cycle.lastCut(today))
 
-    /**
-     * BR-ACC-042: what no closed statement has charged yet of [plan], in [installments], with its rate or with
-     * [ratePercent], of a month and as typed.
-     */
-    fun change(plan: PlanInCourse, installments: Int, ratePercent: BigDecimal?, card: CardTerms, today: LocalDate): RuleResult<PlanChange> {
+    /** BR-ACC-042: what no closed statement has charged yet of [plan], as the user [said]. */
+    fun change(plan: PlanInCourse, said: InstallmentsChange, card: CardTerms, today: LocalDate): RuleResult<PlanChange> {
+        val installments = said.installments
         val (stays, left) = plan.split(card.cycle, today)
         if (left.sumOf { it.principalMinor } == 0L) return RuleResult.rejected(CHANGE, "nothing_left")
         if (installments !in 1..Transactions.MAX_INSTALLMENTS) return RuleResult.rejected(CHANGE, "installments")
-        if (ratePercent?.let(Rates::isPercent) == false) return RuleResult.rejected(CHANGE, "rate")
+        if (said.interest && said.ratePercent?.let(Rates::isPercent) == false) return RuleResult.rejected(CHANGE, "rate")
         val before = plan.terms
-        val rate = ratePercent?.let { Rates.monthly(it, RateType.MV) } ?: before.monthlyRate
+        val rate = when {
+            !said.interest -> BigDecimal.ZERO
+            said.ratePercent != null -> Rates.monthly(said.ratePercent, RateType.MV)
+            before.monthlyRate.signum() > 0 -> before.monthlyRate
+            else -> if (plan.use == CardUse.ADVANCE) card.advances else card.purchases
+        }
         val whole = stays.isEmpty() && plan.paid.isEmpty()
         if (installments == left.size && rate.compareTo(before.monthlyRate) == 0) return RuleResult.ok(PlanChange(plan, whole))
 
         val interestFromNow = before.monthlyRate.signum() == 0 && rate.signum() > 0
         // Nothing of this purchase had interest nor was charged, so it is charged as a new one.
-        val asNew = interestFromNow && whole && plan.purchase
+        val asNew = interestFromNow && whole && plan.isPurchase
         val terms = when {
             asNew -> card.charging.terms(rate, advance = false)
             interestFromNow -> card.charging.terms(rate, advance = true).copy(firstInterestFree = before.firstInterestFree)

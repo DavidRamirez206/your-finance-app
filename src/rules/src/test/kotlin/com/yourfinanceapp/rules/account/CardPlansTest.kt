@@ -29,10 +29,12 @@ class CardPlansTest {
     /** What a purchase made [on] a day has left after its first [paid] installments. */
     private fun CardTerms.bought(on: String, amountMinor: Long, installments: Int, paid: Int = 0, terms: PlanTerms = charging.terms(purchases, advance = false)): PlanInCourse {
         val all = Amortization.card(amountMinor, installments, terms, day(on), cycle)
-        return PlanInCourse(terms, all.drop(paid).mapIndexed { i, left -> left.copy(number = i + 1) }, all.take(paid).map { it.dueDate }, purchase = true)
+        return PlanInCourse(terms, all.drop(paid).mapIndexed { i, left -> left.copy(number = i + 1) }, all.take(paid).map { it.dueDate }, CardUse.PURCHASE)
     }
 
-    private fun CardTerms.change(plan: PlanInCourse, installments: Int, rate: String? = null, on: LocalDate = today) = CardPlans.change(plan, installments, rate?.let(::percent), this, on)
+    /** With the interest it has, without it when [rate] is 0, or with another rate. */
+    private fun CardTerms.change(plan: PlanInCourse, installments: Int, rate: String? = null, on: LocalDate = today) =
+        CardPlans.change(plan, InstallmentsChange(installments, rate?.let { it != "0" } ?: (plan.terms.monthlyRate.signum() > 0), rate?.takeIf { it != "0" }?.let(::percent)), this, on)
     private fun RuleResult<PlanChange>.ok() = (this as RuleResult.Ok).value
     private fun RuleResult<PlanChange>.left() = ok().plan.pending
     private fun refusal(result: RuleResult<*>) = (result as RuleResult.Rejected).violation.let { it.ruleId to it.detail }
@@ -102,11 +104,16 @@ class CardPlansTest {
         assertEquals(List(4) { 105_049_50L }, left.amounts())
         assertEquals(20_198_00, left.interest())
         assertEquals(bought.pending.map { it.dueDate }, left.map { it.dueDate })
+        // Without another rate it is that of the card, exact and for its use.
+        fun turnedOn(plan: PlanInCourse) = CardPlans.change(plan, InstallmentsChange(4, interest = true), visa.copy(purchases = BigDecimal("0.021594123456")), today).ok().plan.terms.monthlyRate
+        assertEquals(BigDecimal("0.021594123456"), turnedOn(bought))
+        assertEquals(BigDecimal("0.021594123456"), turnedOn(bought.copy(use = null)))
+        assertEquals(visa.advances, turnedOn(bought.copy(use = CardUse.ADVANCE)))
         // It is charged as the card does: with what was waiting only when nothing of the purchase was charged.
         val free = visa.copy(charging = CardCharging(PlanMethod.CONSTANT_PRINCIPAL, firstInterestFree = true))
         assertEquals(listOf(100_000_00L, 114_000_00, 104_000_00, 102_000_00), free.change(bought, 4, "2").left().amounts())
         assertEquals(PlanTerms(two, PlanMethod.CONSTANT_PRINCIPAL), free.change(bought.copy(paid = listOf(day("2026-12-05"))), 4, "2").ok().plan.terms)
-        assertEquals(PlanTerms(two, PlanMethod.CONSTANT_PRINCIPAL), free.change(bought.copy(purchase = false), 4, "2").ok().plan.terms)
+        assertEquals(PlanTerms(two, PlanMethod.CONSTANT_PRINCIPAL), free.change(bought.copy(use = null), 4, "2").ok().plan.terms)
         // One whose interest was taken away and comes back, on a card that charges it from the first payment again.
         val taken = free.change(bought, 4, "2").ok().plan.let { free.change(it, 4, "0").ok().plan }
         assertEquals(List(4) { 105_049_50L }, visa.change(taken, 4, "2").left().amounts())
@@ -198,7 +205,7 @@ class CardPlansTest {
         assertEquals("BR-ACC-042" to "nothing_left", refusal(visa.change(last, 6, on = day("2026-12-20"))))
         assertEquals(6, visa.change(last, 6).left().size)
         // Only the interest of the first month is left of one whose debt was paid ahead.
-        val interest = PlanInCourse(PlanTerms(two, firstInterestFree = true), listOf(Installment(1, day("2027-01-05"), 0, 12_000_00)), listOf(day("2026-12-05")), purchase = true)
+        val interest = PlanInCourse(PlanTerms(two, firstInterestFree = true), listOf(Installment(1, day("2027-01-05"), 0, 12_000_00)), listOf(day("2026-12-05")), CardUse.PURCHASE)
         assertEquals("BR-ACC-042" to "nothing_left", refusal(visa.change(interest, 6)))
     }
 
@@ -218,6 +225,11 @@ class CardPlansTest {
         assertFalse(visa.change(laptop, 1, "0").ok().none)
         assertFalse(visa.change(bought, 2).ok().none)
         assertFalse(visa.change(bought, 1, on = day("2026-12-20")).ok().none)
+        // The whole of it is then in the next payment, or in the one after it when it was bought after the last cut.
+        val charge = CardCharge("table", 4, bought.pending)
+        fun payments(on: String, afterCut: Boolean) = CardBook(-450_000_00, listOf(charge), cycle = visa.cycle, today = day(on)).takenBack(charge, afterCut).payments.map { it.date.toString() to it.amountMinor }
+        assertEquals(listOf("2026-12-05" to 50_000_00L, "2027-01-05" to 400_000_00L), payments("2026-12-14", afterCut = true))
+        assertEquals(listOf("2027-01-05" to 450_000_00L), payments("2026-12-20", afterCut = false))
     }
 
     @Test
@@ -266,7 +278,7 @@ class CardPlansTest {
             val card = CardTerms(charging, two, two, cycle)
             val on = day("2026-10-01").plusDays(random.nextLong(60))
             val terms = if (random.nextInt(4) == 0) PlanTerms(BigDecimal.ZERO) else charging.terms(two, advance = random.nextBoolean())
-            var plan = PlanInCourse(terms, Amortization.card(random.nextLong(1_000, 90_000_000), random.nextInt(1, 40), terms, on, cycle), purchase = random.nextBoolean())
+            var plan = PlanInCourse(terms, Amortization.card(random.nextLong(1_000, 90_000_000), random.nextInt(1, 40), terms, on, cycle), use = listOf(CardUse.PURCHASE, CardUse.ADVANCE, null).random(random))
             repeat(random.nextInt(4)) { if (plan.pending.size > 1) plan = plan.copy(pending = plan.pending.drop(1), paid = plan.paid + plan.pending.first().dueDate) }
             if (random.nextBoolean() && plan.pending.size > 1) {
                 val lowered = Prepayment.apply(plan.pending, plan.pending.owed() / 3, PrepayMode.entries.random(random), plan.terms).installments

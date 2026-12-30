@@ -3,6 +3,7 @@ package com.yourfinanceapp.backend.installments.application
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.rules.account.CardCharging
 import com.yourfinanceapp.rules.account.CardInstallments
+import com.yourfinanceapp.rules.account.CardUse
 import com.yourfinanceapp.rules.account.PlanInCourse
 import com.yourfinanceapp.rules.interest.Installment
 import com.yourfinanceapp.rules.interest.PlanIds
@@ -190,10 +191,10 @@ class InstallmentPlans {
 
     /** The plans of the credit card [accountId], or only [planId], with what can still change of them (BR-ACC-037, BR-ACC-042). */
     fun inCourse(db: JdbcClient, accountId: UUID, planId: UUID? = null): List<StoredPlan> {
-        class Row(val id: UUID, val paymentId: UUID, val origin: UUID?, val purchase: Boolean, val terms: PlanTerms)
+        class Row(val id: UUID, val paymentId: UUID, val origin: UUID?, val use: CardUse?, val terms: PlanTerms)
         val rows = db.sql(
             """
-            select p.id, pp.id, p.origin_transaction_id, coalesce(t.type = 'expense', false), p.monthly_rate, p.method, p.first_interest_free
+            select p.id, pp.id, p.origin_transaction_id, t.type, p.monthly_rate, p.method, p.first_interest_free
             from app.installment_plan p
             join app.planned_payment pp on pp.installment_plan_id = p.id
             left join app.transaction t on t.id = p.origin_transaction_id
@@ -201,7 +202,7 @@ class InstallmentPlans {
             """,
         ).params(accountId, planId).query { rs, _ ->
             Row(
-                rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), rs.getBoolean(4),
+                rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java), rs.getObject(3, UUID::class.java), rs.getString(4)?.let { CardUse.of(advance = it == "transfer", abroad = false) },
                 PlanTerms(rs.getBigDecimal(5), PlanMethod.fromCode(rs.getString(6))!!, rs.getBoolean(7)),
             )
         }.list()
@@ -211,7 +212,7 @@ class InstallmentPlans {
         return rows.map { row ->
             val paid = db.sql("select due_date from app.occurrence where planned_payment_id = ? and state <> 'pending' order by due_date").param(row.paymentId).query(LocalDate::class.java).list()
             val by = lowered[row.paymentId.toString()].orEmpty()
-            StoredPlan(row.id, row.origin, by, PlanInCourse(row.terms, pending(db, row.paymentId), paid, row.purchase, by.map { it.second.installments }))
+            StoredPlan(row.id, row.origin, by, PlanInCourse(row.terms, pending(db, row.paymentId), paid, row.use, by.map { it.second.installments }))
         }
     }
 

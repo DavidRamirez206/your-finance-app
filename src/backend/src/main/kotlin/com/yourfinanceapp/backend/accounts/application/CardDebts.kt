@@ -14,6 +14,7 @@ import com.yourfinanceapp.rules.account.CardPart
 import com.yourfinanceapp.rules.account.CardPlans
 import com.yourfinanceapp.rules.account.CardTerms
 import com.yourfinanceapp.rules.account.CreditCards
+import com.yourfinanceapp.rules.account.InstallmentsChange
 import com.yourfinanceapp.rules.interest.PlanMethod
 import com.yourfinanceapp.rules.interest.RateType
 import com.yourfinanceapp.rules.interest.Rates
@@ -158,8 +159,11 @@ class TakeBackInstallmentsHandler(private val support: AccountSupport, private v
     }
 }
 
-/** [installments] for what is left of the plan [id] of a credit card, and its monthly rate, in percent, when it is another one. */
-data class ChangeInstallmentsPayload(val id: UUID, val installments: Int, val ratePercent: BigDecimal? = null)
+/**
+ * [installments] for what is left of the plan [id] of a credit card, and whether they have [interest]: with the rate it has,
+ * that of the card when it has none, or [ratePercent], of a month.
+ */
+data class ChangeInstallmentsPayload(val id: UUID, val installments: Int, val interest: Boolean, val ratePercent: BigDecimal? = null)
 
 /** FR-ACC-039, BR-ACC-042: what no closed statement of a credit card has charged yet of one of its plans is paid in other installments. No balance changes. */
 @Component
@@ -171,7 +175,7 @@ class ChangeInstallmentsHandler(private val support: AccountSupport, private val
         val db = context.db
         val card = cards.lock(db, cards.ofPlan(db, payload.id).first, CardPlans.CHANGE)
         val stored = plans.inCourse(db, card.id, payload.id).single()
-        val change = CardPlans.change(stored.plan, payload.installments, payload.ratePercent, card.terms, cards.today(context)).orRejectWithReason()
+        val change = CardPlans.change(stored.plan, InstallmentsChange(payload.installments, payload.interest, payload.ratePercent), card.terms, cards.today(context)).orRejectWithReason()
         if (change.none) plans.takeBack(db, stored.id, stored.transactionId)
         else {
             if (change.plan != stored.plan) plans.change(db, context.userId, stored, change.plan)

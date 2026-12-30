@@ -107,6 +107,10 @@ data class CardBook(
     /** BR-ACC-042: it with the plan of [charge] changed. */
     fun changed(charge: CardCharge): CardBook = copy(charges = charges.map { if (it.id == charge.id) charge else it })
 
+    /** BR-ACC-041: it with what [charge] holds owed without installments again; [afterCut], when it was bought after the last cut. */
+    fun takenBack(charge: CardCharge, afterCut: Boolean): CardBook =
+        copy(charges = charges.filter { it.id != charge.id }, afterCutMinor = afterCutMinor + if (afterCut) charge.owedMinor else 0)
+
     /** It with [amountMinor] more charged on [day] without installments. */
     fun charged(amountMinor: Long, day: LocalDate): CardBook =
         copy(balanceMinor = balanceMinor - amountMinor, afterCutMinor = afterCutMinor + if (cycle != null && day > cycle.lastCut(today)) amountMinor else 0)

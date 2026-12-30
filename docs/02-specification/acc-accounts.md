@@ -2261,7 +2261,8 @@ The card of these criteria is "Visa", at 2 % a month for purchases and 2.5 % for
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | installments left | integer | yes | 1–60 | those left to change | BR-ACC-042 |
-| monthly rate | percentage | no | 0–100 with up to 4 decimals | the one it has | BR-ACC-042 |
+| with interest | yes/no | yes | — | as it is now | BR-ACC-042 |
+| monthly rate | percentage | no | 0–100 with up to 4 decimals | the one it has or, without one, that of the card for its kind | BR-ACC-042 |
 
 **Acceptance criteria**
 

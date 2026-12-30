@@ -35,7 +35,9 @@ class CardPlansIT : IntegrationTest() {
         val category = one(user, "select id::text from app.category where default_key = 'food_drinks_restaurant'")
         ok(run(user, "RecordTransaction", mapOf("id" to id, "type" to "expense", "amountMinor" to amount, "accountId" to card, "categoryId" to category, "note" to "Laptop", "paymentMethod" to "credit_card", "installments" to installments, "interestFree" to free)))
     }
-    private fun change(user: TestUser, plan: UUID, installments: Int, rate: String? = null) = run(user, "ChangeInstallments", mapOf("id" to plan, "installments" to installments, "ratePercent" to rate))
+    /** With interest unless [rate] is 0: that of the plan, or of the card when it has none, or [rate]. */
+    private fun change(user: TestUser, plan: UUID, installments: Int, rate: String? = null) =
+        run(user, "ChangeInstallments", mapOf("id" to plan, "installments" to installments, "interest" to (rate != "0"), "ratePercent" to rate?.takeIf { it != "0" }))
 
     private fun one(user: TestUser, sql: String, vararg params: Any): String? = asUser(user) { it.sql(sql).params(*params).query(String::class.java).list().firstOrNull() }
     private fun balance(user: TestUser, account: UUID) = one(user, "select balance_minor::text from app.account where id = ?", account)!!.toLong()
@@ -128,7 +130,7 @@ class CardPlansIT : IntegrationTest() {
         val purchase = buy(user, card, 400_000_00, 4, free = true)
         val plan = planOf(purchase)
         assertEquals("4 true false", says(user, purchase))
-        ok(change(user, plan, 4, "2"))
+        ok(change(user, plan, 4))
         assertEquals(List(4) { 105_049_50L }, left(user, plan).map { it.amount })
         assertEquals("4 false false", says(user, purchase))
         ok(change(user, plan, 12))
@@ -141,7 +143,7 @@ class CardPlansIT : IntegrationTest() {
         ok(change(user, plan, 6, "0"))
         assertEquals("6 true false", says(user, purchase))
 
-        assertEquals(0, ok(change(user, plan, 1)).body["result"]["installments"].asInt())
+        assertEquals(0, ok(change(user, plan, 1, "0")).body["result"]["installments"].asInt())
         assertEquals("1 false false", says(user, purchase))
         assertEquals(emptyList(), rows(user, plan))
         assertNull(one(user, "select id::text from app.installment_plan where id = ?", plan))
