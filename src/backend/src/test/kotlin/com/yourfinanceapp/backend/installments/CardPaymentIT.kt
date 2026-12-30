@@ -56,8 +56,8 @@ class CardPaymentIT : IntegrationTest() {
         ).param(payment).query(String::class.java).list()
     }
 
-    /** A card like that of the specification, with its laptop: 528,767.06 in 12 of 50,000.00, with those of November and December paid. */
-    private inner class Visa(checking: Long = 1_000_000_00, cardExtra: Map<String, Any?> = emptyMap()) {
+    /** A card like that of the specification, with its laptop: 528,767.06 in 12 of 50,000.00, with those of November and December [paid]. */
+    private inner class Visa(checking: Long = 1_000_000_00, cardExtra: Map<String, Any?> = emptyMap(), paid: Int = 2) {
         val user = registerUser()
         val card = account(user, "Visa", "credit_card", 0, *(terms + cardExtra).toList().toTypedArray())
         val from = account(user, "Checking", "checking", checking + 100_000_00)
@@ -66,7 +66,7 @@ class CardPaymentIT : IntegrationTest() {
         init {
             on("2026-10-10")
             laptop = buy(user, card, 528_767_06, 12)
-            for (day in listOf("2026-11-05", "2026-12-05")) { on(day); installment(laptop) }
+            for (day in listOf("2026-11-05", "2026-12-05").take(paid)) { on(day); installment(laptop) }
             on("2026-12-14")
         }
 
@@ -344,6 +344,107 @@ class CardPaymentIT : IntegrationTest() {
             assertEquals(listOf("transfer Dollars 1025", "expense Dollars 225"), recorded(id))
             assertEquals(87_50L to -408_111_84L, balance(user, dollars) to balance(user, card))
             assertEquals("COP 898259", one(user, "select trim(original_currency) || ' ' || original_amount_minor from app.transaction where id = ?::uuid", CardPaymentIds.interest(id.toString())))
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-29 AC-ACC-042-30 AC-ACC-042-38 the bank charged another interest, and back again`() {
+        with(Visa()) {
+            on("2026-12-20")
+            val before = rows(user, laptop) to balances()
+            for ((amount, interest) in listOf(52_000_00L to 10_982_59L, 49_500_00L to 8_482_59L)) {
+                val id = pay(amount, 50_000_00, "moreInterestMinor" to amount - 50_000_00)
+                assertEquals(listOf("transfer Checking 4101741", "expense Checking $interest"), recorded(id))
+                assertEquals(Row("2027-01-05", 41_017_41, interest, "confirmed"), rows(user, laptop)[2])
+                assertEquals("$interest", one(user, "select interest_minor::text from app.installment where plan_id = ? and due_date = '2027-01-05'", planOf(laptop)))
+                assertEquals(before.first.drop(3), left())
+                assertEquals(-408_111_84, balance(user, card))
+                asksFor(50_000_00)
+                ok(delete(CardPaymentIds.interest(id.toString())))
+                assertEquals(before, rows(user, laptop) to balances())
+            }
+            // With part of it paid ahead, all that was calculated comes back too.
+            val more = pay(152_000_00, 50_000_00, "moreInterestMinor" to 2_000_00)
+            assertEquals(List(6) { 50_000_00L } + 32_209_50L, left().map { it.amount })
+            ok(delete(CardPaymentIds.transfer(more.toString())))
+            assertEquals(before, rows(user, laptop) to balances())
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-31 AC-ACC-042-34 AC-ACC-042-38 the bank charged only the interest, and back again`() {
+        with(Visa()) {
+            val advance = advance()
+            on("2026-12-20")
+            fun all() = listOf(rows(user, laptop), rows(user, advance), balances())
+            val before = all()
+            val id = pay(52_500_00, 54_245_16, "interestOnly" to payment(advance))
+            assertEquals(listOf("transfer Checking 4101741", "expense Checking 1148259"), recorded(id))
+            assertEquals(Row("2027-01-05", 0, 2_500_00, "confirmed"), rows(user, advance).first())
+            assertEquals(listOf(Row("2027-02-05", 1_745_16, 2_500_00, "pending"), "2030-01-05", 36), left(advance).let { listOf(it.first(), it.last().due, it.size) })
+            assertEquals(100_000_00, left(advance).sumOf { it.principal })
+            asksFor(54_245_16)
+            ok(delete(CardPaymentIds.transfer(id.toString())))
+            assertEquals(before, all())
+            // Of all of them: there is no transfer, and the main movement is the expense.
+            val both = pay(11_482_59, 54_245_16, "interestOnly" to "all")
+            assertEquals(listOf("expense Checking 1148259"), recorded(both))
+            assertEquals(10 to 36, left().size to left(advance).size)
+            assertEquals("2027-11-05", left().last().due)
+            ok(delete(CardPaymentIds.interest(both.toString())))
+            assertEquals(before, all())
+            assertEquals("br_acc_046.interest_only", reason(send(52_500_00, 54_245_16, "interestOnly" to "other")))
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-32 AC-ACC-042-38 late interest is an expense of its own`() {
+        with(Visa(paid = 1)) {
+            on("2026-12-20")
+            val before = rows(user, laptop) to balances()
+            val id = pay(100_402_13, 100_000_00, "moreInterestMinor" to 402_13)
+            assertEquals(listOf("transfer Checking 8123056", "expense Checking 1876944", "expense Checking 40213"), recorded(id).sortedDescending().let { listOf(it[0], it[2], it[1]) })
+            assertEquals("financial_expenses_loans_interest 40213", one(user, "select c.default_key || ' ' || t.amount_minor from app.transaction t join app.category c on c.id = t.category_id where t.id = ?::uuid", CardPaymentIds.lateInterest(id.toString())))
+            assertEquals(before.first.drop(1).take(2).map { it.copy(state = "confirmed") }, rows(user, laptop).drop(1).take(2))
+            assertEquals(-408_111_84, balance(user, card))
+            asksFor(50_000_00)
+            ok(delete(CardPaymentIds.lateInterest(id.toString())))
+            assertEquals(before, rows(user, laptop) to balances())
+            assertEquals(emptyList(), recorded(id))
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-35 AC-ACC-042-37 everything for what the bank says, and what cannot be interest`() {
+        with(Visa()) {
+            on("2026-12-20")
+            val before = rows(user, laptop) to balances()
+            val id = pay(459_000_00, 50_000_00, "moreInterestMinor" to 888_16)
+            assertEquals(listOf("transfer Checking 44912925", "expense Checking 987075"), recorded(id))
+            assertEquals(emptyList<Row>() to 0L, left() to balance(user, card))
+            ok(delete(CardPaymentIds.transfer(id.toString())))
+            assertEquals(before, rows(user, laptop) to balances())
+            for (more in listOf(100_000_00L, 13_473_88L, -8_982_60L)) assertEquals("br_acc_046.not_interest", reason(send(50_000_00 + more, 50_000_00, "moreInterestMinor" to more)))
+            assertEquals(before, rows(user, laptop) to balances())
+        }
+    }
+
+    @Test
+    fun `AC-ACC-042-39 late interest from another currency`() {
+        with(Visa(paid = 1)) {
+            asUser(user) { it.sql("insert into app.user_currency (user_id, code) values (?, 'USD') on conflict do nothing").param(user.id).update() }
+            val dollars = account(user, "Dollars", "savings", 100_00, "currency" to "USD")
+            on("2026-12-20")
+            val id = UUID.randomUUID()
+            ok(run(user, "PayCard", mapOf("id" to id, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "moreInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 4_79)))
+            assertEquals(setOf("transfer Dollars 2031", "expense Dollars 469", "expense Dollars 10"), recorded(id).toSet())
+            assertEquals("COP 40213", one(user, "select trim(original_currency) || ' ' || original_amount_minor from app.transaction where id = ?::uuid", CardPaymentIds.lateInterest(id.toString())))
+            // When there is not 0.01 for it, it is part of the interest.
+            ok(delete(CardPaymentIds.transfer(id.toString())))
+            val other = UUID.randomUUID()
+            ok(run(user, "PayCard", mapOf("id" to other, "accountId" to card, "payingAccountId" to dollars, "amountMinor" to 100_402_13, "askedMinor" to 100_000_00, "moreInterestMinor" to 402_13, "paidTransferMinor" to 20_31, "paidInterestMinor" to 1)))
+            assertEquals(listOf("transfer Dollars 2031", "expense Dollars 1"), recorded(other))
+            assertEquals("COP 1917157", one(user, "select trim(original_currency) || ' ' || original_amount_minor from app.transaction where id = ?::uuid", CardPaymentIds.interest(other.toString())))
         }
     }
 

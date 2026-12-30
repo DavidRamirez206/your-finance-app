@@ -74,12 +74,19 @@ object Prepayment {
  * The installments a payment ahead replaced, kept with its transaction so deleting it leaves the plan
  * as it was (BR-ACC-029). Written as text: `payment id|amount shown|date:principal:interest;…`, each
  * with `:insurance` when it has it. The payment of a whole credit card can lower several plans (BR-ACC-044), one per line;
- * one with the id of the card and no installments says what it put in it aside from them ([aside]).
+ * one with the id of the card and no installments says what it put in it aside from them ([aside]), and one that ends in
+ * `|billed` has what was calculated of the installments it paid for which the bank charged another amount (BR-ACC-046).
  */
-data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>) {
-    fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" + if (it.insuranceMinor > 0) ":${it.insuranceMinor}" else "" }
+data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val installments: List<Installment>, val billed: Boolean = false) {
+    fun encode(): String = "$paymentId|$amountMinor|" + installments.joinToString(";") { "${it.dueDate}:${it.principalMinor}:${it.interestMinor}" + if (it.insuranceMinor > 0) ":${it.insuranceMinor}" else "" } +
+        if (billed) "|$BILLED" else ""
 
     companion object {
+        private const val BILLED = "billed"
+
+        /** Of the plans written by [encode], those that a movement lowered, with what was pending before it. */
+        fun lowered(text: String?): List<PrepaidPlan> = decode(text).filter { !it.billed && it.installments.isNotEmpty() }
+
         /** What a payment put in the card [accountId] besides the principal of its installments; null when it is nothing. */
         fun aside(accountId: String, amountMinor: Long): PrepaidPlan? = if (amountMinor == 0L) null else PrepaidPlan(accountId, amountMinor, emptyList())
 
@@ -92,11 +99,11 @@ data class PrepaidPlan(val paymentId: String, val amountMinor: Long, val install
         /** The plans written by [encode]; none for anything else. */
         fun decode(text: String?): List<PrepaidPlan> = try {
             text?.split('\n')?.map { line ->
-                val (payment, amount, rows) = line.split('|').also { require(it.size == 3) }
+                val (payment, amount, rows) = line.split('|').also { require(it.size == 3 || it.size == 4 && it[3] == BILLED) }
                 PrepaidPlan(payment, amount.toLong(), if (rows.isEmpty()) emptyList() else rows.split(';').mapIndexed { i, row ->
                     val parts = row.split(':')
                     Installment(i + 1, LocalDate.parse(parts[0]), parts[1].toLong(), parts[2].toLong(), parts.getOrNull(3)?.toLong() ?: 0)
-                })
+                }, billed = line.endsWith("|$BILLED"))
             }.orEmpty()
         } catch (_: RuntimeException) {
             emptyList()

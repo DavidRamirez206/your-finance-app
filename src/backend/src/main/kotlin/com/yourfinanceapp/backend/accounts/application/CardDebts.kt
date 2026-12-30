@@ -122,7 +122,7 @@ class CardDebts {
         val fees = db.sql(
             "select o.id, o.due_date, pp.amount_minor from app.occurrence o join app.planned_payment pp on pp.id = o.planned_payment_id where pp.card_id = ? and o.state = 'pending'",
         ).param(card.id).query { rs, _ -> FeeCharge(rs.getString(1), rs.getObject(2, LocalDate::class.java), rs.getLong(3)) }.list()
-        return CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context), paidSinceCut(db, card, context))
+        return CardBook(card.balanceMinor, charges, afterCut(db, card, context), fees, card.terms.cycle, today(context), paidSinceCut(db, card, context), card.terms.highestRate)
     }
 }
 

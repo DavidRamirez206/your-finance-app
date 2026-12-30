@@ -2558,6 +2558,8 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 - **A8 — Deleting it:** while everything it recorded is the latest of its accounts, all of it returns to how it was (BR-ACC-045).
 - **A9 — Without a connection:** it is recorded on the device and uploaded later (BR-XCT-008); when the account that pays is a joint one, it needs a connection.
 - **A10 — Below what the closed statements ask for:** the system shows what is missing, which is still asked for (BR-ACC-044).
+- **A11 — The bank asked for another amount:** the user says so, the system shows what the difference is taken for (BR-ACC-046) and records that amount.
+- **A12 — A difference that cannot be interest:** nothing is recorded, and the user is told that something may not be recorded yet.
 
 **Postconditions**
 - The card owes less by the amount paid minus the interest, and the expenses change only by the interest.
@@ -2569,6 +2571,7 @@ The card and "Laptop" are those of FR-ACC-039: 449,129.25 owed at 2 % a month in
 | amount | money, in the currency of the card | yes | 0.01–999,999,999.00 | the minimum payment | BR-ACC-044 |
 | choice | fewer or lower installments | only when something is paid ahead | — | fewer | BR-ACC-029 |
 | debt that goes down first | reference to a plan, or what is owed without installments | no | — | the one with the highest rate | BR-ACC-044 |
+| what the bank charged | more or less interest, or only that of a debt | no | the limits of BR-ACC-046 | what was calculated | BR-ACC-046 |
 | account that pays | reference | yes | an enabled account that is not a debt account | the one of BR-ACC-028 | BR-ACC-045 |
 
 **Acceptance criteria**
@@ -2687,6 +2690,54 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
   Given "Visa", with a purchase of 100,000.00 in one installment on 2026-12-16 and a charge of 20,000.00 of its handling fee of 2026-12-12, not recorded yet
   When the user pays the 70,000.00 that it asks for, and when they pay 5,000.00 instead
   Then the first time the next payment is 150,000.00, until 2027-02-05; the second one 65,000.00 are still asked for until 2027-01-05, and 150,000.00 until 2027-02-05
+- **AC-ACC-042-29 — The bank charged more interest (A11, BR-ACC-046)**
+  Given "Visa"
+  When the user pays 52,000.00 and says that the bank asked for them
+  Then the expense is of 10,982.59 and the transfer of 41,017.41; "Visa" owes 408,111.84 and its next payment is 50,000.00, until 2027-02-05; 31,344.78 of interest are paid and 73,232.94 are expected
+- **AC-ACC-042-30 — The bank charged less interest (A11, BR-ACC-046)**
+  Given "Visa"
+  When the user pays 49,500.00 and says that the bank asked for them
+  Then the expense is of 8,482.59 and the transfer of 41,017.41, nothing is missing, and 70,732.94 of interest are expected
+- **AC-ACC-042-31 — The bank charged only the interest (A11, BR-ACC-046)**
+  Given "Visa"
+  When the user pays 8,982.59 and says that the bank asked for them
+  Then only an expense is recorded; "Visa" still owes 449,129.25, in 10 installments of 50,000.00 from 2027-02-05 to 2027-11-05, and 80,215.53 of interest are expected
+- **AC-ACC-042-32 — Late interest (A11, BR-ACC-046, BR-ACC-045)**
+  Given "Visa", whose installment of January was not paid, on 2027-01-20
+  When the user pays 100,410.17, which is what the bank asked for
+  Then the transfer is of 82,855.17, the expense for interest of 17,144.83, and one of 410.17 for the late interest is recorded apart; "Visa" owes 366,274.08, its next payment is 50,000.00 and 71,232.94 of interest are still expected
+- **AC-ACC-042-33 — More interest of several debts (BR-ACC-046)**
+  Given "Visa" with a cash advance of 100,000.00 in 36 installments, of 2026-12-14, which asks for 54,245.16
+  When the user pays 55,245.16 and says that the bank asked for them
+  Then the installment of the laptop has 9,764.87 of interest and that of the advance 2,717.72
+- **AC-ACC-042-34 — Only the interest of one debt (BR-ACC-046)**
+  Given that card
+  When the user pays 52,500.00 and says that the bank asked for them
+  Then the expense is of 11,482.59 and the transfer of 41,017.41; the advance still owes 100,000.00, in 36 installments that end on 2030-01-05, and the laptop has 9 left
+- **AC-ACC-042-35 — Everything, for what the bank says (BR-ACC-046)**
+  Given "Visa", where everything that is owed today is 458,111.84
+  When the user pays 459,000.00, and when they pay 457,500.00 instead, saying that the bank asked for them
+  Then both times the transfer is of 449,129.25, nothing is owed and nothing is in favor of the user; the expense is of 9,870.75 the first time and of 8,370.75 the second one
+- **AC-ACC-042-36 — Interest of what has no installments (BR-ACC-046)**
+  Given a card at those rates where only 100,000.00 were bought, in one installment, on 2026-12-14
+  When the user pays 102,000.00 and says that the bank asked for them
+  Then the transfer is of 100,000.00 and the expense of 2,000.00, and every figure of what the card costs is 0
+- **AC-ACC-042-37 — What cannot be interest (A12, BR-ACC-046)**
+  Given "Visa"
+  When the user pays 150,000.00 and says that the bank asked for them
+  Then nothing is recorded, and the user is told that something may not be recorded; the most that is taken for what the bank charged is 63,473.87
+- **AC-ACC-042-38 — Deleting it (A8, BR-ACC-045)**
+  Given the payment of 52,000.00, that of 8,982.59 or that of 100,410.17
+  When the user deletes one of its transactions
+  Then all of them are deleted, and the installments return with their dates, 50,000.00 each, and what the card costs is what it was
+- **AC-ACC-042-39 — From another currency (A5, BR-ACC-045)**
+  Given "Dollars" in USD, at 4,000.00 COP for each one, on 2027-01-20
+  When the user pays those 100,410.17 from "Dollars"
+  Then 20.71 USD leave it for the card, 4.29 for the interest and 0.10 for the late interest
+- **AC-ACC-042-40 — Saying why (BR-ACC-046)**
+  Given "Visa"
+  When the user gives 50,200.00, 52,000.00, 49,900.00, 30,000.00, 8,982.59 and 150,000.00
+  Then the first and the third ones are taken for what the bank charged unless the user says otherwise; for each one that can be interest the system shows how much more or less it is, or that only the interest was charged, and for the last one, that something may not be recorded
 
 **Edge cases**
 - A card without its days has no closed statement: it asks for its minimum payment, and what is beyond it is paid ahead.
@@ -2694,5 +2745,8 @@ The card is that of FR-ACC-035: "Visa", at 2 % a month for purchases and 2.5 % f
 - What was bought after the last cut stays for its own payment, unless the user says that it goes down.
 - Paying in several parts what a card asks for leaves it as paying it at once.
 - What is missing of an installment can be put in installments again, as anything owed without them (FR-ACC-038).
+- With something overdue, a statement below what was calculated has less interest, never less of what is overdue.
+- A debt with two installments in the payment cannot have been charged only its interest.
+- Late interest that is paid in part is recorded for what was paid; the rest comes in the next statement.
 
-**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302
+**Traceability:** FR-ACC-042 · BR-ACC-044, BR-ACC-045, BR-ACC-046, BR-ACC-004, BR-ACC-013, BR-ACC-028, BR-ACC-029, BR-ACC-038, BR-PLN-010, BR-TRX-010 · DEC-301, DEC-302, DEC-303

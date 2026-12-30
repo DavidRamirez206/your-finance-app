@@ -38,6 +38,7 @@
 | installment | cuota | One periodic payment of an installment plan. | SRC L192 | defined |
 | installment plan | plan de cuotas | Schedule of installments generated for a credit card purchase, a cash advance, a loan or a mortgage. | DEC-046 | defined |
 | constant-principal amortization | abono a capital constante | Each installment repays the same principal plus interest on the outstanding balance, so it goes down every month. Used on the credit cards that charge that way. | DEC-046, DEC-295 | defined |
+| late interest | intereses de mora | What a bank charges for paying after the date. It does not raise the debt nor the interest expected. | DEC-303 | defined |
 | minimum payment | pago mínimo | Everything a credit card asks for on its next payment date: installments, purchases in one, charges of the bank and what is overdue. | DEC-296 | defined |
 | interest expected | intereses esperados | Interest of what is in 2 or more installments on a credit card when the minimum is always paid. | DEC-296 | defined |
 | fixed-installment amortization | cuota fija (sistema francés) | Every installment has the same amount. Used for credit cards, loans and mortgages. | DEC-046, DEC-295 | defined |

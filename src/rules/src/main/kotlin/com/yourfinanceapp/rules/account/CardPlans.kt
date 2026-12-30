@@ -219,9 +219,13 @@ object CardPlans {
      * The first [count] of [had] and, after them or from [today] on when there is none, one a month on the payment day of the
      * card or that of the plan, which a short month falls before (BR-PLN-004); never in a month that was already paid.
      */
-    private fun dates(had: List<LocalDate>, count: Int, plan: PlanInCourse, cycle: CardCycle?, today: LocalDate): List<LocalDate> {
-        val day = cycle?.paymentDay ?: (plan.pending.map { it.dueDate } + plan.paid).maxOf { it.dayOfMonth }
-        val paid = plan.paid.map(YearMonth::from).toSet()
+    private fun dates(had: List<LocalDate>, count: Int, plan: PlanInCourse, cycle: CardCycle?, today: LocalDate): List<LocalDate> =
+        dates(had, count, plan.pending.map { it.dueDate }, plan.paid, cycle, today)
+
+    /** The same for a plan with something [pending] and [paidOn] those dates. */
+    internal fun dates(had: List<LocalDate>, count: Int, pending: List<LocalDate>, paidOn: List<LocalDate>, cycle: CardCycle?, today: LocalDate): List<LocalDate> {
+        val day = cycle?.paymentDay ?: (pending + paidOn).maxOf { it.dayOfMonth }
+        val paid = paidOn.map(YearMonth::from).toSet()
         val from = had.lastOrNull()?.let { YearMonth.from(it).plusMonths(1) } ?: YearMonth.from(today)
         val added = generateSequence(from) { it.plusMonths(1) }.filter { it !in paid }.map { CardCycle.on(it, day) }.filter { it >= today }
         return (had.asSequence() + added).take(count).toList()

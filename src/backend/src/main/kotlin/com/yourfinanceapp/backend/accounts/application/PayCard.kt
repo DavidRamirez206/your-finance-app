@@ -9,6 +9,7 @@ import com.yourfinanceapp.backend.installments.application.InstallmentPlans
 import com.yourfinanceapp.backend.joint.application.JointAccountWrites
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.backend.transactions.application.TransactionPayload
+import com.yourfinanceapp.rules.account.Billed
 import com.yourfinanceapp.rules.account.CardPay
 import com.yourfinanceapp.rules.account.CardPaymentIds
 import com.yourfinanceapp.rules.account.CardPayments
@@ -27,7 +28,8 @@ import org.springframework.stereotype.Component
 /**
  * A payment [id] of the credit card [accountId] from [payingAccountId]. [askedMinor] is the minimum payment that the user
  * saw: another one means that something changed on another device. [mode] and [first] say how what is beyond it lowers the
- * debt, and the last two, what leaves an account in another currency for the card and for the interest (BR-PLN-010).
+ * debt; [moreInterestMinor] and [interestOnly], what the bank charged instead of what was calculated (BR-ACC-046); and the
+ * last two, what leaves an account in another currency for the card and for all the interest (BR-PLN-010).
  */
 data class PayCardPayload(
     val id: UUID,
@@ -37,13 +39,16 @@ data class PayCardPayload(
     val askedMinor: Long,
     val mode: String? = null,
     val first: String? = null,
+    val moreInterestMinor: Long? = null,
+    val interestOnly: String? = null,
     val paidTransferMinor: Long? = null,
     val paidInterestMinor: Long? = null,
 )
 
 /**
  * FR-ACC-042: a credit card is paid whole, and what is beyond what it asks for lowers its debt (BR-ACC-044). It is recorded
- * as one transfer to the card and one expense for the interest, all or nothing, and deleted together (BR-ACC-045).
+ * as one transfer to the card and one expense for the interest, and another one for late interest, all or nothing, and
+ * deleted together (BR-ACC-045).
  */
 @Component
 class PayCardHandler(
@@ -69,11 +74,16 @@ class PayCardHandler(
         val stored = plans.inCourse(db, card.id)
         val book = cards.book(db, card, stored, context)
         if (book.payments.firstOrNull()?.amountMinor != payload.askedMinor) throw CommandRejected(CardPayments.RULE, "changed")
-        val paid = CardPayments.pay(book, CardPay(payload.amountMinor, mode, payload.first)).orRejectWithReason()
+        val billed = if (payload.moreInterestMinor == null && payload.interestOnly == null) null else Billed(payload.moreInterestMinor ?: 0, payload.interestOnly)
+        val paid = CardPayments.pay(book, CardPay(payload.amountMinor, mode, payload.first, billed)).orRejectWithReason()
 
         val currency = accounts.getValue(card.id).currency
         val sameCurrency = paying.currency == currency
-        val out = InstallmentPayment.amounts(sameCurrency, paid.transferMinor, paid.interestMinor, payload.paidTransferMinor, payload.paidInterestMinor).orReject()
+        val owedInterest = paid.interestMinor + paid.lateInterestMinor
+        val out = InstallmentPayment.amounts(sameCurrency, paid.transferMinor, owedInterest, payload.paidTransferMinor, payload.paidInterestMinor).orReject()
+        val lateOut = paid.lateOf(out.interestMinor)
+        // What of the late interest has no amount of its own in the other currency is part of the interest.
+        val late = if (lateOut > 0) paid.lateInterestMinor else 0
         val recordedAt = context.request.recordedAt
         ledger.requireNotBeforeLatest(db, if (paid.transferMinor + paid.cardInterestMinor > 0) involved else listOf(paying.id), recordedAt)
 
@@ -105,14 +115,15 @@ class PayCardHandler(
                 destinationAmountMinor = paid.transferMinor.takeIf { !sameCurrency }, paymentMethod = PaymentMethod.BANK_TRANSFER.code,
             ),
         )
-        if (paid.interestMinor > 0) interest(id(CardPaymentIds::interest), paying.id, paying.type, out.interestMinor, paid.interestMinor)
+        if (out.interestMinor > lateOut) interest(id(CardPaymentIds::interest), paying.id, paying.type, out.interestMinor - lateOut, owedInterest - late)
+        if (lateOut > 0) interest(id(CardPaymentIds::lateInterest), paying.id, paying.type, lateOut, late)
         if (paid.cardInterestMinor > 0) interest(id(CardPaymentIds::cardInterest), card.id, AccountType.CREDIT_CARD, paid.cardInterestMinor, paid.cardInterestMinor)
 
         // BR-PLN-010: the rate of the interest paid in another currency; the transfer keeps its own.
-        val interestRate = if (!sameCurrency && out.interestMinor > 0) Conversion.effectiveRate(out.interestMinor, paid.interestMinor) else null
+        val interestRate = if (!sameCurrency && out.interestMinor > 0) Conversion.effectiveRate(out.interestMinor, owedInterest) else null
         val byPayment = stored.associateBy { InstallmentPlans.plannedPaymentId(it.id).toString() }
-        val replaced = paid.charges.mapNotNull { plans.pay(db, context.userId, byPayment.getValue(it.id).id, it, recorded.first(), interestRate) }
-        val kept = replaced + listOfNotNull(PrepaidPlan.aside(card.id.toString(), paid.asideMinor))
+        val changed = paid.charges.flatMap { plans.pay(db, context.userId, byPayment.getValue(it.id).id, it, recorded.first(), interestRate) }
+        val kept = changed + listOfNotNull(PrepaidPlan.aside(card.id.toString(), paid.asideMinor))
         db.sql("update app.transaction set prepaid_plan = ? where id = ?").params(PrepaidPlan.encode(kept), recorded.first()).update()
         if (context.online) recorded.forEach { joint.recorded(db, context.userId, it) }
         return mapOf(

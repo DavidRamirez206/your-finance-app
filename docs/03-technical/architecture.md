@@ -243,15 +243,20 @@ restores them. The planned payment of a plan travels in the change feed with `pl
 `plan_first_interest_free`, so the device calculates the same offline.
 
 A credit card is paid whole with `PayCard` `{id, accountId, payingAccountId, amountMinor, askedMinor, mode?, first?,
-paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044, BR-ACC-045). `askedMinor` is the minimum payment that the user saw:
-when the server has another one, the command is refused with the reason `changed`. `first` is the planned payment that goes
-down before the others, or `rest` for what has no installments, and the last two are what leaves an account in another
-currency. It records at most three transactions, in this order: the transfer to the card, the interest on the account that
-pays and the interest on the card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and
-all have origin `installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
-`prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no installments,
-what it put in the card besides the principal of its installments, so that it covers the closed statement before anything
-bought after it. `DeleteTransaction` of any of them deletes them all, and the plans return as they were.
+moreInterestMinor?, interestOnly?, paidTransferMinor?, paidInterestMinor?}` (BR-ACC-044, BR-ACC-045). `askedMinor` is
+the minimum payment that was calculated: when the server has another one, the command is refused with the reason
+`changed`. `first` is the planned payment that goes down before the others, or `rest` for what has no installments. When
+the bank charged another amount (BR-ACC-046), `moreInterestMinor` is how much more interest it was, below 0 when it was
+less, and `interestOnly`, the planned payment of which only the interest was charged, or `all`. The last two are what
+leaves an account in another currency, for the card and for all the interest. It records at most four transactions, in
+this order: the transfer to the card, the interest on the account that pays, the late interest and the interest on the
+card, when what it had in favor pays it. Their ids are derived from `id` (`CardPaymentIds`), and all have origin
+`installment` and `id` as `origin_ref`. The first one recorded is that of every occurrence paid, and keeps in
+`prepaid_plan` the plans that were lowered, one per line, and in another one, with the id of the card and no
+installments, what it put in the card besides the principal of its installments, so that it covers the closed statement
+before anything bought after it. A line that ends in `|billed` has what was calculated of the installments it paid for
+which the bank charged another amount; their occurrences have what was charged. `DeleteTransaction` of any of them
+deletes them all, and the plans return as they were.
 
 How a credit card charges is written with `SetCardCharging` `{id, method?, firstInterestFree, advanceInstallments?,
 abroadInstallments?, purchaseInstallments?, interestInOne, pendingToo}` (BR-ACC-037), always whole; `method` is

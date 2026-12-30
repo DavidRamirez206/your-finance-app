@@ -2667,3 +2667,16 @@
   - An amount that does not cover that interest only lowers what the card asks for: no installment counts as paid with it.
   - Whatever is paid lowers what the closed statements charged before anything bought after the last cut, also when it covers a handling fee that was not recorded yet.
 - **Changes:** AC-ACC-042-21 to AC-ACC-042-28 (new); FR-ACC-042, BR-ACC-028, BR-ACC-044, AC-ACC-042-18, UI-ACC-013 (amended).
+
+### DEC-303 — When the bank asks for another amount
+
+- **Date:** 2026-12-30
+- **Decided by:** user
+- **Answers:** —
+- **Decision:**
+  - Banks calculate by days, so their statement can ask for something else than what the app calculated. The statement rules: the user gives its amount and says that the bank charged it.
+  - The difference is interest, only of that payment. When something is overdue it is late interest, which is kept apart from the debt, the interest expected and the next payments.
+  - When the bank charges only the interest of a month, the debt stays the same and lasts one month more.
+  - A small difference, up to 0.5 % of what was calculated, is proposed as charged by the bank; so is any above it when something is overdue.
+  - What cannot be interest is something that was not recorded, and the user is told so.
+- **Changes:** BR-ACC-046, AC-ACC-042-29 to AC-ACC-042-40 (new); FR-ACC-042, BR-ACC-039, BR-ACC-044, BR-ACC-045, BR-PLN-011, UI-ACC-013 (amended).

@@ -213,7 +213,7 @@ class InstallmentPlans {
         }.list()
         // Of any account: a payment of the card that only paid interest is a movement of the one that paid (BR-ACC-045).
         val lowered = db.sql("select id, prepaid_plan from app.transaction where prepaid_plan is not null and not deleted order by recorded_at, id")
-            .query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.decode(rs.getString(2)) }.list().flatMap { (id, plans) -> plans.map { id to it } }.groupBy { it.second.paymentId }
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) to PrepaidPlan.lowered(rs.getString(2)) }.list().flatMap { (id, plans) -> plans.map { id to it } }.groupBy { it.second.paymentId }
         return rows.map { row ->
             val paid = db.sql("select due_date from app.occurrence where planned_payment_id = ? and state <> 'pending' order by due_date").param(row.paymentId).query(LocalDate::class.java).list()
             val by = lowered[row.paymentId.toString()].orEmpty()
@@ -227,7 +227,7 @@ class InstallmentPlans {
             .params(now.terms.monthlyRate, now.terms.method.code, now.terms.firstInterestFree, now.paid.size + now.pending.size, before.id).update()
         before.lowered.zip(now.replaced).forEach { (movement, installments) ->
             val (transactionId, prepaid) = movement
-            keepAgain(db, transactionId) { if (it.paymentId == prepaid.paymentId) it.copy(amountMinor = installments.first().amountMinor, installments = installments) else it }
+            keepAgain(db, transactionId) { if (it == prepaid) it.copy(amountMinor = installments.first().amountMinor, installments = installments) else it }
         }
         if (now.pending.isNotEmpty()) replacePending(db, userId, before.id, now.pending.first().amountMinor, now.pending)
     }
@@ -242,22 +242,30 @@ class InstallmentPlans {
 
     /**
      * BR-ACC-044: what the payment of a whole card, whose main movement is [transactionId], does to the plan [planId]: the
-     * installments that it paid are confirmed and, when it was lowered, the rest are calculated again. Returns what it gives
-     * back when the payment is deleted, if it was lowered.
+     * installments that it paid are confirmed, with what the bank charged in them (BR-ACC-046), and, when the rest are no
+     * longer those that there were, they change. Returns what it gives back when the payment is deleted.
      */
-    fun pay(db: JdbcClient, userId: UUID, planId: UUID, paid: PaidCharge, transactionId: UUID, interestRate: BigDecimal?): PrepaidPlan? {
+    fun pay(db: JdbcClient, userId: UUID, planId: UUID, paid: PaidCharge, transactionId: UUID, interestRate: BigDecimal?): List<PrepaidPlan> {
         val paymentId = plannedPaymentId(planId)
+        val shown = db.sql("select amount_minor from app.planned_payment where id = ?").param(paymentId).query(Long::class.java).single()
         val replaced = paid.replaced?.let { replaced ->
-            val shown = db.sql("select amount_minor from app.planned_payment where id = ?").param(paymentId).query(Long::class.java).single()
             replacePending(db, userId, planId, paid.left.firstOrNull()?.amountMinor ?: shown, (paid.pays + paid.left).sortedBy { it.dueDate })
             PrepaidPlan(paymentId.toString(), shown, replaced)
         }
+        if (paid.calculated.isNotEmpty()) write(db, planId, paid.pays)
         for (installment in paid.pays) {
             db.sql("update app.occurrence set state = 'confirmed', transaction_id = ?, effective_rate = ? where planned_payment_id = ? and due_date = ? and state = 'pending'")
                 .params(transactionId, interestRate.takeIf { installment.interestMinor > 0 }, paymentId, installment.dueDate).update()
         }
         if (paid.left.isEmpty()) db.sql("update app.installment_plan set status = 'completed' where id = ?").param(planId).update()
-        return replaced
+        return listOfNotNull(replaced, paid.calculated.takeIf { it.isNotEmpty() }?.let { PrepaidPlan(paymentId.toString(), shown, it, billed = true) })
+    }
+
+    /** The principal and the interest of the [installments] of the plan [planId] that are on their dates. */
+    private fun write(db: JdbcClient, planId: UUID, installments: List<Installment>) = installments.forEach { installment ->
+        val values = arrayOf(installment.principalMinor, installment.interestMinor)
+        db.sql("update app.occurrence set principal_minor = ?, interest_minor = ? where planned_payment_id = ? and due_date = ?").params(*values, plannedPaymentId(planId), installment.dueDate).update()
+        db.sql("update app.installment set principal_minor = ?, interest_minor = ? where plan_id = ? and due_date = ?").params(*values, planId, installment.dueDate).update()
     }
 
     /**
@@ -286,7 +294,7 @@ class InstallmentPlans {
 
     /**
      * BR-ACC-029, BR-ACC-045, BR-PLN-013: the movement [transactionId] is deleted: the installments that it paid are pending
-     * again, and the plans that it lowered are as they were before it.
+     * again, with what was calculated for them, and the plans that it lowered are as they were before it.
      */
     fun giveBack(db: JdbcClient, userId: UUID, transactionId: UUID) {
         val paid = db.sql("select planned_payment_id, due_date from app.occurrence where transaction_id = ?").param(transactionId)
@@ -298,9 +306,11 @@ class InstallmentPlans {
             """,
         ).param(transactionId).update()
         db.sql("update app.occurrence set state = 'pending', transaction_id = null, effective_rate = null where transaction_id = ?").param(transactionId).update()
-        for (prepaid in kept(db, transactionId)) {
+        // What the bank charged in those it paid goes first: the rest of the plan is written with them.
+        for (prepaid in kept(db, transactionId).sortedByDescending { it.billed }) {
             val paymentId = UUID.fromString(prepaid.paymentId)
             val planId = db.sql("select installment_plan_id from app.planned_payment where id = ?").param(paymentId).query(UUID::class.java).list().firstOrNull() ?: continue
+            if (prepaid.billed) { write(db, planId, prepaid.installments); continue }
             val dates = prepaid.installments.map { it.dueDate }.toSet()
             val asked = pending(db, paymentId).filter { it.dueDate in paid[paymentId].orEmpty() && it.dueDate !in dates }
             replacePending(db, userId, planId, prepaid.amountMinor, (asked + prepaid.installments).sortedBy { it.dueDate })

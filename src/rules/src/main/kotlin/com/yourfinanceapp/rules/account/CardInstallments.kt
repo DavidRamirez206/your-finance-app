@@ -14,7 +14,10 @@ import java.math.MathContext
 import java.time.LocalDate
 
 /** What the installments of a credit card are calculated with: how it charges, its monthly rates (BR-ACC-012) and its days. */
-data class CardTerms(val charging: CardCharging, val purchases: BigDecimal, val advances: BigDecimal = purchases, val cycle: CardCycle? = null)
+data class CardTerms(val charging: CardCharging, val purchases: BigDecimal, val advances: BigDecimal = purchases, val cycle: CardCycle? = null) {
+    /** The most that it charges in a month (BR-ACC-046). */
+    val highestRate: BigDecimal get() = maxOf(purchases, advances)
+}
 
 /** What is put in installments of what a credit card owes without them (FR-ACC-038): part of its debt, or a purchase recorded in one. */
 data class CardPart(
