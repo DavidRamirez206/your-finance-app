@@ -386,6 +386,21 @@ backend checks type and size, writes it to `profile-photos/{userId}.webp` in Sup
 overwriting the previous file, and increments `profile_photo_version`. The user's other devices see
 the new version in the change feed and download the photo through a signed link (ADR-0020).
 
+### 4.7 Open the app
+
+What the user looks at comes first. While the frame of the first screen is drawn, the local database opens
+with its key (ADR-0046) and the home reads its data, each table once however many figures use it. The icon
+stays until the home is whole, at most 1.5 s, and the figures rise as it leaves (DEC-322).
+
+Only when they are in their places, or 5 s after the first screen begins to come, the app does the rest: one
+synchronization, the reminders and alerts of the phone (ADR-0044), the planned payments up to the horizon
+(ADR-0024), the live socket (ADR-0039), the sounds (ADR-0034) and the closed side menu. The day of the streak
+is the exception: it counts from the moment the app is opened (DEC-158). A process the phone starts without a
+screen, for an alarm or a push, waits for none of this.
+
+The app carries a start-up profile, the code that runs in all that, so the phone compiles it when the app is
+installed and the first opening is as fast as the next ones (NFR-PERF-001).
+
 ## 5. Cross-cutting concerns
 
 - **Authentication and sessions:** Firebase ID tokens on every call; several devices per user (FR-AUT-013); deleting the profile revokes every token.
