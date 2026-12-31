@@ -123,12 +123,16 @@ Private to the owner.
 - **AC-HOM-002-03 — Net worth and available money (DEC-168, BR-STA-015)**
   Given data set S1
   When the home is shown
-  Then the net worth card shows 2,600,000.00 and, below, the available money of cash, checking and savings accounts
+  Then the net worth card shows 2,600,000.00 and, below, the available money of cash, checking, savings and general accounts
+- **AC-HOM-002-04 — General accounts and pockets (BR-STA-014, BR-ACC-032, DEC-310)**
+  Given a general account with 200,000.00, a savings account with 100,000.00, of which 40,000.00 are in a pocket, and an investment account with 650,000.00
+  When the home is shown
+  Then the available money is 260,000.00, and the system says which accounts it adds and that what is in pockets is not in it
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-HOM-002 · DEC-039 · SRC L123
+**Traceability:** FR-HOM-002 · DEC-039, DEC-168, DEC-310 · SRC L123
 
 ### FR-HOM-003 — Default movable cards
 

@@ -26,12 +26,12 @@ class CardsTest {
     }
 
     @Test
-    fun `BR-ACC-027 a debit card needs a savings or checking account, and a credit card may have one`() {
+    fun `BR-ACC-027 a debit card needs a savings, checking or general account, and a credit card may have one`() {
         assertEquals("BR-ACC-027" to "account_required", reason(Cards.checkAccount(CardKind.DEBIT, null)))
         assertIs<RuleResult.Ok<Unit>>(Cards.checkAccount(CardKind.CREDIT, null))
         for (kind in CardKind.entries) for (type in AccountType.entries) {
             val checked = Cards.checkAccount(kind, type)
-            if (type == AccountType.SAVINGS || type == AccountType.CHECKING) assertIs<RuleResult.Ok<Unit>>(checked) else assertEquals("BR-ACC-027" to "not_offered", reason(checked))
+            if (type in setOf(AccountType.SAVINGS, AccountType.CHECKING, AccountType.GENERAL)) assertIs<RuleResult.Ok<Unit>>(checked) else assertEquals("BR-ACC-027" to "not_offered", reason(checked))
         }
         assertEquals(CardKind.CREDIT, CardKind.fromCode("credit"))
     }

@@ -2745,3 +2745,16 @@
 - **Answers:** —
 - **Decision:** A general account of one person can have pockets, with the same limits as a cash, checking or savings account. The available money of the home and of the gauges is still that of cash, checking and savings accounts (DEC-168).
 - **Changes:** BR-ACC-032, AC-ACC-027-02, UI-ACC-006 (amended); amends DEC-253.
+
+### DEC-310 — What a general account is, and the types that are offered
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner); details decided by the team as recommended
+- **Answers:** —
+- **Decision:**
+  - A digital wallet is not a savings nor a checking account, so its money is kept in a general account. It is money to use now: the available money of the home and of the widget, the liquidity, the forecast, the gauges and the advice count the general accounts too, with the cash, checking and savings ones. Bonus, insurance and investment accounts still do not count there: a bonus pays only in some places, and the others have to be sold or claimed first.
+  - A general account can have debit cards, and a credit card can be paid from it.
+  - New accounts are no longer offered as bonus, insurance or investment: their value changes by itself and the user would have to keep it up to date by hand. The accounts that already have one of those types keep it and work as before.
+  - The home says that the available money leaves out what is in pockets. Liquidity, forecast, gauges and advice count that money, because it is still the user's, and they say so.
+  - The detail of an account shows the credit cards that are paid from it, with what they owe, as it shows its debit cards.
+- **Changes:** amends DEC-053, DEC-168, DEC-235, DEC-247 and DEC-309; FR-ACC-002, FR-ACC-022, BR-ACC-027, BR-TRX-028, FR-STA-021, BR-STA-005, BR-STA-014, UI-ACC-001, UI-ACC-002, AC-ACC-002-01, AC-ACC-022-02, AC-ACC-022-06, AC-HOM-002-03 (amended); AC-ACC-022-08, AC-HOM-002-04, AC-STA-021-05 (new).

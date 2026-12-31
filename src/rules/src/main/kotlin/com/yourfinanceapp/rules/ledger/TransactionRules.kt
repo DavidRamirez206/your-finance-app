@@ -215,7 +215,7 @@ object Transactions {
                 return RuleResult.rejected("BR-TRX-026", "credit card method only and always on credit card accounts")
             }
             if (method == PaymentMethod.DEBIT_CARD && type == TransactionType.EXPENSE && !account.acceptsDebitCard) {
-                return RuleResult.rejected("BR-TRX-028", "a debit card pays from a savings or checking account")
+                return RuleResult.rejected("BR-TRX-028", "a debit card pays from a savings, checking or general account")
             }
         }
         if (method == null) return RuleResult.rejected("BR-TRX-002", "the payment method is required")

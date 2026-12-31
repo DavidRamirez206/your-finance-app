@@ -195,11 +195,11 @@ class TransactionRulesTest {
     }
 
     @Test
-    fun `BR-TRX-028 only an expense of a savings or checking account is paid by debit card`() {
-        for (type in listOf(AccountType.SAVINGS, AccountType.CHECKING)) {
+    fun `BR-TRX-028 only an expense of a savings, checking or general account is paid by debit card`() {
+        for (type in listOf(AccountType.SAVINGS, AccountType.CHECKING, AccountType.GENERAL)) {
             assertEquals(PaymentMethod.DEBIT_CARD, Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD)).getOrThrow().paymentMethod)
         }
-        for (type in listOf(AccountType.GENERAL, AccountType.BONUS, AccountType.INVESTMENT)) {
+        for (type in listOf(AccountType.BONUS, AccountType.INSURANCE, AccountType.INVESTMENT)) {
             assertEquals("BR-TRX-028", rule(Transactions.check(expense(account = type, method = PaymentMethod.DEBIT_CARD))))
         }
         // A cash account keeps paying in cash, and a credit card with credit.

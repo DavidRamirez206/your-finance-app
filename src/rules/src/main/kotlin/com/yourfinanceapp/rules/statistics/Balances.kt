@@ -34,8 +34,6 @@ data class NetWorth(val assetsMinor: Long, val liabilitiesMinor: Long) {
 
 /** Balance statistics over the accounts not excluded from statistics (BR-STA-001), in local currency. */
 object Balances {
-    private val liquidTypes = setOf(AccountType.CASH, AccountType.CHECKING, AccountType.SAVINGS)
-
     fun included(accounts: Collection<StatAccount>): List<StatAccount> = accounts.filter { !it.excludedFromStatistics }
 
     private fun total(accounts: Iterable<StatAccount>): BigDecimal = accounts.fold(BigDecimal.ZERO) { sum, it -> sum + it.local }
@@ -53,13 +51,13 @@ object Balances {
             CurrencyBalance(currency, list.sumOf { it.balanceMinor }, Money.toMinor(total(list)))
         }.sortedByDescending { it.localMinor }
 
-    /** BR-STA-014: balances of cash, checking and savings accounts. */
+    /** BR-STA-014: balances of cash, checking, savings and general accounts, with what their pockets hold. */
     fun liquidMinor(accounts: Collection<StatAccount>): Long =
-        Money.toMinor(total(included(accounts).filter { it.type in liquidTypes }))
+        Money.toMinor(total(included(accounts).filter { it.type.isLiquid }))
 
     /** DEC-253: what can be spent now: the liquid balances less what their pockets hold. */
     fun availableMinor(accounts: Collection<StatAccount>): Long =
-        Money.toMinor(total(included(accounts).filter { it.type in liquidTypes }.map { it.copy(balanceMinor = it.balanceMinor - it.pocketedMinor) }))
+        Money.toMinor(total(included(accounts).filter { it.type.isLiquid }.map { it.copy(balanceMinor = it.balanceMinor - it.pocketedMinor) }))
 
     private fun assets(accounts: Collection<StatAccount>, lentOutstandingMinor: Long): BigDecimal =
         total(included(accounts).filter { !it.type.isDebt && it.balanceMinor > 0 }) + Money.fromMinor(lentOutstandingMinor)
@@ -77,11 +75,11 @@ object Balances {
         )
     }
 
-    /** FR-STA-021: (cash + checking + savings) ÷ assets × 100; null without assets. */
+    /** FR-STA-021: (cash + checking + savings + general) ÷ assets × 100; null without assets. */
     fun liquidity(accounts: Collection<StatAccount>, lentOutstandingMinor: Long): BigDecimal? {
         val assets = assets(accounts, lentOutstandingMinor)
         if (assets.signum() <= 0) return null
-        return total(included(accounts).filter { it.type in liquidTypes })
+        return total(included(accounts).filter { it.type.isLiquid })
             .multiply(BigDecimal.valueOf(100)).divide(assets, MathContext.DECIMAL128)
     }
 }

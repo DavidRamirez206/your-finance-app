@@ -57,8 +57,13 @@ Profiles for startup and scrolling.
 
 - The "Kotlin HTTP client" of the baseline is OkHttp, with kotlinx.serialization for JSON.
 - Versions in use: Kotlin 2.3.21 (the same in the backend repository, so `rules` is compiled with one
-  version in both), KSP 2.3.6, Hilt 2.58, Room 2.7.2, Android Gradle Plugin 8.13.2 and the Firebase
-  BoM 35.2.0, which needs Kotlin 2.3 or later.
+  version in both), KSP 2.3.6, Hilt 2.59.2, Room 2.7.2, Android Gradle Plugin 9.2.1 with Gradle 9.4.1
+  and the Firebase BoM 35.2.0, which needs Kotlin 2.3 or later. The Android plugin compiles Kotlin itself, with
+  the version declared in the root build script.
+- R8 shrinks code and resources together (optimized resource shrinking, the default since version 9 of the
+  Android plugin).
+- The app draws behind the system bars on every Android version. The transparent bars come from the theme of the
+  window, not from `enableEdgeToEdge`, whose calls to color them are deprecated since Android 15.
 - In the debug variant only, the app may talk to a backend over plain HTTP on a developer machine
   (`http://10.0.2.2:8080` from the emulator, or an address of the local network set from the debug
   screen), through a network security configuration that exists only in that variant.

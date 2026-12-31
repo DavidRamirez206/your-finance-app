@@ -501,9 +501,9 @@ upload in XCT.
 
 ### BR-TRX-028 — Debit card payment method
 
-- **Rule:** The payment method "debit card" is allowed only on expenses of savings and checking accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed. The expense keeps which card paid: the only one of the account or, with several, the one the user says; without the card, when it is removed or moved, the method stays. A card that is not of the account never stops the expense, which is recorded without it.
+- **Rule:** The payment method "debit card" is allowed only on expenses of savings, checking and general accounts. It is offered to the user on the ones a debit card of theirs spends from (BR-ACC-027), and what was recorded with it stays valid when the card is removed. The expense keeps which card paid: the only one of the account or, with several, the one the user says; without the card, when it is removed or moved, the method stays. A card that is not of the account never stops the expense, which is recorded without it.
 - **On violation:** The transaction is not saved and the user is told which accounts pay by debit card.
-- **Source:** DEC-235, DEC-247, DEC-280
+- **Source:** DEC-235, DEC-247, DEC-280, DEC-310
 - **Status:** confirmed
 - **Applies to:** FR-TRX-002, FR-TRX-008, FR-TRX-025, FR-PLN-001
 

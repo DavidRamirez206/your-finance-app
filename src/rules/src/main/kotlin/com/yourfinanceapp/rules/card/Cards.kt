@@ -43,8 +43,8 @@ enum class CardKind(val code: String) {
 }
 
 /**
- * Cards are things of their own (DEC-247) and may have a handling fee (DEC-248). A debit card always has the savings or
- * checking account it spends from; a credit card can have the one it is paid from.
+ * Cards are things of their own (DEC-247) and may have a handling fee (DEC-248). A debit card always has the savings,
+ * checking or general account it spends from; a credit card can have the one it is paid from.
  */
 object Cards {
     /** Every month has these days, so no charge is skipped. */
@@ -53,7 +53,7 @@ object Cards {
     /** BR-ACC-027: the name of a debit card; a credit card has the name of its own record. */
     fun checkName(name: String): RuleResult<String> = TextLimits.checkRequired(name, TextLimits.NAME, "BR-ACC-027")
 
-    /** BR-ACC-027: a debit card needs an account and a credit card may have none; either way it is a savings or checking account. */
+    /** BR-ACC-027: a debit card needs an account and a credit card may have none; either way it is a savings, checking or general account. */
     fun checkAccount(kind: CardKind, accountType: AccountType?): RuleResult<Unit> = when {
         accountType == null -> if (kind == CardKind.DEBIT) RuleResult.rejected("BR-ACC-027", "account_required") else RuleResult.ok(Unit)
         !accountType.acceptsDebitCard -> RuleResult.rejected("BR-ACC-027", "not_offered")

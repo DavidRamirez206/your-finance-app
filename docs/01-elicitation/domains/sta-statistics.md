@@ -155,8 +155,8 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-021 — Assets (net worth)
 
-- **Statement:** The system shall show the user's net worth: what they own (positive balances of non-debt accounts and receivables) minus what they owe (debt-type account balances and payables), its trend over the chosen period, the split of assets by account type, and a liquidity indicator (cash, checking and savings over total assets).
-- **Source:** SRC L195; DEC-016, DEC-052
+- **Statement:** The system shall show the user's net worth: what they own (positive balances of non-debt accounts and receivables) minus what they owe (debt-type account balances and payables), its trend over the chosen period, the split of assets by account type, and a liquidity indicator (cash, checking, savings and general over total assets).
+- **Source:** SRC L195; DEC-016, DEC-052, DEC-310
 - **Status:** confirmed
 - **Rules:** BR-STA-015
 
@@ -243,9 +243,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-005 — Balance forecast
 
-- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking and savings accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
+- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking, savings and general accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
 - **On violation:** With less than one complete month of history, expected amounts are 0 and the card says the estimate is not yet available.
-- **Source:** SRC L203; DEC-054, DEC-236
+- **Source:** SRC L203; DEC-054, DEC-236, DEC-310
 - **Status:** confirmed
 - **Applies to:** FR-STA-009
 
@@ -319,7 +319,7 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-014 — Gauge formulas
 
-- **Rule:** Liquid balance = balances of cash, checking and savings accounts. Averages use the last 3 complete months, or the one or two available (DEC-071). Bands are low / medium / good:
+- **Rule:** Liquid balance = balances of cash, checking, savings and general accounts, with what their pockets hold. Averages use the last 3 complete months, or the one or two available (DEC-071). Bands are low / medium / good:
   - Cushion ("Respaldo", called balance until DEC-169): liquid balance ÷ average monthly expenses, in months. Low < 1, medium 1 to < 3, good ≥ 3.
   - Cash flow: (income − expenses) ÷ income of the current month. Low < 0%, medium 0% to < 20%, good ≥ 20%.
   - Outlook: (liquid balance + planned and expected income of the next 30 days) ÷ (planned payments + expected expenses of the next 30 days). Low < 1, medium 1 to < 1.2, good ≥ 1.2.
@@ -328,7 +328,7 @@ home is in HOM; sharing images in XCT.
   - Receivables: overdue lent debts ÷ outstanding lent debts. Low > 25%, medium > 0% to 25%, good 0%.
   - Payables: debt-to-income ratio (BR-STA-006). Low > 43%, medium 36% to 43%, good < 36%.
 - **On violation:** A gauge whose formula has no data (no expenses, no income, no credit cards, no lent debts) is shown as not available.
-- **Source:** SRC L123; DEC-012, DEC-053
+- **Source:** SRC L123; DEC-012, DEC-053, DEC-253, DEC-310
 - **Status:** confirmed
 - **Applies to:** FR-HOM-014, FR-STA-022
 
