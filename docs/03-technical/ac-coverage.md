@@ -3,12 +3,12 @@
 Generated from the specification and the tests of both repositories; do not edit by hand.
 A criterion is covered when at least one test carries its id in its name.
 
-**Total:** 1272 of 1272 criteria covered (100 %).
+**Total:** 1279 of 1279 criteria covered (100 %).
 
 | Domain | Status | Covered | Total | % |
 |---|---|---:|---:|---:|
 | ACC | specified | 335 | 335 | 100 % |
-| AUT | built | 64 | 64 | 100 % |
+| AUT | built | 71 | 71 | 100 % |
 | BUD | built | 27 | 27 | 100 % |
 | CAT | built | 41 | 41 | 100 % |
 | CPT | built | 17 | 17 | 100 % |

@@ -26,7 +26,7 @@ The statistics specification defines a reference data set (S1) reused by the hom
 | STA | Statistics & reports | specified | 27 / 27 | 94 | 5 | [sta-statistics.md](sta-statistics.md) |
 | HOM | Home & dashboard cards | specified | 16 / 16 | 45 | 4 | [hom-home-cards.md](hom-home-cards.md) |
 | NOT | Notifications | specified | 11 / 11 | 48 | 3 | [not-notifications.md](not-notifications.md) |
-| AUT | Authentication & user profile | specified | 17 / 17 | 70 | 3 | [aut-authentication.md](aut-authentication.md) |
+| AUT | Authentication & user profile | specified | 17 / 17 | 71 | 3 | [aut-authentication.md](aut-authentication.md) |
 | SET | Settings, security & privacy | specified | 11 / 11 | 38 | 2 | [set-settings.md](set-settings.md) |
 | SHP | Shopping lists | specified | 10 / 10 | 28 | 3 | [shp-shopping-lists.md](shp-shopping-lists.md) |
 | WAR | Warranties | specified | 4 / 4 | 8 | 0 | [war-warranties.md](war-warranties.md) |
