@@ -2898,4 +2898,5 @@
   - The first time an account is used on a phone, its data is downloaded whole before any of it is shown. Meanwhile the user sees an animation and how much has arrived, from 0 to 100 %. No later start of the app shows it. Logging out removes the data from the phone, so logging in again downloads it again and shows it again.
   - Without an answer from the server the user is told, and can go in with what has arrived; the rest comes when the connection is back.
   - While the data of an account is arriving, no reminder, alert nor celebration is raised from the part that is here.
-- **Changes:** FR-AUT-017, UI-AUT-004, NFR-PERF-006 (new); UI-XCT-004 (amended); completes DEC-256, whose dash stays while a figure is not known.
+  - The statistics open with their cards whole, as they did in version 1.0.0, and not with their titles and an empty bar in each. Only the cards that take longer than 0.4 seconds say that they are on their way.
+- **Changes:** FR-AUT-017, UI-AUT-004, NFR-PERF-006 (new); UI-XCT-004, UI-STA-001 (amended); completes DEC-256, whose dash stays while a figure is not known.
