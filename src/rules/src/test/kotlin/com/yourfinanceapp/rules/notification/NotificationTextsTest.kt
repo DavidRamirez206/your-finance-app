@@ -26,6 +26,7 @@ class NotificationTextsTest {
                 listOf(
                     NotificationTexts.minimumBalance(reader, "Wallet", amount, credit = false),
                     NotificationTexts.minimumBalance(reader, "Visa", amount, credit = true),
+                    NotificationTexts.minimumBalance(reader, "Savings", amount, credit = false, pocketed = true),
                     NotificationTexts.maximumBalance(reader, "Savings", amount),
                     NotificationTexts.overdueDebt(reader, "Luis Gómez", amount, due, lent = true),
                     NotificationTexts.overdueDebt(reader, "Ana Pérez", amount, due, lent = false),

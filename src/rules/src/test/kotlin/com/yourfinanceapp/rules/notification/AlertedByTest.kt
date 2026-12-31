@@ -23,6 +23,8 @@ class AlertedByTest {
         assertTrue("CreateGoal" in AlertedBy.GOALS)
         assertFalse("CreateGoal" in AlertedBy.GOAL_HALFWAY)
         assertTrue(AlertedBy.GOAL_HALFWAY.containsAll(AlertedBy.BALANCE + "UpdateGoal"))
+        // BR-ACC-006: what goes to a pocket can no longer be used.
+        assertTrue("MovePocketMoney" in AlertedBy.BALANCE)
         // Another category or tag changes what a budget counts, not a balance.
         assertTrue("ReclassifyTransaction" in AlertedBy.BUDGETS)
         assertFalse("ReclassifyTransaction" in AlertedBy.BALANCE)

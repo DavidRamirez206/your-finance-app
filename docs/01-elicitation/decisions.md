@@ -2872,3 +2872,17 @@
   - The planned payments and installments of an account excluded from statistics are left out of them, as its transactions are.
   - The advice about payments that are not covered also counts what the credit cards ask for in those days without installments, and a planned expense charged to a card counts on the day the card asks for it.
 - **Changes:** BR-STA-019, BR-PLN-020, AC-STA-007-02, AC-STA-007-03, AC-STA-008-02, AC-STA-009-04, AC-STA-009-05, AC-STA-021-06, AC-STA-022-10, AC-STA-027-11, AC-HOM-011-03, AC-HOM-011-04, AC-PLN-002-03, AC-TRX-016-02 (new); BR-STA-001, BR-STA-005, BR-STA-007, BR-STA-014, BR-STA-015, BR-STA-018, FR-STA-007, FR-STA-008, FR-STA-009, FR-HOM-011, FR-PLN-002, FR-TRX-016 (amended).
+
+### DEC-321 — Figures that say what they are
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked to review every calculation, also those that are right but can confuse; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - The average per day divides by the days of the period that have gone by, not by those still to come.
+  - A period that has not ended is compared with the same days of the previous one, and its line in the period comparison goes up to today. The three lines share one scale.
+  - The minimum balance alert watches what can be used: what the pockets hold does not count, and putting money in one can set the alert off. The maximum one still watches the whole balance.
+  - An account with money in pockets says how much under its balance, in the list of accounts and on the home.
+  - What is left out of a figure for lack of a rate is said where the figure is shown: the net worth and the available money of the home, the statistics and the goals, as the total of the accounts already did.
+  - The total of the accounts is called so, and says that what is owed in cards and loans is taken off. The cash flow says that what is bought with a credit card counts on the day of the purchase, and the gauge of the debt load, which months it uses. A budget at risk says what happens if the user goes on at that pace; its formula (DEC-038) does not change.
+- **Changes:** BR-CUR-008, AC-ACC-004-07, AC-ACC-007-03, AC-HOM-007-03, AC-CUR-006-05, AC-GOL-003-04, AC-STA-010-04, AC-STA-012-03, AC-STA-019-02 (new); BR-ACC-006, BR-STA-010, BR-STA-011, FR-ACC-004, FR-ACC-007, FR-HOM-007, FR-GOL-003, FR-CUR-006, FR-STA-010, FR-STA-012, UI-STA-001, UI-ACC-004, UI-HOM-003 (amended); amends DEC-004, DEC-193 and DEC-201.

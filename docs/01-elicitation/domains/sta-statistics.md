@@ -77,10 +77,10 @@ home is in HOM; sharing images in XCT.
 
 ### FR-STA-010 — Cash flow
 
-- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?". The user can also ask for the detailed cash flow (FR-STA-025).
-- **Source:** SRC L205; DEC-234
+- **Statement:** The system shall compare income and expenses for the chosen period, answering "am I spending less than I earn?". The user can also ask for the detailed cash flow (FR-STA-025). Below, how much of the income is left, the day with the largest expenses and how the net changes against the previous period.
+- **Source:** SRC L205; DEC-193, DEC-234, DEC-321
 - **Status:** confirmed
-- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004
+- **Rules:** BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-011
 
 ### FR-STA-011 — Cash flow trend
 
@@ -285,20 +285,20 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-010 — Money flow table
 
-- **Rule:** Count = number of transactions; average per day = total ÷ days in the period; average per transaction = total ÷ count; total = sum; computed separately for income and for expenses.
+- **Rule:** Count = number of transactions; average per day = total ÷ days of the period that have gone by, today included; average per transaction = total ÷ count; total = sum; computed separately for income and for expenses.
 - **On violation:** With a count of 0, averages are shown as not available.
-- **Source:** SRC L218-219
+- **Source:** SRC L218-219; DEC-321
 - **Status:** confirmed
 - **Applies to:** FR-STA-019
 
 ### BR-STA-011 — Period comparison
 
-- **Rule:** The previous period is the one of equal length immediately before; the same period last year is shifted by one year. Values are cumulative day by day so that the three lines can be compared at the same point.
+- **Rule:** The previous period is the one of equal length immediately before; the same period last year is shifted by one year. Values are cumulative day by day so that the three lines can be compared at the same point. While the current period has not ended, its line goes up to today, and one figure of it is compared with that of as many days of the previous period as have gone by.
 - **On violation:** —
-- **Source:** SRC L207
+- **Source:** SRC L207; DEC-193, DEC-321
 - **Status:** assumed
 - **Assumption:** Cumulative comparison is a team proposal.
-- **Applies to:** FR-STA-012
+- **Applies to:** FR-STA-010, FR-STA-012
 
 ### BR-STA-012 — Nature of an expense
 

@@ -461,6 +461,7 @@ Private to the owner.
 
 **Main flow**
 1. The system adds income and expenses of included accounts in the period (BR-STA-001, BR-STA-002), converted per BR-STA-003, and shows both and their difference.
+2. The system shows the change of the net against the previous period (BR-STA-011, DEC-193).
 
 **Alternative and error flows**
 - None.
@@ -488,11 +489,15 @@ Private to the owner.
   Given the cash flow card
   When the user chooses the period
   Then today, this week, this month, last month, this year, 7 days, 30 days, 12 weeks, 6 months, 1 year and 5 years are offered
+- **AC-STA-010-04 — A month that has not ended (BR-STA-011)**
+  Given today 2026-03-05, expenses of 200,000.00 on 02-03 and 150,000.00 on 03-04, and an income of 3,000,000.00 on 02-28
+  When the cash flow for this month is shown
+  Then its net of −150,000.00 is compared with the −200,000.00 of 1 to 5 February, 50,000.00 better, and it says that the same days are compared; last month is compared with the whole of January
 
 **Edge cases**
 - A period without data shows 0.00 for both.
 
-**Traceability:** FR-STA-010 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004 · SRC L205
+**Traceability:** FR-STA-010 · BR-STA-001, BR-STA-002, BR-STA-003, BR-STA-004, BR-STA-011 · DEC-193, DEC-321 · SRC L205
 
 ### FR-STA-011 — Cash flow trend
 
@@ -570,6 +575,10 @@ Private to the owner.
   Given March expenses of 100,000.00 on day 1 and 200,000.00 on day 3
   When the expenses view is shown
   Then the current line is 100,000.00 on days 1–2 and 300,000.00 from day 3
+- **AC-STA-012-03 — A month that has not ended (BR-STA-011)**
+  Given the expenses of AC-STA-012-02 and today 2026-03-04
+  When the expenses view is shown
+  Then the current line has the 4 days gone by, up to 300,000.00, and those of February 2026 and March 2025 have 28 and 31
 
 **Edge cases**
 - Comparing day 31 of March with February: February's line ends at its last day.
@@ -577,7 +586,7 @@ Private to the owner.
 **Assumptions**
 - Cumulative comparison is a team proposal.
 
-**Traceability:** FR-STA-012 · BR-STA-011 · SRC L207
+**Traceability:** FR-STA-012 · BR-STA-011 · DEC-321 · SRC L207
 
 ### FR-STA-013 — Spending by category or tag
 
@@ -859,11 +868,15 @@ Private to the owner.
   Given data set S1
   When the table for this month is shown
   Then income: count 2, average per day 193,548.39, average per transaction 3,000,000.00, total 6,000,000.00; expenses: count 5, average per day 91,096.77, average per transaction 564,800.00, total 2,824,000.00
+- **AC-STA-019-02 — Days gone by (BR-STA-010)**
+  Given today 2026-03-10 and expenses of 100,000.00 on 03-02 and 200,000.00 on 03-09
+  When the table for this month is shown
+  Then the average per day of the expenses is 30,000.00; once March ends, it is 9,677.42
 
 **Edge cases**
 - None.
 
-**Traceability:** FR-STA-019 · BR-STA-010 · SRC L217-219
+**Traceability:** FR-STA-019 · BR-STA-010 · DEC-321 · SRC L217-219
 
 ### FR-STA-020 — Income and expense ledger
 

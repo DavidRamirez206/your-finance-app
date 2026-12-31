@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.pockets.application
 
+import com.yourfinanceapp.backend.accounts.application.AlertWatcher
 import com.yourfinanceapp.backend.accounts.application.EnabledAccounts
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
@@ -107,7 +108,7 @@ class UpdatePocketHandler(private val support: PocketSupport) : CommandHandler {
 
 /** FR-ACC-027, BR-ACC-032: an empty pocket goes with its history. */
 @Component
-class DeletePocketHandler(private val support: PocketSupport) : CommandHandler {
+class DeletePocketHandler(private val support: PocketSupport, private val alerts: AlertWatcher) : CommandHandler {
     override val type = "DeletePocket"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -118,13 +119,15 @@ class DeletePocketHandler(private val support: PocketSupport) : CommandHandler {
         if (linked) throw CommandRejected(Pockets.RULE, "goal")
         if (payload.onlyEmpty) Pockets.checkDelete(pocket.amountMinor).orRejectWithReason()
         db.sql("delete from app.pocket where id = ?").param(pocket.id).update()
+        // What an older app deletes with money can be used again.
+        alerts.balanceChanged(db, context.userId, pocket.account.id)
         return mapOf("deleted" to pocket.id)
     }
 }
 
-/** FR-ACC-028: puts money in a pocket or takes it out; the balance of the account does not change. */
+/** FR-ACC-028: puts money in a pocket or takes it out; the balance of the account does not change, but what can be used of it does (BR-ACC-006). */
 @Component
-class MovePocketMoneyHandler(private val support: PocketSupport) : CommandHandler {
+class MovePocketMoneyHandler(private val support: PocketSupport, private val alerts: AlertWatcher) : CommandHandler {
     override val type = "MovePocketMoney"
 
     override fun handle(context: CommandContext): Map<String, Any?> {
@@ -139,6 +142,7 @@ class MovePocketMoneyHandler(private val support: PocketSupport) : CommandHandle
         db.sql("update app.pocket set amount_minor = ? where id = ?").params(after, pocket.id).update()
         db.sql("insert into app.pocket_move (id, user_id, pocket_id, delta_minor, amount_after_minor, recorded_at) values (?, ?, ?, ?, ?, ?)")
             .params(payload.id, context.userId, pocket.id, payload.deltaMinor, after, context.request.recordedAt.atOffset(ZoneOffset.UTC)).update()
+        alerts.balanceChanged(db, context.userId, pocket.account.id)
         return support.version(db, pocket.id) + mapOf("amountMinor" to after)
     }
 }

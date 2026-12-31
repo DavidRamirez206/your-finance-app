@@ -297,7 +297,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system shows each selected account (BR-HOM-001) with type, name, currency, balance and color, and the create-account entry.
+1. The system shows each selected account (BR-HOM-001) with type, name, currency, balance, what its pockets hold when there is something, and color, and the create-account entry.
 2. Selecting an account opens its detail (FR-ACC-008).
 
 **Alternative and error flows**
@@ -322,11 +322,15 @@ Private to the owner.
   Given a new user
   When the home is shown
   Then the accounts card only offers to create an account
+- **AC-HOM-007-03 — What is in pockets (BR-ACC-032)**
+  Given "Savings" with 500,000.00, of which 200,000.00 are in its pockets
+  When the home is shown
+  Then the accounts card says 500,000.00 and that 200,000.00 are in pockets, and the available money is 300,000.00
 
 **Edge cases**
 - Hide amounts masks balances here too.
 
-**Traceability:** FR-HOM-007 · BR-HOM-001 · SRC L13-14, L18, L22
+**Traceability:** FR-HOM-007 · BR-HOM-001, BR-ACC-032 · DEC-321 · SRC L13-14, L18, L22
 
 ### FR-HOM-008 — Choose the accounts shown on the accounts card
 

@@ -369,16 +369,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 ### FR-ACC-004 — Minimum balance alert
 
-**Description:** The user is told when an account's balance (or a credit card's available credit) drops to a threshold.
+**Description:** The user is told when what can be used of an account, or a credit card's available credit, drops to a threshold.
 
-**Actor:** user (configuration), system (evaluation) · **Trigger:** enabling the alert; any balance change
+**Actor:** user (configuration), system (evaluation) · **Trigger:** enabling the alert; any balance change; money that goes in or out of a pocket
 
 **Preconditions**
 - The "accounts" notification type is on for delivery (BR-NOT-002).
 
 **Main flow**
 1. The user enables the alert and sets a threshold (default 0.00).
-2. On every accepted balance change, the system evaluates the condition (BR-ACC-006).
+2. On every accepted balance change, and when money goes in or out of one of its pockets, the system evaluates the condition (BR-ACC-006).
 3. When the alert is Armed and the condition becomes true, the system notifies the user and marks it Fired.
 4. When the condition becomes false, the system marks it Armed again.
 
@@ -421,6 +421,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given a user enabling the minimum alert on a savings account
   When they do not enter a threshold
   Then the threshold is 0.00
+- **AC-ACC-004-07 — What the pockets hold does not count (BR-ACC-006, BR-ACC-032)**
+  Given a savings account with 500,000.00 and a minimum alert at 100,000.00
+  When the user puts 450,000.00 of them in a pocket
+  Then they receive one notification, which says that 50,000.00 are left without its pockets; once the money is taken out, the alert can fire again
 
 **Edge cases**
 - Threshold changed to a value already crossed → state becomes Fired without notifying.
@@ -538,7 +542,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - None.
 
 **Main flow**
-1. The system lists all accounts with type, name, currency, balance and color, ordered by name.
+1. The system lists all accounts with type, name, currency, balance, what its pockets hold when there is something, and color, ordered by name.
 2. The user types a query; results refresh with each keystroke (BR-XCT-012).
 
 **Alternative and error flows**
@@ -563,6 +567,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given an account "Ahórros"
   When the user searches "ahorros"
   Then "Ahórros" is listed
+- **AC-ACC-007-03 — What is in pockets (BR-ACC-032)**
+  Given "Savings" with 500,000.00, of which 200,000.00 are in its pockets, and "Wallet" without pockets
+  When the accounts are listed
+  Then "Savings" shows 500,000.00 and that 200,000.00 are in pockets, and "Wallet" only its balance
 
 **Edge cases**
 - Empty query → full list. A user with no accounts → empty state with the option to create one.

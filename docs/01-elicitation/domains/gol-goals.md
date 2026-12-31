@@ -30,7 +30,7 @@ is in HOM.
 - **Statement:** The system shall show, for each goal, the amount already saved, the amount left and the percentage reached.
 - **Source:** SRC L169; DEC-025
 - **Status:** confirmed
-- **Rules:** BR-GOL-003
+- **Rules:** BR-GOL-003, BR-CUR-008
 
 ### FR-GOL-004 — Edit a goal
 

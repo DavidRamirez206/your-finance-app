@@ -3,6 +3,7 @@ package com.yourfinanceapp.rules.time
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /** A closed range of local dates in the device time zone (BR-XCT-013). */
@@ -11,7 +12,13 @@ data class Period(val start: LocalDate, val end: LocalDate) {
         require(!end.isBefore(start)) { "end before start" }
     }
 
+    /** How many days it has, both ends included. */
+    val days: Long get() = ChronoUnit.DAYS.between(start, end) + 1
+
     operator fun contains(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
+
+    /** What has gone by of it on [day]: up to that day, or all of it when the day is not in it. */
+    fun until(day: LocalDate): Period = if (day in this) Period(start, day) else this
 }
 
 /** Kinds of calendar period that move with previous/next (BR-TRX-020). */

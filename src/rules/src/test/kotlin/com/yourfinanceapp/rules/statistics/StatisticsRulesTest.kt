@@ -377,6 +377,26 @@ class StatisticsRulesTest {
         assertEquals(28, Comparison.cumulative(expenses, Period(d("2026-02-01"), d("2026-02-28")), ComparisonView.EXPENSES).size)
     }
 
+    @Test
+    fun `AC-STA-010-04 a month that has not ended is compared with the same days of the previous one`() {
+        fun compared(day: String, option: PeriodOption = PeriodOption.THIS_MONTH) = Comparison.previousSoFar(Comparison.periods(option, d(day), calc), d(day))
+        assertEquals(Period(d("2026-02-01"), d("2026-02-05")), compared("2026-03-05"))
+        // February has no day 30, and a month that ends is compared with the whole previous one.
+        assertEquals(Period(d("2026-02-01"), d("2026-02-28")), compared("2026-03-30"))
+        assertEquals(Period(d("2026-01-01"), d("2026-01-31")), compared("2026-02-28"))
+        assertEquals(Period(d("2026-01-01"), d("2026-01-31")), compared("2026-03-05", PeriodOption.LAST_MONTH))
+        assertEquals(Period(d("2026-02-22"), d("2026-02-28")), compared("2026-03-07", PeriodOption.LAST_7_DAYS))
+    }
+
+    @Test
+    fun `AC-STA-012-03 the line of a month that has not ended goes up to today`() {
+        val expenses = listOf(trx("a", TransactionType.EXPENSE, 10_000_000, date = "2026-03-01"), trx("b", TransactionType.EXPENSE, 20_000_000, date = "2026-03-03"))
+        val line = Comparison.cumulative(expenses, march.until(d("2026-03-04")), ComparisonView.EXPENSES)
+        assertEquals(listOf(10_000_000L, 10_000_000L, 30_000_000L, 30_000_000L), line)
+        assertEquals(march, march.until(d("2026-04-01")))
+        assertEquals(31L, march.days)
+    }
+
     // ---- Spending ----
 
     @Test
@@ -496,16 +516,28 @@ class StatisticsRulesTest {
 
     @Test
     fun `AC-STA-019-01 table`() {
-        val table = Flows.moneyFlowTable(transactions, march)
+        val table = Flows.moneyFlowTable(transactions, march, d("2026-03-31"))
         assertEquals(FlowSummary(count = 2, totalMinor = 600_000_000, averagePerDayMinor = 19_354_839, averagePerTransactionMinor = 300_000_000), table.income)
         assertEquals(FlowSummary(count = 5, totalMinor = 282_400_000, averagePerDayMinor = 9_109_677, averagePerTransactionMinor = 56_480_000), table.expenses)
     }
 
     @Test
     fun `BR-STA-010 averages are not available without transactions`() {
-        val empty = Flows.moneyFlowTable(emptyList(), march)
+        val empty = Flows.moneyFlowTable(emptyList(), march, d("2026-03-31"))
         assertEquals(FlowSummary(0, 0, null, null), empty.income)
         assertEquals(FlowSummary(0, 0, null, null), empty.expenses)
+    }
+
+    @Test
+    fun `AC-STA-019-02 the average per day divides by the days gone by`() {
+        val spent = listOf(trx("a", TransactionType.EXPENSE, 10_000_000, date = "2026-03-02"), trx("b", TransactionType.EXPENSE, 20_000_000, date = "2026-03-09"))
+        fun average(day: String, period: Period = march) = Flows.moneyFlowTable(spent, period, d(day)).expenses.averagePerDayMinor
+        assertEquals(3_000_000L, average("2026-03-10"))
+        // Once the month ends, by all its days.
+        assertEquals(967_742L, average("2026-03-31"))
+        assertEquals(967_742L, average("2026-04-15"))
+        // On the first day, what was spent that day.
+        assertEquals(10_000_000L, Flows.moneyFlowTable(spent.take(1), Period(d("2026-03-02"), d("2026-03-08")), d("2026-03-02")).expenses.averagePerDayMinor)
     }
 
     @Test

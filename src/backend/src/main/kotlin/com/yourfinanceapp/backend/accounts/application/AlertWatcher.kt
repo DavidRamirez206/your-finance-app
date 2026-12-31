@@ -28,7 +28,7 @@ class AlertWatcher(private val notifier: Notifier) {
         val thresholds: Map<AlertKind, Long?>,
     )
 
-    /** After a transaction changes the balance of [accountId]: notifies the alerts that fire. */
+    /** After a transaction changes the balance of [accountId], or money goes in or out of its pockets: notifies the alerts that fire. */
     fun balanceChanged(db: JdbcClient, userId: UUID, accountId: UUID) = evaluate(db, userId, accountId, notify = true)
 
     /** After the alerts or the balance are set by editing the account: re-evaluated without notifying. */
@@ -59,7 +59,7 @@ class AlertWatcher(private val notifier: Notifier) {
         notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId), key) { reader ->
             val amount = reader.money(watched, symbol, account.currency)
             when (kind) {
-                AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)
+                AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD, pocketed = account.limits.pocketedMinor > 0)
                 AlertKind.MAXIMUM -> NotificationTexts.maximumBalance(reader, account.name, amount)
             }
         }
@@ -112,15 +112,15 @@ class AlertWatcher(private val notifier: Notifier) {
         db.sql(
             """
             select name, currency, type, credit_limit_minor, balance_minor, min_alert_enabled, min_alert_threshold_minor,
-              max_alert_enabled, max_alert_threshold_minor
-            from app.account where id = ?
+              max_alert_enabled, max_alert_threshold_minor, (select coalesce(sum(p.amount_minor), 0) from app.pocket p where p.account_id = a.id) as pocketed
+            from app.account a where id = ?
             """,
         ).param(accountId).query { rs, _ ->
             fun long(column: String) = rs.getLong(column).takeUnless { rs.wasNull() }
             Watched(
                 name = rs.getString("name"),
                 currency = rs.getString("currency").trim(),
-                limits = AccountLimits(AccountType.fromCode(rs.getString("type")), long("credit_limit_minor")),
+                limits = AccountLimits(AccountType.fromCode(rs.getString("type")), long("credit_limit_minor"), rs.getLong("pocketed")),
                 balanceMinor = rs.getLong("balance_minor"),
                 thresholds = mapOf(
                     AlertKind.MINIMUM to (if (rs.getBoolean("min_alert_enabled")) long("min_alert_threshold_minor") else null),
