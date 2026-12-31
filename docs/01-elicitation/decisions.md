@@ -2900,3 +2900,11 @@
   - While the data of an account is arriving, no reminder, alert nor celebration is raised from the part that is here.
   - The statistics open with their cards whole, as they did in version 1.0.0, and not with their titles and an empty bar in each. Only the cards that take longer than 0.4 seconds say that they are on their way.
 - **Changes:** FR-AUT-017, UI-AUT-004, NFR-PERF-006 (new); UI-XCT-004, UI-STA-001 (amended); completes DEC-256, whose dash stays while a figure is not known.
+
+### DEC-323 — The languages are named in the language of the app
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Wherever a language is chosen, before signing in and in the profile, the languages are named in the one the app is in: "English" and "Spanish" in English, "Inglés" and "Español" in Spanish. Their order does not change with the language, so touching one does not move them.
+- **Changes:** UI-AUT-001; amends DEC-228, which named each one in its own language.
