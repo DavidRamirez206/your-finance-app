@@ -29,7 +29,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CAT | Categories & subcategories | built | 9 | 11 | 2 | 0 (0) | [cat-categories.md](domains/cat-categories.md) |
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
-| DBT | Debts | built | 18 | 20 | 2 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
+| DBT | Debts | built | 21 | 22 | 3 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
 | PLN | Planned payments & recurrence | specified | 13 | 20 | 4 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 10 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |

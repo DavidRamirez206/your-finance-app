@@ -159,6 +159,15 @@ loan and credit card interest is in ACC.
 - **Rules:** BR-DBT-021
 - **Depends on:** FR-DBT-003, FR-PLN-005
 
+### FR-DBT-021 — Totals of the debts
+
+- **Statement:** The system shall show the total the user owes and the total they are owed.
+- **Source:** DEC-325
+- **Status:** confirmed
+- **Rules:** BR-DBT-022, BR-CUR-008
+- **Depends on:** FR-DBT-005
+- **Screen notes:** UI-DBT-003
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -307,6 +316,15 @@ loan and credit card interest is in ACC.
 - **Source:** DEC-272
 - **Status:** confirmed; that it is the same every month is `assumed`
 - **Applies to:** FR-DBT-020
+
+### BR-DBT-022 — What the totals of the debts count
+
+- **Rule:** What the user owes is the outstanding amount of their active borrowed debts plus the negative balance of their credit card, loan and mortgage accounts, and the system says how much of it is in those accounts. What they are owed is the outstanding amount of their active lent debts. Each currency is added up and converted to the local currency with the latest rate (BR-CUR-006); one without a stored rate is left out and named (BR-CUR-008). Searching or filtering the debts does not change the totals.
+- **On violation:** With nothing owed on either side there are no totals.
+- **Source:** DEC-325
+- **Status:** assumed
+- **Assumption:** The product owner asked for the two totals; that credit cards, loans and mortgages count in what is owed is a proposal of the team.
+- **Applies to:** FR-DBT-021
 
 ## NFR candidates
 

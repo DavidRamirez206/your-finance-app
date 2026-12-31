@@ -840,3 +840,45 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then the 12 installments left have 15,000.00 of insurance each
 
 **Traceability:** FR-DBT-020 · BR-DBT-021, BR-DBT-015, BR-PLN-013, BR-ACC-029 · DEC-272
+
+### FR-DBT-021 — Totals of the debts
+
+**Description:** Everything the user owes and everything they are owed, at a glance.
+
+**Actor:** user · **Trigger:** looking at the active debts
+
+**Main flow**
+1. The system adds up what is outstanding of the active borrowed debts, and what the user owes on their credit card, loan and mortgage accounts (BR-DBT-022).
+2. The system adds up what is outstanding of the active lent debts.
+3. The system shows both totals in the local currency and, when some of what is owed is on those accounts, how much.
+
+**Alternative and error flows**
+- **A1 — A currency without a stored rate** (BR-CUR-008): it is left out of its total and named.
+- **A2 — Nothing owed on either side**: there are no totals.
+
+**Postconditions**
+- Nothing is saved.
+
+**Acceptance criteria**
+
+- **AC-DBT-021-01 — Both totals (BR-DBT-022)**
+  Given COP as the local currency, two active lent debts with 300,000.00 and 50,000.00 outstanding, an active borrowed one with 120,000.00 and a closed one
+  When the user looks at the active debts
+  Then they owe 120,000.00 and are owed 350,000.00
+- **AC-DBT-021-02 — Cards, loans and mortgages (BR-DBT-022)**
+  Given those debts, a credit card with a balance of −80,000.00 and a savings account with 500,000.00
+  When the user looks at the active debts
+  Then they owe 200,000.00, and the system says that 80,000.00 of them are on cards, loans and mortgages
+- **AC-DBT-021-03 — Other currencies (BR-CUR-006, BR-CUR-008)**
+  Given an active lent debt of 50,000.00 COP, another of 10.00 USD at 4,000 COP per dollar, and one of 5.00 EUR without a stored rate
+  When the user looks at the active debts
+  Then they are owed 90,000.00 COP, and the system says that EUR is left out
+- **AC-DBT-021-04 — Searching and filtering (BR-DBT-022)**
+  Given the debts of AC-DBT-021-01
+  When the user looks only at the lent ones
+  Then both totals stay the same
+
+**Edge cases**
+- Nothing owed on either side → no totals, and the message for a user without debts.
+
+**Traceability:** FR-DBT-021 · BR-DBT-022, BR-CUR-006, BR-CUR-008 · DEC-325

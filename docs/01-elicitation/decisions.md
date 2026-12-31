@@ -2916,3 +2916,11 @@
 - **Answers:** —
 - **Decision:** In the net worth card of the home, the value of the available money goes under its title. How it is computed is no longer always at sight: a small information mark beside the title opens and closes it. The explanation says what is added, that what is in pockets is taken off, and what does not count: what the credit cards let the user spend and the accounts excluded from statistics.
 - **Changes:** UI-HOM-011 (new); AC-HOM-002-04 (amended); amends DEC-310, whose note was always shown.
+
+### DEC-325 — What is owed and what is lent, in total
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked for the sum of the debts divided in what they owe and what they are owed; details decided by the team
+- **Answers:** —
+- **Decision:** The debts start with two totals: everything the user owes and everything they are owed, in the local currency. They count every active debt, not only the ones listed, and neither searching nor filtering changes them. What the user owes on their credit cards, loans and mortgages is owed too: it counts, and the system says how much of the total it is. The rest of the debts stays as it was.
+- **Changes:** FR-DBT-021, BR-DBT-022, UI-DBT-003 (new).

@@ -16,3 +16,10 @@
 - **Detail:** A container for each person and currency with debts on both sides: what they owe the user, what the user owes them and the net. A button opens a form with the two ways to settle, what each one does, and the account.
 - **Source:** DEC-255
 - **Related:** FR-DBT-016
+
+### UI-DBT-003 — Totals of the debts
+
+- **Where:** Debts, first thing in "Active", unless something is being searched.
+- **Detail:** Two containers side by side, with the colors the debts already have: what the user owes and what they are owed, each with its total. One goes under the other when a figure does not fit whole. Below, how much of what is owed is on cards, loans and mortgages, when there is some, and the currencies left out.
+- **Source:** DEC-325
+- **Related:** FR-DBT-021, BR-DBT-022
