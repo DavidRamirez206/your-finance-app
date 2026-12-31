@@ -219,8 +219,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-027 — Pockets of an account
 
-- **Statement:** The user can create and rename pockets inside an account, and delete the empty ones, each with a name, a color and an icon, after confirming, and see what each one holds and what is left available.
-- **Source:** DEC-253, DEC-279
+- **Statement:** The user can create and rename pockets inside an account, and delete the empty ones, each with a name, a color, which can be that of the account, and an icon, after confirming, and see what each one holds and what is left available.
+- **Source:** DEC-253, DEC-279, DEC-326
 - **Status:** confirmed
 - **Rules:** BR-ACC-032, BR-XCT-010
 - **Screen notes:** UI-ACC-006

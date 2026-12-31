@@ -2924,3 +2924,11 @@
 - **Answers:** —
 - **Decision:** The debts start with two totals: everything the user owes and everything they are owed, in the local currency. They count every active debt, not only the ones listed, and neither searching nor filtering changes them. What the user owes on their credit cards, loans and mortgages is owed too: it counts, and the system says how much of the total it is. The rest of the debts stays as it was.
 - **Changes:** FR-DBT-021, BR-DBT-022, UI-DBT-003 (new).
+
+### DEC-326 — A pocket can have the color of its account
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** Among the colors of a pocket is that of the account it belongs to, so both can be told together at a glance, also when it is not one of the colors of the theme. It is the color the account has when the pocket is saved: changing that of the account later does not change its pockets.
+- **Changes:** FR-ACC-027, UI-ACC-006 (amended); AC-ACC-027-07 (new).
