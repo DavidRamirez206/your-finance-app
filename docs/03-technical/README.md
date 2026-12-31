@@ -76,6 +76,7 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0043 | The backend runs its own scheduled jobs | proposed |
 | ADR-0044 | The phone raises its own notifications too | proposed |
 | ADR-0045 | Standard versions of the app | accepted |
+| ADR-0046 | The local database opens with its key | proposed |
 
 Totals: 42 accepted, 2 proposed.
 

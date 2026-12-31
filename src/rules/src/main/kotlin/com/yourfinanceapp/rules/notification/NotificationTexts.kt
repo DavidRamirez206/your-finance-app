@@ -46,12 +46,12 @@ object NotificationTexts {
     /** One of [ways], by [seed]: consecutive seeds go through all of them before repeating one. */
     private fun said(seed: Long, ways: List<NotificationText>): NotificationText = ways[Math.floorMod(seed, ways.size.toLong()).toInt()]
 
-    /** BR-ACC-006: [credit] when a credit card watches its available credit. */
-    fun minimumBalance(reader: Reader, account: String, watched: String?, credit: Boolean): NotificationText = when {
+    /** BR-ACC-006: [credit] when a credit card watches its available credit, [pocketed] when the account has money in pockets, which does not count. */
+    fun minimumBalance(reader: Reader, account: String, watched: String?, credit: Boolean, pocketed: Boolean = false): NotificationText = when {
         reader.spanish && credit -> NotificationText("Crédito disponible bajo", watched?.let { "$account tiene $it de crédito disponible" } ?: "$account llegó a su alerta de crédito disponible")
-        reader.spanish -> NotificationText("Saldo mínimo alcanzado", watched?.let { "El saldo de $account es $it" } ?: "$account llegó a su saldo mínimo")
+        reader.spanish -> NotificationText("Saldo mínimo alcanzado", watched?.let { if (pocketed) "$account tiene $it sin contar sus bolsillos" else "El saldo de $account es $it" } ?: "$account llegó a su saldo mínimo")
         credit -> NotificationText("Low available credit", watched?.let { "$account has $it of available credit" } ?: "$account reached its available credit alert")
-        else -> NotificationText("Minimum balance reached", watched?.let { "The balance of $account is $it" } ?: "$account reached its minimum balance")
+        else -> NotificationText("Minimum balance reached", watched?.let { if (pocketed) "$account has $it without its pockets" else "The balance of $account is $it" } ?: "$account reached its minimum balance")
     }
 
     /** BR-ACC-007. */

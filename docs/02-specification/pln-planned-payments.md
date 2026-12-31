@@ -195,7 +195,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system lists planned payments by next pending due date, showing name, amount, account and next date.
+1. The system lists planned payments by next pending due date, showing name, the amount of that date (BR-PLN-020), account and next date.
 2. The user searches (BR-XCT-012) by name, description, category, account or counterparty.
 
 **Alternative and error flows**
@@ -220,11 +220,15 @@ Private to the owner.
   Given "Rent" and "Internet"
   When the user types "rent"
   Then only "Rent" is listed
+- **AC-PLN-002-03 — Each installment with its own amount (BR-PLN-020)**
+  Given a purchase of 1,200,000.00 in 3 installments that go down, of 424,000.00, 416,000.00 and 408,000.00, with the first one paid
+  When the planned payments are listed
+  Then it shows 416,000.00, that of its next date, and its detail says the amount of each date
 
 **Edge cases**
 - Planned payments with no pending occurrence left are listed last as finished.
 
-**Traceability:** FR-PLN-002 · BR-XCT-012 · SRC L93, L229
+**Traceability:** FR-PLN-002 · BR-XCT-012, BR-PLN-020 · DEC-320 · SRC L93, L229
 
 ### FR-PLN-003 — Edit a planned payment
 

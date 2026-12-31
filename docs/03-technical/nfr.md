@@ -15,6 +15,7 @@
 | NFR-PERF-003 | Progressive lists | performance | must | assumed |
 | NFR-PERF-004 | Instant filters | performance | must | assumed |
 | NFR-PERF-005 | Statistics response | performance | should | assumed |
+| NFR-PERF-006 | First download | performance | should | assumed |
 | NFR-REL-001 | No crash on appearance or language switch | reliability | must | confirmed |
 | NFR-REL-002 | Crash-free sessions | reliability | must | assumed |
 | NFR-OFFL-001 | Core operations offline | offline | must | confirmed |
@@ -103,6 +104,16 @@
 - **Status:** assumed
 - **Drivers:** FR-STA-001, SRC L90
 - **Related ADRs:** ADR-0014
+
+## NFR-PERF-006 — First download
+
+- **Statement:** The first download of an account on a phone shall end soon and shall tell how far it is.
+- **Fit criterion:** With 2,000 transactions, a connection of 5 Mbit/s and 150 ms to the server and back, the whole account is on the phone and
+  shown within 10 s of signing in, median of 5 runs. How much has arrived is told from the first rows on and never goes back.
+- **Priority:** should
+- **Status:** assumed
+- **Drivers:** DEC-322, FR-AUT-017
+- **Related ADRs:** ADR-0002, ADR-0046
 
 ## NFR-REL-001 — No crash on appearance or language switch
 

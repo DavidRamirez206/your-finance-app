@@ -24,7 +24,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Statement:** The user can see all planned payments, search them with results updating while typing, and create a new one from the list.
 - **Source:** SRC L93, L229
 - **Status:** confirmed
-- **Rules:** BR-XCT-012
+- **Rules:** BR-XCT-012, BR-PLN-020
 
 ### FR-PLN-003 — Edit a planned payment
 
@@ -271,6 +271,14 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 - **Status:** assumed
 - **Assumption:** That a card cannot be the source is a team proposal: it would be a cash advance, which asks for installments each time (FR-TRX-029).
 - **Applies to:** FR-PLN-013
+
+### BR-PLN-020 — Amount of an occurrence
+
+- **Rule:** The amount of an occurrence is that of its planned payment. An installment has its own: its principal, its interest and its insurance. Where a single amount stands for a whole plan of installments, it is that of its next pending one.
+- **On violation:** —
+- **Source:** DEC-320
+- **Status:** confirmed
+- **Applies to:** FR-PLN-002, FR-HOM-011, FR-HOM-015, FR-TRX-016
 
 ## NFR candidates
 

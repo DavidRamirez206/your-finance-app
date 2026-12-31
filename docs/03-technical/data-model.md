@@ -237,7 +237,7 @@ change feed carry `other`: the public fields of the other user (BR-SOC-002).
 | Table | Purpose |
 |---|---|
 | `outbox` | position, command_id, type, payload, attempts, state, failure_reason (ADR-0002) |
-| `sync_state` | last change-feed cursor, clock offset |
+| `sync_state` | last change-feed cursor, clock offset, and how much of the first download has arrived (FR-AUT-017) |
 | `daily_summary` | per account and day: income, expense, transfers in/out, closing balance (ADR-0014) |
 | `profile_photo_cache` | the latest downloaded profile photos and their versions |
 | `raised_notification` | id, when it was raised and whether it was shown, for 60 days: what the server and the phone both tell is shown once (ADR-0044) |

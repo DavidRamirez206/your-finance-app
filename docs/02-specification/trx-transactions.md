@@ -988,6 +988,10 @@ a group (later release) are read-only for other members.
   Given a pending planned expense "Rent" of 1,500,000.00 due in 5 days
   When the option is on
   Then "Rent" appears marked as planned and no balance changes
+- **AC-TRX-016-02 — An installment with its own amount (BR-PLN-020)**
+  Given a plan with pending installments of 124,000.00 and 123,000.00
+  When the option is on
+  Then each one appears with its own amount
 
 **Edge cases**
 - Skipped and confirmed occurrences are never shown as planned (confirmed ones appear as transactions).
@@ -995,7 +999,7 @@ a group (later release) are read-only for other members.
 **Assumptions**
 - The 30-day window without a period filter is a team proposal.
 
-**Traceability:** FR-TRX-016 · SRC L64
+**Traceability:** FR-TRX-016 · BR-PLN-020 · DEC-320 · SRC L64
 
 ### FR-TRX-017 — Rolling period filter
 

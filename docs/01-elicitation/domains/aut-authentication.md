@@ -133,6 +133,14 @@ currency is in CUR.
 - **Screen notes:** UI-AUT-001
 - **Depends on:** FR-AUT-004, FR-XCT-006
 
+### FR-AUT-017 — Bring the user's data to a device
+
+- **Statement:** The first time a user logs in on a device that does not have their data, the system shall download all of it before showing any of it, tell the user how much has arrived, from 0 to 100 %, and, while the server does not answer, let the user go on with what has arrived.
+- **Source:** DEC-322
+- **Status:** confirmed
+- **Screen notes:** UI-AUT-004
+- **Depends on:** FR-AUT-004, FR-AUT-015
+
 ## Business rules
 
 ### BR-AUT-001 — Required registration data

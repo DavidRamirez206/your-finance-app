@@ -59,11 +59,14 @@ object Balances {
     fun availableMinor(accounts: Collection<StatAccount>): Long =
         Money.toMinor(total(included(accounts).filter { it.type.isLiquid }.map { it.copy(balanceMinor = it.balanceMinor - it.pocketedMinor) }))
 
+    /** BR-STA-015: the accounts with money of the user, a credit card with something in their favor among them. */
+    fun owned(accounts: Collection<StatAccount>): List<StatAccount> = included(accounts).filter { it.balanceMinor > 0 }
+
     private fun assets(accounts: Collection<StatAccount>, lentOutstandingMinor: Long): BigDecimal =
-        total(included(accounts).filter { !it.type.isDebt && it.balanceMinor > 0 }) + Money.fromMinor(lentOutstandingMinor)
+        total(owned(accounts)) + Money.fromMinor(lentOutstandingMinor)
 
     /**
-     * BR-STA-015: assets are the positive balances of non-debt accounts plus outstanding lent debts;
+     * BR-STA-015: assets are the positive balances of the accounts plus outstanding lent debts;
      * liabilities are the debts of credit card, loan and mortgage accounts plus outstanding borrowed
      * debts that are not tracked in those accounts. Debt amounts come in local currency.
      */

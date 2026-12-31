@@ -174,9 +174,9 @@ object Flows {
         return Nature.entries.associateWith { total(byNature[it].orEmpty()) }
     }
 
-    /** BR-STA-010: count, average per day of the period, average per transaction and total. */
-    fun moneyFlowTable(transactions: Collection<StatTransaction>, period: Period): MoneyFlowTable {
-        val days = ChronoUnit.DAYS.between(period.start, period.end) + 1
+    /** BR-STA-010: count, average per day gone by of the period on [today], average per transaction and total. */
+    fun moneyFlowTable(transactions: Collection<StatTransaction>, period: Period, today: LocalDate): MoneyFlowTable {
+        val days = period.until(today).days
         fun summary(list: List<StatTransaction>): FlowSummary {
             if (list.isEmpty()) return FlowSummary(0, 0, null, null)
             val exact = list.fold(BigDecimal.ZERO) { sum, it -> sum + it.local }

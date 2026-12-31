@@ -6,13 +6,13 @@
 ### UI-STA-001 — Statistics screen and chart types
 
 - **Where:** Statistics.
-- **Detail:** A horizontally scrollable container of chips: Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets. Each section is a set of cards, each with a share icon. Chart types requested:
+- **Detail:** A horizontally scrollable container of chips: Balance, Outlook, Cash flow, Spending, Credit, Reports, Assets. Each section is a set of cards, each with a share icon. The cards of a section come together, whole; one that takes longer than 0.4 seconds shows its title and a bar in motion until it is ready (DEC-322). Chart types requested:
   - Balance trend — area chart.
   - Balance forecast — bar chart of initial balance, planned payments, expected expense, expected income, final balance; green for positive, red for negative, blue for forecast.
   - Cash flow — income and expense bars. A switch above it, "Detailed cash flow", with one line that says what it shows, also on the home (DEC-234, DEC-249). The detailed one has a bar for the start, each activity and the end; below, in the same order, each total with the dot of its bar and its meaning in plain words, its lines with their amounts, and at the end how much was bought with credit.
   - Where the income comes from — ring of the five largest sources and the rest together, its legend, the total and one bar per source; three chips: by category, by payer and by tag (DEC-233). Without income, how to have it.
   - Cash flow trend — grouped bars (green income, red expenses) combined with a black net-balance line that may be curved, not only straight segments.
-  - Period comparison — area chart with lines for the current period, the previous one and the same period last year; curved lines allowed.
+  - Period comparison — area chart with lines for the current period, the previous one and the same period last year, on one scale; curved lines allowed. A line that ends before the others has a dot at its end (DEC-321).
   - Spending by category or tag — pie chart, trend bars and top 5.
   - Small expenses — the total in large, one line for each other figure, one bar for each of the five largest categories with how many it has, and the others together; below, up to how much an expense is small, which opens its choice with where the suggested one comes from. On the home the limit is only told. Without small expenses it says so with the limit; without any expense, what the card is for (DEC-237).
   - Nature of spending — trend bars and bars of main categories.
@@ -23,7 +23,7 @@
   - Money flow table — columns: Quick summary | Income | Expenses; rows: Count, Average (day), Average (record), Total.
   - Income and expense ledger — income with its total and lines below; expenses with their total and main categories below, each with its value.
   - The amount in the center of a circular chart always fits inside the ring; its whole amount is written beside the chart (BR-XCT-022).
-- **Source:** SRC L195-225; DEC-226, DEC-231, DEC-233, DEC-234, DEC-237
+- **Source:** SRC L195-225; DEC-226, DEC-231, DEC-233, DEC-234, DEC-237, DEC-322
 - **Related:** FR-STA-001 to FR-STA-020, FR-STA-024, FR-STA-025, FR-STA-026, FR-STA-002, FR-XCT-008
 
 ### UI-STA-002 — Advice

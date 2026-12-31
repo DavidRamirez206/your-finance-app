@@ -22,8 +22,8 @@ sealed interface Advice {
         override val tone get() = AdviceTone.URGENT
     }
 
-    /** What is there does not cover the payments of the next 30 days. */
-    data class PaymentsShort(val paymentsMinor: Long, val reachMinor: Long) : Advice {
+    /** What is there does not cover the payments of the next 30 days; [cardsMinor] of them is asked for by the credit cards without being planned. */
+    data class PaymentsShort(val paymentsMinor: Long, val reachMinor: Long, val cardsMinor: Long = 0) : Advice {
         val missingMinor: Long get() = paymentsMinor - reachMinor
         override val key get() = "payments_short"
         override val tone get() = AdviceTone.URGENT
@@ -96,7 +96,7 @@ data class MoneyHabits(
     /** Spent in those days in categories of nature "want". */
     val wantMinor: Long,
     val liquidMinor: Long,
-    /** Planned payments and income pending up to 30 days from today, overdue ones included. */
+    /** What has to be paid up to 30 days from today, overdue ones included, and the planned income pending until then. */
     val paymentsMinor: Long,
     val plannedIncomeMinor: Long,
     /** Average of the last complete months; null without one. */
@@ -106,6 +106,8 @@ data class MoneyHabits(
     /** The small expenses of the last 30 days. */
     val small: SmallSpending?,
     val budgets: List<BudgetState> = emptyList(),
+    /** What of [paymentsMinor] the credit cards ask for without being planned. */
+    val cardsMinor: Long = 0,
 )
 
 /** BR-STA-018: which advice the user's figures call for, the most pressing first. */
@@ -138,7 +140,7 @@ object AdviceRules {
         val reach = habits.liquidMinor + habits.plannedIncomeMinor
         val advice = listOfNotNull(
             if (short && habits.borrowedMinor > 0) Advice.Borrowing(habits.days, flow.expensesMinor, flow.incomeMinor, habits.borrowedMinor) else null,
-            if (habits.paymentsMinor > reach) Advice.PaymentsShort(habits.paymentsMinor, reach) else null,
+            if (habits.paymentsMinor > reach) Advice.PaymentsShort(habits.paymentsMinor, reach, habits.cardsMinor) else null,
             if (short && habits.borrowedMinor <= 0 && flow.incomeMinor > 0) Advice.Overspending(habits.days, -flow.netMinor) else null,
             habits.debtRatioPercent?.takeIf { it > DEBT_LOAD }?.let(Advice::DebtLoad),
             habits.credit?.takeIf { it.percent > CARD_USE }?.let(Advice::CardUse),

@@ -60,10 +60,10 @@ BUD, GOL); the image rendering is in XCT.
 
 ### FR-HOM-007 — Accounts card content
 
-- **Statement:** The accounts card shows the selected accounts (up to 3), each with type, name, currency, balance and color, and gives access to creating an account and to each account's detail.
-- **Source:** SRC L13-14, L18, L22
+- **Statement:** The accounts card shows the selected accounts (up to 3), each with type, name, currency, balance, how much of it is in its pockets and color, and gives access to creating an account and to each account's detail.
+- **Source:** SRC L13-14, L18, L22; DEC-321
 - **Status:** confirmed
-- **Rules:** BR-HOM-001
+- **Rules:** BR-HOM-001, BR-ACC-032
 - **Screen notes:** UI-HOM-003
 - **Depends on:** FR-ACC-001, FR-ACC-008
 
@@ -97,7 +97,7 @@ BUD, GOL); the image rendering is in XCT.
 - **Statement:** The upcoming planned payments card shows the planned payment occurrences due within the chosen period and gives access to the full list of planned payments.
 - **Source:** SRC L92-93
 - **Status:** confirmed
-- **Rules:** BR-HOM-002
+- **Rules:** BR-HOM-002, BR-STA-019, BR-PLN-020
 - **Depends on:** FR-PLN-002
 
 ### FR-HOM-012 — Card period

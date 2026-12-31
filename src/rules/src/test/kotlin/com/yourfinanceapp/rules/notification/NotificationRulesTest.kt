@@ -107,6 +107,18 @@ class NotificationRulesTest {
     }
 
     @Test
+    fun `AC-ACC-004-07 what the pockets hold cannot be used, so it does not count`() {
+        val savings = AccountLimits(AccountType.SAVINGS, pocketedMinor = 45_000_000)
+        assertEquals(5_000_000L, BalanceAlerts.watchedMinor(AlertKind.MINIMUM, savings, 50_000_000))
+        assertTrue(minimum(savings, 50_000_000, thresholdMinor = 10_000_000, armed = true).notify)
+        // Taking the money out arms it again, and the maximum one watches all that is there.
+        assertTrue(minimum(savings.copy(pocketedMinor = 0), 50_000_000, thresholdMinor = 10_000_000, armed = false).armed)
+        assertEquals(50_000_000L, BalanceAlerts.watchedMinor(AlertKind.MAXIMUM, savings, 50_000_000))
+        // A loan has no minimum to watch.
+        assertEquals(-5_000L, BalanceAlerts.watchedMinor(AlertKind.MINIMUM, AccountLimits(AccountType.LOAN), -5_000))
+    }
+
+    @Test
     fun `AC-ACC-004-06 default threshold`() {
         assertEquals(0L, BalanceAlerts.checkMinimumThreshold(null).getOrThrow())
         assertEquals(99_999_999_999L, BalanceAlerts.checkMinimumThreshold(99_999_999_999).getOrThrow())
