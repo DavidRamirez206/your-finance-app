@@ -1,9 +1,10 @@
-package com.yourfinanceapp.backend.notifications.application
+package com.yourfinanceapp.rules.notification
 
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.money.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** A notification's texts in the user's language. */
@@ -21,10 +22,29 @@ data class Reader(val language: String, val hideAmounts: Boolean, val numberForm
 
     fun date(date: LocalDate): String =
         if (spanish) date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))) else date.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))
+
+    /** How far [date] is from [today], as it is said: "today", "tomorrow", "in 3 days", or its date when it is not near. */
+    fun near(date: LocalDate, today: LocalDate): String = when (val days = ChronoUnit.DAYS.between(today, date)) {
+        0L -> if (spanish) "hoy" else "today"
+        1L -> if (spanish) "mañana" else "tomorrow"
+        7L -> if (spanish) "en una semana" else "in a week"
+        in 2..NEAR_DAYS -> if (spanish) "en $days días" else "in $days days"
+        else -> if (spanish) "el ${date(date)}" else "on ${date(date)}"
+    }
+
+    private companion object {
+        const val NEAR_DAYS = 30L
+    }
 }
 
-/** Texts of every notification, in English and Spanish (ADR-0012 follow-up). */
+/**
+ * Texts of every notification, in English and Spanish (ADR-0012 follow-up). The ones that repeat are said in several
+ * ways (DEC-312): which one depends only on what is told and its day, so the server and the phone say the same.
+ */
 object NotificationTexts {
+    /** One of [ways], by [seed]: consecutive seeds go through all of them before repeating one. */
+    private fun said(seed: Long, ways: List<NotificationText>): NotificationText = ways[Math.floorMod(seed, ways.size.toLong()).toInt()]
+
     /** BR-ACC-006: [credit] when a credit card watches its available credit. */
     fun minimumBalance(reader: Reader, account: String, watched: String?, credit: Boolean): NotificationText = when {
         reader.spanish && credit -> NotificationText("Crédito disponible bajo", watched?.let { "$account tiene $it de crédito disponible" } ?: "$account llegó a su alerta de crédito disponible")
@@ -52,14 +72,16 @@ object NotificationTexts {
         }
     }
 
-    /** FR-WAR-003: a warranty expires within 30 days; [product] is null for an expense without product or note. */
-    fun warrantyReminder(reader: Reader, product: String?, expiry: LocalDate): NotificationText {
+    /** FR-WAR-003: a warranty expires on [expiry], told on [today]; [product] is null for an expense without product or note. */
+    fun warrantyReminder(reader: Reader, product: String?, expiry: LocalDate, today: LocalDate): NotificationText {
+        val near = reader.near(expiry, today)
         val day = reader.date(expiry)
-        return when {
-            reader.spanish && product != null -> NotificationText("Garantía por vencer", "La garantía de $product vence el $day")
-            reader.spanish -> NotificationText("Garantía por vencer", "Una garantía vence el $day")
-            product != null -> NotificationText("Warranty expiring", "The warranty of $product expires on $day")
-            else -> NotificationText("Warranty expiring", "A warranty expires on $day")
+        return if (reader.spanish) {
+            val until = if (near.endsWith(day)) "" else ", hasta el $day"
+            NotificationText(product?.let { "La garantía de $it vence $near" } ?: "Una garantía vence $near", "Si algo falla, reclama antes de que termine$until")
+        } else {
+            val until = if (near.endsWith(day)) "" else ", until $day"
+            NotificationText(product?.let { "The warranty of $it expires $near" } ?: "A warranty expires $near", "If something fails, claim it before it ends$until")
         }
     }
 
@@ -223,15 +245,10 @@ object NotificationTexts {
         return NotificationText(if (spanish) "Gasto fijo compartido con nuevo dueño" else "Shared fixed expense with a new owner", body)
     }
 
-    /** FR-PLN-010, DEC-144: the reader's share of [plan], due on [dueDate]. */
-    fun shareReminder(reader: Reader, plan: String, amount: String?, dueDate: LocalDate): NotificationText {
-        val day = reader.date(dueDate)
-        return if (reader.spanish) {
-            NotificationText("Tu parte de $plan", listOfNotNull("Tu parte", amount).joinToString(": ") + ", vence el $day")
-        } else {
-            NotificationText("Your share of $plan", listOfNotNull("Your share", amount).joinToString(": ") + ", due on $day")
-        }
-    }
+    /** FR-PLN-010, DEC-144: the reader's share of [plan], which is reminded on the day it is due; [amount] is null while amounts are hidden. */
+    fun shareReminder(reader: Reader, plan: String, amount: String?): NotificationText =
+        if (reader.spanish) NotificationText("Tu parte de $plan vence hoy", listOfNotNull(amount, "Confírmala cuando la pagues").joinToString(" · "))
+        else NotificationText("Your share of $plan is due today", listOfNotNull(amount, "Confirm it when you pay it").joinToString(" · "))
 
     /** FR-BUD-006, FR-BUD-007: the budget [budget] is exceeded, or will be at the current pace. */
     fun budgetAlert(reader: Reader, budget: String, exceeded: Boolean): NotificationText = when {
@@ -285,28 +302,67 @@ object NotificationTexts {
     fun friendRequestAccepted(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Nuevo amigo", "$person aceptó tu solicitud de amistad") else NotificationText("New friend", "$person accepted your friend request")
 
-    /** FR-NOT-005. */
-    fun usageReminder(reader: Reader): NotificationText =
+    /** FR-NOT-005: nothing was recorded on [day]; each day it is said in another way (DEC-312). */
+    fun usageReminder(reader: Reader, day: LocalDate): NotificationText = said(
+        day.toEpochDay(),
         if (reader.spanish) {
-            NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento")
+            listOf(
+                NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento"),
+                NotificationText("¿En qué se fue el dinero hoy?", "Anota tus gastos, te toma un minuto"),
+                NotificationText("Tu día sigue en blanco", "Registra lo que gastaste o recibiste hoy"),
+                NotificationText("¿Compraste algo hoy?", "Anótalo ahora, mañana cuesta más acordarse"),
+                NotificationText("Cierra tu día", "Lo que anotas hoy no te sorprende a fin de mes"),
+                NotificationText("¿Un café, un bus, un almuerzo?", "Los gastos pequeños también cuentan, anótalos"),
+                NotificationText("Tus cuentas al día", "Registra lo de hoy y tu saldo será el real"),
+            )
         } else {
-            NotificationText("Record your day", "You have not recorded any transaction today")
-        }
+            listOf(
+                NotificationText("Record your day", "You have not recorded any transaction today"),
+                NotificationText("Where did the money go today?", "Write down your expenses, it takes a minute"),
+                NotificationText("Your day is still blank", "Record what you spent or received today"),
+                NotificationText("Did you buy anything today?", "Write it down now, tomorrow it is harder to remember"),
+                NotificationText("Close your day", "What you record today will not surprise you this month"),
+                NotificationText("A coffee, a bus, a lunch?", "Small expenses count too, write them down"),
+                NotificationText("Your accounts up to date", "Record today and your balance will be the real one"),
+            )
+        },
+    )
 
-    /** FR-PLN-006: a planned income or transfer is expected; a payment is due. */
-    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType): NotificationText {
-        val payment = type == TransactionType.EXPENSE
+    /**
+     * FR-PLN-006: a payment is due, or a planned income or transfer is expected, on [dueDate], told on [today]; [amount]
+     * is null while amounts are hidden. [seed] tells apart the reminders of one day, which are said in other ways (DEC-312).
+     */
+    fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType, today: LocalDate, seed: String = ""): NotificationText {
+        val near = reader.near(dueDate, today)
         val day = reader.date(dueDate)
-        return if (reader.spanish) {
-            NotificationText(
-                when (type) { TransactionType.INCOME -> "Ingreso planificado"; TransactionType.TRANSFER -> "Transferencia planificada"; else -> "Pago planificado" },
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "vence el $day" else if (type == TransactionType.TRANSFER) "prevista para el $day" else "previsto para el $day"),
-            )
-        } else {
-            NotificationText(
-                when (type) { TransactionType.INCOME -> "Planned income"; TransactionType.TRANSFER -> "Planned transfer"; else -> "Planned payment" },
-                listOfNotNull(name, amount).joinToString(": ") + ", " + (if (payment) "due on $day" else "expected on $day"),
-            )
+        val dueToday = dueDate == today
+        val es = reader.spanish
+        val title = when (type) {
+            TransactionType.INCOME -> if (es) "$name llega $near" else "$name is expected $near"
+            TransactionType.TRANSFER -> if (es) "$name es $near" else "$name is planned $near"
+            else -> if (es) "$name vence $near" else "$name is due $near"
         }
+        val hints = when (type) {
+            TransactionType.INCOME -> when {
+                dueToday && es -> listOf("¿Ya te llegó? Regístralo aquí", "Regístralo cuando llegue")
+                dueToday -> listOf("Did it arrive? Record it here", "Record it when it arrives")
+                es -> listOf("Previsto para el $day", "Cuenta con él desde el $day")
+                else -> listOf("Expected on $day", "Count on it from $day")
+            }
+            TransactionType.TRANSFER -> when {
+                dueToday && es -> listOf("Hazla hoy y regístrala aquí", "¿Ya la hiciste? Regístrala aquí")
+                dueToday -> listOf("Make it today and record it here", "Already made it? Record it here")
+                es -> listOf("Prevista para el $day", "Ten el dinero listo para el $day")
+                else -> listOf("Planned for $day", "Have the money ready for $day")
+            }
+            else -> when {
+                dueToday && es -> listOf("¿Ya lo pagaste? Regístralo aquí", "Que no se te pase hoy", "Págalo hoy y regístralo aquí")
+                dueToday -> listOf("Already paid it? Record it here", "Do not let it slip today", "Pay it today and record it here")
+                es -> listOf("Ten el dinero listo para el $day", "Vence el $day, aún estás a tiempo", "Se paga el $day")
+                else -> listOf("Have the money ready for $day", "It is due on $day, there is still time", "It is paid on $day")
+            }
+        }
+        val hint = hints[Math.floorMod(today.toEpochDay() + seed.hashCode(), hints.size.toLong()).toInt()]
+        return NotificationText(title, listOfNotNull(amount, hint).joinToString(" · "))
     }
 }

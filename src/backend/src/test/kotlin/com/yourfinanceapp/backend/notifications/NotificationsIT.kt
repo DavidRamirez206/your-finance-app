@@ -9,7 +9,14 @@ import com.yourfinanceapp.backend.support.FakePushSender
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
+import com.yourfinanceapp.rules.money.NumberFormat
+import com.yourfinanceapp.rules.notification.AlertKind
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationText
+import com.yourfinanceapp.rules.notification.NotificationTexts
+import com.yourfinanceapp.rules.notification.Reader
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 import kotlin.test.BeforeTest
@@ -89,7 +96,12 @@ class NotificationsIT : IntegrationTest() {
         )
     }
 
-    private fun planned(now: Instant): Int = reminders.run(now).plannedPayments
+    /** How many reminders a run at [now], after [since], sends to [user]; the other tests' users share the database. */
+    private fun planned(user: TestUser, now: Instant, since: Instant? = null): Int {
+        val before = inbox(user).count { it.type == "planned_payments" }
+        reminders.run(now, since)
+        return inbox(user).count { it.type == "planned_payments" } - before
+    }
 
     private fun occurrence(user: TestUser, payment: UUID): UUID =
         asUser(user) { it.sql("select id from app.occurrence where planned_payment_id = ?").param(payment).query(UUID::class.java).single() }
@@ -100,15 +112,15 @@ class NotificationsIT : IntegrationTest() {
         assertEquals(204, register(user, "phone-1"))
         rent(user, account(user, 500_000_000))
         // 08:00 in Bogotá: not yet; 09:00 sends it; later runs and a repeated run send nothing more (BR-NOT-006).
-        assertEquals(0, planned(Instant.parse("2026-03-29T13:00:00Z")))
-        assertEquals(1, planned(Instant.parse("2026-03-29T14:00:00Z")))
-        assertEquals(0, planned(Instant.parse("2026-03-29T14:00:00Z")))
-        assertEquals(0, planned(Instant.parse("2026-03-29T15:00:00Z")))
-        assertEquals(0, planned(Instant.parse("2026-03-30T14:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-29T13:00:00Z")))
+        assertEquals(1, planned(user, Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-29T15:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-30T14:00:00Z")))
         val entry = inbox(user).single()
-        assertEquals("planned_payments" to "Planned payment", entry.type to entry.title)
-        assertEquals("Rent: $ 1.500.000, due on April 1", entry.body)
-        assertEquals(listOf("Planned payment"), push.receivedBy("phone-1").map { it.title })
+        assertEquals("planned_payments" to "Rent is due in 3 days", entry.type to entry.title)
+        assertTrue(entry.body.startsWith("$ 1.500.000 · ") && "April 1" in entry.body, entry.body)
+        assertEquals(listOf("Rent is due in 3 days"), push.receivedBy("phone-1").map { it.title })
         // AC-PLN-006-04: it can be answered from the notification.
         assertEquals(listOf<String?>("pay,skip"), push.receivedBy("phone-1").map { it.answers })
     }
@@ -128,8 +140,8 @@ class NotificationsIT : IntegrationTest() {
         // The earliest is also the single reminder older app versions read.
         assertEquals("one_week", asUser(user) { it.sql("select reminder from app.planned_payment where id = ?").param(id).query(String::class.java).single() })
         val days = listOf("2026-03-25", "2026-03-26", "2026-03-31", "2026-04-01")
-        assertEquals(listOf(1, 0, 1, 1), days.map { planned(Instant.parse("${it}T14:00:00Z")) })
-        assertEquals(0, planned(Instant.parse("2026-04-01T15:00:00Z")))
+        assertEquals(listOf(1, 0, 1, 1), days.map { planned(user, Instant.parse("${it}T14:00:00Z")) })
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T15:00:00Z")))
         assertEquals(3, inbox(user).size)
     }
 
@@ -138,7 +150,7 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         val payment = rent(user, account(user, 500_000_000))
         ok(command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence(user, payment), "transactionId" to UUID.randomUUID()), recordedAt = at("2026-03-28")))
-        assertEquals(0, planned(Instant.parse("2026-03-29T14:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-29T14:00:00Z")))
         assertEquals(emptyList(), inbox(user).map { it.type })
     }
 
@@ -149,9 +161,123 @@ class NotificationsIT : IntegrationTest() {
         assertEquals(204, register(user, "phone-madrid", zone = "Europe/Madrid"))
         ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:00")), recordedAt = at("2026-03-20")))
         rent(user, account(user, 500_000_000), reminder = "same_day", due = "2026-03-25")
-        assertEquals(0, planned(Instant.parse("2026-03-25T05:00:00Z")))
-        assertEquals(1, planned(Instant.parse("2026-03-25T06:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-03-25T05:00:00Z")))
+        assertEquals(1, planned(user, Instant.parse("2026-03-25T06:00:00Z")))
         assertEquals(1, push.receivedBy("phone-madrid").size)
+    }
+
+    /** A planned payment of 2026-04-01 with the time [remindAt] as the app sends it, saved at [recordedAt]. */
+    private fun plan(
+        user: TestUser, account: UUID, remindAt: String?, reminders: List<String> = listOf("same_day"), id: UUID = UUID.randomUUID(),
+        recordedAt: Instant = Instant.parse("2026-03-20T15:00:00Z"), type: String = "CreatePlannedPayment", due: String = "2026-04-01", amount: Long = 150_000_000,
+    ): CommandAnswer = command(
+        user, type,
+        mapOf(
+            "id" to id, "type" to "expense", "name" to "Rent", "categoryId" to category(user, "housing_rent"), "accountId" to account, "amountMinor" to amount,
+            "currency" to "COP", "paymentMethod" to "bank_transfer", "paymentDate" to due, "reminders" to reminders,
+        ) + if (remindAt == null) emptyMap() else mapOf("remindAt" to remindAt),
+        recordedAt = recordedAt,
+    )
+
+    private fun remindAt(user: TestUser, id: UUID): String? =
+        asUser(user) { it.sql("select coalesce(remind_at::text, 'general') from app.planned_payment where id = ?").param(id).query(String::class.java).single() }
+
+    @Test
+    fun `AC-PLN-006-07 a planned payment reminds at its own time, the others at the time of the type`() {
+        val user = registerUser()
+        register(user, "phone-own")
+        val wallet = account(user, 500_000_000)
+        ok(plan(user, wallet, "18:45"))
+        ok(plan(user, wallet, null))
+        // 09:00 in Bogotá: only the one that follows the type.
+        assertEquals(1, planned(user, Instant.parse("2026-04-01T14:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T23:44:59Z")))
+        assertEquals(1, planned(user, Instant.parse("2026-04-01T23:45:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T23:46:00Z")))
+        assertEquals(2, push.receivedBy("phone-own").size)
+    }
+
+    @Test
+    fun `DEC-311 the time stays when an older app saves the payment, and can go back to the one of the type`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        val id = UUID.randomUUID()
+        ok(plan(user, wallet, "18:45", id = id))
+        assertEquals("18:45:00", remindAt(user, id))
+        ok(plan(user, wallet, null, id = id, type = "UpdatePlannedPayment", amount = 100))
+        assertEquals("18:45:00", remindAt(user, id))
+        ok(plan(user, wallet, "", id = id, type = "UpdatePlannedPayment"))
+        assertEquals("general", remindAt(user, id))
+        for (wrong in listOf("25:00", "9", "tomorrow", "09:00:30")) assertEquals("BR-NOT-005", plan(user, wallet, wrong).ruleId, wrong)
+        // The database refuses seconds as well, whatever writes them.
+        assertTrue(runCatching { asUser(user) { it.sql("update app.planned_payment set remind_at = '09:00:30' where id = ?").param(id).update() } }.isFailure)
+    }
+
+    @Test
+    fun `AC-PLN-006-06 a time that had passed when the payment was saved does not remind`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        // Due today, saved at 15:00 in Bogotá with the reminder of 09:00: nothing comes. Set for 15:10: it comes.
+        val id = UUID.randomUUID()
+        ok(plan(user, wallet, null, id = id, recordedAt = Instant.parse("2026-04-01T20:00:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T20:01:00Z")))
+        ok(plan(user, wallet, "15:10", id = id, type = "UpdatePlannedPayment", recordedAt = Instant.parse("2026-04-01T20:02:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T20:09:00Z")))
+        assertEquals(1, planned(user, Instant.parse("2026-04-01T20:10:00Z")))
+        // Changing something else later does not count as setting it again.
+        val other = UUID.randomUUID()
+        ok(plan(user, wallet, null, id = other, recordedAt = Instant.parse("2026-03-20T15:00:00Z"), due = "2026-04-02"))
+        ok(plan(user, wallet, null, id = other, type = "UpdatePlannedPayment", recordedAt = Instant.parse("2026-04-02T20:00:00Z"), due = "2026-04-02", amount = 7))
+        assertEquals(1, planned(user, Instant.parse("2026-04-02T20:01:00Z")))
+    }
+
+    @Test
+    fun `BR-NOT-010 the entry is the one the phone writes for the same thing`() {
+        val user = registerUser()
+        register(user, "phone-same")
+        val payment = rent(user, account(user, 500_000_000))
+        val occurrence = occurrence(user, payment)
+        reminders.run(Instant.parse("2026-03-29T14:00:00Z"))
+        val expected = NotificationKeys.idOf(user.id.toString(), NotificationKeys.planned(LocalDate.of(2026, 3, 29), occurrence.toString()))
+        assertEquals(expected, asUser(user) { it.sql("select id::text from app.notification").query(String::class.java).single() })
+        assertEquals(expected, push.receivedBy("phone-same").single().notificationId)
+        // "In 3 days" is not said any more the next day: the push does not outlive its day, midnight in Bogotá.
+        assertEquals(Instant.parse("2026-03-30T05:00:00Z"), push.receivedBy("phone-same").single().expiresAt)
+    }
+
+    @Test
+    fun `BR-NOT-010 an alert carries the change that caused it`() {
+        val user = registerUser()
+        val checking = account(user, 6_000_000, extra = mapOf("minAlertEnabled" to true, "minAlertThresholdMinor" to 5_000_000))
+        val commandId = UUID.randomUUID()
+        val expense = mapOf(
+            "id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to 1_000_000, "accountId" to checking,
+            "categoryId" to category(user, "food_drinks_restaurant"), "paymentMethod" to "cash",
+        )
+        ok(command(user, "RecordTransaction", expense, commandId = commandId, recordedAt = at("2026-03-02")))
+        val key = NotificationKeys.balance(AlertKind.MINIMUM, checking.toString(), commandId.toString())
+        assertEquals(NotificationKeys.idOf(user.id.toString(), key), asUser(user) { it.sql("select id::text from app.notification").query(String::class.java).single() })
+    }
+
+    @Test
+    fun `ADR-0043 a run sends only what came due since the last one, also across midnight`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        fun between(since: String, now: String) = planned(user, Instant.parse(now), Instant.parse(since))
+        ok(plan(user, wallet, null))
+        // 09:00 in Bogotá is 14:00 UTC.
+        assertEquals(0, between("2026-04-01T13:58:00Z", "2026-04-01T13:59:00Z"))
+        assertEquals(0, between("2026-04-01T14:00:00Z", "2026-04-01T14:01:00Z"))
+        assertEquals(1, between("2026-04-01T13:59:00Z", "2026-04-01T14:00:00Z"))
+        // The server was down from before the time until after it: it is sent when it is back.
+        ok(plan(user, wallet, null, due = "2026-04-02"))
+        assertEquals(1, between("2026-04-01T20:00:00Z", "2026-04-02T18:00:00Z"))
+        // The last minute of the day, sent seconds after midnight.
+        ok(plan(user, wallet, "23:59", due = "2026-04-03"))
+        assertEquals(1, between("2026-04-04T04:58:30Z", "2026-04-04T05:00:05Z"))
+        // A day that ended while the server was down has nothing left to say.
+        ok(plan(user, wallet, null, due = "2026-04-05"))
+        assertEquals(0, between("2026-04-05T13:00:00Z", "2026-04-07T13:00:00Z"))
     }
 
     @Test
@@ -163,8 +289,9 @@ class NotificationsIT : IntegrationTest() {
         rent(user, account(user, 500_000_000))
         reminders.run(Instant.parse("2026-03-29T14:00:00Z"))
         val entry = inbox(user).single()
-        assertEquals("Pago planificado" to "Rent, vence el 1 de abril", entry.title to entry.body)
-        assertEquals("Rent, vence el 1 de abril", push.receivedBy("phone-1").single().body)
+        assertEquals("Rent vence en 3 días", entry.title)
+        assertTrue("$" !in entry.body && "1 de abril" in entry.body, entry.body)
+        assertEquals(entry.body, push.receivedBy("phone-1").single().body)
     }
 
     @Test
@@ -239,12 +366,17 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-NOT-003-04 time on the hour`() {
+    fun `AC-NOT-003-04 any minute of the day`() {
         val user = registerUser()
-        assertEquals("BR-NOT-005", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:30"))).ruleId)
-        ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:00"))))
-        val planned = preferences(user).first { it.path("type").asText() == "planned_payments" }
-        assertEquals(LocalTime.of(7, 0), LocalTime.parse(planned.path("reminderTime").asText()))
+        for (time in listOf("00:00", "07:30", "23:59")) {
+            ok(command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to time))))
+            val planned = preferences(user).first { it.path("type").asText() == "planned_payments" }
+            assertEquals(LocalTime.parse(time), LocalTime.parse(planned.path("reminderTime").asText()))
+        }
+        assertEquals("BR-NOT-005", command(user, "UpdateNotificationPreferences", mapOf("reminderTimes" to mapOf("planned_payments" to "07:30:15"))).ruleId)
+        // Running the database script again leaves the chosen minute.
+        TestDatabase.reapply()
+        assertEquals("23:59:00", TestDatabase.queryAsOwner("select remind_at from app.notification_preference where user_id = '${user.id}' and type = 'planned_payments'"))
     }
 
     @Test
@@ -272,8 +404,10 @@ class NotificationsIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
         reminders.run(Instant.parse("2026-03-11T02:00:00Z"))
         val entry = inbox(user).single()
-        assertEquals("Record your day" to "You have not recorded any transaction today", entry.title to entry.body)
-        assertEquals(listOf("Record your day"), push.receivedBy("phone-usage").map { it.title })
+        // DEC-312: each day says it in its own way.
+        val said = NotificationTexts.usageReminder(Reader("en", false, NumberFormat.DOT_COMMA), LocalDate.of(2026, 3, 10))
+        assertEquals(said, NotificationText(entry.title, entry.body))
+        assertEquals(listOf(said.title), push.receivedBy("phone-usage").map { it.title })
     }
 
     @Test
@@ -319,14 +453,31 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-NOT-005 a time zone with a half-hour offset is reminded at the first run after its time`() {
+    fun `BR-NOT-005 a time zone with a half-hour offset is reminded at its time`() {
         val user = registerUser()
         assertEquals(204, register(user, "phone-kolkata", zone = "Asia/Kolkata"))
-        // 20:00 in Kolkata is 14:30 UTC; the hourly runs come at 14:00 (19:30 there) and 15:00 (20:30 there).
-        reminders.run(Instant.parse("2026-03-10T14:00:00Z"))
+        // 20:00 in Kolkata is 14:30 UTC.
+        reminders.run(Instant.parse("2026-03-10T14:29:00Z"))
         assertEquals(0, usageSentTo(user))
-        reminders.run(Instant.parse("2026-03-10T15:00:00Z"))
+        reminders.run(Instant.parse("2026-03-10T14:30:00Z"))
         assertEquals(1, usageSentTo(user))
+    }
+
+    @Test
+    fun `BR-NOT-003 what another member records in a joint account is not what the user recorded`() {
+        val user = registerUser()
+        val other = registerUser()
+        val wallet = account(user, 500_000_000)
+        TestDatabase.asOwner("insert into app.membership (kind, thing_id, user_id, role) values ('account', '$wallet', '${user.id}', 'owner'), ('account', '$wallet', '${other.id}', 'member')")
+        TestDatabase.asOwner(
+            """
+            insert into app.transaction (id, user_id, type, amount_minor, currency, account_id, category_id, payment_method, recorded_at, recorded_zone)
+            values ('${UUID.randomUUID()}', '${other.id}', 'expense', 100, 'COP', '$wallet', '${category(other, "food_drinks_restaurant")}', 'cash', '2026-03-11T17:00:00Z', 'America/Bogota')
+            """,
+        )
+        reminders.run(Instant.parse("2026-03-12T01:00:00Z"))
+        assertEquals(1, usageSentTo(user))
+        assertEquals(0, usageSentTo(other))
     }
 
     @Test

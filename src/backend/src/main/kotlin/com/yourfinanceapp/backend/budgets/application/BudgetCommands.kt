@@ -5,10 +5,10 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandObserver
 import com.yourfinanceapp.backend.common.commands.CommandRejected
+import com.yourfinanceapp.backend.common.commands.CurrentCommand
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.currencies.application.StoredRates
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.budget.BudgetAlertState
@@ -20,6 +20,9 @@ import com.yourfinanceapp.rules.group.SharedExpenses
 import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.notification.AlertedBy
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.time.Instant
 import java.time.LocalDate
@@ -57,7 +60,7 @@ data class BudgetIdPayload(val id: UUID)
  */
 @Component
 class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifier) : CommandObserver {
-    override val types = setOf("RecordTransaction", "EditTransaction", "ReclassifyTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PayCard", "UpdateAccount", "AnswerSplitShare", "ShareWithPerson", "GiveUpPart", "ClassifyPart")
+    override val types = AlertedBy.BUDGETS
 
     override fun after(context: CommandContext) = evaluate(context.db, context.userId, context.receivedAt, notify = true)
 
@@ -146,7 +149,8 @@ class BudgetWatcher(private val rates: StoredRates, private val notifier: Notifi
     }
 
     private fun tell(db: JdbcClient, userId: UUID, budget: Budget, exceeded: Boolean) {
-        notifier.notify(db, userId, NotificationType.BUDGETS, Target("budget", budget.id)) { NotificationTexts.budgetAlert(it, budget.name, exceeded) }
+        val key = CurrentCommand.id?.let { NotificationKeys.budget(exceeded, budget.id.toString(), it.toString()) }
+        notifier.notify(db, userId, NotificationType.BUDGETS, Target("budget", budget.id), key) { NotificationTexts.budgetAlert(it, budget.name, exceeded) }
     }
 }
 

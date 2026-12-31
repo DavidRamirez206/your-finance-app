@@ -3,10 +3,7 @@ package com.yourfinanceapp.backend.groups.application
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.currencies.application.StoredRates
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
-import com.yourfinanceapp.backend.notifications.application.NotificationText
 import com.yourfinanceapp.backend.notifications.application.Notifier
-import com.yourfinanceapp.backend.notifications.application.Reader
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.budget.BudgetAlertState
 import com.yourfinanceapp.rules.budget.BudgetPeriod
@@ -16,7 +13,10 @@ import com.yourfinanceapp.rules.budget.Budgets
 import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.ledger.TransactionOrigin
 import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.notification.NotificationText
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
+import com.yourfinanceapp.rules.notification.Reader
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate

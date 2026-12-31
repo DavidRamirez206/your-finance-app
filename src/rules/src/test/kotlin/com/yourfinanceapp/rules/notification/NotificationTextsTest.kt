@@ -1,11 +1,9 @@
-package com.yourfinanceapp.backend.notifications
+package com.yourfinanceapp.rules.notification
 
-import com.yourfinanceapp.backend.notifications.application.NotificationText
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
-import com.yourfinanceapp.backend.notifications.application.Reader
+import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.money.NumberFormat
-import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -29,10 +27,6 @@ class NotificationTextsTest {
                     NotificationTexts.minimumBalance(reader, "Wallet", amount, credit = false),
                     NotificationTexts.minimumBalance(reader, "Visa", amount, credit = true),
                     NotificationTexts.maximumBalance(reader, "Savings", amount),
-                    NotificationTexts.usageReminder(reader),
-                    NotificationTexts.plannedReminder(reader, "Rent", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.EXPENSE),
-                    NotificationTexts.plannedReminder(reader, "Salary", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.INCOME),
-                    NotificationTexts.plannedReminder(reader, "Savings", amount, due, com.yourfinanceapp.rules.ledger.TransactionType.TRANSFER),
                     NotificationTexts.overdueDebt(reader, "Luis Gómez", amount, due, lent = true),
                     NotificationTexts.overdueDebt(reader, "Ana Pérez", amount, due, lent = false),
                     NotificationTexts.jointAccountTransaction(reader, "Luis", "Home"),
@@ -60,8 +54,14 @@ class NotificationTextsTest {
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", "Luis", false),
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, true),
                     NotificationTexts.sharedPlanHandedOver(reader, "Rent", null, false),
-                    NotificationTexts.shareReminder(reader, "Rent", amount, due),
-                ) + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "collected", "proposed", "change_accepted", "change_declined").flatMap {
+                    NotificationTexts.shareReminder(reader, "Rent", amount),
+                    NotificationTexts.warrantyReminder(reader, "Blender", due, due.minusDays(30)),
+                    NotificationTexts.warrantyReminder(reader, null, due, due.minusDays(200)),
+                ) + (0L..13L).map { NotificationTexts.usageReminder(reader, due.plusDays(it)) } + listOf(0L, 1L, 3L, 7L).flatMap { days ->
+                    listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER).flatMap { type ->
+                        listOf("a", "b", "c").map { NotificationTexts.plannedReminder(reader, "Rent", amount, due, type, due.minusDays(days), it) }
+                    }
+                } + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "collected", "proposed", "change_accepted", "change_declined").flatMap {
                     listOf(NotificationTexts.linkedDebt(reader, "Luis", it, amount), NotificationTexts.linkedDebt(reader, "Luis", it, null))
                 } + listOf(
                     NotificationTexts.budgetAlert(reader, "Food", exceeded = true),
@@ -144,15 +144,64 @@ class NotificationTextsTest {
     }
 
     @Test
-    fun `FR-WAR-003 the warranty reminder names the product when there is one`() {
+    fun `FR-WAR-003 the warranty reminder names the product when there is one, and says once when it ends`() {
         val en = Reader("en", false, NumberFormat.entries.first())
         val es = Reader("es", false, NumberFormat.entries.first())
-        val day = java.time.LocalDate.parse("2026-06-30")
-        assertEquals("The warranty of Blender expires on June 30", NotificationTexts.warrantyReminder(en, "Blender", day).body)
-        assertEquals("A warranty expires on June 30", NotificationTexts.warrantyReminder(en, null, day).body)
-        assertEquals("Garantía por vencer", NotificationTexts.warrantyReminder(es, "Licuadora", day).title)
-        assertTrue(NotificationTexts.warrantyReminder(es, "Licuadora", day).body.startsWith("La garantía de Licuadora vence el "))
-        assertTrue(NotificationTexts.warrantyReminder(es, null, day).body.startsWith("Una garantía vence el "))
+        val day = LocalDate.parse("2026-06-30")
+        assertEquals(NotificationText("The warranty of Blender expires in 30 days", "If something fails, claim it before it ends, until June 30"), NotificationTexts.warrantyReminder(en, "Blender", day, day.minusDays(30)))
+        assertEquals(NotificationText("A warranty expires tomorrow", "If something fails, claim it before it ends, until June 30"), NotificationTexts.warrantyReminder(en, null, day, day.minusDays(1)))
+        assertEquals(NotificationText("La garantía de Licuadora vence hoy", "Si algo falla, reclama antes de que termine, hasta el 30 de junio"), NotificationTexts.warrantyReminder(es, "Licuadora", day, day))
+        assertEquals(NotificationText("Una garantía vence el 30 de junio", "Si algo falla, reclama antes de que termine"), NotificationTexts.warrantyReminder(es, null, day, day.minusDays(90)))
+        assertEquals("The warranty of Blender expires on June 30", NotificationTexts.warrantyReminder(en, "Blender", day, day.minusDays(31)).title)
+    }
+
+    @Test
+    fun `FR-PLN-006 the reminder says how near the payment is, by its type`() {
+        val en = Reader("en", false, NumberFormat.entries.first())
+        val es = Reader("es", false, NumberFormat.entries.first())
+        val due = LocalDate.of(2026, 4, 10)
+        fun title(reader: Reader, type: TransactionType, daysBefore: Long) = NotificationTexts.plannedReminder(reader, "Rent", null, due, type, due.minusDays(daysBefore)).title
+        assertEquals(listOf("Rent is due today", "Rent is due tomorrow", "Rent is due in 3 days", "Rent is due in a week"), listOf(0L, 1L, 3L, 7L).map { title(en, TransactionType.EXPENSE, it) })
+        assertEquals(listOf("Rent vence hoy", "Rent vence mañana", "Rent vence en 3 días", "Rent vence en una semana"), listOf(0L, 1L, 3L, 7L).map { title(es, TransactionType.EXPENSE, it) })
+        assertEquals(listOf("Rent is expected today", "Rent is planned tomorrow"), listOf(title(en, TransactionType.INCOME, 0), title(en, TransactionType.TRANSFER, 1)))
+        assertEquals(listOf("Rent llega mañana", "Rent es hoy"), listOf(title(es, TransactionType.INCOME, 1), title(es, TransactionType.TRANSFER, 0)))
+        // A day that is not near is said with its date, so is one that passed.
+        assertEquals("on April 10", en.near(due, due.minusDays(31)))
+        assertEquals("el 10 de abril", es.near(due, due.plusDays(1)))
+        assertEquals("in 30 days", en.near(due, due.minusDays(30)))
+    }
+
+    @Test
+    fun `BR-SET-002 the amount of a reminder goes before what to do, and only while amounts are shown`() {
+        val due = LocalDate.of(2026, 4, 10)
+        val open = Reader("es", false, NumberFormat.DOT_COMMA)
+        val hidden = Reader("es", true, NumberFormat.DOT_COMMA)
+        fun body(reader: Reader) = NotificationTexts.plannedReminder(reader, "Arriendo", reader.money(120_000_000, "$", "COP"), due, TransactionType.EXPENSE, due).body
+        assertTrue(body(open).startsWith("$ 1.200.000 · "), body(open))
+        assertEquals(body(open).removePrefix("$ 1.200.000 · "), body(hidden))
+        assertEquals("$ 1.200.000 · Confírmala cuando la pagues", NotificationTexts.shareReminder(open, "Arriendo", open.money(120_000_000, "$", "COP")).body)
+        assertEquals("Confirm it when you pay it", NotificationTexts.shareReminder(Reader("en", true, NumberFormat.DOT_COMMA), "Rent", null).body)
+    }
+
+    @Test
+    fun `DEC-312 the reminders that repeat are said in another way each day, and always the same for one day`() {
+        val day = LocalDate.of(2026, 4, 1)
+        val due = LocalDate.of(2026, 4, 10)
+        for (reader in listOf(Reader("en", false, NumberFormat.entries.first()), Reader("es", false, NumberFormat.entries.first()))) {
+            val week = (0L..6L).map { NotificationTexts.usageReminder(reader, day.plusDays(it)) }
+            assertEquals(7, week.distinct().size)
+            assertEquals(week, (0L..6L).map { NotificationTexts.usageReminder(reader, day.plusDays(it)) })
+            assertEquals(week.first(), NotificationTexts.usageReminder(reader, day.plusDays(7)))
+            for (type in listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER)) {
+                for (days in listOf(0L, 3L)) {
+                    val told = ('a'..'z').map { NotificationTexts.plannedReminder(reader, "Rent", null, due, type, due.minusDays(days), it.toString()) }
+                    assertTrue(told.distinct().size > 1)
+                    assertEquals(told, ('a'..'z').map { NotificationTexts.plannedReminder(reader, "Rent", null, due, type, due.minusDays(days), it.toString()) })
+                }
+            }
+        }
+        // Days before 1970 have a negative number and still find their text.
+        assertEquals(7, (0L..6L).map { NotificationTexts.usageReminder(Reader("en", false, NumberFormat.entries.first()), LocalDate.of(1960, 1, 1).plusDays(it)) }.distinct().size)
     }
 
     @Test

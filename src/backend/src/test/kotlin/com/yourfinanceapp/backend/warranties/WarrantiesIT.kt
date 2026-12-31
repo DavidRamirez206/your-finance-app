@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.springframework.beans.factory.annotation.Autowired
 
-/** Warranty reminders (FR-WAR-003, BR-WAR-003, DEC-152), sent by the hourly job at the user's chosen time. */
+/** Warranty reminders (FR-WAR-003, BR-WAR-003, DEC-152), sent by the server at the user's chosen time. */
 class WarrantiesIT : IntegrationTest() {
     @Autowired private lateinit var reminders: RemindersJob
 
@@ -38,7 +38,7 @@ class WarrantiesIT : IntegrationTest() {
     }
 
     private fun inbox(user: TestUser): List<String> =
-        asUser(user) { it.sql("select body from app.notification where type = 'warranties' order by created_at").query(String::class.java).list() }
+        asUser(user) { it.sql("select title from app.notification where type = 'warranties' order by created_at").query(String::class.java).list() }
 
     @Test
     fun `AC-WAR-003-01 a warranty expiring on 30 June is reminded once on 31 May at the chosen time`() {
@@ -51,7 +51,7 @@ class WarrantiesIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-05-31T14:00:00Z"))
         reminders.run(Instant.parse("2026-05-31T15:00:00Z"))
         reminders.run(Instant.parse("2026-06-01T14:00:00Z"))
-        assertEquals(listOf("The warranty of Blender Pro expires on June 30"), inbox(user))
+        assertEquals(listOf("The warranty of Blender Pro expires in 30 days"), inbox(user))
     }
 
     @Test
@@ -63,7 +63,7 @@ class WarrantiesIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-03-10T21:00:00Z"))
         assertEquals(emptyList(), inbox(user))
         reminders.run(Instant.parse("2026-03-11T14:00:00Z"))
-        assertEquals(listOf("The warranty of Blender expires on March 25"), inbox(user))
+        assertEquals(listOf("The warranty of Blender expires in 14 days"), inbox(user))
     }
 
     @Test
@@ -108,6 +108,6 @@ class WarrantiesIT : IntegrationTest() {
         val wallet = wallet(user, Instant.parse("2026-03-30T16:00:00Z"))
         ok(command(user, "RecordTransaction", payload(user, UUID.randomUUID(), wallet, 3, note = null), recordedAt = Instant.parse("2026-03-30T17:00:00Z")))
         reminders.run(Instant.parse("2026-05-31T14:00:00Z"))
-        assertEquals(listOf("A warranty expires on June 30"), inbox(user))
+        assertEquals(listOf("A warranty expires in 30 days"), inbox(user))
     }
 }

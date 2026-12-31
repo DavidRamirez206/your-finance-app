@@ -6,6 +6,7 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandObserver
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
+import com.yourfinanceapp.backend.common.commands.CurrentCommand
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.currencies.application.StoredRates
@@ -15,7 +16,6 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.debts.application.DebtMovements
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.account.Accounts
@@ -24,6 +24,9 @@ import com.yourfinanceapp.rules.goal.GoalPocket
 import com.yourfinanceapp.rules.goal.Goals
 import com.yourfinanceapp.rules.goal.LinkedBalance
 import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.notification.AlertedBy
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.time.LocalDate
 import java.util.UUID
@@ -58,10 +61,7 @@ data class GoalIdPayload(val id: UUID)
  */
 @Component
 class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
-    override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "PayCard", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
-        "CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney",
-    )
+    override val types = AlertedBy.GOALS
 
     override fun after(context: CommandContext) {
         val db = context.db
@@ -105,8 +105,9 @@ class GoalNotifications(private val userTransaction: UserTransaction, private va
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: GoalReached) {
         for (user in event.people) {
+            val key = CurrentCommand.id?.let { NotificationKeys.goal(event.goalId.toString(), it.toString()) }
             userTransaction.runSeparately(user) { db ->
-                notifier.notify(db, user, NotificationType.GOALS, Target("goal", event.goalId)) { NotificationTexts.goalReached(it, event.name) }
+                notifier.notify(db, user, NotificationType.GOALS, Target("goal", event.goalId), key) { NotificationTexts.goalReached(it, event.name) }
             }
         }
     }

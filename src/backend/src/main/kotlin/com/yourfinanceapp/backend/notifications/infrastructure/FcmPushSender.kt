@@ -1,15 +1,15 @@
 package com.yourfinanceapp.backend.notifications.infrastructure
 
 import com.google.firebase.messaging.AndroidConfig
-import com.google.firebase.messaging.AndroidNotification
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingException
 import com.google.firebase.messaging.MessagingErrorCode
 import com.google.firebase.messaging.MulticastMessage
-import com.google.firebase.messaging.Notification
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.yourfinanceapp.backend.notifications.application.Push
 import com.yourfinanceapp.backend.notifications.application.PushSender
+import java.time.Duration
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
@@ -21,43 +21,17 @@ class FcmPushSender : PushSender {
     private val log = LoggerFactory.getLogger(javaClass)
     private val messaging: FirebaseMessaging by lazy { FirebaseMessaging.getInstance(FirebaseApps.default()) }
 
+    /**
+     * ADR-0044: the texts travel as data and the app shows them, because only the app knows whether it already told the
+     * same thing on its own, and only it can put answers on a notification (BR-NOT-009). High priority, which the service
+     * allows for what is always shown: otherwise a sleeping phone would get it late.
+     */
     override fun send(tokens: List<String>, push: Push): Set<String> {
         if (tokens.isEmpty()) return emptySet()
-        val message = MulticastMessage.builder()
-            .addAllTokens(tokens)
-            .also { if (push.answers == null) shownBySystem(it, push) else shownByApp(it) }
-            .putAllData(
-                buildMap {
-                    put("notificationId", push.notificationId)
-                    put("type", push.type)
-                    push.targetType?.let { put("targetType", it) }
-                    push.targetId?.let { put("targetId", it) }
-                    push.answers?.let {
-                        put("answers", it)
-                        put("title", push.title)
-                        put("body", push.body)
-                    }
-                },
-            )
-            .build()
+        val android = AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH)
+        push.expiresAt?.let { android.setTtl(Duration.between(Instant.now(), it).toMillis().coerceIn(MIN_TTL_MS, MAX_TTL_MS)) }
+        val message = MulticastMessage.builder().addAllTokens(tokens).setAndroidConfig(android.build()).putAllData(dataOf(push)).build()
         return deliver(tokens, message, push.type)
-    }
-
-    private fun shownBySystem(message: MulticastMessage.Builder, push: Push) {
-        message.setNotification(Notification.builder().setTitle(push.title).setBody(push.body).build()).setAndroidConfig(
-            AndroidConfig.builder()
-                .setPriority(AndroidConfig.Priority.NORMAL)
-                .setNotification(AndroidNotification.builder().setChannelId(CHANNEL).setTag(push.notificationId).build())
-                .build(),
-        )
-    }
-
-    /**
-     * BR-NOT-009: only the app can put its answers on a notification, so it receives the texts as data. High
-     * priority, which the service allows for what is always shown: otherwise a sleeping phone would delay it.
-     */
-    private fun shownByApp(message: MulticastMessage.Builder) {
-        message.setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
     }
 
     override fun sendChangeNotice(tokens: List<String>, collapseKey: String): Set<String> {
@@ -77,7 +51,7 @@ class FcmPushSender : PushSender {
     private fun deliver(tokens: List<String>, message: MulticastMessage, type: String): Set<String> = try {
         val answer = messaging.sendEachForMulticast(message)
         val gone = answer.responses.withIndex()
-            .filter { (_, response) -> !response.isSuccessful && response.exception?.messagingErrorCode in GONE }
+            .filter { (_, response) -> !response.isSuccessful && response.exception?.let { isGone(it.messagingErrorCode, it.message) } == true }
             .map { (index, _) -> tokens[index] }
             .toSet()
         // Never the tokens, nor the texts: they may carry amounts.
@@ -89,12 +63,34 @@ class FcmPushSender : PushSender {
     }
 
     companion object {
-        /** Notification channel the app creates on the device. */
-        const val CHANNEL = "notifications"
-
         /** The `type` of a change notice, as the app reads it. */
         const val CHANGES = "changes"
         private const val CHANGE_NOTICE_TTL_MS = 12L * 60 * 60 * 1000
-        private val GONE = setOf(MessagingErrorCode.UNREGISTERED, MessagingErrorCode.INVALID_ARGUMENT)
+
+        private const val MIN_TTL_MS = 60_000L
+
+        /** The longest the push service keeps a message for a phone it cannot reach. */
+        private const val MAX_TTL_MS = 28L * 24 * 60 * 60 * 1000
+
+        /** What the app reads of a push. */
+        fun dataOf(push: Push): Map<String, String> = buildMap {
+            put("notificationId", push.notificationId)
+            put("type", push.type)
+            put("title", push.title)
+            put("body", push.body)
+            push.targetType?.let { put("targetType", it) }
+            push.targetId?.let { put("targetId", it) }
+            push.answers?.let { put("answers", it) }
+        }
+
+        /**
+         * Whether the token is of no use any more. The service also answers "invalid argument" to a message it does not
+         * accept, which says nothing against the token: forgetting it would silence that phone.
+         */
+        fun isGone(code: MessagingErrorCode?, message: String?): Boolean = when (code) {
+            MessagingErrorCode.UNREGISTERED, MessagingErrorCode.SENDER_ID_MISMATCH -> true
+            MessagingErrorCode.INVALID_ARGUMENT -> message.orEmpty().contains("registration token", ignoreCase = true)
+            else -> false
+        }
     }
 }

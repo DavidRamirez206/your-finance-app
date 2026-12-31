@@ -30,7 +30,10 @@ class CommandProcessor(
      * [jointAccountId] is set by the endpoint of a joint account (ADR-0027): its lock is taken with the
      * user's, and the handlers may write the account.
      */
-    fun process(userId: UUID, request: CommandRequest, jointAccountId: UUID? = null): CommandResponse {
+    fun process(userId: UUID, request: CommandRequest, jointAccountId: UUID? = null): CommandResponse =
+        CurrentCommand.during(request.commandId) { apply(userId, request, jointAccountId) }
+
+    private fun apply(userId: UUID, request: CommandRequest, jointAccountId: UUID?): CommandResponse {
         val handler = handlers[request.type] ?: throw UnknownCommandType(request.type)
         val receivedAt = clock.instant()
         val rejection = try {

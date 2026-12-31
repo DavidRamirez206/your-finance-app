@@ -13,7 +13,6 @@ import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.jobs.isolated
 import com.yourfinanceapp.backend.common.web.Outcome
 import com.yourfinanceapp.backend.currencies.application.StoredRates
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.backend.sharing.application.Memberships
@@ -23,6 +22,7 @@ import com.yourfinanceapp.rules.goal.ChallengeEntry
 import com.yourfinanceapp.rules.goal.Challenges
 import com.yourfinanceapp.rules.goal.Goals
 import com.yourfinanceapp.rules.goal.LinkedBalance
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.sharing.ShareKind
 import java.math.BigDecimal

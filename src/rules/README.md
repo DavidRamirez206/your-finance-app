@@ -61,7 +61,11 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-STA-005, FR-STA-007, FR-STA-008 | `statistics/Outlook.kt` |
 | BR-STA-006 to BR-STA-009 | `statistics/Credit.kt` |
 | BR-STA-014 | `statistics/Gauges.kt` |
-| BR-NOT-001 to BR-NOT-003, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |
+| BR-NOT-001 to BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |
+| BR-NOT-005: what still comes when nobody could show it at its moment | `notification/ReminderWindow.kt` |
+| BR-NOT-006: after which changes each alert is looked at | `notification/AlertedBy.kt` |
+| BR-NOT-010: the identity of a notification, the same on the server and on a phone | `notification/NotificationKeys.kt` |
+| BR-NOT-011: the texts of the notifications, in English and Spanish | `notification/NotificationTexts.kt` |
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
 | BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
 | BR-SHR-001 to BR-SHR-004, BR-GRP-004 | `sharing/Sharing.kt` |

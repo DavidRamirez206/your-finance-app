@@ -5,7 +5,6 @@ import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.backend.transactions.application.JointBalanceChanged
@@ -13,6 +12,7 @@ import com.yourfinanceapp.rules.account.JointAccounts
 import com.yourfinanceapp.rules.account.JointActivity
 import com.yourfinanceapp.rules.account.JointEvent
 import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import java.util.UUID
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient

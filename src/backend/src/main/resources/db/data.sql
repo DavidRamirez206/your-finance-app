@@ -1227,7 +1227,7 @@ create table if not exists app.notification (
 );
 comment on table app.notification is 'Inbox (NOT), written in the user''s language by the backend.';
 alter table app.notification add column if not exists dedupe_key text;
-comment on column app.notification.dedupe_key is 'Scheduled notifications: type, local date and item, so a repeated hourly run sends nothing twice (BR-NOT-006).';
+comment on column app.notification.dedupe_key is 'What the notification tells: type, item and its day, or the change of the user that caused it. The id comes from it, so the server and the phones write the same one (BR-NOT-010).';
 alter table app.notification add column if not exists cleared boolean not null default false;
 comment on column app.notification.cleared is 'DEC-212: left the inbox when the user cleared the history. The row stays, so its dedupe key keeps it from being sent again.';
 
@@ -1248,14 +1248,16 @@ begin
       check (remind_days is null or (cardinality(remind_days) between 1 and 3 and 1 <= all (remind_days) and 365 >= all (remind_days)));
   end if;
 end $$;
-comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, on the hour, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
+comment on column app.notification_preference.remind_at is 'Time the user chose for a scheduled type, to the minute, in the user''s time zone (BR-NOT-005); null for event types (BR-NOT-006).';
 do $$
 begin
-  -- BR-NOT-005 went from steps of 15 minutes to whole hours: the old constraint goes here; the new one is
-  -- added after the catalog data (section of notification types), once chosen times keep only their hour.
+  -- BR-NOT-005: times were on the hour until DEC-311, and in steps of 15 minutes before that. Now any minute is a time.
   if exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass
-             and pg_get_constraintdef(oid) like '%15%') then
+             and pg_get_constraintdef(oid) ilike '%minute%') then
     alter table app.notification_preference drop constraint notification_preference_remind_step;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass) then
+    alter table app.notification_preference add constraint notification_preference_remind_step check (remind_at is null or extract(second from remind_at) = 0);
   end if;
 end $$;
 
@@ -1284,6 +1286,13 @@ create table if not exists app.command_log (
   reason      varchar(200)
 );
 comment on table app.command_log is 'Processed upload commands; makes retries idempotent (ADR-0002). Purged after 90 days.';
+
+-- ADR-0043: until when each job of the backend did its work, so after a restart it goes on from there.
+create table if not exists app.job_run (
+  job        app.code primary key,
+  done_until timestamptz not null
+);
+comment on table app.job_run is 'Until when each scheduled job of the backend did its work (ADR-0043). Only yfa_system uses it.';
 
 create table if not exists app.tombstone (
   version    bigint primary key,
@@ -2007,6 +2016,12 @@ alter table app.planned_payment add column if not exists per_person jsonb;
 -- which also holds the earliest one for app versions that know only one.
 -- A text array, not one of the domain "reminder": a domain used by an array column cannot change its check.
 alter table app.planned_payment add column if not exists reminders text[];
+-- DEC-311: the time of its reminders, or null to follow the time of the type (BR-NOT-005), and the moment the user set
+-- them: what had already passed then is not reminded.
+alter table app.planned_payment add column if not exists remind_at time;
+alter table app.planned_payment add column if not exists remind_set_at timestamptz;
+comment on column app.planned_payment.remind_at is 'Time of the reminders of this planned payment, to the minute, in the user''s time zone; null follows the time of planned-payment reminders (DEC-311).';
+comment on column app.planned_payment.remind_set_at is 'When the user last set the date, the reminders or their time; a reminder whose moment had passed by then does not come (DEC-311).';
 -- DEC-209: an expense can be split with friends outside any group.
 alter table app.split alter column group_id drop not null;
 -- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
@@ -2049,6 +2064,12 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'planned_payment_reminders' and conrelid = 'app.planned_payment'::regclass) then
     alter table app.planned_payment add constraint planned_payment_reminders check (reminders is null or
       (cardinality(reminders) <= 3 and reminders <@ array['same_day', 'one_day', 'three_days', 'one_week']::text[]));
+  end if;
+end $$;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'planned_payment_remind_at' and conrelid = 'app.planned_payment'::regclass) then
+    alter table app.planned_payment add constraint planned_payment_remind_at check (remind_at is null or extract(second from remind_at) = 0);
   end if;
 end $$;
 do $$
@@ -4490,6 +4511,8 @@ revoke execute on function app.orphan_joint_transactions(uuid, uuid), app.forget
 revoke execute on function app.sees_conversation(uuid, uuid) from yfa_backend;
 revoke insert, update, delete on app.currency, app.account_type, app.transaction_type, app.payment_method,
   app.notification_type, app.card_kind, app.icon_catalog, app.default_category, app.exchange_rate from yfa_backend;
+-- The jobs keep their own account of what they did (ADR-0043).
+revoke all on app.job_run from yfa_backend;
 -- Views read other users' rows with the owner's rights, so they are strictly read only.
 revoke insert, update, delete, truncate on app.user_directory, app.shared_account, app.shared_transaction,
   app.shared_category from yfa_backend, yfa_system;
@@ -4608,23 +4631,13 @@ insert into app.notification_type (code, icon, position, default_remind_at, timi
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 
--- BR-NOT-005: times chosen in steps of 15 minutes keep their hour; users created before reminder times
--- existed get the defaults; event types never keep a time (BR-NOT-006).
-update app.notification_preference set remind_at = make_time(extract(hour from remind_at)::int, 0, 0)
-where remind_at is not null and remind_at <> make_time(extract(hour from remind_at)::int, 0, 0);
+-- BR-NOT-005: users created before reminder times existed get the defaults; event types never keep a time (BR-NOT-006).
 update app.notification_preference p set remind_at = null
 from app.notification_type t
 where p.type = t.code and p.remind_at is not null and t.timing = 'event';
 update app.notification_preference p set remind_at = t.default_remind_at
 from app.notification_type t
 where p.type = t.code and p.remind_at is null and t.default_remind_at is not null;
-do $$
-begin
-  if not exists (select 1 from pg_constraint where conname = 'notification_preference_remind_step' and conrelid = 'app.notification_preference'::regclass) then
-    alter table app.notification_preference add constraint notification_preference_remind_step
-      check (remind_at is null or (extract(minute from remind_at) = 0 and extract(second from remind_at) = 0));
-  end if;
-end $$;
 
 insert into app.card_kind (code, has_period, position) values
   ('spending_breakdown', true, 1),

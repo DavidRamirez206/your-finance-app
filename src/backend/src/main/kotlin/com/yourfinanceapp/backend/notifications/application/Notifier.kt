@@ -3,7 +3,11 @@ package com.yourfinanceapp.backend.notifications.application
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.rules.money.NumberFormat
 import com.yourfinanceapp.rules.notification.Delivery
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationText
 import com.yourfinanceapp.rules.notification.NotificationType
+import com.yourfinanceapp.rules.notification.Reader
+import java.time.Instant
 import java.util.UUID
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -23,9 +27,10 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
     private val log = LoggerFactory.getLogger(javaClass)
 
     /**
-     * BR-NOT-002: nothing at all when the type is off. A scheduled notification carries a [dedupeKey] (type,
-     * local date, item): when an entry with that key exists, nothing is written or pushed again (BR-NOT-006).
-     * [answers] are offered on the push itself (BR-NOT-009). Returns the inbox entry, or null.
+     * BR-NOT-002: nothing at all when the type is off. A notification the phone also raises carries a [dedupeKey]
+     * ([NotificationKeys]): its id comes from it, so both write the same entry, and one that is already there is
+     * neither written nor pushed again (BR-NOT-010). [answers] are offered on the push itself (BR-NOT-009). A push that
+     * could not reach the phone before [expiresAt] is dropped. Returns the inbox entry, or null.
      */
     fun notify(
         db: JdbcClient,
@@ -34,6 +39,7 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
         target: Target?,
         dedupeKey: String? = null,
         answers: String? = null,
+        expiresAt: Instant? = null,
         text: (Reader) -> NotificationText,
     ): UUID? {
         val enabled = db.sql("select enabled from app.notification_preference where type = ?").param(type.code)
@@ -43,18 +49,18 @@ class Notifier(private val sender: PushSender, private val system: SystemDatabas
             Reader(rs.getString(1), rs.getBoolean(2), NumberFormat.entries.first { it.code == rs.getString(3) })
         }.single()
         val content = text(reader)
-        val id = UUID.randomUUID()
+        val id = dedupeKey?.let { UUID.fromString(NotificationKeys.idOf(userId.toString(), it)) } ?: UUID.randomUUID()
         val written = db.sql(
             """
             insert into app.notification (id, user_id, type, title, body, target_type, target_id, dedupe_key) values (?, ?, ?, ?, ?, ?, ?, ?)
-            on conflict (user_id, dedupe_key) where dedupe_key is not null do nothing
+            on conflict do nothing
             """,
         ).params(id, userId, type.code, content.title, content.body, target?.type, target?.id, dedupeKey).update()
         if (written == 0) return null
         val tokens = db.sql("select push_token from app.device where push_token is not null order by last_seen_at desc")
             .query(String::class.java).list()
         if (tokens.isNotEmpty()) {
-            val push = Push(id.toString(), type.code, content.title, content.body, target?.type, target?.id?.toString(), answers)
+            val push = Push(id.toString(), type.code, content.title, content.body, target?.type, target?.id?.toString(), answers, expiresAt)
             afterCommit { deliver(userId, tokens, push) }
         }
         return id

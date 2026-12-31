@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Calls the scheduled jobs of the local test server (ADR-0023): ./local-jobs.sh hourly|daily
+# Runs a job of the local test server without waiting for its time (ADR-0023, ADR-0043): ./local-jobs.sh hourly|daily
 #
-# The token is read from a file readable by its owner only (mode 600), never from this script or from
-# crontab, and is sent on standard input so it does not appear in the process list.
+# The token is read from a file readable by its owner only (mode 600), never from this script, and is sent
+# on standard input so it does not appear in the process list.
 set -euo pipefail
 
 job="${1:-}"

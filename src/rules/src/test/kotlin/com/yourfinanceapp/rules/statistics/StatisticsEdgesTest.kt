@@ -131,11 +131,11 @@ class StatisticsEdgesTest {
     }
 
     @Test
-    fun `BR-NOT-005 BR-NOT-006 reminder times are on the hour, and only for scheduled types`() {
+    fun `BR-NOT-005 BR-NOT-006 reminder times go to the minute, and only for scheduled types`() {
         val scheduled = NotificationType.entries.first { it.scheduled }
         assertIs<RuleResult.Ok<*>>(ReminderTimes.check(scheduled, LocalTime.of(0, 0)))
-        assertIs<RuleResult.Ok<*>>(ReminderTimes.check(scheduled, LocalTime.of(23, 0)))
-        for (time in listOf(LocalTime.of(9, 30), LocalTime.of(9, 0, 1), LocalTime.of(9, 0, 0, 1))) {
+        assertIs<RuleResult.Ok<*>>(ReminderTimes.check(scheduled, LocalTime.of(23, 59)))
+        for (time in listOf(LocalTime.of(9, 0, 1), LocalTime.of(9, 0, 0, 1))) {
             assertEquals("BR-NOT-005", reason(ReminderTimes.check(scheduled, time)).first, time.toString())
         }
         val instant = NotificationType.entries.first { !it.scheduled }

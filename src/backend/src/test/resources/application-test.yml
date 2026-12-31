@@ -5,6 +5,8 @@ yfa:
       enabled: false
   jobs:
     token: test-jobs-token
+    schedule:
+      enabled: false
   auth:
     mode: fake
   push:

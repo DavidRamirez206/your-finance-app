@@ -2,7 +2,10 @@ package com.yourfinanceapp.rules.warranty
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.ledger.TransactionType
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,5 +100,51 @@ class WarrantyRulesTest {
         assertEquals(null, Warranties.reminderToSend(expiry, expiry, days, 3))
         assertEquals(3, Warranties.reminderToSend(expiry, expiry.minusDays(1), days, null))
         assertEquals(null, Warranties.reminderToSend(expiry, expiry.plusDays(1), days, null))
+    }
+
+    private val bogota = ZoneId.of("America/Bogota")
+    private val nine = LocalTime.of(9, 0)
+    private fun reminders(expiry: String, setAt: String, vararg days: Int) =
+        Warranties.reminders(d(expiry), days.toList(), Instant.parse(setAt), nine, bogota).map { it.moment.toString() to it.daysBefore }
+
+    @Test
+    fun `BR-WAR-003 each reminder comes at the chosen time of its day`() {
+        assertEquals(
+            listOf("2027-01-01T14:00:00Z" to 30, "2027-01-16T14:00:00Z" to 15, "2027-01-28T14:00:00Z" to 3),
+            reminders("2027-01-31", "2026-12-01T15:00:00Z", 30, 15, 3),
+        )
+    }
+
+    @Test
+    fun `AC-WAR-003-02 those that had passed when it was set come at the next chosen time, as one`() {
+        // Set on 20 January at 8:00, eleven days before it expires: the one of that day, and the last one.
+        assertEquals(listOf("2027-01-20T14:00:00Z" to 15, "2027-01-28T14:00:00Z" to 3), reminders("2027-01-31", "2027-01-20T13:00:00Z", 30, 15, 3))
+        // At 15:00 the time of that day has gone.
+        assertEquals(listOf("2027-01-21T14:00:00Z" to 15, "2027-01-28T14:00:00Z" to 3), reminders("2027-01-31", "2027-01-20T20:00:00Z", 30, 15, 3))
+    }
+
+    @Test
+    fun `BR-WAR-003 nothing comes once it expired`() {
+        // Set in the afternoon of its last day: the next chosen time is already the day after.
+        assertEquals(emptyList(), reminders("2027-01-31", "2027-01-31T20:00:00Z", 30))
+        assertEquals(listOf("2027-01-31T14:00:00Z" to 30), reminders("2027-01-31", "2027-01-31T13:00:00Z", 30))
+    }
+
+    @Test
+    fun `BR-WAR-003 going day by day gives the same reminders`() {
+        // The server asks every day; the phone knows them beforehand: they are the same ones.
+        for (set in listOf("2026-12-01T15:00:00Z", "2027-01-02T13:00:00Z", "2027-01-20T20:00:00Z", "2027-01-29T20:00:00Z")) {
+            val expiry = d("2027-01-31")
+            val setAt = Instant.parse(set)
+            var reminded: Int? = null
+            val daily = mutableListOf<Pair<String, Int>>()
+            var day = setAt.atZone(bogota).toLocalDate()
+            while (!day.isAfter(expiry.plusDays(2))) {
+                val moment = day.atTime(nine).atZone(bogota).toInstant()
+                if (moment >= setAt) Warranties.reminderToSend(expiry, day, listOf(30, 15, 3), reminded)?.let { reminded = it; daily += moment.toString() to it }
+                day = day.plusDays(1)
+            }
+            assertEquals(daily, reminders("2027-01-31", set, 30, 15, 3), "set at $set")
+        }
     }
 }
