@@ -66,6 +66,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-NOT-006: after which changes each alert is looked at | `notification/AlertedBy.kt` |
 | BR-NOT-010: the identity of a notification, the same on the server and on a phone | `notification/NotificationKeys.kt` |
 | BR-NOT-011: the texts of the notifications, in English and Spanish | `notification/NotificationTexts.kt` |
+| BR-STK-001, BR-STK-003, BR-STK-004: the current and the best streak, special days | `streak/Streaks.kt` |
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
 | BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |
 | BR-SHR-001 to BR-SHR-004, BR-GRP-004 | `sharing/Sharing.kt` |
