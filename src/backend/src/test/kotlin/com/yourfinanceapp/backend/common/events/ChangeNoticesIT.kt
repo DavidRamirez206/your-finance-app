@@ -67,7 +67,7 @@ class ChangeNoticesIT : IntegrationTest() {
     fun `BR-NOT-008 a change notice is not a notification and no preference stops it`() {
         val (ana, _) = withDevice()
         val (luis, luisToken) = withDevice()
-        val everyType = listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties")
+        val everyType = listOf("usage_reminder", "weekly_summary", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties")
         assertEquals("accepted", command(luis, "UpdateNotificationPreferences", mapOf("preferences" to everyType.associateWith { false })).outcome)
         sendRequest(ana, luis)
         assertEquals(1, push.noticesTo(luisToken))

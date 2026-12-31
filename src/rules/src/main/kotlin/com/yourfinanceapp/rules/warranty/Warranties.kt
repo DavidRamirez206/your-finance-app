@@ -2,11 +2,18 @@ package com.yourfinanceapp.rules.warranty
 
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.notification.ReminderTimes
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** What the warranties list needs to order its rows (FR-WAR-002). */
 data class WarrantyListItem(val id: String, val expiryDate: LocalDate)
+
+/** A reminder of a warranty: when it comes and how many days before the expiry date it is of. */
+data class WarrantyReminder(val moment: Instant, val daysBefore: Int)
 
 /** Warranties of expenses (BR-WAR-001 to BR-WAR-003). */
 object Warranties {
@@ -67,6 +74,21 @@ object Warranties {
         val left = daysLeft(expiryDate, today)
         return days.filter { left <= it && (remindedDays == null || it < remindedDays) }.minOrNull()
     }
+
+    /**
+     * BR-WAR-003: when each of the reminders of [days] comes, earliest first: at [time] of its day in [zone] or, when that
+     * had passed before the warranty was set ([setAt]), at the next [time]. Those that come together are one, the nearest;
+     * none comes once the warranty expired. It is what [reminderToSend] gives going day by day.
+     */
+    fun reminders(expiryDate: LocalDate, days: List<Int>, setAt: Instant, time: LocalTime, zone: ZoneId): List<WarrantyReminder> =
+        days.map { before ->
+            val chosen = expiryDate.minusDays(before.toLong())
+            val day = if (ReminderTimes.momentOf(chosen, time, zone) < setAt) ReminderTimes.nextDay(setAt, time, zone) else chosen
+            day to before
+        }.filter { (day, _) -> isActive(expiryDate, day) }
+            .groupBy({ it.first }, { it.second })
+            .map { (day, together) -> WarrantyReminder(ReminderTimes.momentOf(day, time, zone), together.min()) }
+            .sortedBy { it.moment }
 
     /**
      * BR-WAR-003: one reminder from 30 days before the expiry date, which is at once for a warranty

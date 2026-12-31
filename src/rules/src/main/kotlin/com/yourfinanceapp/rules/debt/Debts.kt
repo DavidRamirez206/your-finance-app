@@ -3,9 +3,13 @@ package com.yourfinanceapp.rules.debt
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.currency.Conversion
 import com.yourfinanceapp.rules.money.Money
+import com.yourfinanceapp.rules.notification.ReminderTimes
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
 /** Lent: the user is owed money. Borrowed: the user owes money. */
 enum class DebtKind(val code: String) {
@@ -229,6 +233,15 @@ object Debts {
     fun evaluateOverdue(dueDate: LocalDate, today: LocalDate, status: DebtStatus, overdueNotified: Boolean): OverdueOutcome {
         val notify = isOverdue(dueDate, today, status) && !overdueNotified
         return OverdueOutcome(notify, overdueNotified || notify)
+    }
+
+    /**
+     * FR-DBT-008: when a debt due on [dueDate] is told as overdue: at [time] of the first day after it, in [zone]. One that
+     * was recorded later than that ([createdAt], BR-DBT-020) is told at the next [time].
+     */
+    fun overdueMoment(dueDate: LocalDate, createdAt: Instant, time: LocalTime, zone: ZoneId): Instant {
+        val moment = ReminderTimes.momentOf(dueDate.plusDays(1), time, zone)
+        return if (moment < createdAt) ReminderTimes.momentOf(ReminderTimes.nextDay(createdAt, time, zone), time, zone) else moment
     }
 
     /** Debts of one status, optionally of one kind, newest first (FR-DBT-005, FR-DBT-006). */

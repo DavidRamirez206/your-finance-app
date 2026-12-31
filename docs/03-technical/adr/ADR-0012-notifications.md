@@ -56,3 +56,9 @@ is chosen with hosting (ADR-0009).
 - A reminder that can be answered travels as a high-priority data message with its texts and its answers:
   only the app can add actions to a notification, so the app shows it. Every other notification is still
   shown by the system.
+
+## Amendment proposed on 2026-12-30 (DEC-313)
+
+- The phone also raises by itself the reminders and alerts it can know, with the same identity as the server's, so they
+  come without a connection and are not repeated. Every visible push is a high-priority data message that the app shows
+  (ADR-0044).

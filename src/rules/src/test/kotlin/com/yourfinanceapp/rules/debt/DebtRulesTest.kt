@@ -9,7 +9,10 @@ import com.yourfinanceapp.rules.ledger.AccountLimits
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.BalanceChange
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -292,6 +295,21 @@ class DebtRulesTest {
     @Test
     fun `AC-DBT-008-02 closed in time`() {
         assertFalse(Debts.evaluateOverdue(d("2026-04-30"), d("2026-05-01"), DebtStatus.CLOSED, overdueNotified = false).notify)
+    }
+
+    @Test
+    fun `AC-DBT-008-01 it is told at the chosen time of the day after the due date`() {
+        val bogota = ZoneId.of("America/Bogota")
+        assertEquals(Instant.parse("2026-05-01T14:00:00Z"), Debts.overdueMoment(d("2026-04-30"), Instant.parse("2026-04-01T10:00:00Z"), LocalTime.of(9, 0), bogota))
+    }
+
+    @Test
+    fun `BR-DBT-020 one recorded when it was already late is told at the next chosen time`() {
+        val bogota = ZoneId.of("America/Bogota")
+        fun told(createdAt: String) = Debts.overdueMoment(d("2026-04-30"), Instant.parse(createdAt), LocalTime.of(9, 0), bogota)
+        // Recorded on 10 May at 8:00, before the time of that day; and at 15:00, after it.
+        assertEquals(Instant.parse("2026-05-10T14:00:00Z"), told("2026-05-10T13:00:00Z"))
+        assertEquals(Instant.parse("2026-05-11T14:00:00Z"), told("2026-05-10T20:00:00Z"))
     }
 
     @Test

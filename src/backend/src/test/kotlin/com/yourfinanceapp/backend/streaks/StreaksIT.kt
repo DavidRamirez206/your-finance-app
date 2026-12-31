@@ -55,6 +55,14 @@ class StreaksIT : ApiTest() {
     }
 
     @Test
+    fun `AC-STK-003-01 an opening answers the day that counted, in the profile's zone, so the app celebrates it once`() {
+        val ana = registerUser()
+        TestDatabase.asOwner("update app.app_user set time_zone = 'Pacific/Kiritimati' where id = '${ana.id}'")
+        repeat(2) { assertEquals(today(ZoneId.of("Pacific/Kiritimati")).toString(), json(call(ana, post("/v1/streak/opened"))).path("day").asText()) }
+        assertEquals("1", TestDatabase.queryAsOwner("select count(*) from app.streak_day where user_id = '${ana.id}'"))
+    }
+
+    @Test
     fun `AC-STK-001-06 calls made in the background never count`() {
         val ana = registerUser()
         call(ana, get("/v1/changes?since=0&limit=10"))

@@ -147,8 +147,8 @@ class SharedPlansIT : IntegrationTest() {
         mapper.readTree(call(user, "GET", "/v1/changes?since=0&limit=1000").contentAsString).path("tombstones")
             .filter { it.path("table").asText() == table }.map { it.path("id").asText() }.toSet()
 
-    private fun told(user: TestUser, type: String): List<String> =
-        TestDatabase.queryAsOwner("select coalesce(string_agg(body, '|' order by created_at), '') from app.notification where user_id = '${user.id}' and type = '$type'")
+    private fun told(user: TestUser, type: String, column: String = "body"): List<String> =
+        TestDatabase.queryAsOwner("select coalesce(string_agg($column, '|' order by created_at), '') from app.notification where user_id = '${user.id}' and type = '$type'")
             .split('|').filter { it.isNotEmpty() }
 
     /** The entries of the account's activity, as `event amount`. */
@@ -362,16 +362,20 @@ class SharedPlansIT : IntegrationTest() {
         ok(pay(h.marta, h.id, occurrence(h.marta, rent, "2026-04-01"), "2026-04-01", category(h.marta)))
         reminders.run(Instant.parse("2026-04-01T20:00:00Z"))
         val members = listOf(h.ana, h.luis, h.marta)
-        assertEquals(listOf(0, 0, 0), members.map { user -> told(user, "planned_payments").count { it.startsWith("Rent") } })
+        assertEquals(listOf(0, 0, 0), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Rent") } })
         // AC-PLN-010-02: each share reminds only its own member, while it is not confirmed.
-        assertEquals(listOf(1, 1, 1), members.map { user -> told(user, "planned_payments").count { it.startsWith("Your share") } })
+        assertEquals(listOf(1, 1, 1), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Your share") } })
         // May: every member gets the payment's reminder once.
         reminders.run(Instant.parse("2026-05-01T20:00:00Z"))
         reminders.run(Instant.parse("2026-05-01T21:00:00Z"))
-        assertEquals(listOf(1, 1, 1), members.map { user -> told(user, "planned_payments").count { it.startsWith("Rent") } })
+        assertEquals(listOf(1, 1, 1), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Rent") } })
+        // AC-PLN-006-10: nobody is asked the day after about a shared fixed expense.
+        val asked = members.map { user -> told(user, "planned_payments", "title").size }
+        reminders.run(Instant.parse("2026-05-02T20:00:00Z"))
+        assertEquals(asked, members.map { user -> told(user, "planned_payments", "title").size })
         ok(share(h.luis, h.id, occurrence(h.luis, rent, "2026-06-01"), "2026-05-02"))
         reminders.run(Instant.parse("2026-06-01T20:00:00Z"))
-        assertEquals(listOf(3, 2, 3), members.map { user -> told(user, "planned_payments").count { it.startsWith("Your share") } })
+        assertEquals(listOf(3, 2, 3), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Your share") } })
     }
 
     @Test

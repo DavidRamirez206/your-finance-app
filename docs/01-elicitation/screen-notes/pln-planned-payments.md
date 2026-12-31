@@ -23,3 +23,10 @@
 - **Detail:** A panel from the bottom with what is owed in installments, the amount, a shortcut for everything owed, and two cards, "Finish sooner" (chosen) and "Pay less each month", each with the installments left, the next one and the interest saved, updated while typing. Then the account that pays, already proposed, its balance, and what leaves it in its currency. An amount above what is pending is said in red at once. The question that follows warns that the bank may use other dates or charges, and leaves the panel behind it. With an overdue installment, the message says to pay it first.
 - **Source:** DEC-241
 - **Related:** FR-ACC-024, BR-ACC-029
+
+### UI-PLN-004 — The time of the reminders
+
+- **Where:** The planned payment form, under the days of the reminders.
+- **Detail:** The time, with "general time" beside it while the payment has none of its own. Choosing it opens the clock, with "Use the general one" when it has its own. Below, when the next one comes, as an alarm says it ("Next reminder: tomorrow · 9:00"), in red when none is left to come, and with the way to the settings when the reminders of planned payments are off.
+- **Source:** DEC-311, DEC-314
+- **Related:** FR-PLN-006, BR-PLN-006

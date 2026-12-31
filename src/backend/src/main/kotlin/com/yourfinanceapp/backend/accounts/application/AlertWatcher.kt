@@ -1,12 +1,14 @@
 package com.yourfinanceapp.backend.accounts.application
 
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
+import com.yourfinanceapp.backend.common.commands.CurrentCommand
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.ledger.AccountLimits
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.notification.AlertKind
 import com.yourfinanceapp.rules.notification.BalanceAlerts
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -53,7 +55,8 @@ class AlertWatcher(private val notifier: Notifier) {
 
     private fun tell(db: JdbcClient, userId: UUID, accountId: UUID, account: Watched, kind: AlertKind, watched: Long) {
         val symbol = notifier.symbol(db, account.currency)
-        notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId)) { reader ->
+        val key = CurrentCommand.id?.let { NotificationKeys.balance(kind, accountId.toString(), it.toString()) }
+        notifier.notify(db, userId, NotificationType.ACCOUNTS, Target("account", accountId), key) { reader ->
             val amount = reader.money(watched, symbol, account.currency)
             when (kind) {
                 AlertKind.MINIMUM -> NotificationTexts.minimumBalance(reader, account.name, amount, credit = account.limits.type == AccountType.CREDIT_CARD)

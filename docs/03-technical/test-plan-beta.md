@@ -10,7 +10,7 @@ and the last lines of `scripts/test-server.sh logs`.
 ## Setup
 
 - [ ] `data.sql` of the backend commit under test run in Supabase; server and tunnel up (`test-server.sh status`).
-- [ ] Crontab jobs active; `jobs.log` shows `HTTP 200` for the last hourly run.
+- [ ] Reminders sent by the server: `scheduled notifications` appears in its log in the minute of a reminder.
 - [ ] Debug build of the matching app commit installed on both devices; notifications allowed.
 - [ ] A and B registered with email and password, emails verified; B also tries signing in with Google.
 

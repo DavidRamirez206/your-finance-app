@@ -30,7 +30,7 @@ class CreatePlannedPaymentHandler(
         val today = store.today(context)
         val checked = store.check(context.db, payload, today, paymentDateChanged = true)
         if (payload.cardId != null) cards.checkFee(context.db, payload, payload.cardId, new = true)
-        store.write(context.db, context.userId, payload, checked, insert = true)
+        store.write(context.db, context.userId, payload, checked, insert = true, recordedAt = context.request.recordedAt)
         val created = store.extend(context.db, context.userId, store.lock(context.db, payload.id), today)
         if (payload.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
         return mapOf("version" to version(context, payload.id), "occurrences" to created, "warnMissingDays" to checked.warnMissingDays)
@@ -66,13 +66,13 @@ class UpdatePlannedPaymentHandler(
             val locked = scheduleChanged || payload.type != stored.type || payload.amountMinor != stored.amountMinor ||
                 payload.accountId != stored.accountId || payload.currency != stored.currency
             if (locked) throw CommandRejected("BR-PLN-011")
-            store.updateInstallmentPayment(db, context.userId, payload, stored)
+            store.updateInstallmentPayment(db, context.userId, payload, stored, context.request.recordedAt)
             return mapOf("version" to version(context, payload.id), "occurrences" to 0, "warnMissingDays" to false)
         }
         // BR-ACC-030: the fee of a card stays one, charged where the card says.
         if (stored.cardId != null) cards.checkFee(db, payload, stored.cardId, new = false)
         val checked = store.check(db, payload, today, paymentDateChanged = payload.paymentDate != stored.paymentDate)
-        store.write(db, context.userId, payload, checked, insert = false)
+        store.write(db, context.userId, payload, checked, insert = false, recordedAt = context.request.recordedAt)
         val created = if (scheduleChanged) store.extend(db, context.userId, store.lock(db, payload.id), today, regenerate = true) else 0
         if (stored.split != null) shared.changed(context, payload.id, payload.name.trim(), payload.accountId)
         return mapOf("version" to version(context, payload.id), "occurrences" to created, "warnMissingDays" to checked.warnMissingDays)

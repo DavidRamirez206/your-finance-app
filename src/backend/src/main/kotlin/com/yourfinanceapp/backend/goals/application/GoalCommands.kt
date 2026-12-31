@@ -6,6 +6,7 @@ import com.yourfinanceapp.backend.common.commands.CommandHandler
 import com.yourfinanceapp.backend.common.commands.CommandObserver
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.CommandRequest
+import com.yourfinanceapp.backend.common.commands.CurrentCommand
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
 import com.yourfinanceapp.backend.currencies.application.StoredRates
@@ -15,7 +16,6 @@ import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.common.commands.payloadOf
 import com.yourfinanceapp.backend.debts.application.DebtMovements
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
 import com.yourfinanceapp.rules.account.Accounts
@@ -24,6 +24,9 @@ import com.yourfinanceapp.rules.goal.GoalPocket
 import com.yourfinanceapp.rules.goal.Goals
 import com.yourfinanceapp.rules.goal.LinkedBalance
 import com.yourfinanceapp.rules.ledger.AccountType
+import com.yourfinanceapp.rules.notification.AlertedBy
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.time.LocalDate
 import java.util.UUID
@@ -52,29 +55,34 @@ data class GoalPayload(
 data class GoalIdPayload(val id: UUID)
 
 /**
- * FR-GOL-006: after a change of balances or of a goal, each goal of the user that reached its target for
- * the first time notifies, once and never again. The amount saved is the sum of the linked accounts'
+ * FR-GOL-006: after a change of balances or of a goal, each goal of the user that got to half of its target or
+ * reached it for the first time notifies, once and never again. The amount saved is the sum of the linked accounts'
  * balances at the latest rate, or the amount the user typed when none is linked (BR-GOL-003).
  */
 @Component
 class GoalWatcher(private val rates: StoredRates, private val events: ApplicationEventPublisher) : CommandObserver {
-    override val types = setOf(
-        "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences", "PayCard", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
-        "CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney",
-    )
+    override val types = AlertedBy.GOALS
 
     override fun after(context: CommandContext) {
         val db = context.db
-        data class Goal(val id: UUID, val name: String, val target: Long, val currency: String, val manual: Long)
+        // [half] is null until the goal is looked at for the first time, which only notes where it stands (BR-GOL-010).
+        data class Goal(val id: UUID, val name: String, val target: Long, val currency: String, val manual: Long, val half: Boolean?)
         val today = context.receivedAt.atZone(java.time.ZoneOffset.UTC).toLocalDate()
         // The user's own goals and the shared goals of the joint accounts they are in (BR-GOL-005).
-        val pending = db.sql("select id, name, target_minor, currency, manual_saved_minor from app.goal where not reached_notified order by id")
-            .query { rs, _ -> Goal(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getLong(5)) }.list()
+        val pending = db.sql("select id, name, target_minor, currency, manual_saved_minor, half_notified from app.goal where not reached_notified order by id")
+            .query { rs, _ -> Goal(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getLong(3), rs.getString(4).trim(), rs.getLong(5), rs.getObject(6) as Boolean?) }.list()
         for (goal in pending) {
             val linked = db.sql(LINKED_MONEY).params(goal.id, goal.id).query { rs, _ -> rs.getLong(1) to rs.getString(2).trim() }.list()
                 // An account without a known rate to the goal's currency adds nothing yet.
                 .mapNotNull { (balance, currency) -> rates.rate(db, currency, goal.currency, today)?.let { LinkedBalance(balance, it) } }
-            val outcome = Goals.evaluateReached(goal.target, Goals.savedMinor(linked, goal.manual), reachedNotified = false)
+            val saved = Goals.savedMinor(linked, goal.manual)
+            val outcome = Goals.evaluateReached(goal.target, saved, reachedNotified = false)
+            if (goal.half != true) {
+                val half = Goals.hasHalf(goal.target, saved)
+                // Everyone who sees it, the first time that it has half; only noted when it began there or the target came with it.
+                val people = if (half || goal.half == null) db.sql("select app.half_goal(?, ?)").params(goal.id, half).query(UUID::class.java).set() else emptySet()
+                if (half && goal.half == false && !outcome.notify) events.publishEvent(GoalHalfway(goal.id, goal.name, people))
+            }
             if (outcome.notify) {
                 // BR-GOL-006: reaching a shared goal tells every member of its account; only the first time (FR-GOL-006).
                 val people = db.sql("select app.reach_goal(?)").param(goal.id).query(UUID::class.java).set()
@@ -94,6 +102,9 @@ internal const val LINKED_MONEY = """
 /** FR-GOL-006, BR-GOL-006: [goalId], named [name], reached its target; [people] see it. */
 data class GoalReached(val goalId: UUID, val name: String, val people: Set<UUID>)
 
+/** BR-GOL-010: [goalId], named [name], got to half of its target; [people] see it. */
+data class GoalHalfway(val goalId: UUID, val name: String, val people: Set<UUID>)
+
 /** BR-GOL-006: the owner changed the shared goal [goalId]; the other [members] of its account are told. */
 data class SharedGoalChanged(val goalId: UUID, val name: String, val ownerId: UUID, val members: Set<UUID>) : ChangesForOthers {
     override val affectedUsers get() = members
@@ -105,8 +116,19 @@ class GoalNotifications(private val userTransaction: UserTransaction, private va
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: GoalReached) {
         for (user in event.people) {
+            val key = CurrentCommand.id?.let { NotificationKeys.goal(event.goalId.toString(), it.toString()) }
             userTransaction.runSeparately(user) { db ->
-                notifier.notify(db, user, NotificationType.GOALS, Target("goal", event.goalId)) { NotificationTexts.goalReached(it, event.name) }
+                notifier.notify(db, user, NotificationType.GOALS, Target("goal", event.goalId), key) { NotificationTexts.goalReached(it, event.name) }
+            }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun on(event: GoalHalfway) {
+        for (user in event.people) {
+            val key = CurrentCommand.id?.let { NotificationKeys.goalHalfway(event.goalId.toString(), it.toString()) }
+            userTransaction.runSeparately(user) { db ->
+                notifier.notify(db, user, NotificationType.GOALS, Target("goal", event.goalId), key) { NotificationTexts.goalHalfway(it, event.name) }
             }
         }
     }

@@ -4,10 +4,10 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.events.ChangeNotices
 import com.yourfinanceapp.backend.common.events.ChangesForOthers
-import com.yourfinanceapp.backend.notifications.application.NotificationTexts
 import com.yourfinanceapp.backend.profile.application.PublicProfileChanged
 import com.yourfinanceapp.backend.notifications.application.Notifier
 import com.yourfinanceapp.backend.notifications.application.Target
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient

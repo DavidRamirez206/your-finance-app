@@ -67,3 +67,8 @@ Accepted on 2026-12-07: Option 1.
 ## References
 
 - https://docs.cloud.google.com/scheduler/docs/http-target-auth
+
+## Amended by ADR-0043 (2026-12-30)
+
+The backend runs its own jobs, so no scheduler has to call these endpoints. They stay, with the same token, to run a
+job by hand.

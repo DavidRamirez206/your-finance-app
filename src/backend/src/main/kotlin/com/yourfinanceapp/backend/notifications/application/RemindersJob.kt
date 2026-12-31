@@ -7,11 +7,15 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.planned.application.PlannedPaymentStore
 import com.yourfinanceapp.backend.planned.application.SharedPlanSupport
+import com.yourfinanceapp.backend.streaks.StreakReader
 import com.yourfinanceapp.rules.ledger.TransactionType
+import com.yourfinanceapp.rules.notification.NotificationKeys
+import com.yourfinanceapp.rules.notification.NotificationTexts
 import com.yourfinanceapp.rules.notification.NotificationType
 import com.yourfinanceapp.rules.notification.PlannedReminders
 import com.yourfinanceapp.rules.notification.ReminderOffset
 import com.yourfinanceapp.rules.notification.ReminderTimes
+import com.yourfinanceapp.rules.notification.ReminderWindow
 import com.yourfinanceapp.rules.notification.UsageReminder
 import com.yourfinanceapp.rules.statistics.OccurrenceState
 import com.yourfinanceapp.rules.warranty.Warranties
@@ -20,20 +24,23 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZonedDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 
-/** What one run sent. */
-data class RemindersSent(val plannedPayments: Int, val usage: Int, val overdueDebts: Int = 0, val warranties: Int = 0)
+/** What one run sent, and for how many users something failed. */
+data class RemindersSent(val plannedPayments: Int, val usage: Int, val overdueDebts: Int = 0, val warranties: Int = 0, val failed: Int = 0) {
+    val total get() = plannedPayments + usage + overdueDebts + warranties
+}
 
 /**
- * Scheduled notifications (BR-NOT-006), called by the hourly job. For each user, in the user's time zone,
- * every scheduled type whose chosen time (BR-NOT-005) has been reached that day sends what it has due:
- * planned-payment reminders (FR-PLN-006) and the app usage reminder (FR-NOT-005). Each notification
- * carries a key of type, local date and item, so a repeated or late run never sends it twice.
+ * Scheduled notifications (BR-NOT-006), sent by the server at the moment they are due (ADR-0043): what each user has at
+ * that time of their day, in their time zone. Planned-payment reminders come at the time of the type or at the payment's
+ * own one (BR-NOT-005, DEC-311); overdue debts, warranties and the app usage reminder at the time of their type. Each
+ * one carries the key of what it tells ([NotificationKeys]), so a repeated or late run never sends it twice, and the
+ * phone, which raises the same ones by itself, shows it once (BR-NOT-010).
  */
 @Service
 class RemindersJob(
@@ -43,15 +50,18 @@ class RemindersJob(
     private val clock: Clock,
     private val plans: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val streaks: StreakReader,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private data class Schedule(
+    private class Schedule(
         val userId: UUID, val zone: ZoneId, val plannedAt: LocalTime, val usageAt: LocalTime, val debtsAt: LocalTime, val warrantiesAt: LocalTime,
-        val warrantyDays: List<Int> = Warranties.DEFAULT_REMINDER_DAYS,
+        val warrantyDays: List<Int>,
+        /** When the user's planned payments with a time of their own remind, about these days (DEC-311). */
+        val own: List<Instant>,
     )
 
-    private data class Due(
+    private class Due(
         val occurrenceId: UUID,
         val name: String,
         val type: TransactionType,
@@ -61,86 +71,122 @@ class RemindersJob(
         val shared: Boolean,
     )
 
-    fun run(now: Instant = clock.instant()): RemindersSent {
-        val schedules = system.run { db ->
-            db.sql(
-                """
-                select u.id, u.time_zone, p.remind_at, r.remind_at, d.remind_at, w.remind_at, array_to_string(w.remind_days, ',') from app.app_user u
-                left join app.notification_preference p on p.user_id = u.id and p.type = ?
-                left join app.notification_preference r on r.user_id = u.id and r.type = ?
-                left join app.notification_preference d on d.user_id = u.id and d.type = ?
-                left join app.notification_preference w on w.user_id = u.id and w.type = ?
-                """,
-            ).params(PLANNED.code, USAGE.code, DEBTS.code, WARRANTIES.code).query { rs, _ ->
-                Schedule(
-                    rs.getObject(1, UUID::class.java), zoneOrDefault(rs.getString(2)),
-                    rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
-                    rs.getObject(5, LocalTime::class.java) ?: DEBTS.defaultTime!!, rs.getObject(6, LocalTime::class.java) ?: WARRANTIES.defaultTime!!,
-                    rs.getString(7)?.split(',')?.map { it.trim().toInt() } ?: Warranties.DEFAULT_REMINDER_DAYS,
-                )
-            }.list()
-        }
+    /** The first moment after [after] at which someone has something scheduled, by the times they chose; null without users. */
+    fun next(after: Instant): Instant? {
+        val from = after.plusNanos(1)
+        val schedules = system.run { db -> schedules(db, after) }
+        val ofTypes = schedules.flatMap { s -> listOf(s.plannedAt, s.usageAt, s.debtsAt, s.warrantiesAt).map { s.zone to it } }.distinct()
+            .map { (zone, time) -> ReminderTimes.momentOf(ReminderTimes.nextDay(from, time, zone), time, zone) }
+        return (ofTypes + schedules.flatMap { it.own }.filter { it.isAfter(after) }).minOrNull()
+    }
+
+    /** Sends what came due after [since] and until [now]; without [since], everything due today until now. */
+    fun run(now: Instant = clock.instant(), since: Instant? = null): RemindersSent {
         var planned = 0
         var usage = 0
         var overdue = 0
         var warranties = 0
-        for (schedule in schedules) {
-            val local = now.atZone(schedule.zone)
-            if (ReminderTimes.reached(local.toLocalTime(), schedule.plannedAt)) {
-                planned += isolated(log, "planned-payment reminders", schedule.userId, 0) {
-                    users.run(schedule.userId) { db -> remindPlanned(db, schedule.userId, local.toLocalDate()) }
+        var failed = 0
+        fun part(name: String, userId: UUID, send: (JdbcClient) -> Int): Int =
+            isolated<Int?>(log, name, userId, null) { users.run(userId) { db -> send(db) } } ?: 0.also { failed++ }
+        for (schedule in system.run { db -> schedules(db, now) }) {
+            val userId = schedule.userId
+            val window = ReminderWindow(since, now, schedule.zone)
+            for (day in window.days) {
+                if (window.reaches(day, schedule.plannedAt) || schedule.own.any { it in window && window.dayOf(it) == day }) {
+                    planned += part("planned-payment reminders", userId) { db -> remindPlanned(db, userId, day, schedule.plannedAt, window) }
                 }
-            }
-            if (ReminderTimes.reached(local.toLocalTime(), schedule.debtsAt)) {
-                overdue += isolated(log, "overdue debts", schedule.userId, 0) { users.run(schedule.userId) { db -> remindOverdue(db, schedule.userId, local.toLocalDate()) } }
-            }
-            if (ReminderTimes.reached(local.toLocalTime(), schedule.warrantiesAt)) {
-                val chosen = local.toLocalDate().atTime(schedule.warrantiesAt).atZone(schedule.zone).toInstant()
-                warranties += isolated(log, "warranty reminders", schedule.userId, 0) { users.run(schedule.userId) { db -> remindWarranties(db, schedule.userId, local.toLocalDate(), chosen, schedule.warrantyDays) } }
-            }
-            if (ReminderTimes.reached(local.toLocalTime(), schedule.usageAt)) {
-                usage += isolated(log, "usage reminder", schedule.userId, 0) { users.run(schedule.userId) { db -> remindUsage(db, schedule.userId, local) } }
+                if (window.reaches(day, schedule.debtsAt)) overdue += part("overdue debts", userId) { db -> remindOverdue(db, userId, day) }
+                if (window.reaches(day, schedule.warrantiesAt)) {
+                    val chosen = ReminderTimes.momentOf(day, schedule.warrantiesAt, schedule.zone)
+                    warranties += part("warranty reminders", userId) { db -> remindWarranties(db, userId, day, chosen, schedule.warrantyDays) }
+                }
+                if (window.reaches(day, schedule.usageAt)) usage += part("usage reminder", userId) { db -> remindUsage(db, userId, day, schedule.zone) }
             }
         }
-        log.info("scheduled notifications users={} planned={} usage={} overdue={} warranties={}", schedules.size, planned, usage, overdue, warranties)
-        return RemindersSent(planned, usage, overdue, warranties)
+        val sent = RemindersSent(planned, usage, overdue, warranties, failed)
+        // Some moments have nothing to send, as when everything was paid: they say nothing either.
+        if (sent.total + failed > 0) log.info("scheduled notifications planned={} usage={} overdue={} warranties={} failed={}", planned, usage, overdue, warranties, failed)
+        return sent
     }
 
-    /** FR-PLN-006: pending occurrences whose reminder day is today (BR-PLN-006). */
-    private fun remindPlanned(db: JdbcClient, userId: UUID, today: LocalDate): Int {
+    /** A pending payment with a time of its own: what says when it reminds. */
+    private class Own(val time: LocalTime, val dueDate: LocalDate, val offsets: List<ReminderOffset>, val setAt: Instant?)
+
+    /** The times of every user and, of the payments with one of their own, when those due around [now] remind. */
+    private fun schedules(db: JdbcClient, now: Instant): List<Schedule> {
+        val around = now.atZone(ZoneOffset.UTC).toLocalDate()
+        val own = db.sql(
+            """
+            select p.user_id, p.remind_at, o.due_date, array_to_string(p.reminders, ','), p.reminder, p.remind_set_at
+            from app.planned_payment p join app.occurrence o on o.planned_payment_id = p.id
+            where p.remind_at is not null and p.split is null and o.state = 'pending' and o.due_date between ? and ?
+            """,
+        ).params(around.minusDays(2 + PlannedReminders.DAYS_AFTER), around.plusDays(FARTHEST_REMINDER + 2)).query { rs, _ ->
+            rs.getObject(1, UUID::class.java) to Own(
+                rs.getObject(2, LocalTime::class.java), rs.getObject(3, LocalDate::class.java), PlannedReminders.stored(rs.getString(4), rs.getString(5)),
+                rs.getTimestamp(6)?.toInstant(),
+            )
+        }.list().groupBy({ it.first }, { it.second })
+        return db.sql(
+            """
+            select u.id, u.time_zone, p.remind_at, r.remind_at, d.remind_at, w.remind_at, array_to_string(w.remind_days, ',') from app.app_user u
+            left join app.notification_preference p on p.user_id = u.id and p.type = ?
+            left join app.notification_preference r on r.user_id = u.id and r.type = ?
+            left join app.notification_preference d on d.user_id = u.id and d.type = ?
+            left join app.notification_preference w on w.user_id = u.id and w.type = ?
+            """,
+        ).params(PLANNED.code, USAGE.code, DEBTS.code, WARRANTIES.code).query { rs, _ ->
+            val userId = rs.getObject(1, UUID::class.java)
+            val zone = zoneOrDefault(rs.getString(2))
+            Schedule(
+                userId, zone,
+                rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
+                rs.getObject(5, LocalTime::class.java) ?: DEBTS.defaultTime!!, rs.getObject(6, LocalTime::class.java) ?: WARRANTIES.defaultTime!!,
+                rs.getString(7)?.split(',')?.map { it.trim().toInt() } ?: Warranties.DEFAULT_REMINDER_DAYS,
+                own[userId].orEmpty().flatMap { PlannedReminders.all(it.offsets, it.dueDate, OccurrenceState.PENDING, it.time, zone, it.setAt, shared = false) }.distinct(),
+            )
+        }.list()
+    }
+
+    /** FR-PLN-006: pending occurrences with a reminder on [day], the one of the day after included, whose moment is in [window] (BR-PLN-006, DEC-206, DEC-311, DEC-318). */
+    private fun remindPlanned(db: JdbcClient, userId: UUID, day: LocalDate, typeTime: LocalTime, window: ReminderWindow): Int {
         val due = db.sql(
             """
-            select o.id, o.due_date, o.state, o.reminder_sent, o.principal_minor, o.interest_minor, o.insurance_minor,
-              p.reminder, p.name, p.type, p.amount_minor, p.currency, p.split is not null as shared,
-              array_to_string(p.reminders, ',') as reminders
+            select o.id, o.due_date, o.principal_minor, o.interest_minor, o.insurance_minor, p.reminder, p.name, p.type, p.amount_minor, p.currency,
+              p.split is not null as shared, array_to_string(p.reminders, ',') as reminders, p.remind_at, p.remind_set_at
             from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
-            where o.state = 'pending' and ((p.reminders is null and not o.reminder_sent and p.reminder <> 'none') or cardinality(p.reminders) > 0)
-            order by o.due_date, p.name
+            where o.state = 'pending' and o.due_date between ? and ?
+            order by o.due_date, p.name, o.id
             """,
-        ).query { rs, _ ->
+        ).params(day.minusDays(PlannedReminders.DAYS_AFTER), day.plusDays(FARTHEST_REMINDER)).query { rs, _ ->
             val dueDate = rs.getObject("due_date", LocalDate::class.java)
-            val state = OccurrenceState.fromCode(rs.getString("state"))
-            // DEC-206: with several reminders each one is sent on its day; the key of type, day and occurrence
-            // keeps a day from sending twice.
-            val isDue = rs.getString("reminders")?.let { list -> PlannedReminders.dueAny(list.split(',').map(ReminderOffset::fromCode), dueDate, state, today) }
-                ?: PlannedReminders.due(ReminderOffset.fromCode(rs.getString("reminder")), dueDate, state, rs.getBoolean("reminder_sent"), today)
+            val isShared = rs.getBoolean("shared")
+            // A shared fixed expense reaches each member at the time of their own type (DEC-145).
+            val time = rs.getObject("remind_at", LocalTime::class.java)?.takeUnless { isShared } ?: typeTime
+            val moments = PlannedReminders.all(
+                PlannedReminders.stored(rs.getString("reminders"), rs.getString("reminder")), dueDate, OccurrenceState.PENDING, time, window.zone,
+                rs.getTimestamp("remind_set_at")?.toInstant(), isShared,
+            )
+            if (moments.none { it in window && it.atZone(window.zone).toLocalDate() == day }) return@query null
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
             val amount = principal?.let { it + rs.getLong("interest_minor") + rs.getLong("insurance_minor") } ?: rs.getLong("amount_minor")
-            if (!isDue) null else Due(rs.getObject("id", UUID::class.java), rs.getString("name"), TransactionType.fromCode(rs.getString("type")), amount, rs.getString("currency").trim(), dueDate, rs.getBoolean("shared"))
+            Due(rs.getObject("id", UUID::class.java), rs.getString("name"), TransactionType.fromCode(rs.getString("type")), amount, rs.getString("currency").trim(), dueDate, isShared)
         }.list().filterNotNull()
-        var sent = 0
-        for (occurrence in due) {
+        val endOfDay = endOf(day, window.zone)
+        val sent = due.count { occurrence ->
             val symbol = notifier.symbol(db, occurrence.currency)
-            val key = "${PLANNED.code}:$today:${occurrence.occurrenceId}"
-            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), key, answersOf(occurrence.type, occurrence.shared)) { reader ->
-                NotificationTexts.plannedReminder(reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.type)
-            }
-            if (entry != null) sent++
-            // Marked even when the type is off: that day's reminder is over either way. The payment of a shared
-            // fixed expense reaches every member that day (DEC-145): its key keeps each from getting it twice.
-            if (!occurrence.shared) db.sql("update app.occurrence set reminder_sent = true where id = ?").param(occurrence.occurrenceId).update()
+            notifier.notify(
+                db, userId, PLANNED, Target("occurrence", occurrence.occurrenceId), NotificationKeys.planned(day, occurrence.occurrenceId.toString()),
+                answersOf(occurrence.type, occurrence.shared), endOfDay,
+            ) { reader ->
+                NotificationTexts.plannedReminder(
+                    reader, occurrence.name, reader.money(occurrence.amountMinor, symbol, occurrence.currency), occurrence.dueDate, occurrence.type, day,
+                    occurrence.occurrenceId.toString(),
+                )
+            } != null
         }
-        return sent + remindShares(db, userId, today)
+        return sent + if (window.reaches(day, typeTime)) remindShares(db, userId, day, endOfDay) else 0
     }
 
     /** BR-NOT-009: an occurrence of the user alone is paid, or received, or skipped; a share is answered in the app. */
@@ -151,7 +197,7 @@ class RemindersJob(
     }
 
     /** FR-PLN-010, DEC-144: on the payment date, each member's share they have not confirmed yet, to them only. */
-    private fun remindShares(db: JdbcClient, userId: UUID, today: LocalDate): Int {
+    private fun remindShares(db: JdbcClient, userId: UUID, today: LocalDate, endOfDay: Instant): Int {
         val due = db.sql(
             """
             select o.id, o.planned_payment_id from app.occurrence o join app.planned_payment p on p.id = o.planned_payment_id
@@ -165,8 +211,9 @@ class RemindersJob(
             val plan = plans.read(db, planId)
             val share = shared.shares(db, plan).firstOrNull { it.userId == userId.toString() } ?: continue
             val symbol = notifier.symbol(db, plan.currency)
-            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrenceId), "${PLANNED.code}:share:$today:$occurrenceId") { reader ->
-                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol, plan.currency), today)
+            val key = NotificationKeys.share(today, occurrenceId.toString())
+            val entry = notifier.notify(db, userId, PLANNED, Target("occurrence", occurrenceId), key, expiresAt = endOfDay) { reader ->
+                NotificationTexts.shareReminder(reader, plan.name, reader.money(share.amountMinor, symbol, plan.currency))
             }
             if (entry != null) sent++
         }
@@ -190,7 +237,7 @@ class RemindersJob(
         for (debt in debts) {
             if (!Debts.evaluateOverdue(debt.dueDate, today, DebtStatus.ACTIVE, overdueNotified = false).notify) continue
             val symbol = notifier.symbol(db, debt.currency)
-            val entry = notifier.notify(db, userId, DEBTS, Target("debt", debt.id), "${DEBTS.code}:${debt.dueDate}:${debt.id}") { reader ->
+            val entry = notifier.notify(db, userId, DEBTS, Target("debt", debt.id), NotificationKeys.overdue(debt.dueDate, debt.id.toString())) { reader ->
                 NotificationTexts.overdueDebt(reader, debt.person, reader.money(debt.outstandingMinor, symbol, debt.currency), debt.dueDate, lent = debt.kind == "lent")
             }
             if (entry != null) sent++
@@ -221,9 +268,9 @@ class RemindersJob(
         for (warranty in held) {
             // DEC-204: each reminder the user chose, once; those due together are one, the nearest.
             val reminder = Warranties.reminderToSend(warranty.expiry, today, days, warranty.reminded) ?: continue
-            val key = "${WARRANTIES.code}:${warranty.expiry}:${warranty.id}" + if (reminder == Warranties.REMINDER_DAYS.toInt()) "" else ":$reminder"
+            val key = NotificationKeys.warranty(warranty.expiry, warranty.id.toString(), reminder)
             val entry = notifier.notify(db, userId, WARRANTIES, Target("transaction", warranty.id), key) { reader ->
-                NotificationTexts.warrantyReminder(reader, warranty.product, warranty.expiry)
+                NotificationTexts.warrantyReminder(reader, warranty.product, warranty.expiry, today)
             }
             if (entry != null) sent++
             // Marked even when the type is off: that reminder is over either way.
@@ -232,17 +279,18 @@ class RemindersJob(
         return sent
     }
 
-    /** BR-NOT-003: one reminder on a local day without recorded transactions. */
-    private fun remindUsage(db: JdbcClient, userId: UUID, local: ZonedDateTime): Int {
-        val day = local.toLocalDate()
-        val start = day.atStartOfDay(local.zone).toInstant()
-        val end = day.plusDays(1).atStartOfDay(local.zone).toInstant()
-        val recorded = db.sql("select count(*) from app.transaction where recorded_at >= ? and recorded_at < ?")
-            .params(java.sql.Timestamp.from(start), java.sql.Timestamp.from(end)).query(Int::class.java).single()
+    /** BR-NOT-003: one reminder on a local day in which the user recorded nothing; what others record in a joint account is theirs. */
+    private fun remindUsage(db: JdbcClient, userId: UUID, day: LocalDate, zone: ZoneId): Int {
+        val end = endOf(day, zone)
+        val recorded = db.sql("select count(*) from app.transaction where user_id = ? and recorded_at >= ? and recorded_at < ?")
+            .params(userId, java.sql.Timestamp.from(day.atStartOfDay(zone).toInstant()), java.sql.Timestamp.from(end)).query(Int::class.java).single()
         if (!UsageReminder.due(recorded, sentToday = false)) return 0
-        val entry = notifier.notify(db, userId, USAGE, null, "${USAGE.code}:$day") { reader -> NotificationTexts.usageReminder(reader) }
+        val streak = streaks.atRisk(db, userId, day)
+        val entry = notifier.notify(db, userId, USAGE, null, NotificationKeys.usage(day), expiresAt = end) { reader -> NotificationTexts.usageReminder(reader, day, streak) }
         return if (entry != null) 1 else 0
     }
+
+    private fun endOf(day: LocalDate, zone: ZoneId): Instant = day.plusDays(1).atStartOfDay(zone).toInstant()
 
     /** A zone the runtime no longer knows falls back to the default of new users instead of failing the run. */
     private fun zoneOrDefault(id: String): ZoneId = try {
@@ -254,6 +302,9 @@ class RemindersJob(
 
     private companion object {
         const val DEFAULT_ZONE = "America/Bogota"
+
+        /** The most days before a due date that something reminds. */
+        val FARTHEST_REMINDER = ReminderOffset.entries.maxOf { it.daysBefore ?: 0 }
         val PLANNED = NotificationType.PLANNED_PAYMENTS
         val USAGE = NotificationType.USAGE_REMINDER
         val DEBTS = NotificationType.DEBTS

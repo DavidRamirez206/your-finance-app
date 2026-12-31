@@ -48,13 +48,14 @@ is in HOM.
 - **Assumption:** As FR-GOL-004.
 - **Rules:** BR-XCT-010
 
-### FR-GOL-006 — Goal reached notification
+### FR-GOL-006 — Goal notifications
 
-- **Statement:** The system shall notify the user when a goal reaches its target amount.
-- **Source:** SRC L178
+- **Statement:** The system shall notify the user when a goal reaches half of its target amount and when it reaches all of it.
+- **Source:** SRC L178; DEC-318
 - **Status:** assumed
-- **Assumption:** The source lists goal notifications without naming events; reaching the target is the obvious one.
+- **Assumption:** The source lists goal notifications without naming events; reaching the target is the obvious one, and half of it is a proposal of the team.
 - **Depends on:** FR-NOT-003
+- **Rules:** BR-GOL-010
 
 ### FR-GOL-007 — Shared goal
 
@@ -173,6 +174,15 @@ is in HOM.
 - **Source:** DEC-253
 - **Status:** confirmed
 - **Applies to:** FR-GOL-001, FR-GOL-004
+
+### BR-GOL-010 — Half of a goal
+
+- **Rule:** A goal is told once, the first time that a change makes what it saves (BR-GOL-003) pass from less than half of its target to half or more. A goal created with half or more is not told of it, then or later. A change that reaches the target tells only that, and half is no longer told. In a shared goal every member is told, as when it is reached (BR-GOL-006).
+- **On violation:** —
+- **Source:** DEC-318
+- **Status:** assumed
+- **Assumption:** A proposal of the team for more varied notifications.
+- **Applies to:** FR-GOL-006
 
 ## NFR candidates
 

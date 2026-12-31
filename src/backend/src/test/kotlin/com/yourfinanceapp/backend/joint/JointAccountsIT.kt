@@ -781,7 +781,7 @@ class JointAccountsIT : IntegrationTest() {
         push.reset()
         val (ana, luis, house) = house(50_000_000)
         val luisPhone = device(luis)
-        val everyType = listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties")
+        val everyType = listOf("usage_reminder", "weekly_summary", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties")
         ok(command(luis, "UpdateNotificationPreferences", mapOf("preferences" to everyType.associateWith { false }), recordedAt = tick()))
         val before = count("select count(*) from app.notification where user_id = '${luis.id}'")
         push.reset()

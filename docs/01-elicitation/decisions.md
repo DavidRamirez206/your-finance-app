@@ -2758,3 +2758,102 @@
   - The home says that the available money leaves out what is in pockets. Liquidity, forecast, gauges and advice count that money, because it is still the user's, and they say so.
   - The detail of an account shows the credit cards that are paid from it, with what they owe, as it shows its debit cards.
 - **Changes:** amends DEC-053, DEC-168, DEC-235, DEC-247 and DEC-309; FR-ACC-002, FR-ACC-022, BR-ACC-027, BR-TRX-028, FR-STA-021, BR-STA-005, BR-STA-014, UI-ACC-001, UI-ACC-002, AC-ACC-002-01, AC-ACC-022-02, AC-ACC-022-06, AC-HOM-002-03 (amended); AC-ACC-022-08, AC-HOM-002-04, AC-STA-021-05 (new).
+
+### DEC-311 — A reminder comes at the minute the user chooses, of its own for each planned payment
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner), after what a beta tester asked for; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - The time of a scheduled notification type can be any minute of the day, as in an alarm. Until now it was a whole hour.
+  - A planned payment can have a time of its own, for all its reminders. Without it they come at the time of the type, also when that one changes later. A shared fixed expense has none: each member gets it at the time of their own type (DEC-145).
+  - A reminder whose moment had already passed when the reminders or their time were set does not come late, also when it was earlier the same day. A change of anything else of the planned payment does not count as setting them.
+- **Changes:** AC-PLN-006-06, AC-PLN-006-07 (new); BR-NOT-005, BR-PLN-006, FR-NOT-003, FR-PLN-001, FR-PLN-006, AC-NOT-003-04, UI-NOT-002 (amended); amends DEC-074, DEC-085 and DEC-152.
+
+### DEC-312 — Reminders do not always say the same
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner); wording by the team
+- **Answers:** —
+- **Decision:**
+  - The app usage reminder has seven texts, one per day in turn.
+  - The reminder of a planned payment says in its title how long is left ("Rent is due tomorrow") and in its body the amount and something useful to do, which varies from one occurrence to another.
+  - The reminder of a warranty and the one of a share also say how long is left.
+- **Changes:** BR-NOT-011 (new).
+
+### DEC-313 — Notifications also come without a connection
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:**
+  - What the device can know by itself is told also without a connection: the reminders of the planned payments, the overdue debts, the warranties and the app usage, and the alerts of the user's own accounts, budgets and goals. What other people do still needs a connection.
+  - The server and the device may tell the same thing; the user sees it once.
+  - The first time a device looks, it does not tell what was due before.
+  - What came today while the device did not allow notifications is shown when the user allows them.
+- **Changes:** FR-NOT-009, AC-NOT-008-08, AC-NOT-009-01, AC-NOT-009-02, AC-NOT-009-03, AC-NOT-009-04, AC-NOT-009-05, AC-NOT-009-06, AC-NOT-009-07 (new); BR-NOT-010 (confirmed); ADR-0044.
+
+### DEC-314 — The app asks for the notifications each time, and nothing about them can be used without them
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner), after a beta tester did not know that they were off
+- **Answers:** —
+- **Decision:**
+  - Each time the user enters the app while the device does not let it notify, the app asks to allow it. The question can be closed, and the rest of the app is used as usual.
+  - Meanwhile no option about notifications can be used, wherever it is: the preferences and their times, the alerts of accounts, joint accounts and budgets, and the reminders of planned payments and warranties. Each one says why and gives the way to allow them. What the user had chosen stays as it was.
+  - The inbox can always be read.
+  - A kind of notifications silenced on its own on the device stops only its own options.
+  - The user can send a test notification to themselves.
+- **Changes:** AC-NOT-008-04, AC-NOT-008-05, AC-NOT-008-06, AC-NOT-008-07, AC-NOT-008-09, AC-NOT-008-10, AC-PLN-006-08, UI-NOT-005, UI-NOT-006, UI-NOT-007, UI-PLN-004 (new); FR-NOT-008, UI-NOT-004 (amended); amends DEC-292.
+
+### DEC-315 — Nothing asks at intervals
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Neither the server nor the app asks every so often whether there is something new, whether it is time to do something or whether the device allows the notifications: each one waits for the moment it knows or for the notice that something changed. The safety download every 12 hours (ADR-0029) and the signal that keeps the connection open while the app is used (ADR-0039) stay as they were accepted.
+- **Changes:** ADR-0043, ADR-0044.
+
+### DEC-316 — The app says when the phone holds its reminders
+
+- **Date:** 2026-12-31
+- **Decided by:** team, so that the notifications really arrive (DEC-313)
+- **Answers:** —
+- **Decision:** A device can restrict an app while it is closed, and then its reminders wait until it is opened. When the device says so, the notification preferences tell the user and give the way to change it. Some makers do it without telling the app, so the preferences always say where to allow it.
+- **Changes:** AC-NOT-008-11 (new); FR-NOT-008 (specification), UI-NOT-004, ADR-0044 (amended).
+
+### DEC-317 — The streak lives at the top of the home and each day is celebrated once
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked that the streak always work and feel part of the app; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - Each day that counts is celebrated once on each device, also the first one after a lost streak. The celebration waits until the user sees the home: with another screen open, or a question that waits for an answer, it is left for later that day.
+  - Every day the flame jumps where it is, its number turns and a short text tells how many days in a row and how far the next special day is. It asks for nothing and leaves by itself. On the special days (BR-STK-004) the streak fills the screen, and leaves by itself too.
+  - The personal streak is shown at the top of the home, next to the notifications, and no longer over the button of the new transaction, where it covered the figures. The user can see it big at any moment, with the best streak and how it is kept.
+  - Once the day counted, the app does not call the server about the streak until the next day. A call without an answer is repeated after 5, 15, 45 and 120 seconds, only while the app is open, and then with the next signal: the connection, unlocking the app or the next visit. A change of day with the app open is awaited, not asked for (DEC-315).
+  - Without a connection, a streak that is already lost is shown at 0.
+  - What counts for a streak does not change (DEC-158).
+- **Changes:** FR-STK-003, BR-STK-004, AC-STK-003-01, AC-STK-003-02, AC-STK-003-03, AC-STK-003-04, AC-STK-003-05, AC-STK-003-06, AC-STK-003-07, AC-STK-003-08, UI-STK-002 (new); UI-STK-001, UI-XCT-002 (amended); amends DEC-162 and DEC-168.
+
+### DEC-318 — More varied notifications
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked for more varied notifications; the kinds and their details decided by the team
+- **Answers:** —
+- **Decision:**
+  - The app usage reminder names the streak when it ends that day: with 2 days or more, and with a day that has not counted yet. It is the same reminder, not one more.
+  - A planned payment that reminds and is still pending the day after its date is reminded once more that day, with the same answers. Shared fixed expenses are not.
+  - The reminder of a planned payment can be postponed 2 hours from the notification, as an alarm. It comes again only if the payment is still pending.
+  - A goal is told once when it gets to half of its target.
+  - On Mondays the device sums up the week that ended: what was spent, how it compares with the week before, the category with the most spending and how many payments are due in the week that starts. It is a type of its own, which can be turned off and has its time. A week without income or expenses has no summary. Opening it shows the transactions of that week.
+  - On the device, the newest notification about the same payment, warranty, account, budget or goal takes the place of the earlier one, and so do the reminder of the day and the weekly summary; the inbox keeps every one. What each person did, as an invitation or a movement of a joint account, stays one by one.
+- **Changes:** FR-NOT-010, FR-NOT-011, BR-NOT-012, BR-NOT-013, BR-NOT-014, BR-GOL-010, AC-NOT-004-03, AC-NOT-011-05, AC-NOT-005-03, AC-NOT-005-04, AC-NOT-010-01, AC-NOT-010-02, AC-NOT-010-03, AC-NOT-010-04, AC-NOT-011-01, AC-NOT-011-02, AC-NOT-011-03, AC-NOT-011-04, AC-PLN-006-09, AC-PLN-006-10, AC-GOL-006-03, AC-GOL-006-04, UI-NOT-008 (new); FR-PLN-006, FR-GOL-006, FR-NOT-009, BR-PLN-006, BR-NOT-001, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-011, FR-NOT-004, UI-NOT-003 (amended).
+
+### DEC-319 — No test notification in the app
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** The app has no way to send oneself a test notification. When the user allows the notifications, one still shows how they arrive. The builds for development keep the test among their own tools.
+- **Changes:** AC-NOT-008-09 (withdrawn); FR-NOT-008, UI-NOT-004 (amended); amends DEC-314.

@@ -68,11 +68,11 @@ time (header `Server-Time`), used for the clock offset (ADR-0004).
 | `POST /v1/joint-accounts/{id}/transactions` | Online writes to a joint account, outflows included, without approval (FR-ACC-017, DEC-117): the command envelope of `/v1/commands` with `RecordTransaction`, `EditTransaction`, `ReclassifyTransaction`, `DeleteTransaction`, `ConfirmOccurrence`, `PrepayOccurrences` or `PayCard`, and for a shared fixed expense `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `AcceptPlanShare`, `ConfirmPlanShare` and `PaySharedOccurrence` (FR-PLN-009, FR-PLN-010, DEC-147), idempotent by `commandId`, under the account's lock; the transaction must touch the account. The same commands through `/v1/commands` are refused (BR-ACC-020). The command id is the idempotency key: a repeated id is answered with the stored outcome, accepted or rejected, and applies nothing again; the app retries with the same id for 20 seconds and never queues the change (DEC-140). Outflows are posted in the membership chat and every other member is notified and told to download. ADR-0027 |
 | `PUT /v1/joint-accounts/{id}/alerts` | A member who is not the owner sets their own balance alerts on the joint account (FR-ACC-020) |
 | `DELETE /v1/devices/{installationId}` | Signing out forgets this installation for the signed-in user, so its pushes stop (DEC-159) |
-| `POST /v1/streak/opened`, `GET /v1/streak` | Personal streak (FR-STK-001, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone. The streak is computed when read, by the server's clock. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
+| `POST /v1/streak/opened`, `GET /v1/streak` | Personal streak (FR-STK-001, DEC-158): the app calls `opened` only for a real opening in the foreground, signed in and unlocked; the server records that day in the profile's time zone and answers it with the streak, so the app celebrates each day once and does not call again until the next one (DEC-317). The streak is computed when read, by the server's clock. `GET /v1/users/{id}` carries `currentStreak` and `bestStreak` |
 | `GET /v1/chat/socket` (WebSocket) | The live connection of an open app (ADR-0039), signed in with the `Authorization` header; the device sends `ping` every 30 seconds. After a change commits, the server sends a notice without data and the device downloads the change feed. The path keeps its first name for the versions already installed; there is no chat (DEC-217) |
 | `POST /v1/password-recovery` | Without a session: asks Firebase to send the recovery email only to accounts with a password; always `204` (ADR-0026) |
 | `POST /v1/account-deletion` | Delete all data or the profile (online only; a sign-in at most 5 minutes old, ADR-0025) |
-| `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs; callable only by the scheduler, with the token of ADR-0023 |
+| `POST /internal/jobs/hourly`, `POST /internal/jobs/daily` | Scheduled jobs, run by hand; only with the token of ADR-0023. The backend runs them by itself (ADR-0043) |
 | `GET /health` | Health check and keep-warm call every 10 minutes (ADR-0009) |
 
 ### Command catalog
@@ -303,26 +303,37 @@ payment and the date, so device and server create the same rows (ADR-0024).
 
 ### 4.4 Scheduled jobs and notifications
 
-Two jobs, called by the scheduler with the token of ADR-0023: `POST /internal/jobs/hourly` every hour
-on the hour, and `POST /internal/jobs/daily` once a day. During the beta the scheduler is cron-job.org;
-on a developer machine they are called by hand with `curl` (see the backend README).
+The backend runs its own jobs (`JobsSchedule`, ADR-0043): the scheduled notifications at the moments the users chose, the
+budgets, the challenges and the horizon of planned payments when a day begins, and the rates every 8 hours (ADR-0038).
+The first two have one timer each, set for the next moment there is something to do. Nothing outside has to call it. `POST /internal/jobs/hourly` and `POST /internal/jobs/daily` run them by hand, with the token
+of ADR-0023 (see the backend README).
 
-The hourly job sends the scheduled notifications (BR-NOT-006). For each user it takes the current time
-in the user's time zone (from the latest registered device, `POST /v1/devices`) and, for each scheduled
-type whose time (BR-NOT-005: on the hour; 09:00 planned payments, 20:00 app usage reminder by default)
-has been reached that local day, sends what is due: the planned-payment reminders of that day
-(FR-PLN-006) and the app usage reminder when the user recorded no transaction that day (FR-NOT-005).
-Every scheduled notification carries a key of type, local date and item (`notification.dedupe_key`,
-unique per user), so a repeated or late run sends nothing twice; a run that comes late still sends what
-is due, and a time zone whose offset is not whole hours receives it at the first run after its time.
-Overdue debts and warranty reminders join this job when their domains are built.
+`RemindersJob` sends the scheduled notifications (BR-NOT-006) whose moment came since the last run, which is kept in
+`app.job_run`, and says which is the next one. For each user it takes the days in their time zone (from the latest registered device,
+`POST /v1/devices`) and sends what comes at that moment: the planned-payment reminders (FR-PLN-006) at the time of the
+planned payment or of the type (BR-NOT-005), also the day after for what is still pending (BR-PLN-006), and at the time of
+their types the overdue debts (FR-DBT-008), the warranties (FR-WAR-003) and the app usage reminder when the user recorded
+no transaction that day (FR-NOT-005), which names the streak when it ends that day (BR-NOT-011).
+
+A notification that a phone also raises has a key of what it tells (`NotificationKeys`, BR-NOT-010): kind, day and
+item, or the command that caused it. Its id is made from the user and that key, so the server and every phone write
+the same entry, and one that is already there is neither written nor pushed again.
 
 Event notifications (balance alerts, budget alerts, goals, sharing) are raised when the change that
 crosses their condition is processed, once per crossing; turning one on while its condition holds
 leaves it fired without notifying (BR-ACC-006, BR-BUD-008). The unsynced-transactions notification is
 raised by the device itself when an upload stops (FR-XCT-007). Every notification is written to the
 inbox and, after the transaction commits, pushed through Firebase Cloud Messaging to every device of
-the user (ADR-0012); a type turned off produces neither (BR-NOT-002).
+the user (ADR-0012); a type turned off produces neither (BR-NOT-002). A push is a high-priority data message with its
+texts, which the app shows; a reminder that only makes sense today carries the end of the day as its limit.
+
+The phone raises the reminders and the alerts of the user's own money by itself, with or without a connection (ADR-0044,
+FR-NOT-009). `NoticeWatch` listens to the local tables, the preferences and what the phone allows: after a change it looks
+at the alerts (`MoneyAlerts`) and sets one alarm for the next reminder (`Reminders`, `SystemReminderAlarm`). The alarm, a
+restart of the phone, a new clock or time zone and a change of the permission arrive at `ReminderReceiver`. Everything that
+is shown goes through `NoticeBoard`, which writes the inbox entry and remembers its id, so what the server and the phone
+both tell is shown once, and until when a reminder is postponed (BR-NOT-013). The weekly summary (`WeeklySummary`, FR-NOT-011)
+is raised only there, with the figures of the statistics of the phone.
 
 Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
 implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,
@@ -334,8 +345,7 @@ events use it (requests sent, answered or cancelled, friendships ended, blocks, 
 deleted profiles); sharing and joint accounts join with their domains. A notice lost because the
 instance stopped right after the commit is repaired by the next opening or the 12-hour sync.
 
-The daily job is `POST /internal/jobs/daily`, with the scheduler's secret in the `X-Jobs-Token` header.
-It runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
+The rates step runs as `yfa_system` and (1) stores the latest rates of every currency some user has, against USD,
 under the day the provider published them; (2) for transactions whose `local_rate` is empty, asks the
 provider for the rates in force on their date when that date has none stored (up to 5 days one by one,
 more in one question for the whole time between them), and sets `local_rate`

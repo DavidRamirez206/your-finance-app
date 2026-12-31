@@ -2,6 +2,7 @@ package com.yourfinanceapp.backend.profile.infrastructure
 
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.backend.notifications.application.ReminderTimesChanged
 import com.yourfinanceapp.backend.profile.application.PublicProfileChanged
 import com.yourfinanceapp.rules.RuleResult
 import com.yourfinanceapp.rules.text.SafeText
@@ -123,6 +124,7 @@ class ProfileController(private val userTransaction: UserTransaction, private va
                 """,
             ).params(userId, identity.firebaseUid, firstName, lastName, email, username, country, currency, numberFormat, language).update()
             db.sql("select app.seed_user_defaults(?)").param(userId).query { _, _ -> 0 }.list()
+            events.publishEvent(ReminderTimesChanged)
             read(db)
         }
         repeat(USERNAME_ATTEMPTS) {

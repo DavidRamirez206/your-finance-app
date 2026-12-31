@@ -27,6 +27,7 @@ Depends on: ACC (savings accounts), CUR (conversion), NOT. Shown in HOM.
 | desiredDate | Desired date | date | yes | > creation/edit day (BR-GOL-004) | — | user |
 | color | Color | text | yes | `#RRGGBB` | — | user |
 | icon | Icon | text | yes | app icon set | — | user |
+| halfNotified | Half of the target passed: told, or not to be told any more (BR-GOL-010) | boolean | yes | — | false; true when created with half or more | system |
 | reachedNotified | Reached notification sent | boolean | yes | — | false | system |
 
 **Amount already saved** (BR-GOL-003): Σ linked balances converted with the latest rate when accounts
@@ -55,6 +56,7 @@ stateDiagram-v2
 
 | Event | When | Consumed by |
 |---|---|---|
+| GoalHalfway | first time saved ≥ half of the target without reaching it | NOT (goals type) |
 | GoalReached | first time saved ≥ target | NOT (goals type) |
 
 ## 6. Permissions
@@ -301,29 +303,30 @@ Private to the owner.
 
 **Traceability:** FR-GOL-005 · BR-XCT-010 · SRC L263
 
-### FR-GOL-006 — Goal reached notification
+### FR-GOL-006 — Goal notifications
 
-**Description:** One notification the first time a goal is reached.
+**Description:** One notification the first time a goal gets to half of its target and one the first time it is reached.
 
-**Actor:** system · **Trigger:** saved ≥ target for the first time
+**Actor:** system · **Trigger:** saved ≥ half of the target, and saved ≥ target, for the first time
 
 **Preconditions**
 - Goals notification type on.
 
 **Main flow**
-1. When the goal becomes reached and reachedNotified is false, the system notifies and sets it.
+1. When a change makes the goal get to half of its target for the first time without reaching it, the system notifies (BR-GOL-010).
+2. When the goal becomes reached and reachedNotified is false, the system notifies and sets it.
 
 **Alternative and error flows**
 - None.
 
 **Postconditions**
-- No repeat notification for that goal.
+- No repeat notification for that goal, neither of half nor of the target.
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| — | — | — | — | — | BR-GOL-010 |
 
 **Acceptance criteria**
 
@@ -335,14 +338,23 @@ Private to the owner.
   Given "Car" reached and notified, then dropping below the target and reaching it again
   When it is reached again
   Then no new notification is sent
+- **AC-GOL-006-03 — Half, once (BR-GOL-010)**
+  Given "Car" at 1,400,000.00 of 3,000,000.00, linked to "Car fund"
+  When an income of 100,000.00 enters "Car fund", an expense of 50,000.00 leaves it and another income of 50,000.00 enters
+  Then the user is notified once, with the first income, that "Car" has half of its target
+- **AC-GOL-006-04 — Not of half (BR-GOL-010)**
+  Given "Car" created at 1,500,000.00 of 3,000,000.00, and "Trip" at 100,000.00 of 1,000,000.00
+  When an income enters the account of "Car", and one of 900,000.00 the account of "Trip"
+  Then "Car" is not told of its half, and the only notification of "Trip" is that it was reached
 
 **Edge cases**
 - A goal created already reached notifies immediately.
+- A goal that already had half of its target when this notification was added is not told of it.
 
 **Assumptions**
-- The event is a team proposal.
+- The events are a team proposal.
 
-**Traceability:** FR-GOL-006 · SRC L178
+**Traceability:** FR-GOL-006 · BR-GOL-003, BR-GOL-010 · DEC-318 · SRC L178
 
 ### FR-GOL-007 — Shared goal
 

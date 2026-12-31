@@ -80,7 +80,7 @@ class UpdateNotificationPreferencesHandler(private val ledger: TransactionLedger
         if (!known.containsAll(payload.preferences.keys)) throw CommandRejected("BR-NOT-001", "unknown_type")
         for ((code, time) in payload.reminderTimes) {
             val type = NotificationType.entries.firstOrNull { it.code == code } ?: throw CommandRejected("BR-NOT-001", "unknown_type")
-            // BR-NOT-006: only scheduled types have a time; BR-NOT-005: on the hour.
+            // BR-NOT-006: only scheduled types have a time; BR-NOT-005: to the minute.
             ReminderTimes.check(type, time).orReject()
         }
         // DEC-204: only warranties choose their reminders, one to three.

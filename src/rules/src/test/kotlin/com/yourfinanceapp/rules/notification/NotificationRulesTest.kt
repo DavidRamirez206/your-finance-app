@@ -6,7 +6,11 @@ import com.yourfinanceapp.rules.ledger.AccountLimits
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.BalanceChange
 import com.yourfinanceapp.rules.statistics.OccurrenceState
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,7 +29,7 @@ class NotificationRulesTest {
     @Test
     fun `AC-NOT-003-01 types listed`() {
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
+            listOf("usage_reminder", "weekly_summary", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
             NotificationType.entries.map { it.code },
         )
         assertTrue(NotificationType.entries.all { it.enabledByDefault })
@@ -43,12 +47,27 @@ class NotificationRulesTest {
     fun `AC-NOT-005-01 day without transactions`() {
         assertTrue(UsageReminder.due(transactionsRecordedToday = 0, sentToday = false))
         assertFalse(UsageReminder.due(transactionsRecordedToday = 0, sentToday = true)) // one reminder that day
-        assertEquals(java.time.LocalTime.of(20, 0), NotificationType.USAGE_REMINDER.defaultTime)
+        assertEquals(LocalTime.of(20, 0), NotificationType.USAGE_REMINDER.defaultTime)
     }
 
     @Test
     fun `AC-NOT-005-02 day with a transaction`() {
         assertFalse(UsageReminder.due(transactionsRecordedToday = 1, sentToday = false))
+    }
+
+    @Test
+    fun `AC-NOT-005-03 a streak that ends today`() {
+        // Five days in a row until the 9th, and the 10th has not counted.
+        assertEquals(5, UsageReminder.streakAtRisk(5, d("2026-03-09"), d("2026-03-10")))
+        assertEquals(2, UsageReminder.streakAtRisk(2, d("2026-03-09"), d("2026-03-10")))
+    }
+
+    @Test
+    fun `AC-NOT-005-04 a streak that does not end today`() {
+        assertEquals(null, UsageReminder.streakAtRisk(5, d("2026-03-10"), d("2026-03-10"))) // the day already counted
+        assertEquals(null, UsageReminder.streakAtRisk(1, d("2026-03-09"), d("2026-03-10"))) // a single day is not a streak to lose
+        assertEquals(null, UsageReminder.streakAtRisk(5, d("2026-03-08"), d("2026-03-10"))) // already lost
+        assertEquals(null, UsageReminder.streakAtRisk(0, null, d("2026-03-10")))
     }
 
     // ---- Minimum balance alert ----
@@ -148,53 +167,94 @@ class NotificationRulesTest {
         assertEquals(d("2026-03-25"), ReminderOffset.ONE_WEEK.reminderDate(due))
     }
 
+    private val bogota = ZoneId.of("America/Bogota")
+    private fun at(text: String): Instant = LocalDateTime.parse(text).atZone(bogota).toInstant()
+    private fun moments(offsets: List<ReminderOffset>, due: String, time: String = "09:00", state: OccurrenceState = OccurrenceState.PENDING, setAt: Instant? = null, zone: ZoneId = bogota) =
+        PlannedReminders.moments(offsets, d(due), state, LocalTime.parse(time), zone, setAt)
+
     @Test
     fun `AC-PLN-006-01 three days before`() {
-        val due = d("2026-04-01")
-        assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.PENDING, reminderSent = false, today = d("2026-03-28")))
-        assertTrue(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.PENDING, reminderSent = false, today = d("2026-03-29")))
-        // Once: after it was sent, the following mornings send nothing.
-        assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.PENDING, reminderSent = true, today = d("2026-03-30")))
-        assertEquals(java.time.LocalTime.of(9, 0), NotificationType.PLANNED_PAYMENTS.defaultTime)
+        assertEquals(LocalTime.of(9, 0), NotificationType.PLANNED_PAYMENTS.defaultTime)
+        assertEquals(listOf(at("2026-03-29T09:00")), moments(listOf(ReminderOffset.THREE_DAYS), "2026-04-01"))
     }
 
     @Test
     fun `AC-PLN-006-02 no reminder for confirmed`() {
-        val due = d("2026-04-01")
-        assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.CONFIRMED, reminderSent = false, today = d("2026-03-29")))
-        assertFalse(PlannedReminders.due(ReminderOffset.THREE_DAYS, due, OccurrenceState.SKIPPED, reminderSent = false, today = d("2026-03-29")))
-        assertFalse(PlannedReminders.due(ReminderOffset.NONE, due, OccurrenceState.PENDING, reminderSent = false, today = due))
+        assertEquals(emptyList(), moments(listOf(ReminderOffset.THREE_DAYS), "2026-04-01", state = OccurrenceState.CONFIRMED))
+        assertEquals(emptyList(), moments(listOf(ReminderOffset.THREE_DAYS), "2026-04-01", state = OccurrenceState.SKIPPED))
+        assertEquals(emptyList(), moments(listOf(ReminderOffset.NONE), "2026-04-01"))
+        assertEquals(emptyList(), moments(emptyList(), "2026-04-01"))
     }
 
     @Test
     fun `AC-NOT-003-03 default reminder times`() {
         val times = NotificationType.entries.filter { it.defaultTime != null }.associate { it.code to it.defaultTime.toString() }
-        assertEquals(mapOf("usage_reminder" to "20:00", "planned_payments" to "09:00", "debts" to "09:00", "warranties" to "09:00"), times)
+        assertEquals(mapOf("usage_reminder" to "20:00", "weekly_summary" to "09:00", "planned_payments" to "09:00", "debts" to "09:00", "warranties" to "09:00"), times)
     }
 
     @Test
-    fun `AC-NOT-003-04 time on the hour`() {
+    fun `AC-NOT-003-04 any minute of the day`() {
         val planned = NotificationType.PLANNED_PAYMENTS
-        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(7, 0)) is RuleResult.Ok)
-        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(0, 0)) is RuleResult.Ok)
-        assertTrue(ReminderTimes.check(planned, java.time.LocalTime.of(23, 0)) is RuleResult.Ok)
-        assertEquals("BR-NOT-005", (ReminderTimes.check(planned, java.time.LocalTime.of(7, 30)) as RuleResult.Rejected).violation.ruleId)
+        for (time in listOf("00:00", "07:00", "07:30", "18:47", "23:59")) assertEquals(RuleResult.ok(LocalTime.parse(time)), ReminderTimes.check(planned, LocalTime.parse(time)))
+        assertEquals("BR-NOT-005", rejectedRule(ReminderTimes.check(planned, LocalTime.of(7, 30, 1))))
+        assertEquals("BR-NOT-005", rejectedRule(ReminderTimes.check(LocalTime.of(7, 30, 0, 1))))
     }
 
     @Test
     fun `AC-NOT-003-05 only scheduled types have a time`() {
         val scheduled = NotificationType.entries.filter { it.scheduled }.map { it.code }
-        assertEquals(listOf("usage_reminder", "planned_payments", "debts", "warranties"), scheduled)
-        assertEquals("BR-NOT-006", (ReminderTimes.check(NotificationType.ACCOUNTS, java.time.LocalTime.of(7, 0)) as RuleResult.Rejected).violation.ruleId)
+        assertEquals(listOf("usage_reminder", "weekly_summary", "planned_payments", "debts", "warranties"), scheduled)
+        assertEquals("BR-NOT-006", (ReminderTimes.check(NotificationType.ACCOUNTS, LocalTime.of(7, 0)) as RuleResult.Rejected).violation.ruleId)
     }
 
     @Test
-    fun `AC-PLN-006-03 reminder at the chosen time`() {
-        val chosen = java.time.LocalTime.of(7, 0)
-        assertFalse(ReminderTimes.reached(java.time.LocalTime.of(6, 59), chosen))
-        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 0), chosen))
-        // A zone with a half-hour offset sees the hourly run at 07:30: it is sent then.
-        assertTrue(ReminderTimes.reached(java.time.LocalTime.of(7, 30), chosen))
+    fun `AC-PLN-006-03 reminder at the chosen time, in the zone of the user`() {
+        assertEquals(listOf(at("2026-04-01T07:25")), moments(listOf(ReminderOffset.SAME_DAY), "2026-04-01", time = "07:25"))
+        // Half an hour of offset and a day that starts before the one in UTC.
+        assertEquals(listOf(Instant.parse("2026-04-01T01:55:00Z")), moments(listOf(ReminderOffset.SAME_DAY), "2026-04-01", time = "07:25", zone = ZoneId.of("Asia/Kolkata")))
+        // The clocks go from 02:00 to 03:00 that night: 02:30 does not exist and comes at 03:30.
+        assertEquals(LocalTime.of(3, 30), ReminderTimes.momentOf(d("2026-03-29"), LocalTime.of(2, 30), ZoneId.of("Europe/Madrid")).atZone(ZoneId.of("Europe/Madrid")).toLocalTime())
+    }
+
+    @Test
+    fun `AC-PLN-006-06 a moment that had passed when the reminder was set does not come`() {
+        val both = listOf(ReminderOffset.ONE_DAY, ReminderOffset.SAME_DAY)
+        // Set on the due date at 15:00: that morning's reminder and the one of the day before had passed.
+        assertEquals(emptyList(), moments(both, "2026-04-01", setAt = at("2026-04-01T15:00")))
+        assertEquals(listOf(at("2026-04-01T09:00")), moments(both, "2026-04-01", setAt = at("2026-03-31T09:01")))
+        assertEquals(listOf(at("2026-03-31T09:00"), at("2026-04-01T09:00")), moments(both, "2026-04-01", setAt = at("2026-03-31T08:00")))
+        assertTrue(ReminderTimes.comes(at("2026-04-01T09:00"), at("2026-04-01T08:59:59")))
+        assertFalse(ReminderTimes.comes(at("2026-04-01T09:00"), at("2026-04-01T09:00")))
+        assertTrue(ReminderTimes.comes(at("2026-04-01T09:00"), null))
+    }
+
+    private fun every(offsets: List<ReminderOffset>, due: String, time: String = "09:00", state: OccurrenceState = OccurrenceState.PENDING, setAt: Instant? = null, shared: Boolean = false) =
+        PlannedReminders.all(offsets, d(due), state, LocalTime.parse(time), bogota, setAt, shared)
+
+    @Test
+    fun `AC-PLN-006-09 the day after, once and at the same time`() {
+        assertEquals(listOf(at("2026-03-29T18:45"), at("2026-04-02T18:45")), every(listOf(ReminderOffset.THREE_DAYS), "2026-04-01", time = "18:45"))
+        // Set on its date after its time had passed: only the one of the day after comes.
+        assertEquals(listOf(at("2026-04-02T09:00")), every(listOf(ReminderOffset.SAME_DAY), "2026-04-01", setAt = at("2026-04-01T15:00")))
+        assertEquals(emptyList(), every(listOf(ReminderOffset.SAME_DAY), "2026-04-01", setAt = at("2026-04-02T09:30")))
+    }
+
+    @Test
+    fun `AC-PLN-006-10 no day after without reminders, once answered or for a shared fixed expense`() {
+        assertEquals(emptyList(), every(emptyList(), "2026-04-01"))
+        assertEquals(emptyList(), every(listOf(ReminderOffset.NONE), "2026-04-01"))
+        assertEquals(emptyList(), every(listOf(ReminderOffset.SAME_DAY), "2026-04-01", state = OccurrenceState.CONFIRMED))
+        assertEquals(emptyList(), every(listOf(ReminderOffset.SAME_DAY), "2026-04-01", state = OccurrenceState.SKIPPED))
+        assertEquals(listOf(at("2026-04-01T09:00")), every(listOf(ReminderOffset.SAME_DAY), "2026-04-01", shared = true))
+    }
+
+    @Test
+    fun `DEC-206 the stored reminders, or the single one of an older app`() {
+        assertEquals(listOf(ReminderOffset.ONE_WEEK, ReminderOffset.SAME_DAY), PlannedReminders.stored("one_week,same_day", "one_week"))
+        assertEquals(listOf(ReminderOffset.ONE_WEEK, ReminderOffset.SAME_DAY), PlannedReminders.stored(" one_week , same_day", "none"))
+        assertEquals(emptyList(), PlannedReminders.stored("", "one_day")) // an empty list is none, whatever the single one says
+        assertEquals(listOf(ReminderOffset.ONE_DAY), PlannedReminders.stored(null, "one_day"))
+        assertEquals(emptyList(), PlannedReminders.stored(null, "none"))
     }
 
     @Test
@@ -204,11 +264,6 @@ class NotificationRulesTest {
         assertTrue(PlannedReminders.check(listOf("one_day", "one_day")) is RuleResult.Rejected)
         assertTrue(PlannedReminders.check(listOf("same_day", "one_day", "three_days", "one_week")) is RuleResult.Rejected)
         assertTrue(PlannedReminders.check(listOf("two_days")) is RuleResult.Rejected)
-        val due = LocalDate.of(2026, 4, 10)
-        val offsets = listOf(ReminderOffset.ONE_WEEK, ReminderOffset.ONE_DAY)
-        assertTrue(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 3)))
-        assertTrue(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 9)))
-        assertFalse(PlannedReminders.dueAny(offsets, due, OccurrenceState.PENDING, LocalDate.of(2026, 4, 5)))
-        assertFalse(PlannedReminders.dueAny(offsets, due, OccurrenceState.CONFIRMED, LocalDate.of(2026, 4, 9)))
+        assertEquals(listOf(at("2026-04-03T09:00"), at("2026-04-09T09:00")), moments(listOf(ReminderOffset.ONE_DAY, ReminderOffset.ONE_WEEK), "2026-04-10"))
     }
 }

@@ -7,11 +7,13 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.common.security.CurrentUser
+import com.yourfinanceapp.backend.notifications.application.ReminderTimesChanged
 import jakarta.servlet.http.HttpServletRequest
 import java.time.DateTimeException
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,7 +28,7 @@ data class NotificationPreference(val type: String, val enabled: Boolean, val re
 data class DevicePayload(val id: UUID, val pushToken: String? = null, val timeZone: String)
 
 @RestController
-class NotificationsController(private val users: UserTransaction, private val system: SystemDatabase) {
+class NotificationsController(private val users: UserTransaction, private val system: SystemDatabase, private val events: ApplicationEventPublisher) {
     /** BR-NOT-001, BR-NOT-005: every type, in catalog order, with the user's state and reminder time. */
     @GetMapping("/v1/notification-preferences")
     fun preferences(request: HttpServletRequest): List<NotificationPreference> = users.run(CurrentUser.of(request)) { db ->
@@ -73,7 +75,8 @@ class NotificationsController(private val users: UserTransaction, private val sy
                 on conflict (id) do update set push_token = excluded.push_token, time_zone = excluded.time_zone, last_seen_at = now()
                 """,
             ).params(id, userId, token, zone).update()
-            db.sql("update app.app_user set time_zone = ? where id = ? and time_zone <> ?").params(zone, userId, zone).update()
+            val moved = db.sql("update app.app_user set time_zone = ? where id = ? and time_zone <> ?").params(zone, userId, zone).update()
+            if (moved > 0) events.publishEvent(ReminderTimesChanged)
         }
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build()
     }

@@ -57,7 +57,7 @@ photos in a folder. It listens on this computer only and never takes the databas
 
 ```bash
 scripts/local-server.sh start           # for the app: people sign in with the Firebase project of .env
-scripts/local-server.sh start --fake    # without Firebase: the header X-Test-Firebase-Uid names the caller
+scripts/local-server.sh start --fake    # without Firebase nor scheduled jobs: the header X-Test-Firebase-Uid names the caller
 scripts/local-server.sh usb             # after connecting a phone: its localhost:8080 is this computer
 scripts/local-server.sh data            # apply data.sql again after a change
 scripts/local-server.sh status          # also: logs, psql, stop
@@ -110,32 +110,26 @@ Run `data.sql` in Supabase from the commit being tested before starting it. The 
 `git worktree remove ../yfa-test-server` once the test is over. The app's README explains how to build
 the matching app commit from its own worktree.
 
-### 3. Scheduled jobs on this computer
+### 3. Running a scheduled job by hand
+
+The server runs its own jobs (ADR-0043), so this is only to run one without waiting for its time.
 
 `scripts/local-jobs.sh hourly|daily` calls `/internal/jobs/hourly` and `/internal/jobs/daily` with the
 header `X-Jobs-Token` (ADR-0023). The token is read from `~/.config/yfa/jobs-token` (another file with
-`YFA_JOBS_TOKEN_FILE`), which must have mode 600; it is never written in the script or in crontab, and it
+`YFA_JOBS_TOKEN_FILE`), which must have mode 600; it is never written in the script, and it
 is sent on standard input so it does not show in the process list. The same value goes in
 `YFA_JOBS_TOKEN` of `.env`.
 
 ```bash
 mkdir -p ~/.config/yfa && (umask 077 && openssl rand -hex 32 > ~/.config/yfa/jobs-token)
 chmod 600 ~/.config/yfa/jobs-token
-crontab -e
+scripts/local-jobs.sh hourly
 ```
 
-```
-0 * * * * /path/to/your-finance-app/scripts/local-jobs.sh hourly
-15 12 * * * /path/to/your-finance-app/scripts/local-jobs.sh daily
-```
-
-Cron uses the computer's time zone. The daily job runs at 12:15 in Bogotá (17:15 UTC), after the daily
-publication of the exchange rates it stores (ADR-0023). Each call adds one line
-to `~/.local/state/yfa-test-server/jobs.log` with the answer and its HTTP status:
+Each call adds one line to `~/.local/state/yfa-test-server/jobs.log` with the answer and its HTTP status:
 
 ```bash
 tail -n 20 ~/.local/state/yfa-test-server/jobs.log
-grep CRON /var/log/syslog | tail      # whether cron ran the jobs at all
 ```
 
 ### 4. Keeping the computer awake

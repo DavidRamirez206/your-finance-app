@@ -30,3 +30,9 @@ Option 2, accepted on 2026-12-09:
 - Inspired by Duolingo's feel, never copying its sounds, characters or animations.
 - Everything respects the system's "remove animations" setting: with it on, motion becomes instant and
   celebrations show a still frame.
+
+## Notes
+
+- 2026-12-31: the streak is celebrated with Compose alone (DEC-317). Its flame is the same one before, during and
+  after the celebration, which a separate file cannot do. No celebration has needed a Lottie file yet, so the
+  library is not in the app; it enters with the first one that does.

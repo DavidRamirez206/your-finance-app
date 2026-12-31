@@ -2,8 +2,8 @@ package com.yourfinanceapp.backend.seed
 
 import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
-import com.yourfinanceapp.backend.notifications.application.NotificationText
 import com.yourfinanceapp.backend.notifications.application.Notifier
+import com.yourfinanceapp.rules.notification.NotificationText
 import com.yourfinanceapp.rules.notification.NotificationType
 import java.util.UUID
 import org.slf4j.LoggerFactory

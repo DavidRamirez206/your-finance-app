@@ -5,8 +5,10 @@ import com.yourfinanceapp.rules.ledger.AccountLimits
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.money.Money
 import com.yourfinanceapp.rules.statistics.OccurrenceState
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /**
  * BR-NOT-006: a scheduled notification is sent at the time the user chose, in the user's time zone; an
@@ -28,6 +30,9 @@ enum class NotificationType(
     val defaultTime: LocalTime? = null,
 ) {
     USAGE_REMINDER("usage_reminder", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(20, 0)),
+
+    // BR-NOT-012 (DEC-318): on Mondays, how the week that ended went.
+    WEEKLY_SUMMARY("weekly_summary", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
     ACCOUNTS("accounts", NotificationTiming.EVENT),
     UNSYNCED("unsynced", NotificationTiming.EVENT),
     BUDGETS("budgets", NotificationTiming.EVENT),
@@ -61,25 +66,45 @@ object Delivery {
 }
 
 /**
- * BR-NOT-005: each scheduled type has a time the user chooses, on the hour (00:00 to 23:00), in the user's
- * time zone. The hourly job sends what is due once the time of its day has been reached, so a run that
- * comes late, or a time zone whose offset is not whole hours, still sends it, and only once.
+ * BR-NOT-005: each scheduled type has a time the user chooses, to the minute, in the user's time zone; a planned
+ * payment can have one of its own (DEC-311). What is due comes at that moment of its day or, when nobody could show it
+ * then, as soon as it can be shown that same day; never twice.
  */
 object ReminderTimes {
-    fun check(type: NotificationType, time: LocalTime): RuleResult<LocalTime> = when {
-        !type.scheduled -> RuleResult.rejected("BR-NOT-006", "only scheduled notifications have a time")
-        time.minute != 0 || time.second != 0 || time.nano != 0 -> RuleResult.rejected("BR-NOT-005", "times go on the hour")
-        else -> RuleResult.ok(time)
+    fun check(type: NotificationType, time: LocalTime): RuleResult<LocalTime> =
+        if (!type.scheduled) RuleResult.rejected("BR-NOT-006", "only scheduled notifications have a time") else check(time)
+
+    fun check(time: LocalTime): RuleResult<LocalTime> =
+        if (time.second != 0 || time.nano != 0) RuleResult.rejected("BR-NOT-005", "times go to the minute") else RuleResult.ok(time)
+
+    /** The moment [time] comes on [day] in [zone]; on a day whose clocks skip it, as much later as they skip. */
+    fun momentOf(day: LocalDate, time: LocalTime, zone: ZoneId): Instant = day.atTime(time).atZone(zone).toInstant()
+
+    /** The first day on which [time] comes at [from] or later, in [zone]. */
+    fun nextDay(from: Instant, time: LocalTime, zone: ZoneId): LocalDate {
+        val day = from.atZone(zone).toLocalDate()
+        return if (momentOf(day, time, zone) < from) day.plusDays(1) else day
     }
 
-    /** Whether [now], local time of the user, has reached the [time] of a scheduled type. */
-    fun reached(now: LocalTime, time: LocalTime): Boolean = !now.isBefore(time)
+    /**
+     * DEC-311: whether what is reminded at [moment] still comes when the user set it at [setAt], as an alarm: a time
+     * that had already passed is not reminded at the moment of saving.
+     */
+    fun comes(moment: Instant, setAt: Instant?): Boolean = setAt == null || moment.isAfter(setAt)
 }
 
 /** BR-NOT-003: one reminder at the app usage reminder time (20:00 by default) on a day without recorded transactions. */
 object UsageReminder {
     /** Evaluated when the app usage reminder time arrives. Transactions recorded offline that day count. */
     fun due(transactionsRecordedToday: Int, sentToday: Boolean): Boolean = transactionsRecordedToday == 0 && !sentToday
+
+    /**
+     * BR-NOT-011: the days of the streak that ends on [day] unless it counts, for the reminder to name it: one of
+     * [count] days whose last one was [lastDay]. Null for one of a single day, one already lost and one that counted that day.
+     */
+    fun streakAtRisk(count: Int, lastDay: LocalDate?, day: LocalDate): Int? = count.takeIf { it >= STREAK_WORTH_NAMING && lastDay == day.minusDays(1) }
+
+    private const val STREAK_WORTH_NAMING = 2
 }
 
 enum class AlertKind(val code: String) {
@@ -169,11 +194,28 @@ object PlannedReminders {
         }
     }
 
-    /** DEC-206: a pending occurrence is reminded on the day of each of its reminders. */
-    fun dueAny(offsets: List<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, today: LocalDate): Boolean =
-        state == OccurrenceState.PENDING && offsets.any { it.reminderDate(dueDate) == today }
+    /**
+     * FR-PLN-006: when a pending occurrence due on [dueDate] is reminded: at [time] of the day of each of its
+     * reminders, in [zone], earliest first. Those that had passed when the user set them ([setAt]) do not come (DEC-311).
+     */
+    fun moments(offsets: Collection<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, time: LocalTime, zone: ZoneId, setAt: Instant?): List<Instant> =
+        if (state != OccurrenceState.PENDING) emptyList()
+        else offsets.mapNotNull { it.reminderDate(dueDate) }.distinct().map { ReminderTimes.momentOf(it, time, zone) }.filter { ReminderTimes.comes(it, setAt) }.sorted()
 
-    /** Evaluated when the planned-payment reminder time (BR-NOT-005) arrives on [today]. */
-    fun due(offset: ReminderOffset, dueDate: LocalDate, state: OccurrenceState, reminderSent: Boolean, today: LocalDate): Boolean =
-        state == OccurrenceState.PENDING && !reminderSent && offset.reminderDate(dueDate) == today
+    /**
+     * The [moments] of an occurrence and, when it has some reminder and is not of a [shared] fixed expense, the one of the
+     * day after its date, which asks whether it was paid (BR-PLN-006, DEC-318).
+     */
+    fun all(offsets: Collection<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, time: LocalTime, zone: ZoneId, setAt: Instant?, shared: Boolean): List<Instant> {
+        val chosen = moments(offsets, dueDate, state, time, zone, setAt)
+        if (shared || state != OccurrenceState.PENDING || offsets.all { it.daysBefore == null }) return chosen
+        return chosen + listOf(ReminderTimes.momentOf(dueDate.plusDays(DAYS_AFTER), time, zone)).filter { ReminderTimes.comes(it, setAt) }
+    }
+
+    /** BR-PLN-006: how many days after its date an occurrence is reminded for the last time. */
+    const val DAYS_AFTER = 1L
+
+    /** The reminders as they are stored: the list of [reminders] or, without one, the single [reminder] of an older app. */
+    fun stored(reminders: String?, reminder: String): List<ReminderOffset> =
+        (reminders?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOf(reminder)).map(ReminderOffset::fromCode).filter { it != ReminderOffset.NONE }
 }

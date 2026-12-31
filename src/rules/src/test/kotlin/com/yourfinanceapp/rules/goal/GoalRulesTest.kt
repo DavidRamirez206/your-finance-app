@@ -134,6 +134,17 @@ class GoalRulesTest {
     }
 
     @Test
+    fun `AC-GOL-006-03 half of the target`() {
+        // 1,400,000.00 of 3,000,000.00, then an income of 100,000.00 enters the linked account.
+        assertFalse(Goals.hasHalf(300_000_000, 140_000_000))
+        assertTrue(Goals.hasHalf(300_000_000, 150_000_000))
+        // The half of an odd target is not a whole number of cents: 0.03 needs 0.02.
+        assertEquals(listOf(false, true), listOf(1L, 2L).map { Goals.hasHalf(3, it) })
+        assertTrue(Goals.hasHalf(1, 1))
+        assertFalse(Goals.hasHalf(1, 0))
+    }
+
+    @Test
     fun `BR-GOL-003 a lowered target below the saved amount makes the goal reached`() {
         assertFalse(Goals.progress(1_000_000_000, 400_000_000).reached)
         assertTrue(Goals.progress(300_000_000, 400_000_000).reached)
