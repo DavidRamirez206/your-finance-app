@@ -57,7 +57,7 @@ class Alarm(
         val now = clock.instant()
         val coming = try {
             next(now)
-        } catch (e: RuntimeException) {
+        } catch (e: Throwable) {
             report(e)
             failures = maxOf(1, failures)
             null
@@ -66,14 +66,15 @@ class Alarm(
         set(listOfNotNull(coming, again).minOrNull())
     }
 
+    /** Whatever fails: a timer that is not set again would stay silent until the next start. */
     private fun <T> guarded(block: () -> T): T? = try {
         block()
-    } catch (e: RuntimeException) {
+    } catch (e: Throwable) {
         report(e)
         null
     }
 
-    private fun report(e: RuntimeException) = log.error("scheduled job failed job={} error={} at={}", job, ErrorHandling.rootClass(e), ErrorHandling.frames(e))
+    private fun report(e: Throwable) = log.error("scheduled job failed job={} error={} at={}", job, ErrorHandling.rootClass(e), ErrorHandling.frames(e))
 
     companion object {
         private val FIRST_WAIT: Duration = Duration.ofMinutes(1)

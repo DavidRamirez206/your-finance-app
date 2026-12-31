@@ -128,7 +128,7 @@ class JobsSchedule(
     private fun guarded(job: String, block: () -> Unit): Boolean = try {
         block()
         true
-    } catch (e: RuntimeException) {
+    } catch (e: Exception) {
         log.error("scheduled job failed job={} error={} at={}", job, ErrorHandling.rootClass(e), ErrorHandling.frames(e))
         false
     }

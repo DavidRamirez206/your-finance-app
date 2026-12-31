@@ -11,6 +11,7 @@ import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -318,6 +319,19 @@ class JobsScheduleIT : IntegrationTest() {
         assertEquals(true, extended > before, "$before → $extended")
         instance.reach("2026-06-10T13:00:00Z")
         assertEquals(listOf("2026-06-10T06:03:00Z", "2026-06-10T06:04:00Z"), instance.rang().filter { it > "2026-06-10T06:00:00Z" })
+    }
+
+    @Test
+    fun `ADR-0043 whatever fails, the timer is set again`() {
+        val timers = Timers()
+        now = Instant.parse("2026-03-11T01:00:00Z")
+        val failures = ArrayDeque(listOf(IOException("no credentials"), StackOverflowError(), IllegalStateException("down")))
+        var done = 0
+        val alarm = Alarm("test", timers, clock, next = { it.plus(Duration.ofHours(1)) }, run = { failures.removeFirstOrNull()?.let { throw it }; done++; true })
+        alarm.set(now)
+        timers.reach(Instant.parse("2026-03-11T02:07:00Z"))
+        assertEquals(listOf("01:00:00", "01:01:00", "01:03:00", "01:07:00", "02:07:00"), timers.rang.map { it.toString().substring(11, 19) })
+        assertEquals(2, done)
     }
 
     @Test

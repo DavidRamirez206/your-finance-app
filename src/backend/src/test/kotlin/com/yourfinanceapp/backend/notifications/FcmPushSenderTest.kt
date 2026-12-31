@@ -1,9 +1,11 @@
 package com.yourfinanceapp.backend.notifications
 
 import com.google.firebase.ErrorCode
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.MessagingErrorCode
 import com.yourfinanceapp.backend.notifications.application.Push
 import com.yourfinanceapp.backend.notifications.infrastructure.FcmPushSender
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,5 +42,16 @@ class FcmPushSenderTest {
             mapOf("QUOTA_EXCEEDED" to 2, "UNAUTHENTICATED" to 1),
             FcmPushSender.reasonsOf(listOf(MessagingErrorCode.QUOTA_EXCEEDED to ErrorCode.RESOURCE_EXHAUSTED, null to ErrorCode.UNAUTHENTICATED, MessagingErrorCode.QUOTA_EXCEEDED to ErrorCode.RESOURCE_EXHAUSTED)),
         )
+    }
+
+    @Test
+    fun `FR-NOT-004 without the credentials of the push service nothing else fails, and the next push tries again`() {
+        var asked = 0
+        val sender = object : FcmPushSender() {
+            override fun service(): FirebaseMessaging { asked++; throw IOException("no credentials") }
+        }
+        assertEquals(emptySet(), sender.send(listOf("token"), Push("n1", "usage_reminder", "Title", "Body", null, null)))
+        assertEquals(emptySet(), sender.sendChangeNotice(listOf("token"), "ana"))
+        assertEquals(2, asked)
     }
 }

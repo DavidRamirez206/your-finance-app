@@ -9,6 +9,7 @@ import com.google.firebase.messaging.MulticastMessage
 import com.yourfinanceapp.backend.common.firebase.FirebaseApps
 import com.yourfinanceapp.backend.notifications.application.Push
 import com.yourfinanceapp.backend.notifications.application.PushSender
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import org.slf4j.LoggerFactory
@@ -20,7 +21,10 @@ import org.springframework.stereotype.Component
 @ConditionalOnProperty(name = ["yfa.push.mode"], havingValue = "fcm", matchIfMissing = true)
 class FcmPushSender : PushSender {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val messaging: FirebaseMessaging by lazy { FirebaseMessaging.getInstance(FirebaseApps.default()) }
+    private val messaging: FirebaseMessaging by lazy(::service)
+
+    /** The push service, with the credentials of the environment: it fails while they cannot be read. */
+    protected fun service(): FirebaseMessaging = FirebaseMessaging.getInstance(FirebaseApps.default())
 
     /**
      * ADR-0044: the texts travel as data and the app shows them, because only the app knows whether it already told the
@@ -63,6 +67,10 @@ class FcmPushSender : PushSender {
         gone
     } catch (e: FirebaseMessagingException) {
         log.warn("push failed type={} reasons={}", type, reasonsOf(listOf(e.messagingErrorCode to e.errorCode)))
+        emptySet()
+    } catch (e: IOException) {
+        // What is told was already written, and the next push tries again.
+        log.error("push failed type={} reasons=credentials error={}", type, e.javaClass.simpleName)
         emptySet()
     }
 
