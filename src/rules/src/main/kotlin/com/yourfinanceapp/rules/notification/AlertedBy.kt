@@ -6,10 +6,10 @@ package com.yourfinanceapp.rules.notification
  * records where it stands: turning one on while its condition already holds tells nothing.
  */
 object AlertedBy {
-    /** BR-ACC-006, BR-ACC-007: what moves the money of an account. */
+    /** BR-ACC-006, BR-ACC-007: what moves the money of an account, or sets part of it aside. */
     val BALANCE = setOf(
         "RecordTransaction", "EditTransaction", "DeleteTransaction", "RefundExpense", "RecordCardCashback", "ConfirmOccurrence", "PrepayOccurrences",
-        "PayCard", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement",
+        "PayCard", "CreateDebt", "AddDebtRecord", "DeleteDebtMovement", "MovePocketMoney",
     )
 
     /** FR-BUD-006, FR-BUD-007: what changes how much was spent of a budget. */
@@ -19,7 +19,7 @@ object AlertedBy {
     )
 
     /** FR-GOL-006: what changes how much of a goal is saved. */
-    val GOALS = BALANCE + setOf("CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney")
+    val GOALS = BALANCE + setOf("CreateGoal", "UpdateGoal", "UpdateAccount")
 
     /** BR-GOL-010: what can make a goal get to half of its target; one created there did not get there. */
     val GOAL_HALFWAY = GOALS - "CreateGoal"

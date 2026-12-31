@@ -319,7 +319,7 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
 3. Beside each balance and each transaction in another currency it shows the value in the local currency, computed the same way.
 
 **Alternative and error flows**
-- **A1 — No stored rate**: the amount shows in its own currency only.
+- **A1 — No stored rate** (BR-CUR-008): the amount shows in its own currency only, and a figure that leaves it out says so.
 
 **Postconditions**
 - Historical flows never change with later rates.
@@ -348,12 +348,16 @@ Currencies and rates of a user are visible only to that user. Rates themselves a
   Given local currency COP, a USD account with 100.00 and today 1 USD = 4,100.00 COP
   When the user looks at the account
   Then 100.00 USD shows with its value of 410,000.00 COP
+- **AC-CUR-006-05 — What has no rate yet (BR-CUR-008)**
+  Given accounts with 500,000.00 COP and 100.00 EUR, a currency without any stored rate
+  When the net worth or the available money is shown
+  Then it is 500,000.00 COP and the user is told that what is in EUR is missing
 
 **Edge cases**
 - Transactions in the local currency need no rate.
 - A transaction another member recorded in a joint account keeps a rate to that member's local currency; for the user it is worth what the rate of its date says.
 
-**Traceability:** FR-CUR-006 · BR-CUR-002, BR-CUR-006, BR-CUR-007 · DEC-006, DEC-047, DEC-227 · SRC L88, L199
+**Traceability:** FR-CUR-006 · BR-CUR-002, BR-CUR-006, BR-CUR-007, BR-CUR-008 · DEC-006, DEC-047, DEC-227, DEC-321 · SRC L88, L199
 
 ### FR-CUR-007 — Change the local currency
 

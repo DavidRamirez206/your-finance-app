@@ -55,6 +55,16 @@ class CardBookTest {
     }
 
     @Test
+    fun `AC-STA-027-11 what a card asks for until a day`() {
+        val on = day("2026-01-15")
+        val visa = CardBook(0, today = on, cycle = CardCycle(cutoffDay = 25, paymentDay = 10)).charged(600_000_00, day("2026-01-10"))
+        assertEquals(listOf(0L, 600_000_00L, 600_000_00L), listOf("2026-02-09", "2026-02-10", "2026-03-31").map { visa.asksUntil(day(it)) })
+        // Without the days of the card nobody knows when it is paid, so it is counted.
+        assertEquals(600_000_00L, CardBook(-600_000_00, today = on).asksUntil(on))
+        assertEquals(0L, CardBook(50_000_00, today = on, cycle = cycle).asksUntil(day("2026-12-31")))
+    }
+
+    @Test
     fun `AC-ACC-035-02 installments and a purchase in one`() {
         assertEquals(List(10) { 50_000_00L }, laptop.drop(2).map { it.amountMinor })
         val book = visa().charged(100_000_00, day("2026-12-14"))

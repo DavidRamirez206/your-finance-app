@@ -68,6 +68,15 @@ object Comparison {
         return ComparisonPeriods(current, previous, Period(current.start.minusYears(1), current.end.minusYears(1)))
     }
 
+    /**
+     * What one figure of the current period is compared with: while it has not ended on [today], as many days of the
+     * previous one as have gone by of it; then, the whole previous one.
+     */
+    fun previousSoFar(periods: ComparisonPeriods, today: LocalDate): Period {
+        val gone = periods.current.until(today)
+        return if (gone == periods.current) periods.previous else periods.previous.until(periods.previous.start.plusDays(gone.days - 1))
+    }
+
     /** One value per day of [period]: the total of the view from the period's first day to that day. */
     fun cumulative(transactions: Collection<StatTransaction>, period: Period, view: ComparisonView): List<Long> {
         val line = mutableListOf<Long>()

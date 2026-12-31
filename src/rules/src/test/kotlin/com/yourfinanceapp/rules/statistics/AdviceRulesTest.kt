@@ -48,6 +48,8 @@ class AdviceRulesTest {
         val due = calm.copy(paymentsMinor = 200_000_000, plannedIncomeMinor = 5_000_000)
         assertEquals(listOf<Advice>(Advice.PaymentsShort(200_000_000, 185_000_000)), of(due))
         assertEquals(15_000_000, (of(due).single() as Advice.PaymentsShort).missingMinor)
+        // AC-STA-027-11: how much of it the cards ask for goes with it.
+        assertEquals(60_000_000, (of(due.copy(cardsMinor = 60_000_000)).single() as Advice.PaymentsShort).cardsMinor)
         assertEquals(emptyList(), of(due.copy(plannedIncomeMinor = 20_000_000)))
     }
 

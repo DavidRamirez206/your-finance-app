@@ -23,6 +23,10 @@ class ChangeFeedIT : IntegrationTest() {
         return mapper.readTree(response.contentAsString)
     }
 
+    /** A page as a phone asks for it in its first download: with how much is left after it. */
+    private fun counted(user: TestUser, since: Long, limit: Int): JsonNode =
+        mapper.readTree(mockMvc.perform(get("/v1/changes?since=$since&limit=$limit&count=true").header(FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.contentAsString)
+
     /** Every page from [since] until the feed says there is no more. */
     private fun all(user: TestUser, since: Long = 0, limit: Int = 500): Triple<List<JsonNode>, List<JsonNode>, Long> {
         val rows = mutableListOf<JsonNode>()
@@ -67,6 +71,44 @@ class ChangeFeedIT : IntegrationTest() {
         assertEquals("9676.952380952381", sent(21, 203_216))
         assertEquals("4000", sent(1_00, 4_000_00))
         assertEquals("4123.5", sent(1_00, 4_123_50))
+    }
+
+    @Test
+    fun `DEC-322 a first download knows from its first page how much there is in all, and only when it asks`() {
+        val user = registerUser()
+        val old = account(user, "Old", 0)
+        account(user, "Wallet", 1_000_000)
+        assertEquals("accepted", command(user, "DeleteAccount", mapOf("id" to old)).outcome)
+        val (rows, gone, _) = all(user)
+        assertEquals(1, gone.size)
+        fun counted(since: Long): JsonNode = counted(user, since, limit = 20)
+        val first = counted(0)
+        assertEquals(rows.size + gone.size - 20L, first.path("remaining").asLong())
+        // From any point it is what is left, down to nothing in the last page.
+        val second = counted(first.path("cursor").asLong())
+        assertEquals(rows.size + gone.size - 40L, second.path("remaining").asLong())
+        assertEquals(0L, counted(rows.last().path("version").asLong()).path("remaining").asLong())
+        // The rest of the synchronizations do not pay for counting.
+        assertFalse(changes(user, limit = 20).has("remaining"))
+    }
+
+    @Test
+    fun `AC-AUT-017-07 the account comes in the first page of a first download, also when it is the last that changed`() {
+        val user = registerUser()
+        account(user, "Wallet", 1_000_000)
+        assertEquals("accepted", command(user, "UpdatePreferences", mapOf("language" to "es")).outcome)
+        val (rows, _, _) = all(user)
+        assertEquals("app_user", rows.last().path("table").asText())
+        val first = counted(user, 0, limit = 20)
+        assertEquals(listOf("es"), first.path("changes").toList().of("app_user").map { it.path("row").path("language").asText() })
+        // Nothing in between is skipped for it: the next page goes on from the twentieth row, and the account comes again in its place.
+        assertEquals(20 + 1, first.path("changes").size())
+        assertEquals(rows[19].path("version").asLong(), first.path("cursor").asLong())
+        assertEquals(rows.size - 20L, first.path("remaining").asLong())
+        assertTrue(counted(user, first.path("cursor").asLong(), limit = 20).path("changes").toList().of("app_user").isEmpty())
+        // Once when the page has it anyway, and only in a first download.
+        assertEquals(1, counted(user, 0, limit = 500).path("changes").toList().of("app_user").size)
+        assertTrue(changes(user, limit = 20).path("changes").toList().of("app_user").isEmpty())
     }
 
     @Test

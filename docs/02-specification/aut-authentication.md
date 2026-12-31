@@ -892,3 +892,70 @@ A user sees and edits only their own profile.
 - The session ends before the user's data was downloaded: there is nothing to keep.
 
 **Traceability:** FR-AUT-016 · BR-AUT-017, BR-XCT-005, BR-XCT-006 · DEC-274
+
+### FR-AUT-017 — Bring the user's data to a device
+
+**Description:** The first time an account is used on a device, its data is downloaded whole before any of it is shown, and the user is told how much has arrived.
+
+**Actor:** system · **Trigger:** a user logs in on a device that does not have their data
+
+**Preconditions**
+- The login was accepted (FR-AUT-004, FR-AUT-015).
+
+**Main flow**
+1. The system asks the server for the data of the user and for how much there is in all.
+2. The system tells the user how much has arrived, from 0 to 100 %, each time a part of it is stored on the device.
+3. The rates of the user's currencies are brought too.
+4. When everything is on the device, the system tells 100 % and shows the home.
+
+**Alternative and error flows**
+- **A1 — No answer:** the user is told and can go on with what has arrived; the rest is brought when the server answers again, from where it was left.
+- **A2 — The app is closed meanwhile:** at the next start it goes on from where it was, with what had arrived.
+- **A3 — The rates do not come:** the data is shown; amounts in other currencies wait for their rate (BR-CUR-008).
+
+**Postconditions**
+- The device has the data of the user. No later start of the app tells anything of a download, whatever changes it brings.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+**Acceptance criteria**
+
+- **AC-AUT-017-01 — Whole before it is shown**
+  Given Ana with 2,000 transactions, who logs in on a phone without her data
+  When half of her data has arrived
+  Then she is told 50 % and none of her figures is shown
+- **AC-AUT-017-02 — From 0 to 100 %**
+  Given the same login
+  When all her data and her rates have arrived
+  Then she is told 100 % and her home is shown with her figures
+- **AC-AUT-017-03 — Only the first time**
+  Given Ana's data already on her phone
+  When she opens the app again, with new changes of another device to download
+  Then her home is shown at once and nothing is told of the download
+- **AC-AUT-017-04 — No answer**
+  Given 40 % of Ana's data on the phone
+  When the server stops answering
+  Then she is told so and can go on with what has arrived, and what is missing comes when the server answers again
+- **AC-AUT-017-05 — Closed in the middle**
+  Given 40 % of Ana's data on the phone
+  When the app is closed and opened again
+  Then the download goes on from 40 % and what had arrived is not asked for again
+- **AC-AUT-017-06 — Nothing is told of a part**
+  Given Ana with an account under its minimum balance and a debt closed last month, both among what has arrived
+  When the rest of her data is still arriving
+  Then no reminder, alert nor celebration is raised
+- **AC-AUT-017-07 — Told from the first part**
+  Given Ana with 2,000 transactions who last changed her language to Spanish, and logs in on a phone in English
+  When the first part of her data arrives
+  Then she is told how much of it is there, in Spanish
+
+**Edge cases**
+- A user who has just registered downloads the default categories in the same way, in one part.
+- A user who logs in again after their session ended finds the data on the device (FR-AUT-016): nothing is told.
+- More data can be recorded on another device meanwhile: it is never told as more than 100 %.
+
+**Traceability:** FR-AUT-017 · DEC-322

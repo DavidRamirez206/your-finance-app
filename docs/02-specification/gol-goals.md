@@ -206,12 +206,16 @@ Private to the owner.
   Given a goal with a linked account
   When the user tries to type the amount saved
   Then it is not editable
+- **AC-GOL-003-04 — A linked account without a rate (BR-CUR-008)**
+  Given a COP goal of 10,000,000.00 linked to "Trip fund" with 2,000,000.00 COP and to an account in EUR, a currency without any stored rate
+  When progress is shown
+  Then saved is 2,000,000.00 COP and the user is told that what is in EUR is missing
 
 **Edge cases**
 - Linking the first account replaces the manual amount; unlinking all returns to the last manual amount.
 - An excluded-from-statistics savings account still counts for its goal.
 
-**Traceability:** FR-GOL-003 · BR-GOL-003 · DEC-025, DEC-047, DEC-051 · SRC L169
+**Traceability:** FR-GOL-003 · BR-GOL-003, BR-CUR-008 · DEC-025, DEC-047, DEC-051, DEC-321 · SRC L169
 
 ### FR-GOL-004 — Edit a goal
 

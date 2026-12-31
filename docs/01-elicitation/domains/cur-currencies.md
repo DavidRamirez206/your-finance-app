@@ -52,9 +52,9 @@ currencies. Number formatting is in SET and XCT.
 ### FR-CUR-006 — Conversion to local currency
 
 - **Statement:** The system shall convert amounts in other currencies to the local currency for totals and statistics, and shall show beside each balance or transaction in another currency what it is worth in the local one.
-- **Source:** SRC L88, L199; DEC-006, DEC-227
+- **Source:** SRC L88, L199; DEC-006, DEC-227, DEC-321
 - **Status:** confirmed
-- **Rules:** BR-CUR-002, BR-CUR-006
+- **Rules:** BR-CUR-002, BR-CUR-006, BR-CUR-008
 - **Notes:** Flows use the transaction date's rate (DEC-006); balances use the rate of the day shown (DEC-047).
 
 ### FR-CUR-007 — Change the local currency
@@ -124,6 +124,14 @@ currencies. Number formatting is in SET and XCT.
 - **Source:** DEC-227
 - **Status:** confirmed
 - **Applies to:** FR-CUR-002, FR-CUR-003, FR-CUR-005, FR-CUR-006
+
+### BR-CUR-008 — What has no rate yet
+
+- **Rule:** An amount in a currency without any stored rate is left out of a figure in another currency. Where a balance made of several accounts is shown in one currency, the user is told which currencies are missing from it.
+- **On violation:** —
+- **Source:** DEC-201, DEC-321
+- **Status:** confirmed
+- **Applies to:** FR-CUR-006, FR-ACC-013, FR-GOL-003, FR-STA-004, FR-STA-005, FR-STA-021
 
 ## NFR candidates
 

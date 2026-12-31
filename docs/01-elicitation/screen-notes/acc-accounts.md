@@ -28,8 +28,8 @@
 ### UI-ACC-004 — Account list and selection
 
 - **Where:** Accounts list reached from the accounts card or the navigation.
-- **Detail:** Lists every account with its icon and its type under "Accounts" and, apart, the cards under "Cards": the debit ones with their account and what is owed of their fee, the credit ones with what they owe, and a way to add each kind. The search finds both; from the accounts card, it allows choosing the accounts shown on the home.
-- **Source:** SRC L13, L80, L185; DEC-235, DEC-247
+- **Detail:** Lists every account with its icon and its type under "Accounts" and, apart, the cards under "Cards": the debit ones with their account and what is owed of their fee, the credit ones with what they owe, and a way to add each kind. The search finds both; from the accounts card, it allows choosing the accounts shown on the home. Under the balance of an account with money in pockets, how much is there. The total says that what is owed in cards and loans is taken off.
+- **Source:** SRC L13, L80, L185; DEC-235, DEC-247, DEC-321
 - **Related:** FR-ACC-007, FR-HOM-008
 
 ### UI-ACC-005 — Debit card and handling fee

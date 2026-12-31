@@ -61,10 +61,10 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-007 — List and search accounts
 
-- **Statement:** The user can see all accounts and search them by name, with results updating while typing.
-- **Source:** SRC L13, L185, L278
+- **Statement:** The user can see all accounts, each with its balance and how much of it is in its pockets, and search them by name, with results updating while typing.
+- **Source:** SRC L13, L185, L278; DEC-321
 - **Status:** confirmed
-- **Rules:** BR-XCT-012
+- **Rules:** BR-XCT-012, BR-ACC-032
 - **Screen notes:** UI-ACC-004
 
 ### FR-ACC-008 — Account detail
@@ -421,9 +421,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-006 — Minimum balance alert behavior
 
-- **Rule:** When turned on, the threshold defaults to 0 and accepts 0 to 999,999,999.99. The alert fires when the balance is ≤ threshold. On credit card accounts the alert compares available credit (credit limit − debt) with the threshold instead of the balance. Loan and mortgage accounts do not have it: their balance is a debt until it is paid. The alert fires once each time the condition becomes true, not again until it has become false.
+- **Rule:** When turned on, the threshold defaults to 0 and accepts 0 to 999,999,999.99. The alert fires when what can be used of the account is ≤ threshold: its balance less what its pockets hold (BR-ACC-032) or, on a credit card account, its available credit (credit limit − debt). What moves the balance and what goes in or out of a pocket can set it off. Loan and mortgage accounts do not have it: their balance is a debt until it is paid. The alert fires once each time the condition becomes true, not again until it has become false.
 - **On violation:** An alert sent for an account that does not have it is not kept; the account is saved.
-- **Source:** SRC L52; DEC-004, DEC-045, DEC-293
+- **Source:** SRC L52; DEC-004, DEC-045, DEC-293, DEC-321
 - **Status:** assumed
 - **Assumption:** Firing once per crossing is a team proposal to avoid repeated notifications; the rest is decided.
 - **Applies to:** FR-ACC-004

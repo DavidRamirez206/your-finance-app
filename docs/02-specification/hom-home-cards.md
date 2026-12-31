@@ -297,7 +297,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system shows each selected account (BR-HOM-001) with type, name, currency, balance and color, and the create-account entry.
+1. The system shows each selected account (BR-HOM-001) with type, name, currency, balance, what its pockets hold when there is something, and color, and the create-account entry.
 2. Selecting an account opens its detail (FR-ACC-008).
 
 **Alternative and error flows**
@@ -322,11 +322,15 @@ Private to the owner.
   Given a new user
   When the home is shown
   Then the accounts card only offers to create an account
+- **AC-HOM-007-03 — What is in pockets (BR-ACC-032)**
+  Given "Savings" with 500,000.00, of which 200,000.00 are in its pockets
+  When the home is shown
+  Then the accounts card says 500,000.00 and that 200,000.00 are in pockets, and the available money is 300,000.00
 
 **Edge cases**
 - Hide amounts masks balances here too.
 
-**Traceability:** FR-HOM-007 · BR-HOM-001 · SRC L13-14, L18, L22
+**Traceability:** FR-HOM-007 · BR-HOM-001, BR-ACC-032 · DEC-321 · SRC L13-14, L18, L22
 
 ### FR-HOM-008 — Choose the accounts shown on the accounts card
 
@@ -470,7 +474,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system lists pending occurrences due from today to the end of the card's period (BR-HOM-002), by due date.
+1. The system lists pending occurrences due up to the end of the card's period (BR-HOM-002), by due date and each with its amount (BR-PLN-020). The overdue ones go first, marked as such (BR-STA-019).
 2. "Show more" opens planned payments (FR-PLN-002).
 
 **Alternative and error flows**
@@ -495,6 +499,14 @@ Private to the owner.
   Given the settings of the upcoming planned payments card
   When the user opens the period
   Then every option of BR-HOM-002 is offered but last month
+- **AC-HOM-011-03 — Overdue first (BR-STA-019)**
+  Given today 2026-03-10, period this month, and pending occurrences due 2026-03-02 and 2026-03-15
+  When the card is shown
+  Then the one of 2026-03-02 goes first, marked as overdue, until it is confirmed or skipped
+- **AC-HOM-011-04 — An installment shows its own amount (BR-PLN-020)**
+  Given a plan whose first installment was 124,000.00 and whose second one, of 122,000.00, is due
+  When the card or the widget of upcoming payments is shown
+  Then it says 122,000.00
 
 **Edge cases**
 - Rolling periods (7 days, 30 days, …) look forward from today for this card.
@@ -502,7 +514,7 @@ Private to the owner.
 **Assumptions**
 - Looking forward for rolling periods is a team proposal.
 
-**Traceability:** FR-HOM-011 · BR-HOM-002 · SRC L92-93
+**Traceability:** FR-HOM-011 · BR-HOM-002, BR-STA-019, BR-PLN-020 · DEC-320 · SRC L92-93
 
 ### FR-HOM-012 — Card period
 

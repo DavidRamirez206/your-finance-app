@@ -140,11 +140,11 @@ object BalanceAlerts {
     }
 
     /**
-     * The value an alert compares with its threshold: the balance, except that the minimum alert of a
-     * credit card watches its available credit (credit limit − debt).
+     * The value an alert compares with its threshold. The maximum one watches the balance, and the minimum one what can
+     * still be used: the balance less what the pockets hold, or the available credit of a credit card (credit limit − debt).
      */
     fun watchedMinor(kind: AlertKind, limits: AccountLimits, balanceMinor: Long): Long =
-        if (kind == AlertKind.MINIMUM && limits.type == AccountType.CREDIT_CARD) limits.availableMinor(balanceMinor)!! else balanceMinor
+        (if (kind == AlertKind.MINIMUM) limits.availableMinor(balanceMinor) else null) ?: balanceMinor
 
     /**
      * The minimum alert's condition is watched ≤ threshold, the maximum's is watched ≥ threshold. An

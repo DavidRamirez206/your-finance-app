@@ -62,6 +62,30 @@ class AlertEdgesIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-ACC-004-07 the minimum alert leaves out what is in the pockets`() {
+        val user = registerUser()
+        val savings = account(user, mapOf("name" to "Savings", "type" to "savings", "initialBalanceMinor" to 50_000_000, "minAlertEnabled" to true, "minAlertThresholdMinor" to 10_000_000))
+        val trip = UUID.randomUUID()
+        ok(command(user, "CreatePocket", mapOf("id" to trip, "accountId" to savings, "name" to "Trip", "color" to "#1565C0", "icon" to "nav_goals")))
+        fun move(delta: Long) = ok(command(user, "MovePocketMoney", mapOf("id" to UUID.randomUUID(), "pocketId" to trip, "deltaMinor" to delta)))
+        fun bodies() = asUser(user) { it.sql("select body from app.notification order by created_at, id").query(String::class.java).list() }
+        move(30_000_000)
+        assertEquals(emptyList(), bodies())
+        // 50,000.00 are left to use, although the account has 500,000.00.
+        move(15_000_000)
+        assertEquals(listOf("Savings has $ 50.000 without its pockets"), bodies())
+        expense(user, savings, 1_000_000)
+        assertEquals(1, bodies().size)
+        // What is taken out can be used again, so the alert waits for the next time.
+        move(-20_000_000)
+        expense(user, savings, 20_000_000)
+        assertEquals(2, bodies().size)
+        // An older app deletes a pocket with money: it is available again.
+        ok(command(user, "DeletePocket", mapOf("id" to trip)))
+        assertEquals(true, asUser(user) { it.sql("select armed from app.alert_state where account_id = ?").param(savings).query(Boolean::class.java).single() })
+    }
+
+    @Test
     fun `AC-ACC-004-05 an alert a loan had from before does not notify`() {
         val user = registerUser()
         val loan = account(user, mapOf("name" to "Car", "type" to "loan", "initialBalanceMinor" to -500_000, "interestRate" to "1.00", "rateType" to "mv", "termMonths" to 12))

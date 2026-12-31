@@ -20,7 +20,7 @@
 ### UI-HOM-003 — Accounts card chips
 
 - **Where:** Accounts card.
-- **Detail:** Title "Accounts" with a right-pointing arrow that opens the account selection. Up to four chips: up to three accounts plus an "Add account" chip with a "+" and transparent background. An account chip shows the account type's logo, the name beside it, and below them the currency and balance, on the account's color. Layout: one account → account on the left, "Add account" on the right; two accounts → side by side with "Add account" centered below; three accounts → 2×2 grid with "Add account" at position (2,2). Tapping an account chip opens its detail.
+- **Detail:** Title "Accounts" with a right-pointing arrow that opens the account selection. Up to four chips: up to three accounts plus an "Add account" chip with a "+" and transparent background. An account chip shows the account type's logo, the name beside it, and below them the currency and balance and, when there is some, what is in its pockets (DEC-321), on the account's color. Layout: one account → account on the left, "Add account" on the right; two accounts → side by side with "Add account" centered below; three accounts → 2×2 grid with "Add account" at position (2,2). Tapping an account chip opens its detail.
 - **Source:** SRC L13-18
 - **Related:** FR-HOM-007, FR-HOM-008, BR-HOM-001
 
