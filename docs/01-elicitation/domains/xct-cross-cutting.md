@@ -153,7 +153,7 @@ handling.
 
 ### BR-XCT-006 — Retries
 
-- **Rule:** A failed upload is retried automatically up to 5 times with increasing waits; then the user is notified (unsynced transactions notification type). Rejections by business rules are not retried: the user is notified at once. A change stopped by technical failures goes back to the queue, with the same command id, at each fresh sync: app in the foreground, a new change, the connection back or the safety sync (DEC-187).
+- **Rule:** A failed upload is retried automatically up to 5 times with increasing waits; then the user is notified (unsynced transactions notification type). Rejections by business rules are not retried: the user is notified at once. The 5 attempts are those of one sync: each fresh one (app in the foreground, a new change, the connection back or the safety sync) starts them again, and puts a change stopped by technical failures back in the queue, with the same command id (DEC-187).
 - **On violation:** —
 - **Source:** DEC-014, DEC-187
 - **Status:** assumed
