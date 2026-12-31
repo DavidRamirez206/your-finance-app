@@ -50,7 +50,7 @@ class StatisticsEdgesTest {
     }
 
     @Test
-    fun `BR-STA-015 net worth - only positive assets, only debts that are owed, excluded accounts never`() {
+    fun `BR-STA-015 net worth - only positive assets, a card in favor among them, only debts that are owed, excluded accounts never`() {
         val accounts = listOf(
             StatAccount("cash", AccountType.CASH, "COP", 1_000),
             StatAccount("overdrawn", AccountType.CHECKING, "COP", -300),
@@ -59,8 +59,9 @@ class StatisticsEdgesTest {
             StatAccount("hidden", AccountType.SAVINGS, "COP", 9_999, excludedFromStatistics = true),
         )
         val worth = Balances.netWorth(accounts, lentOutstandingMinor = 200, borrowedOutstandingMinor = 100)
-        assertEquals(1_200L to 500L, worth.assetsMinor to worth.liabilitiesMinor)
-        assertEquals(700L, worth.netMinor)
+        // DEC-320: the 50 that the card has in favor of the user are money of the user.
+        assertEquals(1_250L to 500L, worth.assetsMinor to worth.liabilitiesMinor)
+        assertEquals(750L, worth.netMinor)
         assertEquals(NetWorth(0, 0), Balances.netWorth(emptyList(), 0, 0))
         assertEquals(700L, Balances.liquidMinor(accounts))
     }
