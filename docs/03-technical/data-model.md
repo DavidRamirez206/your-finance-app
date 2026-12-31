@@ -99,7 +99,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 | `budget` | id, user_id, name, description, period, start_date, end_date, amount_minor, currency, tendency_alert, exceeded_alert, version | amount 1–99,999,999,999; one-time requires start ≤ end |
 | `budget_category` / `budget_account` / `budget_tag` | budget_id, ref_id | PK (budget_id, ref_id) |
 | `budget_period_state` | budget_id, period_start, tendency_fired, exceeded_fired | PK (budget_id, period_start) |
-| `goal` | id, user_id, name, description, target_minor, currency, manual_saved_minor, desired_date, color, icon, reached_notified, version | — |
+| `goal` | id, user_id, name, description, target_minor, currency, manual_saved_minor, desired_date, color, icon, half_notified, reached_notified, version | `half_notified` null until it is looked at for the first time, which only notes whether it has half (BR-GOL-010) |
 | `goal_account` | goal_id, account_id | PK (goal_id, account_id); unique (account_id) (BR-GOL-002) |
 
 ### Home, notifications, sharing

@@ -421,12 +421,13 @@ Private to the owner.
 
 **Main flow**
 1. On each reminder day (BR-PLN-006), at the time of the planned payment or, without one, at the planned-payment reminder time (09:00 by default, BR-NOT-005), in the user's time zone, if the occurrence is still pending, the system notifies.
+2. The day after the due date, at the same time, if it is still pending the system asks whether it was paid (received, for an income), once.
 
 **Alternative and error flows**
 - None.
 
 **Postconditions**
-- One notification per occurrence and reminder day.
+- One notification per occurrence and reminder day, the day after included.
 
 **Data and validations**
 
@@ -469,9 +470,18 @@ Private to the owner.
   Given it is 10:00 on 2026-04-01
   When the user sets "Rent" due 2026-04-02 with the reminder 1 day before at 09:00, and then adds the one on the due date
   Then they are told that no reminder is left to come, and then that the next one comes tomorrow at 09:00
+- **AC-PLN-006-09 — The day after (BR-PLN-006)**
+  Given "Rent" due 2026-04-01, reminded 3 days before at 18:45 and still pending
+  When 2026-04-02 18:45 arrives
+  Then the user is asked once whether they paid it, with the answers of BR-NOT-009, and nothing more is sent for it afterwards
+- **AC-PLN-006-10 — No day after (BR-PLN-006)**
+  Given on 2026-04-01 a payment without reminders, another one confirmed that day and a shared fixed expense, all due that day
+  When 2026-04-02 goes by
+  Then nothing is sent for any of them that day
 
 **Edge cases**
-- Reminder "none": nothing is sent.
+- Reminder "none": nothing is sent, the day after included.
+- Set on the due date after its reminders had passed: only the one of the day after comes.
 - A reminder whose moment has already passed when the reminders or their time are set sends nothing for that occurrence (DEC-074, DEC-311). Changing anything else of the planned payment does not count as setting them.
 - A time that the clocks of the user's zone skip on the day they change comes as much later as they skip.
 - A shared fixed expense has no time of its own: each member gets their share at the time of their own type (DEC-145).
@@ -479,7 +489,7 @@ Private to the owner.
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-010, BR-NOT-011 · DEC-085, DEC-086, DEC-266, DEC-311, DEC-312, DEC-314 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-010, BR-NOT-011 · DEC-085, DEC-086, DEC-266, DEC-311, DEC-312, DEC-314, DEC-318 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

@@ -73,20 +73,38 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-009 — Notifications without a connection
 
-- **Statement:** The system shall notify the user on the device, also without a connection, of what the device can know by itself: the reminders of planned payments, overdue debts, warranties and app usage, and the alerts of the user's own accounts, budgets and goals.
-- **Source:** DEC-313
+- **Statement:** The system shall notify the user on the device, also without a connection, of what the device can know by itself: the reminders of planned payments, overdue debts, warranties and app usage, the weekly summary, and the alerts of the user's own accounts, budgets and goals.
+- **Source:** DEC-313, DEC-318
 - **Status:** confirmed
 - **Depends on:** FR-NOT-004
 - **Rules:** BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010
 - **Screen notes:** UI-NOT-007
 
+### FR-NOT-010 — Postpone a reminder
+
+- **Statement:** The user can postpone the reminder of a planned payment from its notification.
+- **Source:** DEC-318
+- **Status:** confirmed
+- **Depends on:** FR-PLN-006, FR-NOT-009
+- **Rules:** BR-NOT-013
+- **Screen notes:** UI-NOT-003
+
+### FR-NOT-011 — Weekly summary
+
+- **Statement:** The system shall sum up each week for the user once it has ended.
+- **Source:** DEC-318
+- **Status:** confirmed
+- **Depends on:** FR-NOT-009
+- **Rules:** BR-NOT-012, BR-NOT-002, BR-NOT-005, BR-SET-002
+- **Screen notes:** UI-NOT-008
+
 ## Business rules
 
 ### BR-NOT-001 — Notification types
 
-- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), joint account activity and friends (BR-NOT-008); chat messages were withdrawn (DEC-217). All are on by default. Each type is scheduled or event (BR-NOT-006).
+- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), weekly summary (BR-NOT-012), joint account activity and friends (BR-NOT-008); chat messages were withdrawn (DEC-217). All are on by default. Each type is scheduled or event (BR-NOT-006).
 - **On violation:** —
-- **Source:** SRC L178; DEC-040, DEC-016, DEC-086
+- **Source:** SRC L178; DEC-040, DEC-016, DEC-086, DEC-318
 - **Status:** assumed
 - **Assumption:** The source lists most types and allows more; "sharing", "warranties" and the defaults are team proposals.
 - **Applies to:** FR-NOT-003
@@ -118,19 +136,19 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-005 — Times of scheduled notifications
 
-- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152) and app usage reminder 20:00 by default. A time is any minute from 00:00 to 23:59, and applies in the user's time zone. The reminders of a planned payment come at its own time when it has one (BR-PLN-006). Each notification is sent in the minute of its time, or as soon as it can be sent that same day, and never twice for the same user, type, local date and item.
+- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152), weekly summary 09:00 (DEC-318) and app usage reminder 20:00 by default. A time is any minute from 00:00 to 23:59, and applies in the user's time zone. The reminders of a planned payment come at its own time when it has one (BR-PLN-006). Each notification is sent in the minute of its time, or as soon as it can be sent that same day, and never twice for the same user, type, local date and item.
 - **On violation:** a time with seconds is not saved.
-- **Source:** DEC-085, DEC-311
+- **Source:** DEC-085, DEC-311, DEC-318
 - **Status:** confirmed
-- **Applies to:** FR-NOT-003, FR-NOT-005, FR-PLN-006
+- **Applies to:** FR-NOT-003, FR-NOT-005, FR-NOT-011, FR-PLN-006
 
 ### BR-NOT-006 — Scheduled and event notifications
 
-- **Rule:** Scheduled types are sent at the time of BR-NOT-005: planned payments, app usage reminder, warranties and debts. Event types are sent when their fact happens, once per crossing of their condition: accounts (minimum and maximum balance), budgets (tendency and exceeded), goals, sharing and unsynced transactions. An event alert turned on while its condition already holds stays fired without notifying, and notifies at the next crossing. Only scheduled types have a time.
+- **Rule:** Scheduled types are sent at the time of BR-NOT-005: planned payments, app usage reminder, warranties, debts and weekly summary. Event types are sent when their fact happens, once per crossing of their condition: accounts (minimum and maximum balance), budgets (tendency and exceeded), goals (half and all of the target), sharing and unsynced transactions. An event alert turned on while its condition already holds stays fired without notifying, and notifies at the next crossing. Only scheduled types have a time.
 - **On violation:** a time for an event type is not saved.
-- **Source:** DEC-086
+- **Source:** DEC-086, DEC-318
 - **Status:** confirmed
-- **Applies to:** FR-NOT-003, FR-NOT-004, FR-NOT-005, FR-ACC-004, FR-ACC-005, FR-BUD-006, FR-BUD-007, FR-XCT-007
+- **Applies to:** FR-NOT-003, FR-NOT-004, FR-NOT-005, FR-NOT-011, FR-ACC-004, FR-ACC-005, FR-BUD-006, FR-BUD-007, FR-XCT-007
 
 ### BR-NOT-007 — Deleted transactions count for the app usage reminder
 
@@ -151,7 +169,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-009 — Answering a reminder from the notification
 
-- **Rule:** The push of the reminder of an occurrence that belongs to the user alone can be answered with paying it (receiving it, for an income) or skipping it. The answer opens the app on that occurrence, after the app lock when it is on, and the user confirms there (BR-XCT-010); nothing is recorded or skipped before. An occurrence already answered only shows its planned payment. The share of a shared fixed expense and every other notification have no answers.
+- **Rule:** The push of the reminder of an occurrence that belongs to the user alone can be answered with paying it (receiving it, for an income) or skipping it, and on the device it can be postponed (BR-NOT-013). The answer opens the app on that occurrence, after the app lock when it is on, and the user confirms there (BR-XCT-010); nothing is recorded or skipped before. An occurrence already answered only shows its planned payment. The share of a shared fixed expense and every other notification have no answers.
 - **On violation:** The user is told that the payment was already answered.
 - **Source:** DEC-266
 - **Status:** confirmed
@@ -167,11 +185,27 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-011 — Texts of the reminders
 
-- **Rule:** The app usage reminder has seven texts, one per local day in turn, so two days in a row never say the same. The reminder of a planned payment says how many days are left (today, tomorrow or in N days), its amount unless hide amounts is on (BR-SET-002), and a suggestion that changes with the occurrence and the day. The texts are in the user's language when the notification is raised.
+- **Rule:** The app usage reminder has seven texts, one per local day in turn, so two days in a row never say the same. When a personal streak of 2 days or more ends that day because the day has not counted (BR-STK-001), its text names the streak instead. The reminder of a planned payment says how many days are left (today, tomorrow or in N days), or asks whether it was paid when its date passed, its amount unless hide amounts is on (BR-SET-002), and a suggestion that changes with the occurrence and the day. The texts are in the user's language when the notification is raised.
 - **On violation:** —
-- **Source:** DEC-312
+- **Source:** DEC-312, DEC-318
 - **Status:** confirmed
 - **Applies to:** FR-NOT-005, FR-PLN-006, FR-WAR-003
+
+### BR-NOT-012 — What the weekly summary says
+
+- **Rule:** On each Monday, at the time of its type (09:00 by default, BR-NOT-005), the device sums up the week from Monday to Sunday that ended the day before: the expenses of the week, how much more or less they are than those of the week before, as a whole percentage, the category with the most expenses, and how many payments are due in the week that starts. The figures are those of the statistics (BR-STA-001 to BR-STA-003) with what the device knows. What cannot be told is left out: the comparison without expenses the week before or above 999 %, the category without expenses, and the payments when there are none. With hide amounts on, it tells neither the amount nor the percentage. A week with neither income nor expenses has no summary. One that could not be shown on Monday is not shown another day.
+- **On violation:** —
+- **Source:** DEC-318
+- **Status:** confirmed
+- **Applies to:** FR-NOT-011
+
+### BR-NOT-013 — A postponed reminder
+
+- **Rule:** The reminder of an occurrence that belongs to the user alone can be postponed 2 hours, as many times as the user wants. It leaves the notifications of the device and comes again on that device 2 hours later, if the occurrence is still pending and its type is on, with what is true then. It is the same notification: the inbox gets no other entry (BR-NOT-010), and the reminders of the planned payment do not change. When the device was off at that moment, it comes when it is turned on.
+- **On violation:** —
+- **Source:** DEC-318
+- **Status:** confirmed
+- **Applies to:** FR-NOT-010
 
 ## NFR candidates
 

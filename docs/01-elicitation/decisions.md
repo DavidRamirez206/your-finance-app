@@ -2835,3 +2835,16 @@
   - Without a connection, a streak that is already lost is shown at 0.
   - What counts for a streak does not change (DEC-158).
 - **Changes:** FR-STK-003, BR-STK-004, AC-STK-003-01, AC-STK-003-02, AC-STK-003-03, AC-STK-003-04, AC-STK-003-05, AC-STK-003-06, AC-STK-003-07, AC-STK-003-08, UI-STK-002 (new); UI-STK-001, UI-XCT-002 (amended); amends DEC-162 and DEC-168.
+
+### DEC-318 — More varied notifications
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked for more varied notifications; the kinds and their details decided by the team
+- **Answers:** —
+- **Decision:**
+  - The app usage reminder names the streak when it ends that day: with 2 days or more, and with a day that has not counted yet. It is the same reminder, not one more.
+  - A planned payment that reminds and is still pending the day after its date is reminded once more that day, with the same answers. Shared fixed expenses are not.
+  - The reminder of a planned payment can be postponed 2 hours from the notification, as an alarm. It comes again only if the payment is still pending.
+  - A goal is told once when it gets to half of its target.
+  - On Mondays the device sums up the week that ended: what was spent, how it compares with the week before, the category with the most spending and how many payments are due in the week that starts. It is a type of its own, which can be turned off and has its time. A week without income or expenses has no summary.
+- **Changes:** FR-NOT-010, FR-NOT-011, BR-NOT-012, BR-NOT-013, BR-GOL-010, AC-NOT-005-03, AC-NOT-005-04, AC-NOT-010-01, AC-NOT-010-02, AC-NOT-010-03, AC-NOT-010-04, AC-NOT-011-01, AC-NOT-011-02, AC-NOT-011-03, AC-NOT-011-04, AC-PLN-006-09, AC-PLN-006-10, AC-GOL-006-03, AC-GOL-006-04, UI-NOT-008 (new); FR-PLN-006, FR-GOL-006, FR-NOT-009, BR-PLN-006, BR-NOT-001, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-011, UI-NOT-003 (amended).

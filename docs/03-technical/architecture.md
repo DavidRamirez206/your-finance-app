@@ -311,8 +311,9 @@ of ADR-0023 (see the backend README).
 `RemindersJob` sends the scheduled notifications (BR-NOT-006) whose moment came since the last run, which is kept in
 `app.job_run`, and says which is the next one. For each user it takes the days in their time zone (from the latest registered device,
 `POST /v1/devices`) and sends what comes at that moment: the planned-payment reminders (FR-PLN-006) at the time of the
-planned payment or of the type (BR-NOT-005), and at the time of their types the overdue debts (FR-DBT-008), the
-warranties (FR-WAR-003) and the app usage reminder when the user recorded no transaction that day (FR-NOT-005).
+planned payment or of the type (BR-NOT-005), also the day after for what is still pending (BR-PLN-006), and at the time of
+their types the overdue debts (FR-DBT-008), the warranties (FR-WAR-003) and the app usage reminder when the user recorded
+no transaction that day (FR-NOT-005), which names the streak when it ends that day (BR-NOT-011).
 
 A notification that a phone also raises has a key of what it tells (`NotificationKeys`, BR-NOT-010): kind, day and
 item, or the command that caused it. Its id is made from the user and that key, so the server and every phone write
@@ -331,7 +332,8 @@ FR-NOT-009). `NoticeWatch` listens to the local tables, the preferences and what
 at the alerts (`MoneyAlerts`) and sets one alarm for the next reminder (`Reminders`, `SystemReminderAlarm`). The alarm, a
 restart of the phone, a new clock or time zone and a change of the permission arrive at `ReminderReceiver`. Everything that
 is shown goes through `NoticeBoard`, which writes the inbox entry and remembers its id, so what the server and the phone
-both tell is shown once.
+both tell is shown once, and until when a reminder is postponed (BR-NOT-013). The weekly summary (`WeekSummary`, FR-NOT-011)
+is raised only there, with the figures of the statistics of the phone.
 
 Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
 implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,

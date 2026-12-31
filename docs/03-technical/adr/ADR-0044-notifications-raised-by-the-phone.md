@@ -50,7 +50,7 @@ and every change that arrives is looked at again.
 
 Option 1.
 
-**Reminders** (planned payments, overdue debts, warranties, app usage)
+**Reminders** (planned payments, overdue debts, warranties, app usage, weekly summary)
 
 - One alarm of the phone (`AlarmManager`), always for the next moment with something to tell. When it goes off, the app
   tells what is due and sets the next one. Between two of them it does nothing.
@@ -62,10 +62,15 @@ Option 1.
   moment: what was due before is not told at once.
 - Exact alarms are something the user allows on Android 12 and later (`SCHEDULE_EXACT_ALARM`). Without it the phone
   chooses the moment in the 10 minutes after; the notification settings say so and lead to the setting.
+- A reminder that the user postpones (BR-NOT-013) keeps the moment at which it comes again next to what the phone
+  remembers of it, and enters the same alarm. It belongs to that phone: the server and the other phones do not know it.
+- The weekly summary (BR-NOT-012) is only of the phone, as the one of changes not uploaded: its figures are computed on
+  the device (ADR-0014). The server keeps only whether its type is on and its time.
+- The streak that the app usage reminder names is the last one that the server answered to this phone (DEC-317).
 
 **Alerts** (balances, budgets, goals)
 
-- After each change of the local data the app looks at every alert that is on. The one that starts to hold is told with
+- After each change of the local data the app looks at every alert that is on, and at whether each goal has half and all of its target. The one that starts to hold is told with
   the identity of the change that caused it, which is waiting to be uploaded.
 - With a connection the change is uploaded at once and the server tells it. A look that finds no change waiting only
   notes how each alert stands.

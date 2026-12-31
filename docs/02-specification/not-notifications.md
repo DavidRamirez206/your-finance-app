@@ -28,7 +28,8 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, overdue debts and warranties 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, overdue debts, warranties and weekly summary 09:00, app usage reminder 20:00 | user |
+| postponedUntil | When a postponed reminder comes again | datetime per reminder | no | BR-NOT-013: 2 hours after it is postponed; kept only on that device | — | user |
 
 ## 3. States
 
@@ -42,21 +43,22 @@ stateDiagram-v2
 
 - BR-NOT-002 — A type turned off produces neither push nor inbox entry.
 - BR-NOT-010 — A notification that the server and a device can both raise is one: one inbox entry, shown once on each device.
-- BR-NOT-006 — Scheduled types (planned payments, app usage reminder, warranties, debts) are sent at the user's chosen time in the user's time zone, never twice for the same type, local date and item. Event types (accounts, budgets, goals, sharing, unsynced transactions) are sent when their fact happens, once per crossing; turning one on while its condition holds leaves it fired without notifying.
+- BR-NOT-006 — Scheduled types (planned payments, app usage reminder, warranties, debts, weekly summary) are sent at the user's chosen time in the user's time zone, never twice for the same type, local date and item. Event types (accounts, budgets, goals, sharing, unsynced transactions) are sent when their fact happens, once per crossing; turning one on while its condition holds leaves it fired without notifying.
 
 ## 5. Events and notifications
 
 Consumes: MinimumBalanceReached, MaximumBalanceReached (ACC); BudgetAtRisk, BudgetExceeded (BUD);
-ReminderDue (PLN); DebtOverdue (DBT); GoalReached (GOL); UploadFailed (XCT); sharing events (SHP, GRP);
+ReminderDue (PLN); DebtOverdue (DBT); GoalHalfway, GoalReached (GOL); UploadFailed (XCT); sharing events (SHP, GRP);
 warranty reminders (WAR).
 
 | Timing (BR-NOT-006) | Types | When |
 |---|---|---|
-| scheduled | planned payments, app usage reminder, warranties, debts | in the minute of the user's chosen time of that local day, or as soon as they can be sent that same day (BR-NOT-005) |
+| scheduled | planned payments, app usage reminder, warranties, debts, weekly summary (on Mondays) | in the minute of the user's chosen time of that local day, or as soon as they can be sent that same day (BR-NOT-005) |
 | event | accounts, budgets, goals, sharing, unsynced transactions | when the condition becomes true, once per crossing |
 
 The unsynced-transactions notification is raised on the device, which is the only party that knows an
-upload stopped; its inbox entry exists only on that device. The reminders and the alerts that the device can know are
+upload stopped; its inbox entry exists only on that device. So is the weekly summary, whose figures are those of the
+statistics of the device (BR-NOT-012). The reminders and the alerts that the device can know are
 raised by it too, also without a connection (FR-NOT-009).
 
 ## 6. Permissions
@@ -275,17 +277,26 @@ Each user sees only their notifications.
   Given an expense recorded at 12:00 on 2026-03-11
   When 20:00 arrives
   Then no reminder is sent
+- **AC-NOT-005-03 — A streak that ends today (BR-NOT-011)**
+  Given a personal streak of 5 days that counted 2026-03-09, and nothing recorded nor counted on 2026-03-10
+  When 20:00 arrives
+  Then the only reminder of that day names the streak of 5 days
+- **AC-NOT-005-04 — A streak that does not end today (BR-NOT-011)**
+  Given a streak of 5 days that already counted 2026-03-10, or one of 1 day that counted 2026-03-09, and nothing recorded on 2026-03-10
+  When 20:00 arrives
+  Then the reminder is the one of that day, without the streak
 
 **Edge cases**
 - Transactions recorded offline that day count once they are uploaded; one uploaded after the reminder time does not undo a reminder already sent.
 - A transaction recorded and later deleted that day counts: it was recorded (BR-NOT-007).
 - What another member records in a joint account does not count: the user recorded nothing (BR-NOT-003).
 - A reminder that could not be sent during the day is not sent the next one.
+- Without a connection, the device knows the streak by the last answer of the server: a day that counted on another device since then is not known, and the reminder can still name the streak.
 
 **Assumptions**
 - BR-NOT-007: deleted transactions count as recorded (product owner, pending the client).
 
-**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007, BR-NOT-010, BR-NOT-011 · DEC-055, DEC-085, DEC-086, DEC-311, DEC-312 · SRC L178
+**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007, BR-NOT-010, BR-NOT-011, BR-STK-001 · DEC-055, DEC-085, DEC-086, DEC-311, DEC-312, DEC-318 · SRC L178
 
 ### FR-NOT-006 — Joint account activity
 
@@ -500,3 +511,113 @@ Each user sees only their notifications.
 - An alert that is turned on while its condition holds says nothing until it stops holding and holds again (BR-NOT-006).
 
 **Traceability:** FR-NOT-009 · FR-NOT-004, BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010 · DEC-313, DEC-315
+
+### FR-NOT-010 — Postpone a reminder
+
+**Description:** The reminder of a planned payment comes again 2 hours later, as an alarm that is postponed.
+
+**Actor:** user · **Trigger:** postponing the reminder from its notification
+
+**Preconditions**
+- The notification is the reminder of an occurrence that belongs to the user alone (BR-NOT-009).
+
+**Main flow**
+1. The user postpones the reminder. It leaves the notifications of the device, and nothing is recorded, skipped or opened.
+2. 2 hours later the device notifies it again with what is true then (BR-NOT-013), and it can be answered or postponed again.
+
+**Alternative and error flows**
+- **A1 — Paid or skipped meanwhile**: it does not come again.
+- **A2 — The type was turned off meanwhile**: it does not come again (BR-NOT-002).
+
+**Postconditions**
+- The occurrence and its reminders are as they were, and the inbox has one entry.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| — | — | — | — | — | BR-NOT-013 |
+
+**Acceptance criteria**
+
+- **AC-NOT-010-01 — Two hours later (BR-NOT-013)**
+  Given the reminder of "Rent", due today, shown at 09:00
+  When the user postpones it at 09:10
+  Then it leaves the notifications, it comes again at 11:10, also without a connection, and the inbox still has one entry for it
+- **AC-NOT-010-02 — Paid meanwhile (BR-NOT-013)**
+  Given that reminder postponed at 09:10
+  When "Rent" is confirmed at 10:00
+  Then nothing comes at 11:10
+- **AC-NOT-010-03 — The device was off (BR-NOT-013)**
+  Given that reminder postponed at 09:10 and the device turned off from 10:00 to the next day at 08:00
+  When the device is turned on
+  Then the reminder comes and asks whether "Rent", due yesterday, was paid
+- **AC-NOT-010-04 — Its type was turned off (BR-NOT-002)**
+  Given that reminder postponed at 09:10
+  When the planned payments type is turned off at 10:00
+  Then nothing comes at 11:10
+
+**Edge cases**
+- Postponed again before it comes: the 2 hours count from the last time.
+- Other reminders of the same occurrence come at their own time all the same.
+- The app stopped being allowed to notify meanwhile: it comes when it is allowed again that same day (FR-NOT-008).
+
+**Assumptions**
+- The 2 hours are a proposal of the team.
+
+**Traceability:** FR-NOT-010 · BR-NOT-002, BR-NOT-009, BR-NOT-010, BR-NOT-013 · DEC-318
+
+### FR-NOT-011 — Weekly summary
+
+**Description:** On Mondays, one notification with how the week that ended went.
+
+**Actor:** system · **Trigger:** the time of the weekly summary (BR-NOT-005) on a Monday of the user
+
+**Preconditions**
+- Weekly summary type on, and an income or an expense in the week that ended.
+
+**Main flow**
+1. On Monday at the time of the type (09:00 by default) the device notifies the summary of the week from Monday to Sunday that ended the day before (BR-NOT-012), with or without a connection.
+2. Opening it leads to the statistics.
+
+**Alternative and error flows**
+- **A1 — Nothing in that week**: nothing is sent.
+
+**Postconditions**
+- At most one per week on each device, with its inbox entry on that device.
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| enabled | boolean | yes | — | on | BR-NOT-002 |
+| time | time | yes | 00:00–23:59, any minute | 09:00 | BR-NOT-005 |
+
+**Acceptance criteria**
+
+- **AC-NOT-011-01 — The week that ended (BR-NOT-012)**
+  Given expenses of 200,000 in "Groceries" and 50,000 in "Transport" from Monday 2026-03-02 to Sunday 2026-03-08, 312,500 the week before, and 3 payments due from 2026-03-09 to 2026-03-15
+  When 09:00 of Monday 2026-03-09 arrives
+  Then one notification says that 250,000 were spent, 20 % less than the week before, most of it in "Groceries", and that 3 payments are due this week
+- **AC-NOT-011-02 — Only what can be told (BR-NOT-012)**
+  Given only an income in the week that ended, or an expense of 10,000 without expenses the week before and no payment due
+  When 09:00 of that Monday arrives
+  Then the summary says that nothing was spent, or the 10,000 and its category without comparing, and does not mention payments; and a week with neither income nor expenses has no summary
+- **AC-NOT-011-03 — Hidden amounts (BR-SET-002)**
+  Given the summary of AC-NOT-011-01 with hide amounts on
+  When it comes
+  Then it tells neither the amount nor the percentage
+- **AC-NOT-011-04 — Its own time, and once (BR-NOT-005)**
+  Given the time of the summary at 07:30
+  When Monday goes by
+  Then it comes once, at 07:30, and not at 09:00 nor on Tuesday; with the type turned off it does not come
+
+**Edge cases**
+- A transaction that is recorded, edited or deleted later does not change a summary that already came.
+- The week is the one of the time zone of the device; it always starts on Monday, whatever day the month of the user starts.
+- With two devices, each one tells it with what it knows.
+
+**Assumptions**
+- The day, the time and what it says are a proposal of the team.
+
+**Traceability:** FR-NOT-011 · BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010, BR-NOT-012, BR-STA-001, BR-STA-002, BR-STA-003, BR-SET-002 · DEC-318

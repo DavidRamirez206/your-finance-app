@@ -20,9 +20,9 @@
 ### UI-NOT-003 — Answers on a reminder
 
 - **Where:** The notification of the device for a planned payment.
-- **Detail:** Two buttons: "Pay" ("Received" for an income) and "Skip". The first opens the sheet that confirms the payment and the second its question.
-- **Source:** DEC-266
-- **Related:** FR-PLN-006, BR-NOT-009
+- **Detail:** Three buttons: "Pay" ("Received" for an income), "Skip" and "In 2 hours". The first opens the sheet that confirms the payment, the second its question, and the third removes the notification until then without opening the app.
+- **Source:** DEC-266, DEC-318
+- **Related:** FR-PLN-006, FR-NOT-010, BR-NOT-009, BR-NOT-013
 
 ### UI-NOT-004 — Notifications blocked by the device
 
@@ -51,3 +51,10 @@
 - **Detail:** Reminders (planned payments, debts and warranties), Alerts (balances, budgets, goals and changes not uploaded), Other people (friends, invitations and joint accounts) and Daily record. The first two appear over the screen; the others only arrive.
 - **Source:** DEC-314
 - **Related:** FR-NOT-004, FR-NOT-008, FR-NOT-009
+
+### UI-NOT-008 — Weekly summary
+
+- **Where:** The notification settings, with the other types; the notification itself.
+- **Detail:** "Weekly summary" with its switch and its time, which says that it comes on Mondays. The notification leads to the statistics.
+- **Source:** DEC-318
+- **Related:** FR-NOT-011, BR-NOT-012
