@@ -28,7 +28,9 @@ not be coupled inside every service.
   - **live chat:** issues the `NOTIFY` of ADR-0028; chat pushes use high priority.
 - **Device:** on a change notice, WorkManager enqueues the existing unique download (ADR-0002). The app
   also syncs on opening and after uploading its outbox, and a periodic WorkManager request runs every
-  12 hours as a safety net. Screens observe Room through `Flow`; nothing polls the server.
+  12 hours as a safety net. Screens observe Room through `Flow`; nothing polls the server. A sync that finds
+  nobody inside (no session, an email still to be verified or a profile to be finished) ends there instead of
+  being tried again: entering starts one (note of 2026-12-31).
 - **Jobs:** the hourly and daily jobs (ADR-0023) only produce notifications due at a set time.
 - **Pros:** decoupled observers; no polling; consistent with transactions.
 - **Cons:** an event published after commit can be lost if the instance stops right then; the
