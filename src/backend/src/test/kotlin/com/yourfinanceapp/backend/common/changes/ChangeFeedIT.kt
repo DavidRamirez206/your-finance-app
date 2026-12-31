@@ -70,6 +70,26 @@ class ChangeFeedIT : IntegrationTest() {
     }
 
     @Test
+    fun `DEC-322 a first download knows from its first page how much there is in all, and only when it asks`() {
+        val user = registerUser()
+        val old = account(user, "Old", 0)
+        account(user, "Wallet", 1_000_000)
+        assertEquals("accepted", command(user, "DeleteAccount", mapOf("id" to old)).outcome)
+        val (rows, gone, _) = all(user)
+        assertEquals(1, gone.size)
+        fun counted(since: Long): JsonNode =
+            mapper.readTree(mockMvc.perform(get("/v1/changes?since=$since&limit=20&count=true").header(FakeTokenVerifier.HEADER, user.firebaseUid)).andReturn().response.contentAsString)
+        val first = counted(0)
+        assertEquals(rows.size + gone.size - 20L, first.path("remaining").asLong())
+        // From any point it is what is left, down to nothing in the last page.
+        val second = counted(first.path("cursor").asLong())
+        assertEquals(rows.size + gone.size - 40L, second.path("remaining").asLong())
+        assertEquals(0L, counted(rows.last().path("version").asLong()).path("remaining").asLong())
+        // The rest of the synchronizations do not pay for counting.
+        assertFalse(changes(user, limit = 20).has("remaining"))
+    }
+
+    @Test
     fun `ADR-0002 a new device downloads everything the user has, in order`() {
         val user = registerUser()
         val wallet = account(user, "Wallet", 1_000_000)

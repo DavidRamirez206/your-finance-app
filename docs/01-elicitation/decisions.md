@@ -2886,3 +2886,16 @@
   - What is left out of a figure for lack of a rate is said where the figure is shown: the net worth and the available money of the home, the statistics and the goals, as the total of the accounts already did.
   - The total of the accounts is called so, and says that what is owed in cards and loans is taken off. The cash flow says that what is bought with a credit card counts on the day of the purchase, and the gauge of the debt load, which months it uses. A budget at risk says what happens if the user goes on at that pace; its formula (DEC-038) does not change.
 - **Changes:** BR-CUR-008, AC-ACC-004-07, AC-ACC-007-03, AC-HOM-007-03, AC-CUR-006-05, AC-GOL-003-04, AC-STA-010-04, AC-STA-012-03, AC-STA-019-02 (new); BR-ACC-006, BR-STA-010, BR-STA-011, FR-ACC-004, FR-ACC-007, FR-HOM-007, FR-GOL-003, FR-CUR-006, FR-STA-010, FR-STA-012, UI-STA-001, UI-ACC-004, UI-HOM-003 (amended); amends DEC-004, DEC-193 and DEC-201.
+
+### DEC-322 — The app opens whole, and the first download is told
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked for the figures that rose when the app was opened, for a faster opening and download, and for a first download with something animated and a bar from 0 to 100 %, only the first time; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - When the app is opened, the figures of the home rise to their places, one after another, as soon as they are known. Coming back to the home from another screen they are already there, and with the animations removed they appear in place.
+  - Between touching the icon and the home nothing half made is seen: the icon stays until the home is whole, at most 1.5 seconds, over a light or dark background as chosen in the app.
+  - The first time an account is used on a phone, its data is downloaded whole before any of it is shown. Meanwhile the user sees an animation and how much has arrived, from 0 to 100 %. No later start of the app shows it. Logging out removes the data from the phone, so logging in again downloads it again and shows it again.
+  - Without an answer from the server the user is told, and can go in with what has arrived; the rest comes when the connection is back.
+  - While the data of an account is arriving, no reminder, alert nor celebration is raised from the part that is here.
+- **Changes:** FR-AUT-017, UI-AUT-004, NFR-PERF-006 (new); UI-XCT-004 (amended); completes DEC-256, whose dash stays while a figure is not known.

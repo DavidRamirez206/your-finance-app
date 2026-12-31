@@ -27,8 +27,8 @@
 ### UI-XCT-004 — Animations
 
 - **Where:** Whole app.
-- **Detail:** An opening animation similar to Duolingo's; fluid animations everywhere, including when creating items. The app must not feel rigid. This is a strong client demand.
-- **Source:** SRC L446; DEC-029
+- **Detail:** An opening animation similar to Duolingo's; fluid animations everywhere, including when creating items. The app must not feel rigid. This is a strong client demand. When the app is opened, the figures of the home rise to their places from below, one after another from top to bottom, and the needles of the gauges turn from zero; only then, not when the user comes back to the home from another screen. The icon the phone opens the app with stays until the home is whole, over the background of the mode chosen in the app, so no blank or half-made screen comes in between (DEC-322).
+- **Source:** SRC L446; DEC-029, DEC-322
 - **Related:** FR-XCT-002
 
 ### UI-XCT-005 — Confirmations

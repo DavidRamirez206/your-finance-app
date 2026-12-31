@@ -24,7 +24,14 @@ data class Change(val table: String, val version: Long, val row: JsonNode)
 data class Tombstone(val table: String, val id: UUID, val version: Long)
 
 /** One page of the change feed; ask again with [cursor] while [more] is true. */
-data class ChangePage(val changes: List<Change>, val tombstones: List<Tombstone>, val cursor: Long, val more: Boolean)
+data class ChangePage(
+    val changes: List<Change>,
+    val tombstones: List<Tombstone>,
+    val cursor: Long,
+    val more: Boolean,
+    /** How many rows and deletions come after this page; only when it is asked for. */
+    val remaining: Long? = null,
+)
 
 /**
  * Change feed (ADR-0002): everything visible to the user that changed after a cursor, in the order it
@@ -36,12 +43,9 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
     /** Reads a row as the database wrote it: a rate has more digits than a floating point number keeps (ADR-0003). */
     private val exact = mapper.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).with(PlainNumbers)
 
-    /**
-     * The first rows after the cursor of every table that carries a `version`, and of the deletions, merged by
-     * version; the tables are read once from the database catalog. People of the withdrawn chats (DEC-217) stay out.
-     */
-    private val pageQuery: String by lazy {
-        val tables = userTransaction.run(UUID.randomUUID()) { db ->
+    /** The tables that carry a `version`, read once from the database catalog. People of the withdrawn chats (DEC-217) stay out. */
+    private val tables: List<String> by lazy {
+        userTransaction.run(UUID.randomUUID()) { db ->
             db.sql(
                 """
                 select c.table_name from information_schema.columns c
@@ -52,6 +56,10 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
                 """,
             ).query(String::class.java).list()
         }
+    }
+
+    /** The first rows after the cursor of every one of those tables, and of the deletions, merged by version. */
+    private val pageQuery: String by lazy {
         val rows = tables.map { table ->
             """(select '$table' as source, false as gone, null::uuid as id, t.version, to_jsonb(t)::text as row from app."$table" t where t.version > :since order by t.version limit :size)"""
         }
@@ -59,17 +67,28 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         (rows + gone).joinToString("\nunion all\n", postfix = "\norder by version limit :size")
     }
 
+    /** How many rows and deletions there are after the cursor. */
+    private val countQuery: String by lazy {
+        (tables + "tombstone").joinToString("\nunion all\n", "select sum(n) from (", ") as each") { """select count(*) as n from app."$it" t where t.version > :since""" }
+    }
+
+    /** [count] also asks how much is left after the page: a first download tells the user how far it is (DEC-322). */
     @GetMapping("/v1/changes")
     fun changes(
         @RequestParam(defaultValue = "0") since: Long,
         @RequestParam(defaultValue = "500") limit: Int,
+        @RequestParam(defaultValue = "false") count: Boolean,
         request: HttpServletRequest,
     ): ChangePage {
         val size = limit.coerceIn(1, MAX_PAGE)
         // Read before the user's transaction starts: a transaction inside another would replace its user.
         val query = pageQuery
+        val counting = if (count) countQuery else null
         val userId = CurrentUser.of(request)
-        return userTransaction.runAfterSharedWriters(userId) { db -> page(db, userId, query, since, size) }
+        return userTransaction.runAfterSharedWriters(userId) { db ->
+            val page = page(db, userId, query, since, size)
+            if (counting == null) page else page.copy(remaining = if (page.more) db.sql(counting).param("since", page.cursor).query(Long::class.java).single() else 0)
+        }
     }
 
     /** What the page query answers: a row, or the deletion of one when [row] is null. */

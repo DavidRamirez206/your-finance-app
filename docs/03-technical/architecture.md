@@ -362,6 +362,13 @@ The answer is `{changes: [{table, version, row}], tombstones: [{table, id, versi
 `row` carries the columns of its table as the database names them; a transaction also carries
 `tag_ids`. A page holds up to `limit` items (default 500, maximum 1,000) in version order and `more`
 says whether to ask again with the returned `cursor`. Row level security decides what a user receives.
+With `count=true` the answer also carries `remaining`, the items that come after the page.
+
+The app asks for pages of 1,000 and asks for the next one while it writes the one before. The first time
+an account is used on a phone it counts the items too, keeps in `sync_state` how many there are and how
+many are written, and shows nothing of the account until all of them are, or until the user goes in with a
+part because the server does not answer (FR-AUT-017). One synchronization runs at a time: what asks for one
+meanwhile does not cut it, another follows it.
 So that a version committed late is never skipped, writers are serialized with transaction-scoped
 advisory locks: one per user and, for rows of shopping lists and groups, one per list or group, taken
 in a fixed order (the user, then lists and groups by id). The feed waits for the same locks before it

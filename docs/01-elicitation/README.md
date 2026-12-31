@@ -21,7 +21,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 
 | Code | Domain | Status | FR | BR | UI | Open Q (blocking) | Catalog |
 |---|---|---|---|---|---|---|---|
-| AUT | Authentication & user profile | built | 16 | 17 | 3 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
+| AUT | Authentication & user profile | built | 17 | 17 | 4 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
 | HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
 | ACC | Accounts | specified | 43 | 47 | 14 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 8 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 2 | 3 | 2 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **273** | **279** | **73** | **1 (0)** | |
+| | **Total** | | **274** | **279** | **74** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.
