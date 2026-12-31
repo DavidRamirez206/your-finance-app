@@ -127,7 +127,8 @@ Private to the owner.
 - **AC-HOM-002-04 — General accounts and pockets (BR-STA-014, BR-ACC-032, DEC-310)**
   Given a general account with 200,000.00, a savings account with 100,000.00, of which 40,000.00 are in a pocket, and an investment account with 650,000.00
   When the home is shown
-  Then the available money is 260,000.00, and the system says which accounts it adds and that what is in pockets is not in it
+  Then the available money is 260,000.00
+  And, when the user asks how it is computed, the system says which accounts it adds, that what is in pockets is taken off, and that neither what the credit cards let them spend nor the accounts excluded from statistics count (DEC-324)
 
 **Edge cases**
 - None.

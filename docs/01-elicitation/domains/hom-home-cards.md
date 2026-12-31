@@ -24,7 +24,7 @@ BUD, GOL); the image rendering is in XCT.
 - **Statement:** The home always starts with the net worth card, followed by the accounts card, the gauges card and the latest transactions card. These four cards cannot be removed or moved (DEC-168, DEC-185, DEC-243).
 - **Source:** SRC L123; DEC-039, DEC-243
 - **Status:** confirmed
-- **Screen notes:** UI-HOM-002
+- **Screen notes:** UI-HOM-002, UI-HOM-011
 
 ### FR-HOM-003 — Default movable cards
 

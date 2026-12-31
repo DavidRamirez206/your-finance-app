@@ -2908,3 +2908,11 @@
 - **Answers:** —
 - **Decision:** Wherever a language is chosen, before signing in and in the profile, the languages are named in the one the app is in: "English" and "Spanish" in English, "Inglés" and "Español" in Spanish. Their order does not change with the language, so touching one does not move them.
 - **Changes:** UI-AUT-001; amends DEC-228, which named each one in its own language.
+
+### DEC-324 — The available money under its title, explained on request
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** In the net worth card of the home, the value of the available money goes under its title. How it is computed is no longer always at sight: a small information mark beside the title opens and closes it. The explanation says what is added, that what is in pockets is taken off, and what does not count: what the credit cards let the user spend and the accounts excluded from statistics.
+- **Changes:** UI-HOM-011 (new); AC-HOM-002-04 (amended); amends DEC-310, whose note was always shown.

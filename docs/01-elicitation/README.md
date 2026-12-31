@@ -22,7 +22,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | Code | Domain | Status | FR | BR | UI | Open Q (blocking) | Catalog |
 |---|---|---|---|---|---|---|---|
 | AUT | Authentication & user profile | built | 17 | 17 | 4 | 0 (0) | [aut-authentication.md](domains/aut-authentication.md) |
-| HOM | Home & dashboard cards | specified | 16 | 7 | 10 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
+| HOM | Home & dashboard cards | specified | 16 | 7 | 11 | 0 (0) | [hom-home-cards.md](domains/hom-home-cards.md) |
 | ACC | Accounts | specified | 43 | 47 | 14 | 0 (0) | [acc-accounts.md](domains/acc-accounts.md) |
 | CUR | Currencies & exchange rates | built | 7 | 8 | 2 | 0 (0) | [cur-currencies.md](domains/cur-currencies.md) |
 | TRX | Transactions | built | 34 | 34 | 7 | 0 (0) | [trx-transactions.md](domains/trx-transactions.md) |
