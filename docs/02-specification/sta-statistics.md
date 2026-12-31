@@ -46,7 +46,7 @@ March transactions (all in COP, all in included accounts unless stated):
 | expense | in "Old" (excluded) | 250,000.00 |
 
 Derived: March income 6,000,000.00; March expenses 2,824,000.00; liquid balance (cash, checking,
-savings) 11,200,000.00; overall balance 2,300,000.00. Average monthly expenses of December–February:
+savings; S1 has no general account) 11,200,000.00; overall balance 2,300,000.00. Average monthly expenses of December–February:
 2,800,000.00.
 
 ## 2. Entities
@@ -892,7 +892,7 @@ Private to the owner.
 
 **Main flow**
 1. The system classifies balances and debts (BR-STA-015) at the latest rate; past points of the trend use each account and debt as it stood that day, at that day's rate (BR-CUR-006, DEC-165).
-2. It shows net worth, its trend over the period, assets by account type, and liquidity = (cash + checking + savings) ÷ assets.
+2. It shows net worth, its trend over the period, assets by account type, and liquidity = (cash + checking + savings + general) ÷ assets.
 
 **Alternative and error flows**
 - None.
@@ -924,12 +924,16 @@ Private to the owner.
   Given a lent debt of 100.00 USD outstanding the whole month, with rates of 4,000 on March 5 and 4,200 on March 25
   When the trend shows those two days
   Then the debt counts 400,000.00 and 420,000.00; on a day without a rate it is left out
+- **AC-STA-021-05 — A general account is money to use now (BR-STA-014, DEC-310)**
+  Given a savings account with 100,000.00, of which 40,000.00 are in a pocket, a general account with 200,000.00, a bonus account with 50,000.00 and an investment account with 650,000.00
+  When liquidity is shown
+  Then it is 30%, of a liquid balance of 300,000.00
 
 **Edge cases**
 - Borrowed debts with a person are liabilities; borrowing tracked inside a loan account is counted once, through the account.
 - A debt created after a point counts 0 at that point.
 
-**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052, DEC-165 · SRC L195
+**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052, DEC-165, DEC-310 · SRC L195
 
 ### FR-STA-022 — Gauge values
 

@@ -133,7 +133,7 @@ transactions are newer on the same account (BR-TRX-010).
 - BR-ACC-008 — Currency, type and initial balance are locked once the account has transactions.
 - BR-ACC-009 — An account referenced by anything cannot be deleted.
 - BR-ACC-015 — An installment plan keeps the rate it was created with unless the user says otherwise.
-- BR-ACC-027 — A debit card always has a savings or checking account and no balance of its own; a credit card may have the one it is paid from.
+- BR-ACC-027 — A debit card always has a savings, checking or general account and no balance of its own; a credit card may have the one it is paid from.
 - BR-ACC-030 — A card has at most one handling fee, in the currency of the account it is charged to.
 - balance = initialBalance + Σ effects of non-deleted transactions, at all times.
 
@@ -266,7 +266,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 - The account has no transactions (otherwise the type is locked, BR-ACC-008).
 
 **Main flow**
-1. The system offers the ten types.
+1. The system offers the types a new account can have: general, cash, checking, credit card and savings. An account that has another type is also offered its own.
 2. The user picks one; the system records it.
 
 **Alternative and error flows**
@@ -283,10 +283,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 **Acceptance criteria**
 
-- **AC-ACC-002-01 — Eight types offered (DEC-172)**
-  Given a user creating an account
+- **AC-ACC-002-01 — Five types offered (DEC-172, DEC-310)**
+  Given a user creating an account, and another one editing an investment account without transactions
   When they choose the type
-  Then exactly these eight types are offered: general, cash, checking, credit card, savings, bonus, insurance, investment; a loan or a mortgage is recorded as money borrowed from a bank (DEC-172)
+  Then exactly these five types are offered to the first: general, cash, checking, credit card and savings; to the second, investment too. A loan or a mortgage is recorded as money borrowed from a bank (DEC-172)
 - **AC-ACC-002-02 — Type limits income accounts (BR-TRX-003)**
   Given a credit card account "Visa" and a cash account "Wallet"
   When the user records an income
@@ -1252,16 +1252,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 **Actor:** user · **Trigger:** adding a card from the list of accounts, while creating an account, or from an expense or a planned payment of the account; editing a card
 
 **Preconditions**
-- For a debit card, the user has a savings or checking account, their own or joint, that is not disabled.
+- For a debit card, the user has a savings, checking or general account, their own or joint, that is not disabled.
 
 **Main flow**
 1. The system explains that the card has no money of its own and asks which account it spends from.
-2. The user chooses one of their savings or checking accounts, enters the name of the card and, if it has one, its handling fee (FR-ACC-025).
+2. The user chooses one of their savings, checking or general accounts, enters the name of the card and, if it has one, its handling fee (FR-ACC-025).
 3. The system validates the card (BR-ACC-027) and asks the user to confirm (BR-XCT-010).
 4. The user confirms; the card is saved and nothing of the account changes.
 
 **Alternative and error flows**
-- **A1 — There is no savings or checking account:** at step 1 the system says that one is needed and offers creating it; no card can be saved until it exists. Created from the form of a new account, both are saved together (FR-ACC-001).
+- **A1 — There is no savings, checking or general account:** at step 1 the system says that one is needed and offers creating it; no card can be saved until it exists. Created from the form of a new account, both are saved together (FR-ACC-001).
 - **A2 — From an expense:** the account is the one of the expense, and the payment method becomes "debit card" once the card is saved.
 - **A3 — Without account, without a name or too long** (BR-ACC-027): the card is not saved.
 - **A4 — Cancel** (BR-XCT-010): nothing is saved and what was typed stays.
@@ -1276,7 +1276,7 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| account | reference | debit: yes; credit: no | savings or checking account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
+| account | reference | debit: yes; credit: no | savings, checking or general account, enabled | the one of the expense, or the only one available | BR-ACC-027 |
 | name | text | debit: yes | 1–30 characters | — | BR-ACC-027 |
 
 **Acceptance criteria**
@@ -1285,16 +1285,16 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given the savings account "Bank" with 500,000.00, the checking account "Payroll" and an expense of 20,000.00 paid with the debit card "Visa debit" of "Bank"
   When the user renames the card "Mastercard debit", moves it to "Payroll" and deletes it, confirming each time
   Then each change reaches their other devices, the balance of "Bank" stays at 480,000.00 and the expense keeps its payment method
-- **AC-ACC-022-02 — Only savings and checking accounts (BR-ACC-027)**
+- **AC-ACC-022-02 — Only savings, checking and general accounts (BR-ACC-027, DEC-310)**
   Given a new account of each type
   When the user looks for its debit card
-  Then only the savings and the checking accounts offer it, and it is not created with an account changed to another type
+  Then only the savings, the checking and the general accounts offer it, and it is not created with an account changed to another type
 - **AC-ACC-022-03 — Name bounds (BR-ACC-027)**
   Given a user registering a debit card of "Bank"
   When its name is empty, only spaces or 31 characters long
   Then the card is not saved; with 1 to 30 characters it is, without the spaces around it
 - **AC-ACC-022-04 — Creating its account first (A1)**
-  Given a user without savings or checking accounts who adds the debit card "Visa debit"
+  Given a user without savings, checking or general accounts who adds the debit card "Visa debit"
   When they ask for a new savings account, complete "Bank" and confirm
   Then "Bank" exists and "Visa debit" spends from it; before that there was no way to save the card
 - **AC-ACC-022-05 — Apart from the accounts (FR-ACC-007)**
@@ -1303,18 +1303,22 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Then the cards are listed apart from the accounts, "Visa debit" with the name of its account, and the search finds it
 - **AC-ACC-022-06 — A debit card always has its account (BR-ACC-027)**
   Given the debit card "Visa debit" of the savings account "Bank"
-  When the user saves a debit card without an account or on a general account, takes the account away from "Visa debit", or changes "Bank" to the type general
+  When the user saves a debit card without an account or on a cash account, takes the account away from "Visa debit", or changes "Bank" to the type cash
   Then nothing is saved in any of the cases
 - **AC-ACC-022-07 — A credit card may have none (BR-ACC-027)**
   Given a credit card without account
   When the user links it to "Bank" and later deletes "Bank"
   Then the card had "Bank" as the account it is paid from, and stays, without account
+- **AC-ACC-022-08 — An account shows its cards (DEC-310)**
+  Given "Bank" with the debit card "Visa debit", the credit card "Gold", paid from "Bank" and owing 300,000.00, and the credit card "Black", paid from no account
+  When the user consults "Bank"
+  Then "Visa debit" and "Gold", with the 300,000.00 it owes, are among its cards, each leading to its own detail, and "Black" is not
 
 **Edge cases**
 - In a joint account each person registers their own cards; the others do not see them.
 - Two cards can have the same name: a debit card is always seen with its account.
 
-**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-XCT-010 · DEC-195, DEC-235, DEC-247 · SRC L117
+**Traceability:** FR-ACC-022 · BR-ACC-027, BR-TRX-028, BR-XCT-010 · DEC-195, DEC-235, DEC-247, DEC-310 · SRC L117
 
 ### FR-ACC-023 — What a credit card owes and its payment
 

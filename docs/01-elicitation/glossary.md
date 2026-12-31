@@ -12,7 +12,7 @@
 | cash advance | avance | Transfer from a credit card account to another account; it can be repaid in installments. | SRC L192; DEC-044 | defined |
 | payment method | tipo de pago | How a transaction was paid: cash, bank transfer, debit card, credit card, mobile payment or web payment. | SRC L117; DEC-042 | defined |
 | bank transfer | transferencia bancaria | A payment method. Never shortened to "transfer", which is a transaction type. | SRC L117 | defined |
-| debit card | tarjeta débito | Card that spends the money of the savings or checking account it is linked to, which it always has. It has no balance of its own. | SRC L117; DEC-235, DEC-247 | defined |
+| debit card | tarjeta débito | Card that spends the money of the savings, checking or general account it is linked to, which it always has. It has no balance of its own. | SRC L117; DEC-235, DEC-247, DEC-310 | defined |
 | handling fee | cuota de manejo | What a bank charges for having a debit or credit card, used or not. | DEC-248 | defined |
 | latest transaction (of an account) | último registro (de una cuenta) | The non-deleted transaction of an account with no newer transaction on that account. Only it can be fully edited or deleted. | SRC L125-128; DEC-002 | defined |
 | soft delete | softdelete | Deletion that hides a record from balances, lists and statistics while keeping it stored. | DEC-003 | defined |
@@ -62,7 +62,8 @@
 | widget | widget | A piece of the app that the user places on the home screen of their phone. | DEC-239 | defined |
 | advice | consejo | What the user's own figures suggest changing or keeping, with its reason. | DEC-238 | defined |
 | small expense | gasto hormiga | Everyday expense recorded by hand whose amount does not exceed the limit of the user. | DEC-237 | defined |
-| liquid balance | dinero disponible | Balances of cash, checking and savings accounts. | DEC-053 | defined |
+| liquid balance | dinero disponible y en bolsillos | Balances of cash, checking, savings and general accounts. | DEC-053, DEC-310 |
+| available money | dinero disponible | The liquid balance less what the pockets hold. | DEC-168, DEC-253, DEC-310 | defined |
 | pocket | bolsillo | Money of an account set aside under a name; it is still in the account and is not available until it is taken out. | DEC-253 | defined |
 | net worth | patrimonio | Assets minus liabilities. | DEC-052 | defined |
 | recurrence | recurrencia | Repetition rule of a planned payment. | SRC L241-257 | defined |

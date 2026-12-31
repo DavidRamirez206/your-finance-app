@@ -105,7 +105,7 @@ When online, Pending → Active happens immediately and the user does not see th
 - BR-TRX-010 — Full edits and deletions only on a transaction that is the latest of every account it affects.
 - BR-TRX-013 — Deleted transactions are kept but have no effect anywhere.
 - BR-TRX-026 — Payment method "credit card" ⇔ expense on a credit card account.
-- BR-TRX-028 — Payment method "debit card" ⇒ expense on a savings or checking account.
+- BR-TRX-028 — Payment method "debit card" ⇒ expense on a savings, checking or general account.
 - BR-TRX-027 — originalAmount and originalCurrency are both present or both absent, and originalCurrency is never the account's.
 - Each account's balance equals its initial balance plus the effects of its non-deleted transactions.
 
@@ -560,7 +560,7 @@ a group (later release) are read-only for other members.
 
 **Alternative and error flows**
 - **A1 — No method** (BR-TRX-002): the transaction is not saved.
-- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of a savings or checking account the user can register it without leaving what they are recording (FR-ACC-022).
+- **A2 — The account has no debit card registered** (BR-ACC-027): on an expense of a savings, checking or general account the user can register it without leaving what they are recording (FR-ACC-022).
 
 **Postconditions**
 - The method is stored.

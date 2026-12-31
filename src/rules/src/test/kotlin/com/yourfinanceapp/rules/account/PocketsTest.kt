@@ -81,6 +81,23 @@ class PocketsTest {
     }
 
     @Test
+    fun `AC-HOM-002-04 AC-STA-021-05 a general account is money to use now, and a bonus or an investment is not`() {
+        val accounts = listOf(
+            StatAccount("bank", AccountType.SAVINGS, "COP", 10_000_000, pocketedMinor = 4_000_000), StatAccount("wallet", AccountType.GENERAL, "COP", 20_000_000),
+            StatAccount("voucher", AccountType.BONUS, "COP", 5_000_000), StatAccount("fund", AccountType.INVESTMENT, "COP", 65_000_000),
+        )
+        assertEquals(26_000_000, Balances.availableMinor(accounts))
+        assertEquals(30_000_000, Balances.liquidMinor(accounts))
+        assertEquals(0, Balances.liquidity(accounts, lentOutstandingMinor = 0)!!.compareTo(java.math.BigDecimal(30)))
+        assertEquals(0, Balances.availableMinor(accounts.map { it.copy(excludedFromStatistics = true) }))
+    }
+
+    @Test
+    fun `AC-ACC-002-01 a new account is general, cash, checking, savings or a credit card`() {
+        assertEquals(setOf(AccountType.GENERAL, AccountType.CASH, AccountType.CHECKING, AccountType.SAVINGS, AccountType.CREDIT_CARD), AccountType.entries.filter { it.offered }.toSet())
+    }
+
+    @Test
     fun `AC-GOL-001-06 a pocket saves for one goal, and never along with its whole account`() {
         fun link(goal: String? = null, accountGoal: String? = null, chosen: List<String> = emptyList()) = Goals.checkPocketLink(GoalPocket("p", "nequi", goal, accountGoal), "g", chosen)
         assertEquals(RuleResult.ok(Unit), link())

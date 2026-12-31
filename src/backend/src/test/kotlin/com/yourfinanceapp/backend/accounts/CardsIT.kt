@@ -113,19 +113,20 @@ class CardsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-ACC-022-06 BR-ACC-027 a debit card without a savings or checking account is refused`() {
+    fun `AC-ACC-022-06 BR-ACC-027 a debit card without a savings, checking or general account is refused`() {
         val ana = registerUser()
-        val general = opened(ana, "general"); val savings = opened(ana, "savings")
+        val cash = opened(ana, "cash"); val savings = opened(ana, "savings")
         refused("BR-ACC-027", send(ana, "CreateCard", card(UUID.randomUUID(), null)))
-        refused("BR-ACC-027", send(ana, "CreateCard", card(UUID.randomUUID(), general)))
+        refused("BR-ACC-027", send(ana, "CreateCard", card(UUID.randomUUID(), cash)))
         refused("BR-ACC-027", send(ana, "CreateCard", card(UUID.randomUUID(), savings, " ")))
         val visa = debit(ana, savings)
         refused("BR-ACC-027", send(ana, "UpdateCard", card(visa, null)))
         // The account keeps a type that has cards while it has one.
-        refused("BR-ACC-027", send(ana, "UpdateAccount", account(savings, "general")))
+        refused("BR-ACC-027", send(ana, "UpdateAccount", account(savings, "cash")))
         ok(send(ana, "UpdateAccount", account(savings, "checking")))
-        ok(send(ana, "DeleteCard", mapOf("id" to visa)))
         ok(send(ana, "UpdateAccount", account(savings, "general")))
+        ok(send(ana, "DeleteCard", mapOf("id" to visa)))
+        ok(send(ana, "UpdateAccount", account(savings, "cash")))
     }
 
     @Test
@@ -218,15 +219,15 @@ class CardsIT : IntegrationTest() {
     }
 
     @Test
-    fun `BR-TRX-028 only an expense of a savings or checking account is paid by debit card`() {
+    fun `BR-TRX-028 only an expense of a savings, checking or general account is paid by debit card`() {
         val ana = registerUser()
-        val accounts = listOf("savings", "checking", "general").associateWith { opened(ana, it) }
-        for (type in listOf("savings", "checking")) {
+        val accounts = listOf("savings", "checking", "general", "bonus").associateWith { opened(ana, it) }
+        for (type in listOf("savings", "checking", "general")) {
             val (id, answer) = expense(ana, accounts.getValue(type), "debit_card")
             ok(answer)
             assertEquals("debit_card", asUser(ana) { it.sql("select payment_method from app.transaction where id = ?").param(id).query(String::class.java).single() })
         }
-        assertEquals("BR-TRX-028", expense(ana, accounts.getValue("general"), "debit_card").second.ruleId)
+        assertEquals("BR-TRX-028", expense(ana, accounts.getValue("bonus"), "debit_card").second.ruleId)
     }
 
     @Test

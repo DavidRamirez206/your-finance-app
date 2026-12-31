@@ -15,11 +15,17 @@ enum class AccountType(val code: String, val acceptsIncome: Boolean, val accepts
     LOAN("loan", true, true, true),
     MORTGAGE("mortgage", true, true, true);
 
-    /** BR-ACC-027: a debit card takes its money from a savings or checking account. */
-    val acceptsDebitCard: Boolean get() = this == SAVINGS || this == CHECKING
+    /** BR-STA-014: money the user can use now, also that of a digital wallet, which is a general account. */
+    val isLiquid: Boolean get() = this == GENERAL || this == CASH || this == CHECKING || this == SAVINGS
+
+    /** BR-ACC-027: a debit card takes its money from a savings, checking or general account. */
+    val acceptsDebitCard: Boolean get() = isLiquid && this != CASH
 
     /** BR-ACC-032: money is set aside in pockets where it is kept to be spent. */
-    val acceptsPockets: Boolean get() = this == GENERAL || this == SAVINGS || this == CHECKING || this == CASH
+    val acceptsPockets: Boolean get() = isLiquid
+
+    /** FR-ACC-002: whether a new account can have this type; the accounts that already have another one keep it. */
+    val offered: Boolean get() = isLiquid || this == CREDIT_CARD
 
     companion object {
         fun fromCode(code: String): AccountType = entries.first { it.code == code }

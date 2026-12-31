@@ -22,8 +22,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-002 — Account types
 
-- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. The system shall say what each type is for. A debit card is not a type of account (FR-ACC-022).
-- **Source:** SRC L47; DEC-235
+- **Statement:** Every account has one type: general, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. A new account can be general, cash, checking, savings or credit card; the other types stay on the accounts that have them. The system shall say what each type is for. A debit card is not a type of account (FR-ACC-022).
+- **Source:** SRC L47; DEC-172, DEC-235, DEC-310
 - **Status:** confirmed
 - **Rules:** BR-TRX-003
 
@@ -175,8 +175,8 @@ that move balances are in TRX; currencies in CUR.
 
 ### FR-ACC-022 — Cards
 
-- **Statement:** The user can register debit cards, each with its name and the savings or checking account it spends from, change both and delete the card, after confirming. The user can say from which savings or checking account each of their credit cards is paid, or from none.
-- **Source:** SRC L117; DEC-235, DEC-247
+- **Statement:** The user can register debit cards, each with its name and the savings, checking or general account it spends from, change both and delete the card, after confirming. The user can say from which savings, checking or general account each of their credit cards is paid, or from none. Each account shows its debit cards and the credit cards paid from it.
+- **Source:** SRC L117; DEC-235, DEC-247, DEC-310
 - **Status:** confirmed
 - **Rules:** BR-ACC-027, BR-TRX-028, BR-XCT-010
 - **Screen notes:** UI-ACC-002, UI-ACC-004, UI-ACC-005, UI-TRX-004
@@ -599,9 +599,9 @@ that move balances are in TRX; currencies in CUR.
 
 ### BR-ACC-027 — Cards and their account
 
-- **Rule:** A debit card always has an account, of type savings or checking and enabled, and a name of 1 to 30 characters, spaces counted. A user without such an account cannot create one. An account can have several. The card has no balance: what is paid with it leaves its account. A credit card has the name, debt and limit of its own record and can have no account, or the savings or checking account it is paid from. An account with cards cannot change to a type that has none. Deleting an account deletes its debit cards and leaves its credit cards without account. Deleting a debit card changes no transaction; a credit card is deleted with its own record. The debit card of a disabled account does not change, except to move to another account (DEC-195).
+- **Rule:** A debit card always has an account, of type savings, checking or general and enabled, and a name of 1 to 30 characters, spaces counted. A user without such an account cannot create one. An account can have several. The card has no balance: what is paid with it leaves its account. A credit card has the name, debt and limit of its own record and can have no account, or the savings, checking or general account it is paid from. An account with cards cannot change to a type that has none. Deleting an account deletes its debit cards and leaves its credit cards without account. Deleting a debit card changes no transaction; a credit card is deleted with its own record. The debit card of a disabled account does not change, except to move to another account (DEC-195).
 - **On violation:** The card is not saved and the user is told why.
-- **Source:** DEC-235, DEC-247
+- **Source:** DEC-235, DEC-247, DEC-310
 - **Status:** confirmed
 - **Applies to:** FR-ACC-001, FR-ACC-009, FR-ACC-010, FR-ACC-022
 
