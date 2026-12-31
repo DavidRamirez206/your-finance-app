@@ -239,6 +239,10 @@ Each user sees only their notifications.
   Given a phone that shows "Rent is due today" and "Water is due today" since yesterday, both still pending
   When "Did you pay Rent?" is shown
   Then the phone shows that one and the one of "Water", and the inbox has the three
+- **AC-NOT-004-04 — Several together (DEC-328)**
+  Given a phone that shows the reminder of "Rent"
+  When the one of "Water" and the alert of a budget are shown
+  Then the three are in one group, each with its own answers and what it opens; the group itself opens the inbox; and once the three are gone, the group is gone too
 
 **Edge cases**
 - None.

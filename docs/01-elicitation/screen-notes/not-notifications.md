@@ -58,3 +58,10 @@
 - **Detail:** "Weekly summary" with its switch and its time, which says that it comes on Mondays. The notification leads to the history, in the week it tells.
 - **Source:** DEC-318
 - **Related:** FR-NOT-011, BR-NOT-012
+
+### UI-NOT-009 — The notifications of the app together
+
+- **Where:** The notification list of the phone.
+- **Detail:** Two or more are under one header with the name of the app; the phone shows how many there are and opens and closes them. Touching the header while it is closed opens the inbox. One alone has no header.
+- **Source:** DEC-328
+- **Related:** FR-NOT-004

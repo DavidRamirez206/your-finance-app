@@ -2944,3 +2944,11 @@
   - its example shows the whole sum, from the figures it starts with to the result;
   - what depends on the bank or on a common guide is told as such, never as a rule of the app.
 - **Changes:** FR-XCT-013, UI-XCT-011 (amended); AC-XCT-013-02 (new).
+
+### DEC-328 — The notifications of the app are together on the phone
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** Two or more notifications of the app on the phone are together under one header that opens and closes, instead of filling the list. Each one keeps its text, its answers and what it opens, and can be removed alone. What opens the group itself leads to the inbox, where all of them are. With only one there is no group, and the header makes no sound of its own.
+- **Changes:** FR-NOT-004 (amended); UI-NOT-009, AC-NOT-004-04 (new).

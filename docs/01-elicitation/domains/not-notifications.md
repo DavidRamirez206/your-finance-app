@@ -35,11 +35,12 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-004 — Push notifications
 
-- **Statement:** The system shall deliver each notification to the inbox and, if its type is on, as a push notification on the user's devices.
-- **Source:** SRC L174-178
+- **Statement:** The system shall deliver each notification to the inbox and, if its type is on, as a push notification on the user's devices, where several of them are kept together.
+- **Source:** SRC L174-178; DEC-328
 - **Status:** assumed
 - **Assumption:** The source describes the inbox; push delivery is implied by reminders and alerts that must reach the user outside the app.
 - **Rules:** BR-NOT-002, BR-NOT-014
+- **Screen notes:** UI-NOT-009
 
 ### FR-NOT-005 — App usage reminder
 
