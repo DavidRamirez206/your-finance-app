@@ -72,7 +72,10 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         (tables + "tombstone").joinToString("\nunion all\n", "select sum(n) from (", ") as each") { """select count(*) as n from app."$it" t where t.version > :since""" }
     }
 
-    /** [count] also asks how much is left after the page: a first download tells the user how far it is (DEC-322). */
+    /**
+     * [count] also asks how much is left after the page: a first download tells the user how far it is (DEC-322). The phone does so
+     * once it knows whose data it is, in their language and their mode, so the account comes in its first page wherever its row is.
+     */
     @GetMapping("/v1/changes")
     fun changes(
         @RequestParam(defaultValue = "0") since: Long,
@@ -86,7 +89,7 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
         val counting = if (count) countQuery else null
         val userId = CurrentUser.of(request)
         return userTransaction.runAfterSharedWriters(userId) { db ->
-            val page = page(db, userId, query, since, size)
+            val page = page(db, userId, query, since, size, withAccount = count && since == 0L)
             if (counting == null) page else page.copy(remaining = if (page.more) db.sql(counting).param("since", page.cursor).query(Long::class.java).single() else 0)
         }
     }
@@ -94,12 +97,14 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
     /** What the page query answers: a row, or the deletion of one when [row] is null. */
     private class Item(val table: String, val id: UUID?, val version: Long, val row: String?)
 
-    private fun page(db: JdbcClient, userId: UUID, query: String, since: Long, size: Int): ChangePage {
+    private fun page(db: JdbcClient, userId: UUID, query: String, since: Long, size: Int, withAccount: Boolean): ChangePage {
         // One more than the page, to know whether there is another.
         val items = db.sql(query).param("since", since).param("size", size + 1)
             .query { rs, _ -> Item(rs.getString("source"), rs.getObject("id", UUID::class.java), rs.getLong("version"), rs.getString("row")) }.list()
         val taken = items.take(size)
-        val changes = taken.filter { it.row != null }.map { Change(it.table, it.version, exact.readTree(it.row)) }
+        // Changed after the rest of the page, it comes here and again in its place: the cursor does not move for it.
+        val account = if (withAccount) account(db).filter { own -> taken.none { it.version == own.version } } else emptyList()
+        val changes = (taken + account).filter { it.row != null }.map { Change(it.table, it.version, exact.readTree(it.row)) }
         details.complete(db, userId, changes.groupBy({ it.table }, { it.row as ObjectNode }))
         return ChangePage(
             changes = changes,
@@ -108,6 +113,10 @@ class ChangeFeedController(private val userTransaction: UserTransaction, private
             more = items.size > size,
         )
     }
+
+    private fun account(db: JdbcClient): List<Item> =
+        db.sql("select t.version, to_jsonb(t)::text as row from app.app_user t where t.id = app.current_user_id()")
+            .query { rs, _ -> Item("app_user", null, rs.getLong("version"), rs.getString("row")) }.list()
 
     /** 4000.000000000000 is written as 4000, never as 4E+3. */
     private object PlainNumbers : JsonNodeFactory(true) {

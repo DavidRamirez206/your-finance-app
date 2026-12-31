@@ -948,6 +948,10 @@ A user sees and edits only their own profile.
   Given Ana with an account under its minimum balance and a debt closed last month, both among what has arrived
   When the rest of her data is still arriving
   Then no reminder, alert nor celebration is raised
+- **AC-AUT-017-07 — Told from the first part**
+  Given Ana with 2,000 transactions who last changed her language to Spanish, and logs in on a phone in English
+  When the first part of her data arrives
+  Then she is told how much of it is there, in Spanish
 
 **Edge cases**
 - A user who has just registered downloads the default categories in the same way, in one part.

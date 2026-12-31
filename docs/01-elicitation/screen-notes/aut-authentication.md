@@ -29,6 +29,6 @@
 ### UI-AUT-004 — First download
 
 - **Where:** After logging in for the first time on a phone, until the data of the account is there. Never when the app is opened with the data already on the phone.
-- **Detail:** "Preparing your finances…" under an animation of the app's own: a coin that climbs a few bars in the colors of the theme, each a little higher, and starts over. Below, a bar goes from 0 to 100 % with its figure beside it; it moves with what has really arrived and is seen full before the home opens. When the server does not answer for 4 seconds a line says so and an action lets the user go in while the rest arrives. With the animations removed the coin rests on the last bar and the bar jumps to each value.
+- **Detail:** "Preparing your finances…" under an animation of the app's own: a coin that climbs a few bars in the colors of the theme, each a little higher, and starts over. Below, a bar goes from 0 to 100 % with its figure beside it; it moves with what has really arrived and is seen full before the home opens, whole. It is already in the language, the theme and the mode of the account: what was there while logging in stays until they come, 2 seconds at most. When the server does not answer for 4 seconds a line says so and an action lets the user go in while the rest arrives. With the animations removed the coin rests on the last bar and the bar jumps to each value.
 - **Source:** DEC-322
 - **Related:** FR-AUT-017, NFR-PERF-006
