@@ -64,11 +64,21 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-008 — Notifications blocked by the device
 
-- **Statement:** The system shall tell the user, in the notification preferences, when the device does not let the app show notifications, and give access to the device setting that allows them.
-- **Source:** DEC-292
+- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; closing the question leaves the rest of the app to use. The user can send themselves a test notification, and is told when the device holds the reminders of the app while it is closed.
+- **Source:** DEC-292, DEC-314, DEC-316
 - **Status:** confirmed
 - **Depends on:** FR-NOT-003, FR-NOT-004
-- **Screen notes:** UI-NOT-004
+- **Applied by:** FR-ACC-004, FR-ACC-005, FR-ACC-020, FR-BUD-006, FR-BUD-007, FR-PLN-006, FR-WAR-003
+- **Screen notes:** UI-NOT-004, UI-NOT-005, UI-NOT-006
+
+### FR-NOT-009 — Notifications without a connection
+
+- **Statement:** The system shall notify the user on the device, also without a connection, of what the device can know by itself: the reminders of planned payments, overdue debts, warranties and app usage, and the alerts of the user's own accounts, budgets and goals.
+- **Source:** DEC-313
+- **Status:** confirmed
+- **Depends on:** FR-NOT-004
+- **Rules:** BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010
+- **Screen notes:** UI-NOT-007
 
 ## Business rules
 
@@ -151,10 +161,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 - **Rule:** A notification that both the server and a device can raise has one identity, made from the user and what it tells: the kind, the item and its date or the change that caused it. Whoever raises it second finds it already there: it is one entry in the inbox and it is shown once on each device. Opening or clearing it anywhere counts for both.
 - **On violation:** —
-- **Source:** ADR-0043, ADR-0044
-- **Status:** assumed
-- **Assumption:** The product owner asked for notifications that also come without a connection (2026-12-30); that they are never repeated is the team's reading of it.
-- **Applies to:** FR-NOT-001, FR-NOT-004, FR-NOT-005, FR-PLN-006
+- **Source:** DEC-313
+- **Status:** confirmed
+- **Applies to:** FR-NOT-001, FR-NOT-004, FR-NOT-005, FR-NOT-009, FR-PLN-006
 
 ### BR-NOT-011 — Texts of the reminders
 

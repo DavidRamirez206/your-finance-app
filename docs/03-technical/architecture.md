@@ -326,6 +326,13 @@ inbox and, after the transaction commits, pushed through Firebase Cloud Messagin
 the user (ADR-0012); a type turned off produces neither (BR-NOT-002). A push is a high-priority data message with its
 texts, which the app shows; a reminder that only makes sense today carries the end of the day as its limit.
 
+The phone raises the reminders and the alerts of the user's own money by itself, with or without a connection (ADR-0044,
+FR-NOT-009). `NoticeWatch` listens to the local tables, the preferences and what the phone allows: after a change it looks
+at the alerts (`MoneyAlerts`) and sets one alarm for the next reminder (`Reminders`, `SystemReminderAlarm`). The alarm, a
+restart of the phone, a new clock or time zone and a change of the permission arrive at `ReminderReceiver`. Everything that
+is shown goes through `NoticeBoard`, which writes the inbox entry and remembers its id, so what the server and the phone
+both tell is shown once.
+
 Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that
 implement `ChangesForOthers` name the affected users, never the author. After the transaction commits,
 `ChangeNotices` sends each of them one FCM data message `{"type":"changes"}` without text, normal

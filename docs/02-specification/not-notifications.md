@@ -56,7 +56,8 @@ warranty reminders (WAR).
 | event | accounts, budgets, goals, sharing, unsynced transactions | when the condition becomes true, once per crossing |
 
 The unsynced-transactions notification is raised on the device, which is the only party that knows an
-upload stopped; its inbox entry exists only on that device.
+upload stopped; its inbox entry exists only on that device. The reminders and the alerts that the device can know are
+raised by it too, also without a connection (FR-NOT-009).
 
 ## 6. Permissions
 
@@ -343,32 +344,159 @@ Each user sees only their notifications.
 
 ### FR-NOT-008 — Notifications blocked by the device
 
-**Actor:** user, system · **Trigger:** opening the notification preferences, or coming back to them
+**Actor:** user, system · **Trigger:** entering the app, coming back to it, or a change of what the device allows
+
+**Preconditions**
+- The user is signed in and, with the app lock on, has unlocked it.
 
 **Main flow**
-1. The system checks whether the device lets the app show notifications: the permission of the app and the category its notifications belong to.
-2. If either is blocked, the system says that notifications are only seen inside the app and gives access to the device setting that allows them.
-3. When the user comes back, the system checks again.
+1. The system checks whether the device lets the app show notifications: the permission of the app, and the kinds of notifications that the user has not silenced on the device.
+2. When it does not, the system asks the user to allow them, saying what is lost without them.
+3. The user accepts: the system asks the device for the permission or, when the device no longer asks, gives access to its setting.
+4. When they are allowed, the system sends one notification that shows how they arrive, and every option about notifications can be used.
 
 **Alternative and error flows**
-- **A1 — The device setting cannot be opened**: the user is told.
+- **A1 — The user closes the question**: the rest of the app is used as usual, and the system asks again the next time the user enters the app.
+- **A2 — The user refuses the permission**: as A1.
+- **A3 — The device setting cannot be opened**: the user is told.
+- **A4 — Only one kind is silenced**: the system does not ask; only the options of that kind cannot be used, and the way to allow it leads to that kind.
+- **A5 — The device does not allow alarms at an exact minute**: the reminders come within the 10 minutes after their time, and the notification preferences say so and give access to the device setting.
+- **A6 — The device restricts the app while it is closed (DEC-316)**: the notification preferences say that the reminders may not arrive until the app is opened, and give access to the device setting; every option can still be used.
+
+**Options about notifications**
+
+| Option | Type | Defined in |
+|---|---|---|
+| Types on or off, their times and the days of the warranty reminders | each one its own | FR-NOT-003, FR-WAR-003 |
+| Balance alerts of an account and of a joint account | accounts | FR-ACC-004, FR-ACC-005, FR-ACC-020 |
+| Alerts of a budget | budgets | FR-BUD-006, FR-BUD-007 |
+| Reminders of a planned payment and their time | planned payments | FR-PLN-006 |
+| Test notification | any that is not silenced | this requirement |
 
 **Postconditions**
-- The state of each type (FR-NOT-003) does not change; the inbox keeps receiving every notification (FR-NOT-001).
+- What the user had chosen in those options has not changed.
 
 **Acceptance criteria**
 
 - **AC-NOT-008-01 — Blocked, it is said**
-  Given a device that blocks the notifications of the app, or their category
+  Given a device that blocks the notifications of the app
   When the notification preferences open
-  Then the user is told, with access to the device setting
+  Then the user is told, with the way to allow them
 - **AC-NOT-008-02 — Allowed afterwards**
-  Given the notice of AC-NOT-008-01
+  Given the notice of AC-NOT-008-01, on a device that no longer asks for the permission
   When the user allows the notifications in the device setting and comes back
   Then the notice is gone and no preference has changed
 - **AC-NOT-008-03 — Allowed, nothing is said**
   Given a device that allows the notifications of the app
   When the notification preferences open
-  Then there is no notice
+  Then there is no notice and every option can be used
+- **AC-NOT-008-04 — Asked each time the user enters**
+  Given a device that blocks the notifications of the app
+  When Ana opens the app, leaves it and enters again
+  Then she is asked to allow them both times, and not when she comes back from taking a photo that the app asked for
+- **AC-NOT-008-05 — The question can be closed**
+  Given the question of AC-NOT-008-04
+  When Ana closes it
+  Then she records an expense as usual, and she is asked again the next time she enters
+- **AC-NOT-008-06 — No option about notifications can be used**
+  Given a device that blocks the notifications of the app, and "Wallet" with a minimum balance alert at 500.00
+  When Ana opens each option of the table above
+  Then none of them can be changed, each one says why with the way to allow the notifications, and the alert of "Wallet" stays at 500.00
+- **AC-NOT-008-07 — One kind silenced**
+  Given a device where only the alerts of the app are silenced
+  When Ana edits an account and a planned payment
+  Then the balance alerts cannot be used and it is said that alerts are silenced, and the reminders of the planned payment can
+- **AC-NOT-008-08 — What came meanwhile (DEC-313)**
+  Given a device that blocks the notifications of the app, the reminder of "Rent" at 09:00 today and the one of "Water" yesterday
+  When Ana allows them at 10:00
+  Then the one of "Rent" is shown and the one of "Water" is not; both are in the inbox
+- **AC-NOT-008-09 — Test notification**
+  Given a device that allows the notifications of the app
+  When Ana sends herself a test notification
+  Then it arrives at once and is not in the inbox
+- **AC-NOT-008-10 — Without alarms at the exact minute**
+  Given a device that allows the notifications of the app but not alarms at an exact minute
+  When the reminder of "Rent" is due at 09:00
+  Then it arrives between 09:00 and 09:10, and the notification preferences say it
+- **AC-NOT-008-11 — Restricted while the app is closed (DEC-316)**
+  Given a device that allows the notifications of the app and restricts it while it is closed
+  When Ana opens the notification preferences
+  Then she is told that the reminders may not arrive until she opens the app, with the way to change it, and every option can be used
 
-**Traceability:** FR-NOT-008 · FR-NOT-001, FR-NOT-003, FR-NOT-004 · DEC-292
+**Edge cases**
+- The permission is taken away while the app is closed: the user is asked the next time they enter.
+- The question waits while the app is locked, and a celebration waits until the question is closed.
+- An option that was open when the notifications were blocked cannot be used from that moment.
+
+**Traceability:** FR-NOT-008 · FR-NOT-001, FR-NOT-003, FR-NOT-004, BR-NOT-002 · DEC-292, DEC-313, DEC-314, DEC-315, DEC-316
+
+### FR-NOT-009 — Notifications without a connection
+
+**Description:** What the device can know by itself is told by the device, with or without a connection.
+
+**Actor:** system · **Trigger:** the moment of a reminder; a change recorded on the device
+
+**Preconditions**
+- A user is signed in on the device, and its type is on (BR-NOT-002).
+
+**Main flow**
+1. The device knows the next moment at which it has something to tell: the reminders of the planned payments, the overdue debts, the warranties and the app usage, at the times of BR-NOT-005. When that moment comes, it tells what is due.
+2. After each change recorded on the device, it looks at the alerts that are on: the balances of the user's own accounts, their budgets and their goals. One whose condition starts to hold is told at once (BR-NOT-006).
+3. Each notification is written in the inbox and shown, unless it was already told on the device (BR-NOT-010).
+
+**Alternative and error flows**
+- **A1 — The device was off at that moment**: what is still of the same day is told when it is turned on; an overdue debt and a warranty also on a later day.
+- **A2 — The first time the device looks, or its clock goes back**: what was due before is not told.
+- **A3 — Answered meanwhile**: a payment made or skipped, or a debt closed, is not told; if it had been, its notification leaves the device.
+- **A4 — The session ended**: nothing is told.
+
+**Postconditions**
+- The notification is in the inbox once, on this device and, when there is a connection, on the others.
+
+**Data and validations**
+
+| What is told | From | Without a connection |
+|---|---|---|
+| Reminders of planned payments, and the share of a shared fixed expense | what the device has | yes |
+| Overdue debts, warranties, app usage | what the device has | yes |
+| Balance alerts of the user's own accounts, budgets, goals | what the device has | yes, for what changed on the device |
+| Alerts of joint accounts, shared things, friends | what others do | no |
+
+**Acceptance criteria**
+
+- **AC-NOT-009-01 — A reminder without a connection (BR-NOT-005)**
+  Given a device without a connection since 2026-03-10, and "Rent" due 2026-03-11 reminded on the due date at 09:00
+  When 2026-03-11 09:00 arrives, with the app closed
+  Then the reminder of "Rent" is shown at 09:00 and is in the inbox
+- **AC-NOT-009-02 — An alert without a connection (BR-NOT-006)**
+  Given a device without a connection, and "Wallet" with 100,000.00 and a minimum balance alert at 50,000.00
+  When Ana records an expense of 60,000.00 and then another of 10,000.00
+  Then she is told once that the balance of "Wallet" is 40,000.00, and nothing with the second expense
+- **AC-NOT-009-03 — Told once (BR-NOT-010)**
+  Given the alert of AC-NOT-009-02
+  When the device connects, the expense is uploaded and the server tells the same alert
+  Then it is not shown again, and the inbox has one entry
+- **AC-NOT-009-04 — The device was off**
+  Given "Rent" due 2026-03-11 reminded on the due date at 09:00, and the device off from 08:00
+  When it is turned on at 18:30 of that day
+  Then the reminder is shown then; and turned on at 08:00 of the next day, it is not
+- **AC-NOT-009-05 — The first time, and a clock that goes back**
+  Given "Rent" due today and reminded at 09:00
+  When Ana signs in on a new device at 10:00
+  Then the device does not tell the reminder of 09:00; and when the clock of the device is set to 08:00 of that day, what was told is not told again
+- **AC-NOT-009-06 — Answered meanwhile**
+  Given the reminder of "Rent" shown at 09:00
+  When Ana confirms the payment at 09:30 from the app
+  Then the reminder leaves the device, and the inbox keeps it
+- **AC-NOT-009-07 — The session ended**
+  Given "Rent" due 2026-03-11 reminded at 09:00
+  When Ana signs out on 2026-03-10
+  Then the device tells nothing on 2026-03-11
+
+**Edge cases**
+- The time zone of the device changes: the next moment is worked out again with the new one.
+- The type is turned off or its time changes: the next moment is worked out again at once.
+- Two devices without a connection tell the same reminder: each one shows it once, and the inbox has one entry.
+- An alert that is turned on while its condition holds says nothing until it stops holding and holds again (BR-NOT-006).
+
+**Traceability:** FR-NOT-009 · FR-NOT-004, BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010 · DEC-313, DEC-315

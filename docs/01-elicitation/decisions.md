@@ -2780,3 +2780,44 @@
   - The reminder of a planned payment says in its title how long is left ("Rent is due tomorrow") and in its body the amount and something useful to do, which varies from one occurrence to another.
   - The reminder of a warranty and the one of a share also say how long is left.
 - **Changes:** BR-NOT-011 (new).
+
+### DEC-313 — Notifications also come without a connection
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:**
+  - What the device can know by itself is told also without a connection: the reminders of the planned payments, the overdue debts, the warranties and the app usage, and the alerts of the user's own accounts, budgets and goals. What other people do still needs a connection.
+  - The server and the device may tell the same thing; the user sees it once.
+  - The first time a device looks, it does not tell what was due before.
+  - What came today while the device did not allow notifications is shown when the user allows them.
+- **Changes:** FR-NOT-009, AC-NOT-008-08, AC-NOT-009-01, AC-NOT-009-02, AC-NOT-009-03, AC-NOT-009-04, AC-NOT-009-05, AC-NOT-009-06, AC-NOT-009-07 (new); BR-NOT-010 (confirmed); ADR-0044.
+
+### DEC-314 — The app asks for the notifications each time, and nothing about them can be used without them
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner), after a beta tester did not know that they were off
+- **Answers:** —
+- **Decision:**
+  - Each time the user enters the app while the device does not let it notify, the app asks to allow it. The question can be closed, and the rest of the app is used as usual.
+  - Meanwhile no option about notifications can be used, wherever it is: the preferences and their times, the alerts of accounts, joint accounts and budgets, and the reminders of planned payments and warranties. Each one says why and gives the way to allow them. What the user had chosen stays as it was.
+  - The inbox can always be read.
+  - A kind of notifications silenced on its own on the device stops only its own options.
+  - The user can send a test notification to themselves.
+- **Changes:** AC-NOT-008-04, AC-NOT-008-05, AC-NOT-008-06, AC-NOT-008-07, AC-NOT-008-09, AC-NOT-008-10, AC-PLN-006-08, UI-NOT-005, UI-NOT-006, UI-NOT-007, UI-PLN-004 (new); FR-NOT-008, UI-NOT-004 (amended); amends DEC-292.
+
+### DEC-315 — Nothing asks at intervals
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Neither the server nor the app asks every so often whether there is something new, whether it is time to do something or whether the device allows the notifications: each one waits for the moment it knows or for the notice that something changed. The safety download every 12 hours (ADR-0029) and the signal that keeps the connection open while the app is used (ADR-0039) stay as they were accepted.
+- **Changes:** ADR-0043, ADR-0044.
+
+### DEC-316 — The app says when the phone holds its reminders
+
+- **Date:** 2026-12-31
+- **Decided by:** team, so that the notifications really arrive (DEC-313)
+- **Answers:** —
+- **Decision:** A device can restrict an app while it is closed, and then its reminders wait until it is opened. When the device says so, the notification preferences tell the user and give the way to change it. Some makers do it without telling the app, so the preferences always say where to allow it.
+- **Changes:** AC-NOT-008-11 (new); FR-NOT-008 (specification), UI-NOT-004, ADR-0044 (amended).

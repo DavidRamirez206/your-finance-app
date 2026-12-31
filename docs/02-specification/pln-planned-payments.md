@@ -465,6 +465,10 @@ Private to the owner.
   Given "Rent" due 2026-04-01, reminded on the due date and 1 day before at 18:45, and the planned-payment reminder time at 09:00
   When 2026-03-31 and 2026-04-01 go by
   Then the user is notified once each day, at 18:45, and never at 09:00; and when its own time is taken away, the next one comes at 09:00
+- **AC-PLN-006-08 — The next reminder is told before saving (BR-PLN-006)**
+  Given it is 10:00 on 2026-04-01
+  When the user sets "Rent" due 2026-04-02 with the reminder 1 day before at 09:00, and then adds the one on the due date
+  Then they are told that no reminder is left to come, and then that the next one comes tomorrow at 09:00
 
 **Edge cases**
 - Reminder "none": nothing is sent.
@@ -475,7 +479,7 @@ Private to the owner.
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-010, BR-NOT-011 · DEC-085, DEC-086, DEC-266, DEC-311, DEC-312 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-010, BR-NOT-011 · DEC-085, DEC-086, DEC-266, DEC-311, DEC-312, DEC-314 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 

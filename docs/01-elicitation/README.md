@@ -30,11 +30,11 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | TAG | Tags | built | 5 | 2 | 1 | 0 (0) | [tag-tags.md](domains/tag-tags.md) |
 | CPT | Counterparties | built | 5 | 4 | 1 | 0 (0) | [cpt-counterparties.md](domains/cpt-counterparties.md) |
 | DBT | Debts | built | 18 | 20 | 2 | 0 (0) | [dbt-debts.md](domains/dbt-debts.md) |
-| PLN | Planned payments & recurrence | specified | 13 | 19 | 3 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
+| PLN | Planned payments & recurrence | specified | 13 | 19 | 4 | 0 (0) | [pln-planned-payments.md](domains/pln-planned-payments.md) |
 | BUD | Budgets | built | 8 | 8 | 2 | 0 (0) | [bud-budgets.md](domains/bud-budgets.md) |
 | GOL | Goals | built | 12 | 9 | 1 | 0 (0) | [gol-goals.md](domains/gol-goals.md) |
 | STA | Statistics & reports | specified | 27 | 18 | 2 | 0 (0) | [sta-statistics.md](domains/sta-statistics.md) |
-| NOT | Notifications | built | 7 | 9 | 3 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
+| NOT | Notifications | built | 9 | 11 | 7 | 0 (0) | [not-notifications.md](domains/not-notifications.md) |
 | SHP | Shopping lists | built | 10 | 8 | 0 | 0 (0) | [shp-shopping-lists.md](domains/shp-shopping-lists.md) |
 | WAR | Warranties | built | 4 | 3 | 1 | 0 (0) | [war-warranties.md](domains/war-warranties.md) |
 | GRP | Group sharing | built | 8 | 6 | 0 | 0 (0) | [grp-group-sharing.md](domains/grp-group-sharing.md) |
@@ -44,7 +44,7 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
 | STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **268** | **269** | **66** | **1 (0)** | |
+| | **Total** | | **270** | **271** | **71** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

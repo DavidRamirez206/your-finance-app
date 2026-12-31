@@ -240,6 +240,9 @@ change feed carry `other`: the public fields of the other user (BR-SOC-002).
 | `sync_state` | last change-feed cursor, clock offset |
 | `daily_summary` | per account and day: income, expense, transfers in/out, closing balance (ADR-0014) |
 | `profile_photo_cache` | the latest downloaded profile photos and their versions |
+| `raised_notification` | id, when it was raised and whether it was shown, for 60 days: what the server and the phone both tell is shown once (ADR-0044) |
+| `fired_alert` | the alerts of balances, budgets and goals whose condition holds, so each crossing is told once (BR-NOT-006) |
+| `notice_state` | until when the reminders were told, and up to which queued change the alerts were looked at (ADR-0044) |
 
 ## 3. How invariants are enforced
 

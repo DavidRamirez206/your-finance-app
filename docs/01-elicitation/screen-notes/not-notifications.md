@@ -27,6 +27,27 @@
 ### UI-NOT-004 — Notifications blocked by the device
 
 - **Where:** Notification settings, above the switches.
-- **Detail:** A card with one line saying that the phone blocks the app's notifications and a button that opens the phone's settings for them. It leaves by itself once they are allowed.
-- **Source:** DEC-292
+- **Detail:** A card with one line saying that the app's notifications are off on this phone, and "Turn on": the phone's own question, or its settings when it no longer asks. Every switch, time and day below is dimmed and does not respond, with what the user had chosen. When they are allowed the card leaves by itself, one notification shows how they arrive, and at the end of the list there is "Send a test notification". With exact alarms not allowed, a card says that the reminders can take up to 10 minutes and leads to the setting; with the app restricted while it is closed, another says that they may not arrive until it is opened. Under the test notification, one line tells where to remove the battery restrictions, for the makers that close the apps without telling them. The list of settings also says "Off on this phone".
+- **Source:** DEC-292, DEC-314, DEC-316
 - **Related:** FR-NOT-008
+
+### UI-NOT-005 — The question at each entry
+
+- **Where:** Over the app, each time the user enters it while the phone does not allow its notifications, once signed in and unlocked.
+- **Detail:** A pop-up with the bell, "Turn on notifications", what is lost without them, "Turn on" and "Close". Coming back from the camera or the photos that the app opened is not entering. A celebration waits until it is closed.
+- **Source:** DEC-314
+- **Related:** FR-NOT-008
+
+### UI-NOT-006 — An option that cannot be used
+
+- **Where:** The alerts of an account, a joint account and a budget, and the reminders of a planned payment and of the warranties; over the inbox, only the line.
+- **Detail:** The option is dimmed and does not respond. Over or under it, one line says that the notifications are off on this phone, or which kind is silenced, with "Turn on".
+- **Source:** DEC-314
+- **Related:** FR-NOT-008
+
+### UI-NOT-007 — Kinds of notifications in the phone
+
+- **Where:** The phone's settings of the app.
+- **Detail:** Reminders (planned payments, debts and warranties), Alerts (balances, budgets, goals and changes not uploaded), Other people (friends, invitations and joint accounts) and Daily record. The first two appear over the screen; the others only arrive.
+- **Source:** DEC-314
+- **Related:** FR-NOT-004, FR-NOT-008, FR-NOT-009
