@@ -32,5 +32,6 @@ Accepted on 2026-12-09:
 
 - Navigation 3 needs `compileSdk` 36 and Compose 1.10: the app moves to `compileSdk` 36 (the target SDK
   does not change), Compose BOM 2026.06.01 (Compose 1.11) and activity-compose 1.13.0. Later BOMs need
-  `compileSdk` 37 and Android Gradle plugin 9, a separate upgrade.
+  `compileSdk` 37 and Android Gradle plugin 9, a separate upgrade (the plugin is at 9 since 2026-12-30; `compileSdk`
+  stays at 36).
 - Notifications open a screen by placing its route on the stack.
