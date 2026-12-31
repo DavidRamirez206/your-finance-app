@@ -44,7 +44,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | Transaction types and origins (BR-DBT-002); debt movements take no category (BR-DBT-010) | `ledger/Transactions.kt` |
 | BR-CUR-002, BR-CUR-005, BR-CUR-006 (rates by date, cross rates, conversion) | `currency/Currency.kt` |
 | BR-BUD-001 to BR-BUD-008 | `budget/Budgets.kt` |
-| BR-GOL-001 to BR-GOL-004, FR-GOL-006 | `goal/Goals.kt` |
+| BR-GOL-001 to BR-GOL-004, BR-GOL-010, FR-GOL-006 | `goal/Goals.kt` |
 | BR-CPT-001, BR-CPT-003, BR-CPT-004, FR-CPT-002 | `counterparty/Counterparties.kt` |
 | BR-XCT-012 (search by fragments, DEC-092) | `text/Search.kt` |
 | FR-TRX-013 to FR-TRX-024: period filters, kind filter, running balance account, allowed actions (BR-TRX-017, BR-TRX-019 to BR-TRX-021) | `ledger/History.kt` |
@@ -66,6 +66,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-NOT-006: after which changes each alert is looked at | `notification/AlertedBy.kt` |
 | BR-NOT-010: the identity of a notification, the same on the server and on a phone | `notification/NotificationKeys.kt` |
 | BR-NOT-011: the texts of the notifications, in English and Spanish | `notification/NotificationTexts.kt` |
+| BR-NOT-012: the week that the weekly summary tells | `notification/WeeklySummary.kt` |
 | BR-STK-001, BR-STK-003, BR-STK-004: the current and the best streak, special days | `streak/Streaks.kt` |
 | BR-WAR-001 to BR-WAR-003 | `warranty/Warranties.kt` |
 | BR-SOC-001, BR-SOC-003, BR-SOC-006, BR-SOC-007 | `social/Social.kt` |

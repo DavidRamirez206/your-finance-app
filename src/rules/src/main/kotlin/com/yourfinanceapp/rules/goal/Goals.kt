@@ -129,6 +129,9 @@ object Goals {
         return GoalReachedOutcome(notify, reachedNotified || notify)
     }
 
+    /** BR-GOL-010: whether [savedMinor] is half of the target or more; an odd target needs the cent that is over. */
+    fun hasHalf(targetMinor: Long, savedMinor: Long): Boolean = savedMinor >= targetMinor - targetMinor / 2
+
     /** FR-GOL-002: the nearest desired date first; equal dates keep the given order. */
     fun listOrder(items: List<GoalListItem>): List<GoalListItem> = items.sortedBy { it.desiredDate }
 }

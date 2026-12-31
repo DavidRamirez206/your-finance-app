@@ -83,7 +83,7 @@ with the user set for row level security (ADR-0022): the SQL stays next to the r
 | `currencies` | `GET /v1/currencies`; `AddCurrency`, `RemoveCurrency` (FR-CUR-002, FR-CUR-003, BR-CUR-004); the rate provider (Frankfurter version 2; COP from BANREP) and the daily job that stores rates and fills `local_rate` |
 | `planned` | `CreatePlannedPayment`, `UpdatePlannedPayment`, `DeletePlannedPayment`, `SkipOccurrence`, `ConfirmOccurrence` (planned payments and installments); the horizon of occurrences and its daily job (ADR-0024) |
 | `installments` | Installment plans with their planned payment and one occurrence per installment (FR-ACC-014, FR-ACC-015, BR-ACC-016) |
-| `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications, every minute (FR-PLN-006, FR-NOT-005, FR-DBT-008, FR-WAR-003, BR-NOT-005, BR-NOT-006); one entry whoever raises it (BR-NOT-010) |
+| `notifications` | Inbox (`MarkNotificationsRead`), preferences and times (`UpdateNotificationPreferences`, `GET /v1/notification-preferences`), devices (`POST /v1/devices`), push through Firebase Cloud Messaging after commit; the scheduled notifications, at the moments the users chose (FR-PLN-006, FR-NOT-005, FR-DBT-008, FR-WAR-003, BR-NOT-005, BR-NOT-006); one entry whoever raises it (BR-NOT-010) |
 | `settings` | `UpdatePreferences`: language, local currency, appearance mode, theme, hide amounts, number format, month start day and email opt-out (BR-AUT-010); automatic names follow the language (BR-PLN-014). `POST /v1/account-deletion`: all data or the profile, only after a sign-in at most 5 minutes old (FR-SET-009, FR-SET-010, BR-SET-008, ADR-0025); the profile's Firebase user is deleted too |
 | `sharing` | Invitations (`POST /v1/invitations`, answer, cancel), leaving and removing members (`DELETE /v1/memberships/…`) of every shared thing, with succession and the hand-over on deletions in the database (FR-SHR-001 to FR-SHR-003, FR-SHR-006, ADR-0030); the invitee and the inviter are notified after commit |
 | `streaks` | `POST /v1/streak/opened`, `GET /v1/streak`: the personal streak, computed when read (FR-STK-001, DEC-158); an opening also answers the day that counted, so the app celebrates it once (DEC-317) |
@@ -97,7 +97,7 @@ configured.
 
 | Job | When | Does |
 |---|---|---|
-| Reminders | on starting, and at each moment some user chose | The scheduled notifications (BR-NOT-006) whose moment came since the last run: planned payments, overdue debts, warranties and the app usage reminder (BR-NOT-005) |
+| Reminders | on starting, and at each moment some user chose | The scheduled notifications (BR-NOT-006) whose moment came since the last run: planned payments, also the day after their date (BR-PLN-006), overdue debts, warranties and the app usage reminder, which names the streak that ends that day (BR-NOT-005, BR-NOT-011). The weekly summary is told by the device alone (BR-NOT-012) |
 | New day | 3 minutes after starting, and when a day begins in the time zone of some user or in UTC | The alerts of the budgets as the days pass (FR-BUD-006), the challenges that ended (FR-GOL-011) and the horizon of planned payments (ADR-0024) |
 | Rates | 1 minute after starting, then every 8 hours | Exchange rates and `local_rate` of transactions (ADR-0005) |
 

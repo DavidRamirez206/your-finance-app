@@ -159,6 +159,68 @@ class GoalsIT : IntegrationTest() {
         assertEquals(1, reached(user).size)
     }
 
+    private fun expense(user: TestUser, account: UUID, amount: Long) {
+        val category = asUser(user) { it.sql("select id from app.category where default_key = 'food_drinks_groceries'").query(UUID::class.java).single() }
+        ok(run(user, "RecordTransaction", mapOf("id" to UUID.randomUUID(), "type" to "expense", "amountMinor" to amount, "accountId" to account, "categoryId" to category, "paymentMethod" to "bank_transfer")))
+    }
+
+    @Test
+    fun `AC-GOL-006-03 half of the target is told once`() {
+        val user = registerUser()
+        val fund = account(user, "Car fund", 140_000_000)
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Car", "targetMinor" to 300_000_000, "accountIds" to listOf(fund))))
+        assertEquals(emptyList(), reached(user))
+        income(user, fund, 10_000_000)
+        assertEquals(listOf("You already have half of your goal Car"), reached(user))
+        expense(user, fund, 5_000_000)
+        income(user, fund, 5_000_000)
+        assertEquals(1, reached(user).size)
+        // A lower target can get there too, and the rest of the way is told when it is reached.
+        val bike = UUID.randomUUID()
+        ok(run(user, "CreateGoal", goal(bike, "name" to "Bike", "targetMinor" to 1_000, "manualSavedMinor" to 300)))
+        ok(run(user, "UpdateGoal", goal(bike, "name" to "Bike", "targetMinor" to 600, "manualSavedMinor" to 300)))
+        ok(run(user, "UpdateGoal", goal(bike, "name" to "Bike", "targetMinor" to 600, "manualSavedMinor" to 600)))
+        assertEquals(listOf("You already have half of your goal Bike", "You reached your goal Bike"), reached(user).drop(1))
+    }
+
+    @Test
+    fun `AC-GOL-006-04 half is not told when the goal began there, was looked at for the first time or was reached at once`() {
+        val user = registerUser()
+        val car = account(user, "Car fund", 150_000_000)
+        val trip = account(user, "Trip fund", 10_000_000)
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Car", "targetMinor" to 300_000_000, "accountIds" to listOf(car))))
+        ok(run(user, "CreateGoal", goal(UUID.randomUUID(), "name" to "Trip", "targetMinor" to 100_000_000, "accountIds" to listOf(trip))))
+        income(user, car, 1_000)
+        income(user, trip, 90_000_000)
+        assertEquals(listOf("You reached your goal Trip"), reached(user))
+        expense(user, trip, 60_000_000)
+        income(user, trip, 30_000_000)
+        assertEquals(1, reached(user).size)
+        // A goal from before the notification existed: the first look only notes where it stands.
+        val old = account(user, "Old fund", 60_000)
+        val id = UUID.randomUUID()
+        ok(run(user, "CreateGoal", goal(id, "name" to "Old", "targetMinor" to 100_000, "accountIds" to listOf(old))))
+        TestDatabase.asOwner("update app.goal set half_notified = null where id = '$id'")
+        income(user, old, 1)
+        assertEquals("true", TestDatabase.queryAsOwner("select half_notified::text from app.goal where id = '$id'"))
+        assertEquals(1, reached(user).size)
+    }
+
+    @Test
+    fun `BR-GOL-010 half of a shared goal is told to every member, once`() {
+        val (ana, luis, trip) = trip(100_000_000)
+        val id = UUID.randomUUID()
+        ok(run(ana, "CreateGoal", goal(id, "name" to "Trip", "targetMinor" to 300_000_000, "accountIds" to listOf(trip))))
+        val bank = account(luis, "Bank", 90_000_000, type = "checking")
+        transferIn(luis, bank, trip, 50_000_000)
+        transferIn(luis, bank, trip, 1)
+        for (user in listOf(ana, luis)) assertEquals(listOf("You already have half of your goal Trip"), told(user, "goals"))
+        // Someone who does not see the goal neither notes its half nor learns who does.
+        TestDatabase.asOwner("update app.goal set half_notified = false where id = '$id'")
+        assertEquals(emptyList<UUID>(), asUser(registerUser()) { it.sql("select app.half_goal(?, true)").param(id).query(UUID::class.java).list() })
+        assertEquals("false", TestDatabase.queryAsOwner("select half_notified::text from app.goal where id = '$id'"))
+    }
+
     @Test
     fun `AC-GOL-003-01 linked accounts in another currency count at the latest rate, and one without a rate adds nothing`() {
         val user = registerUser()

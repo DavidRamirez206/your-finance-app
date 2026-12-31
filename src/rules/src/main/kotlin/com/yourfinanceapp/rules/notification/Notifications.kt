@@ -30,6 +30,9 @@ enum class NotificationType(
     val defaultTime: LocalTime? = null,
 ) {
     USAGE_REMINDER("usage_reminder", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(20, 0)),
+
+    // BR-NOT-012 (DEC-318): on Mondays, how the week that ended went.
+    WEEKLY_SUMMARY("weekly_summary", NotificationTiming.SCHEDULED, defaultTime = LocalTime.of(9, 0)),
     ACCOUNTS("accounts", NotificationTiming.EVENT),
     UNSYNCED("unsynced", NotificationTiming.EVENT),
     BUDGETS("budgets", NotificationTiming.EVENT),
@@ -94,6 +97,14 @@ object ReminderTimes {
 object UsageReminder {
     /** Evaluated when the app usage reminder time arrives. Transactions recorded offline that day count. */
     fun due(transactionsRecordedToday: Int, sentToday: Boolean): Boolean = transactionsRecordedToday == 0 && !sentToday
+
+    /**
+     * BR-NOT-011: the days of the streak that ends on [day] unless it counts, for the reminder to name it: one of
+     * [count] days whose last one was [lastDay]. Null for one of a single day, one already lost and one that counted that day.
+     */
+    fun streakAtRisk(count: Int, lastDay: LocalDate?, day: LocalDate): Int? = count.takeIf { it >= STREAK_WORTH_NAMING && lastDay == day.minusDays(1) }
+
+    private const val STREAK_WORTH_NAMING = 2
 }
 
 enum class AlertKind(val code: String) {
@@ -190,6 +201,19 @@ object PlannedReminders {
     fun moments(offsets: Collection<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, time: LocalTime, zone: ZoneId, setAt: Instant?): List<Instant> =
         if (state != OccurrenceState.PENDING) emptyList()
         else offsets.mapNotNull { it.reminderDate(dueDate) }.distinct().map { ReminderTimes.momentOf(it, time, zone) }.filter { ReminderTimes.comes(it, setAt) }.sorted()
+
+    /**
+     * The [moments] of an occurrence and, when it has some reminder and is not of a [shared] fixed expense, the one of the
+     * day after its date, which asks whether it was paid (BR-PLN-006, DEC-318).
+     */
+    fun all(offsets: Collection<ReminderOffset>, dueDate: LocalDate, state: OccurrenceState, time: LocalTime, zone: ZoneId, setAt: Instant?, shared: Boolean): List<Instant> {
+        val chosen = moments(offsets, dueDate, state, time, zone, setAt)
+        if (shared || state != OccurrenceState.PENDING || offsets.all { it.daysBefore == null }) return chosen
+        return chosen + listOf(ReminderTimes.momentOf(dueDate.plusDays(DAYS_AFTER), time, zone)).filter { ReminderTimes.comes(it, setAt) }
+    }
+
+    /** BR-PLN-006: how many days after its date an occurrence is reminded for the last time. */
+    const val DAYS_AFTER = 1L
 
     /** The reminders as they are stored: the list of [reminders] or, without one, the single [reminder] of an older app. */
     fun stored(reminders: String?, reminder: String): List<ReminderOffset> =

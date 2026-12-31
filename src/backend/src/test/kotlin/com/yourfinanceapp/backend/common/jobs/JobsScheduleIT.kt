@@ -205,10 +205,11 @@ class JobsScheduleIT : IntegrationTest() {
         plan(user, "Rent", "paymentDate" to "2026-03-12", "reminders" to listOf("one_day", "same_day"), "remindAt" to "18:47")
         assertEquals(1, events.stream(ReminderTimesChanged::class.java).count())
         val instance = Instance("2026-03-09T06:00:00Z")
-        instance.reach("2026-03-14T06:00:00Z")
-        assertEquals(listOf("2026-03-11T23:47:00Z", "2026-03-12T23:47:00Z"), instance.rang().filter { it.endsWith("23:47:00Z") })
+        instance.reach("2026-03-16T06:00:00Z")
+        // The day before, its date and the day after (AC-PLN-006-09).
+        assertEquals(listOf("2026-03-11T23:47:00Z", "2026-03-12T23:47:00Z", "2026-03-13T23:47:00Z"), instance.rang().filter { it.endsWith("23:47:00Z") })
         val told = asUser(user) { it.sql("select count(*) from app.notification where type = 'planned_payments'").query(Int::class.java).single() }
-        assertEquals(2, told)
+        assertEquals(3, told)
     }
 
     @Test

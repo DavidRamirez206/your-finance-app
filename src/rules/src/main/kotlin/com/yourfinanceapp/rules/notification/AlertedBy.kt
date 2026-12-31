@@ -20,4 +20,7 @@ object AlertedBy {
 
     /** FR-GOL-006: what changes how much of a goal is saved. */
     val GOALS = BALANCE + setOf("CreateGoal", "UpdateGoal", "UpdateAccount", "MovePocketMoney")
+
+    /** BR-GOL-010: what can make a goal get to half of its target; one created there did not get there. */
+    val GOAL_HALFWAY = GOALS - "CreateGoal"
 }

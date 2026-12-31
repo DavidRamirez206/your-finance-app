@@ -37,4 +37,10 @@ object NotificationKeys {
 
     /** FR-GOL-006: the goal that the change [commandId] of the user completed. */
     fun goal(goalId: String, commandId: String): String = "${NotificationType.GOALS.code}:$goalId:$commandId"
+
+    /** BR-GOL-010: the goal that got to half of its target with the change [commandId] of the user. */
+    fun goalHalfway(goalId: String, commandId: String): String = "${NotificationType.GOALS.code}:half:$goalId:$commandId"
+
+    /** FR-NOT-011: the summary told on [monday] of the week that ended the day before. */
+    fun week(monday: LocalDate): String = "${NotificationType.WEEKLY_SUMMARY.code}:$monday"
 }

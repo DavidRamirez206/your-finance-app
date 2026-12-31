@@ -369,6 +369,10 @@ class SharedPlansIT : IntegrationTest() {
         reminders.run(Instant.parse("2026-05-01T20:00:00Z"))
         reminders.run(Instant.parse("2026-05-01T21:00:00Z"))
         assertEquals(listOf(1, 1, 1), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Rent") } })
+        // AC-PLN-006-10: nobody is asked the day after about a shared fixed expense.
+        val asked = members.map { user -> told(user, "planned_payments", "title").size }
+        reminders.run(Instant.parse("2026-05-02T20:00:00Z"))
+        assertEquals(asked, members.map { user -> told(user, "planned_payments", "title").size })
         ok(share(h.luis, h.id, occurrence(h.luis, rent, "2026-06-01"), "2026-05-02"))
         reminders.run(Instant.parse("2026-06-01T20:00:00Z"))
         assertEquals(listOf(3, 2, 3), members.map { user -> told(user, "planned_payments", "title").count { it.startsWith("Your share") } })

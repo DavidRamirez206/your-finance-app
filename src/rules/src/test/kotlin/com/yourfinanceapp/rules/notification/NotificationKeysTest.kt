@@ -35,5 +35,7 @@ class NotificationKeysTest {
         assertEquals("budgets:exceeded:$item:c1", NotificationKeys.budget(true, item, "c1"))
         assertEquals("budgets:tendency:$item:c1", NotificationKeys.budget(false, item, "c1"))
         assertEquals("goals:$item:c1", NotificationKeys.goal(item, "c1"))
+        assertEquals("goals:half:$item:c1", NotificationKeys.goalHalfway(item, "c1"))
+        assertEquals("weekly_summary:2026-04-06", NotificationKeys.week(LocalDate.of(2026, 4, 6)))
     }
 }

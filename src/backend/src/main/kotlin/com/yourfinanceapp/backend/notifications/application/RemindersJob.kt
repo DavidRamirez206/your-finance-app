@@ -7,6 +7,7 @@ import com.yourfinanceapp.backend.common.db.SystemDatabase
 import com.yourfinanceapp.backend.common.db.UserTransaction
 import com.yourfinanceapp.backend.planned.application.PlannedPaymentStore
 import com.yourfinanceapp.backend.planned.application.SharedPlanSupport
+import com.yourfinanceapp.backend.streaks.StreakReader
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.NotificationKeys
 import com.yourfinanceapp.rules.notification.NotificationTexts
@@ -49,6 +50,7 @@ class RemindersJob(
     private val clock: Clock,
     private val plans: PlannedPaymentStore,
     private val shared: SharedPlanSupport,
+    private val streaks: StreakReader,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -120,7 +122,7 @@ class RemindersJob(
             from app.planned_payment p join app.occurrence o on o.planned_payment_id = p.id
             where p.remind_at is not null and p.split is null and o.state = 'pending' and o.due_date between ? and ?
             """,
-        ).params(around.minusDays(2), around.plusDays(FARTHEST_REMINDER + 2)).query { rs, _ ->
+        ).params(around.minusDays(2 + PlannedReminders.DAYS_AFTER), around.plusDays(FARTHEST_REMINDER + 2)).query { rs, _ ->
             rs.getObject(1, UUID::class.java) to Own(
                 rs.getObject(2, LocalTime::class.java), rs.getObject(3, LocalDate::class.java), PlannedReminders.stored(rs.getString(4), rs.getString(5)),
                 rs.getTimestamp(6)?.toInstant(),
@@ -142,12 +144,12 @@ class RemindersJob(
                 rs.getObject(3, LocalTime::class.java) ?: PLANNED.defaultTime!!, rs.getObject(4, LocalTime::class.java) ?: USAGE.defaultTime!!,
                 rs.getObject(5, LocalTime::class.java) ?: DEBTS.defaultTime!!, rs.getObject(6, LocalTime::class.java) ?: WARRANTIES.defaultTime!!,
                 rs.getString(7)?.split(',')?.map { it.trim().toInt() } ?: Warranties.DEFAULT_REMINDER_DAYS,
-                own[userId].orEmpty().flatMap { PlannedReminders.moments(it.offsets, it.dueDate, OccurrenceState.PENDING, it.time, zone, it.setAt) }.distinct(),
+                own[userId].orEmpty().flatMap { PlannedReminders.all(it.offsets, it.dueDate, OccurrenceState.PENDING, it.time, zone, it.setAt, shared = false) }.distinct(),
             )
         }.list()
     }
 
-    /** FR-PLN-006: pending occurrences with a reminder on [day] whose moment is in [window] (BR-PLN-006, DEC-206, DEC-311). */
+    /** FR-PLN-006: pending occurrences with a reminder on [day], the one of the day after included, whose moment is in [window] (BR-PLN-006, DEC-206, DEC-311, DEC-318). */
     private fun remindPlanned(db: JdbcClient, userId: UUID, day: LocalDate, typeTime: LocalTime, window: ReminderWindow): Int {
         val due = db.sql(
             """
@@ -157,14 +159,14 @@ class RemindersJob(
             where o.state = 'pending' and o.due_date between ? and ?
             order by o.due_date, p.name, o.id
             """,
-        ).params(day, day.plusDays(FARTHEST_REMINDER)).query { rs, _ ->
+        ).params(day.minusDays(PlannedReminders.DAYS_AFTER), day.plusDays(FARTHEST_REMINDER)).query { rs, _ ->
             val dueDate = rs.getObject("due_date", LocalDate::class.java)
             val isShared = rs.getBoolean("shared")
             // A shared fixed expense reaches each member at the time of their own type (DEC-145).
             val time = rs.getObject("remind_at", LocalTime::class.java)?.takeUnless { isShared } ?: typeTime
-            val moments = PlannedReminders.moments(
+            val moments = PlannedReminders.all(
                 PlannedReminders.stored(rs.getString("reminders"), rs.getString("reminder")), dueDate, OccurrenceState.PENDING, time, window.zone,
-                rs.getTimestamp("remind_set_at")?.toInstant(),
+                rs.getTimestamp("remind_set_at")?.toInstant(), isShared,
             )
             if (moments.none { it in window && it.atZone(window.zone).toLocalDate() == day }) return@query null
             val principal = rs.getLong("principal_minor").takeUnless { rs.wasNull() }
@@ -283,7 +285,8 @@ class RemindersJob(
         val recorded = db.sql("select count(*) from app.transaction where user_id = ? and recorded_at >= ? and recorded_at < ?")
             .params(userId, java.sql.Timestamp.from(day.atStartOfDay(zone).toInstant()), java.sql.Timestamp.from(end)).query(Int::class.java).single()
         if (!UsageReminder.due(recorded, sentToday = false)) return 0
-        val entry = notifier.notify(db, userId, USAGE, null, NotificationKeys.usage(day), expiresAt = end) { reader -> NotificationTexts.usageReminder(reader, day) }
+        val streak = streaks.atRisk(db, userId, day)
+        val entry = notifier.notify(db, userId, USAGE, null, NotificationKeys.usage(day), expiresAt = end) { reader -> NotificationTexts.usageReminder(reader, day, streak) }
         return if (entry != null) 1 else 0
     }
 

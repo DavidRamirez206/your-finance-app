@@ -23,8 +23,9 @@ data class Reader(val language: String, val hideAmounts: Boolean, val numberForm
     fun date(date: LocalDate): String =
         if (spanish) date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))) else date.format(DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH))
 
-    /** How far [date] is from [today], as it is said: "today", "tomorrow", "in 3 days", or its date when it is not near. */
+    /** How far [date] is from [today], as it is said: "yesterday", "today", "tomorrow", "in 3 days", or its date when it is not near. */
     fun near(date: LocalDate, today: LocalDate): String = when (val days = ChronoUnit.DAYS.between(today, date)) {
+        -1L -> if (spanish) "ayer" else "yesterday"
         0L -> if (spanish) "hoy" else "today"
         1L -> if (spanish) "mañana" else "tomorrow"
         7L -> if (spanish) "en una semana" else "in a week"
@@ -182,6 +183,10 @@ object NotificationTexts {
     fun goalReached(reader: Reader, goal: String): NotificationText =
         if (reader.spanish) NotificationText("Meta alcanzada", "Alcanzaste tu meta $goal") else NotificationText("Goal reached", "You reached your goal $goal")
 
+    /** BR-GOL-010: the goal [goal] has half of its target. */
+    fun goalHalfway(reader: Reader, goal: String): NotificationText =
+        if (reader.spanish) NotificationText("Vas por la mitad", "Ya tienes la mitad de tu meta $goal") else NotificationText("Halfway there", "You already have half of your goal $goal")
+
     /**
      * FR-DBT-010 to FR-DBT-013: what [person] did in a linked debt with the reader; [amount] is null when the
      * reader hides amounts or there is none.
@@ -302,10 +307,13 @@ object NotificationTexts {
     fun friendRequestAccepted(reader: Reader, person: String): NotificationText =
         if (reader.spanish) NotificationText("Nuevo amigo", "$person aceptó tu solicitud de amistad") else NotificationText("New friend", "$person accepted your friend request")
 
-    /** FR-NOT-005: nothing was recorded on [day]; each day it is said in another way (DEC-312). */
-    fun usageReminder(reader: Reader, day: LocalDate): NotificationText = said(
+    /**
+     * FR-NOT-005: nothing was recorded on [day]; each day it is said in another way (DEC-312). A [streak] that ends that
+     * day unless it counts is named instead ([UsageReminder.streakAtRisk], DEC-318).
+     */
+    fun usageReminder(reader: Reader, day: LocalDate, streak: Int? = null): NotificationText = said(
         day.toEpochDay(),
-        if (reader.spanish) {
+        if (streak != null) streakAtRisk(reader, streak) else if (reader.spanish) {
             listOf(
                 NotificationText("Registra tu día", "Hoy no has registrado ningún movimiento"),
                 NotificationText("¿En qué se fue el dinero hoy?", "Anota tus gastos, te toma un minuto"),
@@ -328,11 +336,73 @@ object NotificationTexts {
         },
     )
 
+    /** DEC-158: only entering the app with a connection keeps a streak. */
+    private fun streakAtRisk(reader: Reader, days: Int): List<NotificationText> =
+        if (reader.spanish) {
+            listOf(
+                NotificationText("Tu racha de $days días termina hoy", "Entra con conexión antes de medianoche y anota lo de hoy"),
+                NotificationText("No pierdas tus $days días seguidos", "Abre la app con conexión y registra tu día"),
+                NotificationText("$days días seguidos, ¿sumamos otro?", "Tu racha sigue si entras hoy con conexión"),
+            )
+        } else {
+            listOf(
+                NotificationText("Your $days-day streak ends today", "Open the app with a connection before midnight and record today"),
+                NotificationText("Do not lose your $days days in a row", "Open the app with a connection and record your day"),
+                NotificationText("$days days in a row, one more?", "Your streak goes on if you come in today with a connection"),
+            )
+        }
+
+    /**
+     * FR-NOT-011, BR-NOT-012: how the week that ended went. [spent] is null while amounts are hidden, and [spentNothing]
+     * when there were only incomes; [change] is how much more, or less when negative, was spent than the week before, in
+     * percent; [category] has the most expenses; [due] payments are due in the week that starts.
+     */
+    fun weeklySummary(reader: Reader, spent: String?, spentNothing: Boolean, change: Int?, category: String?, due: Int): NotificationText {
+        val es = reader.spanish
+        val title = when {
+            spentNothing -> if (es) "Una semana sin gastos" else "A week without expenses"
+            spent == null -> if (es) "Así fue tu semana" else "How your week went"
+            else -> if (es) "La semana pasada gastaste $spent" else "Last week you spent $spent"
+        }
+        val compared = change?.takeUnless { reader.hideAmounts || spentNothing }?.let {
+            when {
+                it == 0 -> if (es) "Igual que la anterior" else "The same as the week before"
+                it > 0 -> if (es) "$it % más que la anterior" else "$it% more than the week before"
+                else -> if (es) "${-it} % menos que la anterior" else "${-it}% less than the week before"
+            }
+        }
+        val most = category?.let { if (es) "Donde más gastaste: $it" else "Where you spent the most: $it" }
+        val coming = when (due) {
+            0 -> null
+            1 -> if (es) "Esta semana vence 1 pago" else "1 payment is due this week"
+            else -> if (es) "Esta semana vencen $due pagos" else "$due payments are due this week"
+        }
+        val body = listOfNotNull(compared, most, coming).joinToString(" · ")
+        return NotificationText(title, body.ifEmpty { if (es) "Mira cómo vas en Estadísticas" else "See how you are doing in Statistics" })
+    }
+
+    /** DEC-318: [name] was for [dueDate], before [today], and nobody said whether it was paid. */
+    private fun lateReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType, today: LocalDate): NotificationText {
+        val near = reader.near(dueDate, today)
+        val es = reader.spanish
+        val (title, hint) = when (type) {
+            TransactionType.INCOME ->
+                if (es) "¿Te llegó $name?" to "Se esperaba $near, regístralo si ya lo recibiste" else "Did $name arrive?" to "It was expected $near, record it if you received it"
+            TransactionType.TRANSFER ->
+                if (es) "¿Hiciste $name?" to "Era para $near, regístrala si ya la hiciste" else "Did you make $name?" to "It was due $near, record it if you made it"
+            else ->
+                if (es) "¿Pagaste $name?" to "Venció $near, regístralo si ya lo pagaste" else "Did you pay $name?" to "It was due $near, record it if you paid it"
+        }
+        return NotificationText(title, listOfNotNull(amount, hint).joinToString(" · "))
+    }
+
     /**
      * FR-PLN-006: a payment is due, or a planned income or transfer is expected, on [dueDate], told on [today]; [amount]
      * is null while amounts are hidden. [seed] tells apart the reminders of one day, which are said in other ways (DEC-312).
+     * After its date it asks whether it was paid (DEC-318).
      */
     fun plannedReminder(reader: Reader, name: String, amount: String?, dueDate: LocalDate, type: TransactionType, today: LocalDate, seed: String = ""): NotificationText {
+        if (dueDate < today) return lateReminder(reader, name, amount, dueDate, type, today)
         val near = reader.near(dueDate, today)
         val day = reader.date(dueDate)
         val dueToday = dueDate == today

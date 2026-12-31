@@ -57,7 +57,13 @@ class NotificationTextsTest {
                     NotificationTexts.shareReminder(reader, "Rent", amount),
                     NotificationTexts.warrantyReminder(reader, "Blender", due, due.minusDays(30)),
                     NotificationTexts.warrantyReminder(reader, null, due, due.minusDays(200)),
-                ) + (0L..13L).map { NotificationTexts.usageReminder(reader, due.plusDays(it)) } + listOf(0L, 1L, 3L, 7L).flatMap { days ->
+                    NotificationTexts.goalHalfway(reader, "Car"),
+                    NotificationTexts.weeklySummary(reader, amount, spentNothing = false, change = -20, category = "Groceries", due = 3),
+                    NotificationTexts.weeklySummary(reader, amount, spentNothing = false, change = 35, category = "Groceries", due = 1),
+                    NotificationTexts.weeklySummary(reader, amount, spentNothing = false, change = 0, category = null, due = 0),
+                    NotificationTexts.weeklySummary(reader, amount, spentNothing = false, change = null, category = null, due = 0),
+                    NotificationTexts.weeklySummary(reader, amount, spentNothing = true, change = -100, category = null, due = 2),
+                ) + (0L..13L).flatMap { listOf(NotificationTexts.usageReminder(reader, due.plusDays(it)), NotificationTexts.usageReminder(reader, due.plusDays(it), 5)) } + listOf(-1L, -4L, 0L, 1L, 3L, 7L).flatMap { days ->
                     listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER).flatMap { type ->
                         listOf("a", "b", "c").map { NotificationTexts.plannedReminder(reader, "Rent", amount, due, type, due.minusDays(days), it) }
                     }
@@ -165,10 +171,67 @@ class NotificationTextsTest {
         assertEquals(listOf("Rent vence hoy", "Rent vence mañana", "Rent vence en 3 días", "Rent vence en una semana"), listOf(0L, 1L, 3L, 7L).map { title(es, TransactionType.EXPENSE, it) })
         assertEquals(listOf("Rent is expected today", "Rent is planned tomorrow"), listOf(title(en, TransactionType.INCOME, 0), title(en, TransactionType.TRANSFER, 1)))
         assertEquals(listOf("Rent llega mañana", "Rent es hoy"), listOf(title(es, TransactionType.INCOME, 1), title(es, TransactionType.TRANSFER, 0)))
-        // A day that is not near is said with its date, so is one that passed.
+        // A day that is not near is said with its date, so is one that passed but for yesterday.
         assertEquals("on April 10", en.near(due, due.minusDays(31)))
-        assertEquals("el 10 de abril", es.near(due, due.plusDays(1)))
+        assertEquals("el 10 de abril", es.near(due, due.plusDays(2)))
+        assertEquals(listOf("yesterday", "ayer"), listOf(en, es).map { it.near(due, due.plusDays(1)) })
         assertEquals("in 30 days", en.near(due, due.minusDays(30)))
+    }
+
+    @Test
+    fun `AC-PLN-006-09 the day after its date the reminder asks whether it was paid, by its type`() {
+        val due = LocalDate.of(2026, 4, 1)
+        fun told(language: String, type: TransactionType, daysAfter: Long = 1, hide: Boolean = false): NotificationText {
+            val reader = Reader(language, hide, NumberFormat.DOT_COMMA)
+            return NotificationTexts.plannedReminder(reader, "Rent", reader.money(80_000_000, "$", "COP"), due, type, due.plusDays(daysAfter), "seed")
+        }
+        assertEquals(NotificationText("¿Pagaste Rent?", "$ 800.000 · Venció ayer, regístralo si ya lo pagaste"), told("es", TransactionType.EXPENSE))
+        assertEquals(NotificationText("¿Te llegó Rent?", "$ 800.000 · Se esperaba ayer, regístralo si ya lo recibiste"), told("es", TransactionType.INCOME))
+        assertEquals(NotificationText("¿Hiciste Rent?", "$ 800.000 · Era para ayer, regístrala si ya la hiciste"), told("es", TransactionType.TRANSFER))
+        assertEquals(NotificationText("Did you pay Rent?", "$ 800.000 · It was due yesterday, record it if you paid it"), told("en", TransactionType.EXPENSE))
+        assertEquals(NotificationText("Did Rent arrive?", "$ 800.000 · It was expected yesterday, record it if you received it"), told("en", TransactionType.INCOME))
+        assertEquals(NotificationText("Did you make Rent?", "$ 800.000 · It was due yesterday, record it if you made it"), told("en", TransactionType.TRANSFER))
+        // One that was postponed until later says its date (BR-NOT-013), and hidden amounts stay out (BR-SET-002).
+        assertEquals("Venció el 1 de abril, regístralo si ya lo pagaste", told("es", TransactionType.EXPENSE, daysAfter = 2, hide = true).body)
+    }
+
+    @Test
+    fun `AC-NOT-005-03 the reminder names the streak that ends today, and says how to keep it`() {
+        val day = LocalDate.of(2026, 3, 10)
+        for ((language, connection) in listOf("en" to "connection", "es" to "conexión")) {
+            val reader = Reader(language, false, NumberFormat.entries.first())
+            val told = (0L..2L).map { NotificationTexts.usageReminder(reader, day.plusDays(it), 5) }
+            assertEquals(3, told.distinct().size)
+            assertTrue(told.all { "5" in it.title && connection in it.body }, "$told")
+            assertEquals(told.first(), NotificationTexts.usageReminder(reader, day.plusDays(3), 5))
+        }
+    }
+
+    @Test
+    fun `AC-NOT-011-01 the summary of the week says what was spent, how it compares, on what and what is coming`() {
+        val es = Reader("es", false, NumberFormat.DOT_COMMA)
+        val en = Reader("en", false, NumberFormat.COMMA_DOT)
+        fun told(reader: Reader, change: Int? = -20, category: String? = "Mercado", due: Int = 3, spent: Long = 25_000_000) =
+            NotificationTexts.weeklySummary(reader, reader.money(spent, "$", "COP"), spentNothing = spent == 0L, change, category, due)
+        assertEquals(NotificationText("La semana pasada gastaste $ 250.000", "20 % menos que la anterior · Donde más gastaste: Mercado · Esta semana vencen 3 pagos"), told(es))
+        assertEquals(NotificationText("Last week you spent $ 250,000", "20% less than the week before · Where you spent the most: Mercado · 3 payments are due this week"), told(en))
+        assertEquals("35 % más que la anterior · Donde más gastaste: Mercado · Esta semana vence 1 pago", told(es, change = 35, due = 1).body)
+        assertEquals("The same as the week before · Where you spent the most: Mercado", told(en, change = 0, due = 0).body)
+    }
+
+    @Test
+    fun `AC-NOT-011-02 the summary leaves out what cannot be told`() {
+        val es = Reader("es", false, NumberFormat.DOT_COMMA)
+        assertEquals(NotificationText("La semana pasada gastaste $ 10.000", "Donde más gastaste: Mercado"), NotificationTexts.weeklySummary(es, es.money(1_000_000, "$", "COP"), false, null, "Mercado", 0))
+        assertEquals(NotificationText("Una semana sin gastos", "Esta semana vencen 2 pagos"), NotificationTexts.weeklySummary(es, es.money(0, "$", "COP"), true, -100, null, 2))
+        assertEquals(NotificationText("A week without expenses", "See how you are doing in Statistics"), NotificationTexts.weeklySummary(es.copy(language = "en"), null, true, null, null, 0))
+    }
+
+    @Test
+    fun `AC-NOT-011-03 with hidden amounts the summary tells neither the amount nor the percentage`() {
+        val told = NotificationTexts.weeklySummary(Reader("es", true, NumberFormat.DOT_COMMA), null, false, -20, "Mercado", 3)
+        assertEquals(NotificationText("Así fue tu semana", "Donde más gastaste: Mercado · Esta semana vencen 3 pagos"), told)
+        assertEquals("How your week went", NotificationTexts.weeklySummary(Reader("en", true, NumberFormat.DOT_COMMA), null, false, 5, null, 0).title)
     }
 
     @Test

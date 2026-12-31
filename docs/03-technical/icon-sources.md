@@ -4,7 +4,7 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 [icon-catalog.md](icon-catalog.md).
 
 - **Tabler Icons 3.56.0** (MIT), line style with round caps, 24 dp, converted to vector drawables and tinted
-  at run time. 236 of the 262 keys use it. When the set was chosen, Tabler covered 240 keys and Material Symbols
+  at run time. 237 of the 263 keys use it. When the set was chosen, Tabler covered 240 keys and Material Symbols
   Rounded 236, so Tabler was chosen; the profile icons were drawn later for a consistent set.
 - **Drawn** by the project team in the same style: the 26 keys marked "drawn" below (the 24 profile icons, car
   insurance and vow).
@@ -220,6 +220,7 @@ Where the drawable of each icon key comes from (ADR-0035). Keys and their meanin
 | Key | Tabler icon |
 |---|---|
 | `ntf_usage_reminder` | `alarm` |
+| `ntf_weekly_summary` | `report-analytics` |
 | `ntf_accounts` | `wallet` |
 | `ntf_unsynced` | `cloud-off` |
 | `ntf_budgets` | `chart-pie` |

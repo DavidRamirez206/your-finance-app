@@ -155,6 +155,38 @@ class NotificationsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-PLN-006-09 the day after its date the user is asked once whether they paid it`() {
+        val user = registerUser()
+        register(user, "phone-after")
+        ok(plan(user, account(user, 500_000_000), "18:45", reminders = listOf("three_days")))
+        assertEquals(1, planned(user, Instant.parse("2026-03-29T23:45:00Z")))
+        // On its date it has no reminder; the day after it is asked at the same time, and never again.
+        assertEquals(0, planned(user, Instant.parse("2026-04-01T23:45:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-02T23:44:00Z")))
+        assertEquals(1, planned(user, Instant.parse("2026-04-02T23:45:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-02T23:46:00Z")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-03T23:45:00Z")))
+        val asked = push.receivedBy("phone-after").last()
+        assertEquals("Did you pay Rent?" to "pay,skip", asked.title to asked.answers)
+        assertTrue("It was due yesterday" in asked.body, asked.body)
+        assertEquals(2, inbox(user).size)
+    }
+
+    @Test
+    fun `AC-PLN-006-10 nothing the day after without reminders or once it is confirmed or skipped`() {
+        val user = registerUser()
+        val wallet = account(user, 500_000_000)
+        ok(plan(user, wallet, null, reminders = emptyList()))
+        val paid = UUID.randomUUID()
+        val skipped = UUID.randomUUID()
+        ok(plan(user, wallet, null, id = paid))
+        ok(plan(user, wallet, null, id = skipped))
+        ok(command(user, "ConfirmOccurrence", mapOf("occurrenceId" to occurrence(user, paid), "transactionId" to UUID.randomUUID()), recordedAt = at("2026-04-01")))
+        ok(command(user, "SkipOccurrence", mapOf("occurrenceId" to occurrence(user, skipped)), recordedAt = at("2026-04-01")))
+        assertEquals(0, planned(user, Instant.parse("2026-04-02T14:00:00Z")))
+    }
+
+    @Test
     fun `AC-PLN-006-03 reminder at the chosen time and in the user's time zone`() {
         val user = registerUser()
         // The device in Madrid makes Madrid the user's zone; 07:00 there is 06:00 UTC on 2026-03-25.
@@ -271,7 +303,8 @@ class NotificationsIT : IntegrationTest() {
         assertEquals(1, between("2026-04-01T13:59:00Z", "2026-04-01T14:00:00Z"))
         // The server was down from before the time until after it: it is sent when it is back.
         ok(plan(user, wallet, null, due = "2026-04-02"))
-        assertEquals(1, between("2026-04-01T20:00:00Z", "2026-04-02T18:00:00Z"))
+        // With it goes the one of the day after of the first (AC-PLN-006-09).
+        assertEquals(2, between("2026-04-01T20:00:00Z", "2026-04-02T18:00:00Z"))
         // The last minute of the day, sent seconds after midnight.
         ok(plan(user, wallet, "23:59", due = "2026-04-03"))
         assertEquals(1, between("2026-04-04T04:58:30Z", "2026-04-04T05:00:05Z"))
@@ -339,13 +372,14 @@ class NotificationsIT : IntegrationTest() {
         val user = registerUser()
         val listed = preferences(user)
         assertEquals(
-            listOf("usage_reminder", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
+            listOf("usage_reminder", "weekly_summary", "accounts", "unsynced", "budgets", "planned_payments", "debts", "goals", "sharing", "joint_account_activity", "friends", "warranties"),
             listed.map { it.path("type").asText() },
         )
         assertTrue(listed.all { it.path("enabled").asBoolean() })
         // AC-NOT-003-03: default times; only reminder types have one.
         val times = listed.filter { !it.path("reminderTime").isMissingNode }.associate { it.path("type").asText() to LocalTime.parse(it.path("reminderTime").asText()) }
-        assertEquals(mapOf("usage_reminder" to LocalTime.of(20, 0), "planned_payments" to LocalTime.of(9, 0), "debts" to LocalTime.of(9, 0), "warranties" to LocalTime.of(9, 0)), times)
+        val nine = LocalTime.of(9, 0)
+        assertEquals(mapOf("usage_reminder" to LocalTime.of(20, 0), "weekly_summary" to nine, "planned_payments" to nine, "debts" to nine, "warranties" to nine), times)
     }
 
     @Test
@@ -408,6 +442,32 @@ class NotificationsIT : IntegrationTest() {
         val said = NotificationTexts.usageReminder(Reader("en", false, NumberFormat.DOT_COMMA), LocalDate.of(2026, 3, 10))
         assertEquals(said, NotificationText(entry.title, entry.body))
         assertEquals(listOf(said.title), push.receivedBy("phone-usage").map { it.title })
+    }
+
+    private fun counted(user: TestUser, vararg days: String) =
+        days.forEach { TestDatabase.asOwner("insert into app.streak_day (user_id, day) values ('${user.id}', '$it') on conflict do nothing") }
+
+    @Test
+    fun `AC-NOT-005-03 the only reminder of the day names the streak that ends that day`() {
+        val user = registerUser()
+        counted(user, "2026-03-05", "2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09")
+        reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
+        reminders.run(Instant.parse("2026-03-11T02:00:00Z"))
+        val entry = inbox(user).single()
+        val said = NotificationTexts.usageReminder(Reader("en", false, NumberFormat.DOT_COMMA), LocalDate.of(2026, 3, 10), 5)
+        assertEquals(said, NotificationText(entry.title, entry.body))
+        assertTrue("5" in entry.title, entry.title)
+    }
+
+    @Test
+    fun `AC-NOT-005-04 a streak that already counted the day, or of a single day, is not named`() {
+        val safe = registerUser()
+        counted(safe, "2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10")
+        val single = registerUser()
+        counted(single, "2026-03-09")
+        reminders.run(Instant.parse("2026-03-11T01:00:00Z"))
+        val said = NotificationTexts.usageReminder(Reader("en", false, NumberFormat.DOT_COMMA), LocalDate.of(2026, 3, 10))
+        for (user in listOf(safe, single)) assertEquals(said, inbox(user).single().let { NotificationText(it.title, it.body) })
     }
 
     @Test

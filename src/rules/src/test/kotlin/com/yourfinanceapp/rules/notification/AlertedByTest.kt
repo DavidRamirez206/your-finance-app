@@ -19,6 +19,10 @@ class AlertedByTest {
         assertTrue(AlertedBy.GOALS.containsAll(AlertedBy.BALANCE))
         // A goal can be reached by saving it with less to save (FR-GOL-006).
         assertTrue("UpdateGoal" in AlertedBy.GOALS)
+        // BR-GOL-010: a goal created with half of its target did not get there.
+        assertTrue("CreateGoal" in AlertedBy.GOALS)
+        assertFalse("CreateGoal" in AlertedBy.GOAL_HALFWAY)
+        assertTrue(AlertedBy.GOAL_HALFWAY.containsAll(AlertedBy.BALANCE + "UpdateGoal"))
         // Another category or tag changes what a budget counts, not a balance.
         assertTrue("ReclassifyTransaction" in AlertedBy.BUDGETS)
         assertFalse("ReclassifyTransaction" in AlertedBy.BALANCE)

@@ -3051,6 +3051,21 @@ begin
   end if;
 end $$;
 
+-- BR-GOL-010: notes whether a goal the current user sees has half of its target, and answers who sees it the first time
+-- that it has; nobody afterwards. Null means that it was not looked at yet, as every goal before this column.
+alter table app.goal add column if not exists half_notified boolean;
+comment on column app.goal.half_notified is 'BR-GOL-010: the goal got to half of its target, told or not. Null until the first look, which only notes it.';
+create or replace function app.half_goal(p_goal uuid, p_half boolean)
+returns setof uuid language plpgsql security definer set search_path = ''
+as $$
+begin
+  update app.goal set half_notified = p_half
+  where id = p_goal and half_notified is not true and (user_id = app.current_user_id() or app.is_shared_goal_member(p_goal));
+  if found and p_half then
+    return query select app.goal_people(p_goal);
+  end if;
+end $$;
+
 -- AFTER DELETE on goal_account: the other members of the account no longer see the goal (it was deleted,
 -- unlinked, or its owner left the account).
 create or replace function app.tg_goal_unlinked()
@@ -4617,17 +4632,18 @@ on conflict (code) do update set allowed_for_income = excluded.allowed_for_incom
 -- BR-NOT-006: timing of each type. Overdue debts and warranty reminders at 09:00 by default (DEC-152).
 insert into app.notification_type (code, icon, position, default_remind_at, timing) values
   ('usage_reminder', 'ntf_usage_reminder', 1, '20:00', 'scheduled'),
-  ('accounts', 'ntf_accounts', 2, null, 'event'),
-  ('unsynced', 'ntf_unsynced', 3, null, 'event'),
-  ('budgets', 'ntf_budgets', 4, null, 'event'),
-  ('planned_payments', 'ntf_planned_payments', 5, '09:00', 'scheduled'),
-  ('debts', 'ntf_debts', 6, '09:00', 'scheduled'),
-  ('goals', 'ntf_goals', 7, null, 'event'),
-  ('sharing', 'ntf_sharing', 8, null, 'event'),
-  ('joint_account_activity', 'ntf_joint_account_activity', 9, null, 'event'),
-  ('friends', 'ntf_friends', 10, null, 'event'),
-  ('warranties', 'ntf_warranties', 11, '09:00', 'scheduled'),
-  ('chat', 'ntf_chat', 12, null, 'event')
+  ('weekly_summary', 'ntf_weekly_summary', 2, '09:00', 'scheduled'),
+  ('accounts', 'ntf_accounts', 3, null, 'event'),
+  ('unsynced', 'ntf_unsynced', 4, null, 'event'),
+  ('budgets', 'ntf_budgets', 5, null, 'event'),
+  ('planned_payments', 'ntf_planned_payments', 6, '09:00', 'scheduled'),
+  ('debts', 'ntf_debts', 7, '09:00', 'scheduled'),
+  ('goals', 'ntf_goals', 8, null, 'event'),
+  ('sharing', 'ntf_sharing', 9, null, 'event'),
+  ('joint_account_activity', 'ntf_joint_account_activity', 10, null, 'event'),
+  ('friends', 'ntf_friends', 11, null, 'event'),
+  ('warranties', 'ntf_warranties', 12, '09:00', 'scheduled'),
+  ('chat', 'ntf_chat', 13, null, 'event')
 on conflict (code) do update set icon = excluded.icon, position = excluded.position, default_remind_at = excluded.default_remind_at,
   timing = excluded.timing;
 
@@ -4847,6 +4863,7 @@ insert into app.icon_catalog (key, icon_group, theme) values
   ('nav_notifications', 'navigation', null),
   ('nav_profile', 'navigation', null),
   ('ntf_usage_reminder', 'notification_type', null),
+  ('ntf_weekly_summary', 'notification_type', null),
   ('ntf_accounts', 'notification_type', null),
   ('ntf_unsynced', 'notification_type', null),
   ('ntf_budgets', 'notification_type', null),
