@@ -740,5 +740,9 @@ The queue and its contents belong to the device and user that made the changes.
   Given the lessons
   When the user chooses each one
   Then its explanation and example are shown in the language of the app, one lesson at a time, with a way to the part of the app that uses it
+- **AC-XCT-013-02 — The examples add up as the app does (DEC-327)**
+  Given the lessons of the available money, the credit card, the interest and the net worth
+  When the app computes their examples with its own rules
+  Then it gets the results they show: 350.00 available; installments with 6.00, 4.00 and 2.00 of interest, 312.00 in all; 20.00 of interest and 80.00 of principal; and a net worth of 1,800.00
 
-**Traceability:** FR-XCT-013 · DEC-240
+**Traceability:** FR-XCT-013 · DEC-240, DEC-327

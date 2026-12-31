@@ -2932,3 +2932,15 @@
 - **Answers:** —
 - **Decision:** Among the colors of a pocket is that of the account it belongs to, so both can be told together at a glance, also when it is not one of the colors of the theme. It is the color the account has when the pocket is saved: changing that of the account later does not change its pockets.
 - **Changes:** FR-ACC-027, UI-ACC-006 (amended); AC-ACC-027-07 (new).
+
+### DEC-327 — The lessons say exactly what each idea is
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** The explanations of the lessons left room for doubt. Each one is written again so that it can be read alone:
+  - its title names the idea with the word the app uses for it, and says in a few words what it is;
+  - its explanation says what counts and what does not, and what the app does and does not do with it;
+  - its example shows the whole sum, from the figures it starts with to the result;
+  - what depends on the bank or on a common guide is told as such, never as a rule of the app.
+- **Changes:** FR-XCT-013, UI-XCT-011 (amended); AC-XCT-013-02 (new).

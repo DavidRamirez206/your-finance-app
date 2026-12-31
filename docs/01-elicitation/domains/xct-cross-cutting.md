@@ -101,8 +101,8 @@ handling.
 
 ### FR-XCT-013 — Lessons about money
 
-- **Statement:** The user can read short lessons about the ideas behind the app: available money, transfers, importance of expenses, budgets, planned payments, an emergency cushion, saving, credit cards, interest, borrowing and net worth. Each has an explanation, an example with amounts and a way to the part of the app that uses it.
-- **Source:** DEC-240
+- **Statement:** The user can read short lessons about the ideas behind the app: available money, transfers, importance of expenses, budgets, planned payments, an emergency cushion, saving, credit cards, interest, borrowing and net worth. Each has an explanation, which says what counts and what does not, an example with its whole sum, and a way to the part of the app that uses it.
+- **Source:** DEC-240, DEC-327
 - **Status:** confirmed
 - **Screen notes:** UI-XCT-011
 
