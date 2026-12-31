@@ -42,9 +42,9 @@ Statuses: `confirmed` (stated by the client or decided), `assumed` (inferred, pe
 | XCT | Cross-cutting | specified | 13 | 23 | 12 | 0 (0) | [xct-cross-cutting.md](domains/xct-cross-cutting.md) |
 | SOC | Social: search, friends and safety | specified | 7 | 6 | 1 | 0 (0) | [soc-social.md](domains/soc-social.md) |
 | CHT | Chat | withdrawn | 0 | 0 | 0 | 0 (0) | [cht-chat.md](domains/cht-chat.md) |
-| STK | Streaks | built | 1 | 2 | 1 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
+| STK | Streaks | built | 2 | 3 | 2 | 0 (0) | [stk-streaks.md](domains/stk-streaks.md) |
 | SHR | Sharing: membership and invitations | built | 6 | 9 | 0 | 0 (0) | [shr-sharing.md](domains/shr-sharing.md) |
-| | **Total** | | **270** | **271** | **71** | **1 (0)** | |
+| | **Total** | | **271** | **272** | **72** | **1 (0)** | |
 
 Status flow: `pending` → `elicited` → `clarified` → `specified` → `built` → `screens-done`.
 A domain is `clarified` when it has no open blocking questions.

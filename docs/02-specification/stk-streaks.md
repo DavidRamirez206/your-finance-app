@@ -6,7 +6,8 @@
 ## 1. Overview
 
 The personal streak counts consecutive days on which the user's app reached the server. The
-server's clock decides; it is computed when read.
+server's clock decides; it is computed when read. Each day that counts is celebrated once on each
+device.
 
 Depends on: AUT (profile time zone), SOC.
 
@@ -56,6 +57,83 @@ Depends on: AUT (profile time zone), SOC.
   Then 4 March counts; had she left the app before, it would not
 
 **Traceability:** FR-STK-001 · BR-STK-001, BR-STK-003 · DEC-111
+
+### FR-STK-003 — Celebrate the streak
+
+**Description:** The user sees that the day counted, how many days in a row they have and how far the next special day is.
+
+**Actor:** system, user · **Trigger:** the answer of the server to an opening (FR-STK-001); the user asks to see the streak
+
+**Preconditions**
+- A user is signed in and, with the app lock on, has unlocked it.
+
+**Main flow**
+1. The server answers the opening with the current streak, the best one and the day that counted. The device keeps them.
+2. If that day was not celebrated on the device, the celebration waits until the user sees the home with its figures and nothing on it waits for an answer.
+3. The system shows the number of the day before turning into the new one, tells the days in a row and how many are left to the next special day (BR-STK-004).
+4. The device remembers that the day was celebrated.
+
+**Alternative and error flows**
+- **A1 — The user leaves the home before the number turns**: the day is celebrated the next time they see the home that day.
+- **A2 — A special day (BR-STK-004)**: the streak is celebrated on the whole screen; it ends by itself or when the user closes it.
+- **A3 — The server does not answer the opening**: with the app open, it is told again after 5 seconds and, each time it fails, after 15, 45 and 120 more; after that, with the next signal of BR-STK-001 or when the connection comes back.
+- **A4 — The day changes with the app open**: the opening of the new day is told when it starts.
+- **A5 — Without a connection**: the system shows the last streak the device knows, or 0 when its last day is before yesterday. Nothing is celebrated.
+- **A6 — The user asks to see the streak**: the system shows the current and the best one, how many days are left to the next special day and how the streak is kept or, when today has not counted, that it needs a connection.
+
+**Postconditions**
+- The day is celebrated once on the device. Another device of the same user celebrates it on its own.
+- The app does not call the server about the streak again until the next day.
+
+**Data and validations**
+
+| Data | Type | Source | Kept on the device |
+|---|---|---|---|
+| Current streak, best streak | integer, 0 or more | server (BR-STK-003) | yes |
+| Day that counted | date in the time zone of the profile | server | yes |
+| Last day celebrated | date | device | yes |
+
+**Acceptance criteria**
+
+- **AC-STK-003-01 — Once a day**
+  Given Ana's current streak is 4 and today has not counted
+  When she opens the app, sees the home, leaves and opens it again the same day
+  Then she is told once that she has 5 days in a row and that 2 more days reach 7
+- **AC-STK-003-02 — The first day after a lost streak**
+  Given Ana's best streak is 5 and her current one is 0
+  When she opens the app and today counts
+  Then her streak of 1 is celebrated
+- **AC-STK-003-03 — It waits until it can be seen**
+  Given today counted while Ana was on another screen, or while the question of the notifications (FR-NOT-008) waited for her
+  When she goes to the home, or closes the question
+  Then the day is celebrated then; and if she leaves the home before the number turns, it is celebrated the next time
+- **AC-STK-003-04 — Special days (BR-STK-004)**
+  Given streaks of 7, 8, 100 and 365 days
+  When each one is reached
+  Then 7, 100 and 365 are celebrated on the whole screen, and 8 is not; the next special days are 14, 14, 200 and 400
+- **AC-STK-003-05 — The server does not answer**
+  Given the opening of Ana got no answer
+  When she keeps the app open
+  Then it is told again 5 seconds later, then 15, 45 and 120 seconds after each new failure, and no more until the connection comes back or she enters again
+- **AC-STK-003-06 — The day changes with the app open**
+  Given today counted and Ana has the app open at 23:59
+  When 00:00 passes
+  Then the new day counts, and between both the app did not call the server about the streak
+- **AC-STK-003-07 — Lost without a connection**
+  Given a device without a connection that knows a streak of 5 days, with 9 as the best
+  When Ana opens the app one day after the last day that counted, and two days after it
+  Then the streak shown is 5 the first time and 0 the second one, with 9 as the best
+- **AC-STK-003-08 — Seen on request**
+  Given Ana's current streak is 5 and her best one 9
+  When she asks to see it
+  Then she sees both and that 2 more days reach 7; and, if today has not counted, that it needs a connection
+
+**Edge cases**
+- The user signs out: the device forgets the streak and what it celebrated. An answer that arrives after that is dropped.
+- The celebration of a day that was never seen is not shown on the next day: the new day has its own.
+- The device and the profile are in different time zones: the day that counts, and is celebrated, is the one of the server; while both dates differ, each visit is told.
+
+**Traceability:** FR-STK-003 · FR-STK-001, BR-STK-001, BR-STK-003, BR-STK-004 · DEC-158, DEC-162, DEC-315, DEC-317
 
 ### FR-STK-002 — Chat streak
 

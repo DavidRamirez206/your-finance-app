@@ -25,6 +25,15 @@ withdrawn with the chat (DEC-217).
 - **Reason:** DEC-217: the app has no chat.
 - **Rules:** BR-STK-002, BR-STK-003
 
+### FR-STK-003 — Celebrate the streak
+
+- **Statement:** The system shall celebrate, once on each device, each day that counts for the personal streak, and tell the user how far the next special day is.
+- **Source:** DEC-317
+- **Status:** confirmed
+- **Depends on:** FR-STK-001
+- **Rules:** BR-STK-001, BR-STK-004
+- **Screen notes:** UI-STK-001, UI-STK-002
+
 ## Business rules
 
 ### BR-STK-001 — Personal streak days
@@ -51,6 +60,14 @@ withdrawn with the chat (DEC-217).
 - **Source:** DEC-111
 - **Status:** confirmed
 - **Applies to:** FR-STK-001, FR-STK-002
+
+### BR-STK-004 — Special days
+
+- **Rule:** The special days of a streak are 3, 7, 14, 30 and 50, each multiple of 100 and each multiple of 365. The next special day of a streak is the smallest one above its current number.
+- **On violation:** —
+- **Source:** DEC-317
+- **Status:** confirmed
+- **Applies to:** FR-STK-003
 
 ## NFR candidates
 

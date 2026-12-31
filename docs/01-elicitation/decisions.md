@@ -2821,3 +2821,17 @@
 - **Answers:** —
 - **Decision:** A device can restrict an app while it is closed, and then its reminders wait until it is opened. When the device says so, the notification preferences tell the user and give the way to change it. Some makers do it without telling the app, so the preferences always say where to allow it.
 - **Changes:** AC-NOT-008-11 (new); FR-NOT-008 (specification), UI-NOT-004, ADR-0044 (amended).
+
+### DEC-317 — The streak lives at the top of the home and each day is celebrated once
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked that the streak always work and feel part of the app; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - Each day that counts is celebrated once on each device, also the first one after a lost streak. The celebration waits until the user sees the home: with another screen open, or a question that waits for an answer, it is left for later that day.
+  - Every day the flame jumps where it is, its number turns and a short text tells how many days in a row and how far the next special day is. It asks for nothing and leaves by itself. On the special days (BR-STK-004) the streak fills the screen, and leaves by itself too.
+  - The personal streak is shown at the top of the home, next to the notifications, and no longer over the button of the new transaction, where it covered the figures. The user can see it big at any moment, with the best streak and how it is kept.
+  - Once the day counted, the app does not call the server about the streak until the next day. A call without an answer is repeated after 5, 15, 45 and 120 seconds, only while the app is open, and then with the next signal: the connection, unlocking the app or the next visit. A change of day with the app open is awaited, not asked for (DEC-315).
+  - Without a connection, a streak that is already lost is shown at 0.
+  - What counts for a streak does not change (DEC-158).
+- **Changes:** FR-STK-003, BR-STK-004, AC-STK-003-01, AC-STK-003-02, AC-STK-003-03, AC-STK-003-04, AC-STK-003-05, AC-STK-003-06, AC-STK-003-07, AC-STK-003-08, UI-STK-002 (new); UI-STK-001, UI-XCT-002 (amended); amends DEC-162 and DEC-168.

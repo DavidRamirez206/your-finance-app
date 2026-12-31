@@ -13,8 +13,8 @@
 ### UI-XCT-002 — Top toolbar
 
 - **Where:** Almost every screen except creation and editing forms.
-- **Detail:** A fixed toolbar that does not move on scroll: hamburger icon on the left opening the side menu, notifications bell on the right with a red dot when there are new notifications. Containers are separated so toolbars stay fixed.
-- **Source:** SRC L174
+- **Detail:** A fixed toolbar that does not move on scroll: hamburger icon on the left opening the side menu, notifications bell on the right with a red dot when there are new notifications. On the home, the personal streak is next to the bell (UI-STK-001). Containers are separated so toolbars stay fixed.
+- **Source:** SRC L174, DEC-317
 - **Related:** FR-NOT-002
 
 ### UI-XCT-003 — Side menu
