@@ -211,6 +211,7 @@ Each user sees only their notifications.
 
 **Main flow**
 1. The system stores the notification and sends a push to every signed-in device (BR-NOT-002).
+2. The device shows it in the place of the earlier one about the same thing (BR-NOT-014).
 
 **Alternative and error flows**
 - **A1 — Device disallows notifications**: only the inbox entry.
@@ -234,6 +235,10 @@ Each user sees only their notifications.
   Given the email and messages opt-out on
   When a budget is exceeded
   Then the push is still sent
+- **AC-NOT-004-03 — The newest one about the same payment (BR-NOT-014)**
+  Given a phone that shows "Rent is due today" and "Water is due today" since yesterday, both still pending
+  When "Did you pay Rent?" is shown
+  Then the phone shows that one and the one of "Water", and the inbox has the three
 
 **Edge cases**
 - None.
@@ -241,7 +246,7 @@ Each user sees only their notifications.
 **Assumptions**
 - Push delivery is a team proposal.
 
-**Traceability:** FR-NOT-004 · BR-NOT-002 · DEC-041 · SRC L174-178
+**Traceability:** FR-NOT-004 · BR-NOT-002, BR-NOT-014 · DEC-041, DEC-318 · SRC L174-178
 
 ### FR-NOT-005 — App usage reminder
 
@@ -382,7 +387,6 @@ Each user sees only their notifications.
 | Balance alerts of an account and of a joint account | accounts | FR-ACC-004, FR-ACC-005, FR-ACC-020 |
 | Alerts of a budget | budgets | FR-BUD-006, FR-BUD-007 |
 | Reminders of a planned payment and their time | planned payments | FR-PLN-006 |
-| Test notification | any that is not silenced | this requirement |
 
 **Postconditions**
 - What the user had chosen in those options has not changed.
@@ -421,10 +425,7 @@ Each user sees only their notifications.
   Given a device that blocks the notifications of the app, the reminder of "Rent" at 09:00 today and the one of "Water" yesterday
   When Ana allows them at 10:00
   Then the one of "Rent" is shown and the one of "Water" is not; both are in the inbox
-- **AC-NOT-008-09 — Test notification**
-  Given a device that allows the notifications of the app
-  When Ana sends herself a test notification
-  Then it arrives at once and is not in the inbox
+- **Withdrawn: AC-NOT-008-09** — Test notification (DEC-319: the app has none)
 - **AC-NOT-008-10 — Without alarms at the exact minute**
   Given a device that allows the notifications of the app but not alarms at an exact minute
   When the reminder of "Rent" is due at 09:00
@@ -439,7 +440,7 @@ Each user sees only their notifications.
 - The question waits while the app is locked, and a celebration waits until the question is closed.
 - An option that was open when the notifications were blocked cannot be used from that moment.
 
-**Traceability:** FR-NOT-008 · FR-NOT-001, FR-NOT-003, FR-NOT-004, BR-NOT-002 · DEC-292, DEC-313, DEC-314, DEC-315, DEC-316
+**Traceability:** FR-NOT-008 · FR-NOT-001, FR-NOT-003, FR-NOT-004, BR-NOT-002 · DEC-292, DEC-313, DEC-314, DEC-315, DEC-316, DEC-319
 
 ### FR-NOT-009 — Notifications without a connection
 
@@ -578,7 +579,7 @@ Each user sees only their notifications.
 
 **Main flow**
 1. On Monday at the time of the type (09:00 by default) the device notifies the summary of the week from Monday to Sunday that ended the day before (BR-NOT-012), with or without a connection.
-2. Opening it leads to the statistics.
+2. Opening it shows the transactions of that week.
 
 **Alternative and error flows**
 - **A1 — Nothing in that week**: nothing is sent.
@@ -611,6 +612,10 @@ Each user sees only their notifications.
   Given the time of the summary at 07:30
   When Monday goes by
   Then it comes once, at 07:30, and not at 09:00 nor on Tuesday; with the type turned off it does not come
+- **AC-NOT-011-05 — The transactions of that week**
+  Given the summary of AC-NOT-011-01, and a history that the user had filtered by the last 7 days
+  When the user opens it on Wednesday 2026-03-11 and goes back
+  Then they saw the transactions from 2026-03-02 to 2026-03-08, and the history has the last 7 days again
 
 **Edge cases**
 - A transaction that is recorded, edited or deleted later does not change a summary that already came.

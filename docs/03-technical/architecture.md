@@ -332,7 +332,7 @@ FR-NOT-009). `NoticeWatch` listens to the local tables, the preferences and what
 at the alerts (`MoneyAlerts`) and sets one alarm for the next reminder (`Reminders`, `SystemReminderAlarm`). The alarm, a
 restart of the phone, a new clock or time zone and a change of the permission arrive at `ReminderReceiver`. Everything that
 is shown goes through `NoticeBoard`, which writes the inbox entry and remembers its id, so what the server and the phone
-both tell is shown once, and until when a reminder is postponed (BR-NOT-013). The weekly summary (`WeekSummary`, FR-NOT-011)
+both tell is shown once, and until when a reminder is postponed (BR-NOT-013). The weekly summary (`WeeklySummary`, FR-NOT-011)
 is raised only there, with the figures of the statistics of the phone.
 
 Changes that other users see (ADR-0029, FR-XCT-012): a service publishes a domain event; events that

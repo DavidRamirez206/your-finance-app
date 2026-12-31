@@ -39,7 +39,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Source:** SRC L174-178
 - **Status:** assumed
 - **Assumption:** The source describes the inbox; push delivery is implied by reminders and alerts that must reach the user outside the app.
-- **Rules:** BR-NOT-002
+- **Rules:** BR-NOT-002, BR-NOT-014
 
 ### FR-NOT-005 — App usage reminder
 
@@ -64,8 +64,8 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-008 — Notifications blocked by the device
 
-- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; closing the question leaves the rest of the app to use. The user can send themselves a test notification, and is told when the device holds the reminders of the app while it is closed.
-- **Source:** DEC-292, DEC-314, DEC-316
+- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; closing the question leaves the rest of the app to use. The user is told when the device holds the reminders of the app while it is closed.
+- **Source:** DEC-292, DEC-314, DEC-316, DEC-319
 - **Status:** confirmed
 - **Depends on:** FR-NOT-003, FR-NOT-004
 - **Applied by:** FR-ACC-004, FR-ACC-005, FR-ACC-020, FR-BUD-006, FR-BUD-007, FR-PLN-006, FR-WAR-003
@@ -206,6 +206,14 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Source:** DEC-318
 - **Status:** confirmed
 - **Applies to:** FR-NOT-010
+
+### BR-NOT-014 — The newest one about the same thing
+
+- **Rule:** When a device shows a notification that tells how something stands, the earlier ones about the same thing leave the notifications of that device: the reminders of one date of a planned payment, those of one warranty, and the alerts of one account, one budget or one goal; the app usage reminder and the weekly summary, each by its type. The inbox keeps every entry. Notifications about what someone did are never replaced.
+- **On violation:** —
+- **Source:** DEC-318
+- **Status:** confirmed
+- **Applies to:** FR-NOT-004, FR-NOT-009
 
 ## NFR candidates
 
