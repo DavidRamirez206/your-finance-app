@@ -323,7 +323,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system adds pending planned expense occurrences due in the outlook period (BR-STA-004) by category.
+1. The system adds the planned expenses due in the outlook period (BR-STA-004, BR-STA-019) by category.
 
 **Alternative and error flows**
 - None.
@@ -343,11 +343,19 @@ Private to the owner.
   Given pending in the next 30 days: Rent 1,500,000.00 (Housing), Electricity 120,000.00 (Housing), Gym 90,000.00 (Life & entertainment)
   When the card is shown
   Then Housing is 1,620,000.00 and Life & entertainment 90,000.00
+- **AC-STA-007-02 — What is overdue still has to be paid (BR-STA-019)**
+  Given today 2026-04-10, and pending Rent 1,500,000.00 (Housing) due 04-05 and Electricity 120,000.00 (Housing) due 04-20
+  When the card is shown for the next 30 days
+  Then Housing is 1,620,000.00; for next month nothing is due
+- **AC-STA-007-03 — An excluded account (BR-STA-001)**
+  Given Electricity 120,000.00 planned in "Savings", and a credit card with a pending installment of 300,000.00, both due in 5 days
+  When the card is excluded from statistics
+  Then the outlook goes from 420,000.00 to 120,000.00, and the recurring debt payments from 300,000.00 to 0.00
 
 **Edge cases**
 - Skipped and confirmed occurrences are not upcoming.
 
-**Traceability:** FR-STA-007 · BR-STA-004 · SRC L201
+**Traceability:** FR-STA-007 · BR-STA-001, BR-STA-004, BR-STA-019 · DEC-320 · SRC L201
 
 ### FR-STA-008 — Planned payments timeline
 
@@ -359,7 +367,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system lists pending planned expense occurrences of the outlook period by due date with amounts and a running total.
+1. The system lists the planned expenses due in the outlook period (BR-STA-019) by date, with amounts and a running total. The overdue ones are marked, and go first.
 
 **Alternative and error flows**
 - None.
@@ -379,11 +387,15 @@ Private to the owner.
   Given the occurrences of AC-STA-007-01 due 04-01 (Rent), 04-05 (Electricity), 04-10 (Gym)
   When the timeline is shown
   Then it lists them in that order with running totals 1,500,000.00, 1,620,000.00 and 1,710,000.00
+- **AC-STA-008-02 — Next month (BR-STA-019)**
+  Given today 2026-04-10, and pending Rent due 04-05, Electricity due 04-20 and Gym due 05-10
+  When the timeline is shown for next month
+  Then it lists only Gym, not overdue; for the rest of this month it lists Rent, overdue, and then Electricity
 
 **Edge cases**
-- Overdue pending occurrences are shown first, marked overdue.
+- What is due today is not overdue.
 
-**Traceability:** FR-STA-008 · BR-STA-004 · SRC L202
+**Traceability:** FR-STA-008 · BR-STA-004, BR-STA-019 · DEC-320 · SRC L202
 
 ### FR-STA-009 — Balance forecast
 
@@ -395,7 +407,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The system computes the forecast for the outlook period with BR-STA-005.
+1. The system computes the forecast for the outlook period with BR-STA-005, and says when its initial balance is expected too.
 
 **Alternative and error flows**
 - **A1 — Less than one month of history** (BR-STA-005): expected amounts are 0 and the card says so.
@@ -423,12 +435,20 @@ Private to the owner.
   Given one complete month in which the user bought a television of 1,200,000.00 with "Visa" in 12 installments, a dinner of 50,000.00 with "Visa" in one, and groceries of 300,000.00 from "Checking"; the next installment, of 124,000.00, is due within the next 30 days
   When the forecast for the next 30 days is shown
   Then the expected expenses are 350,000.00 and the planned ones 124,000.00
+- **AC-STA-009-04 — Next month starts from the end of this one (BR-STA-005)**
+  Given today 2026-01-05, a liquid balance of 3,000,000.00, "Rent" of 1,200,000.00 due 01-20 and 02-20, "Salary" of 2,500,000.00 due 01-30, and other expenses of 300,000.00 a month
+  When the forecast for next month is shown
+  Then it starts from 4,030,000.00, said to be expected, and ends with 2,550,000.00; without a month of history, from 4,300,000.00 and with 3,100,000.00
+- **AC-STA-009-05 — An overdue payment is still to be paid (BR-STA-019)**
+  Given a liquid balance of 2,000,000.00 and "Rent" of 1,200,000.00 due yesterday and not confirmed
+  When the forecast for the next 30 days is shown
+  Then the planned expenses are 1,200,000.00 and the final balance 800,000.00; next month starts from 800,000.00 and does not count it again
 
 **Edge cases**
 - Period "next 7 days" scales the averages by 7 ÷ 30.
 - With one or two complete months of history, the averages use those months (DEC-071).
 
-**Traceability:** FR-STA-009 · BR-STA-005 · DEC-054, DEC-236 · SRC L203
+**Traceability:** FR-STA-009 · BR-STA-005, BR-STA-019 · DEC-054, DEC-236, DEC-320 · SRC L203
 
 ### FR-STA-010 — Cash flow
 
@@ -928,12 +948,16 @@ Private to the owner.
   Given a savings account with 100,000.00, of which 40,000.00 are in a pocket, a general account with 200,000.00, a bonus account with 50,000.00 and an investment account with 650,000.00
   When liquidity is shown
   Then it is 30%, of a liquid balance of 300,000.00
+- **AC-STA-021-06 — A card in favor of the user (BR-STA-015)**
+  Given a savings account with 500,000.00 and a credit card with 100,000.00 in favor of the user
+  When the assets section is shown
+  Then assets are 600,000.00, of which the card has 100,000.00, liabilities 0.00 and net worth 600,000.00, what the balances by account add up to
 
 **Edge cases**
 - Borrowed debts with a person are liabilities; borrowing tracked inside a loan account is counted once, through the account.
 - A debt created after a point counts 0 at that point.
 
-**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052, DEC-165, DEC-310 · SRC L195
+**Traceability:** FR-STA-021 · BR-STA-015 · DEC-016, DEC-052, DEC-165, DEC-310, DEC-320 · SRC L195
 
 ### FR-STA-022 — Gauge values
 
@@ -997,11 +1021,15 @@ Private to the owner.
   Given no income in the month used
   When gauges are computed
   Then payables show "No income yet" ("Sin ingresos aún") instead of a percentage
+- **AC-STA-022-10 — Outlook gauge (BR-STA-014)**
+  Given a liquid balance of 1,000,000.00, planned payments of 800,000.00 in the next 30 days, 200,000.00 of them overdue, planned income of 500,000.00, and other expenses of 700,000.00 and other income of 300,000.00 a month
+  When gauges are computed
+  Then the outlook is 1.2 (1,800,000.00 ÷ 1,500,000.00), band good; without a complete month of history, 1.88 (1,500,000.00 ÷ 800,000.00)
 
 **Edge cases**
 - Values exactly on a limit fall in the higher band for "≥" limits, as written in BR-STA-014.
 
-**Traceability:** FR-STA-022 · BR-STA-014 · DEC-012, DEC-032, DEC-053 · SRC L123
+**Traceability:** FR-STA-022 · BR-STA-005, BR-STA-014 · DEC-012, DEC-032, DEC-053, DEC-320 · SRC L123
 
 ### FR-STA-023 — Statistics period
 
@@ -1299,8 +1327,12 @@ Private to the owner.
   Given hidden amounts
   When the advice is shown
   Then no amount can be read
+- **AC-STA-027-11 — What the credit cards ask for (BR-STA-018)**
+  Given today 2026-01-15, a liquid balance of 500,000.00 and a credit card with cut-off day 25 and payment day 10, with a purchase of 600,000.00 without installments made on 01-10
+  When the advice is shown
+  Then payments of 600,000.00 are not covered, the card asks for all of it, and 100,000.00 are missing; a planned transfer that pays the card changes nothing, a purchase in 3 installments adds only the first one, a planned expense of 20,000.00 charged to the card on 01-20 adds up, and one of 02-05, which the card asks for in March, does not
 
 **Edge cases**
 - A budget in another currency shows its own currency.
 
-**Traceability:** FR-STA-027 · BR-STA-006, BR-STA-008, BR-STA-014, BR-STA-017, BR-STA-018, BR-BUD-006 · DEC-053, DEC-238
+**Traceability:** FR-STA-027 · BR-STA-006, BR-STA-008, BR-STA-014, BR-STA-017, BR-STA-018, BR-BUD-006 · DEC-053, DEC-238, DEC-320

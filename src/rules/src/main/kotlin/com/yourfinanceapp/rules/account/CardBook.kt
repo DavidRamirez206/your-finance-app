@@ -204,6 +204,9 @@ data class CardBook(
 
     private val ownPayments: List<CardPayment> get() = if (owesNothing) emptyList() else months.payments.dropWhile { it.amountMinor == 0L }
 
+    /** BR-STA-018: what its payments ask for until [day]. One without a date, which only a card without its days has, counts too. */
+    fun asksUntil(day: LocalDate): Long = payments.filter { it.date == null || it.date <= day }.sumOf { it.amountMinor }
+
     private val owesNothing: Boolean get() = balanceMinor >= 0 && charges.isEmpty() && fees.none { it.dueDate <= today } && lateInterestMinor + otherInterestMinor == 0L
 
     /** What each payment has in it, the oldest first. */

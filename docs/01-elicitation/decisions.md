@@ -2857,3 +2857,18 @@
 - **Answers:** —
 - **Decision:** The app has no way to send oneself a test notification. When the user allows the notifications, one still shows how they arrive. The builds for development keep the test among their own tools.
 - **Changes:** AC-NOT-008-09 (withdrawn); FR-NOT-008, UI-NOT-004 (amended); amends DEC-314.
+
+### DEC-320 — Corrections to the calculations
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked to review every calculation and to correct them; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - An installment shows its own amount wherever it is shown, not that of the first one.
+  - A payment is overdue only when its date is before today. The outlook periods that start today count the overdue ones, which still have to be paid; next month counts only what is due in it. The upcoming planned payments card shows the overdue ones first.
+  - The forecast of next month starts from the balance expected at the end of this one, not from that of today.
+  - The gauge "What is ahead" uses the formula that was accepted (DEC-053), with the expected income and expenses of the forecast. Until now it counted only what was planned.
+  - What a credit card has in favor of the user is an asset.
+  - The planned payments and installments of an account excluded from statistics are left out of them, as its transactions are.
+  - The advice about payments that are not covered also counts what the credit cards ask for in those days without installments, and a planned expense charged to a card counts on the day the card asks for it.
+- **Changes:** BR-STA-019, BR-PLN-020, AC-STA-007-02, AC-STA-007-03, AC-STA-008-02, AC-STA-009-04, AC-STA-009-05, AC-STA-021-06, AC-STA-022-10, AC-STA-027-11, AC-HOM-011-03, AC-HOM-011-04, AC-PLN-002-03, AC-TRX-016-02 (new); BR-STA-001, BR-STA-005, BR-STA-007, BR-STA-014, BR-STA-015, BR-STA-018, FR-STA-007, FR-STA-008, FR-STA-009, FR-HOM-011, FR-PLN-002, FR-TRX-016 (amended).

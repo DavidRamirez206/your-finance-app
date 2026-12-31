@@ -137,24 +137,48 @@ class StatisticsRulesTest {
         )
         assertEquals(
             listOf(KeyAmount("Housing", 162_000_000), KeyAmount("Life & entertainment", 9_000_000)),
-            Outlook.plannedByCategory(more, april),
+            Outlook.plannedByCategory(more, april, today),
         )
     }
 
     @Test
+    fun `AC-STA-007-02 what is overdue still has to be paid`() {
+        val day = d("2026-04-10")
+        val pending = listOf(occurrence("Rent", "2026-04-05", 150_000_000, "Housing"), occurrence("Electricity", "2026-04-20", 12_000_000, "Housing"))
+        assertEquals(listOf(KeyAmount("Housing", 162_000_000)), Outlook.plannedByCategory(pending, PeriodOption.NEXT_30_DAYS.resolve(day, calc), day))
+        assertEquals(162_000_000L, Outlook.plannedTotalMinor(pending, PeriodOption.NEXT_7_DAYS.resolve(d("2026-04-14"), calc), d("2026-04-14"), TransactionType.EXPENSE))
+        // Next month has only what is due in it.
+        assertEquals(emptyList(), Outlook.plannedByCategory(pending, PeriodOption.NEXT_MONTH.resolve(day, calc), day))
+    }
+
+    @Test
     fun `AC-STA-008-01 timeline`() {
-        val timeline = Outlook.timeline(occurrences, april)
+        val timeline = Outlook.timeline(occurrences, april, today)
         assertEquals(listOf("Rent", "Electricity", "Gym"), timeline.map { it.id })
         assertEquals(listOf(150_000_000L, 162_000_000L, 171_000_000L), timeline.map { it.runningTotalMinor })
         assertTrue(timeline.none { it.overdue })
     }
 
     @Test
-    fun `BR-STA-004 overdue pending occurrences come first in the timeline`() {
-        val timeline = Outlook.timeline(occurrences + occurrence("Late", "2026-03-20", 5_000_000, "Housing"), april)
+    fun `BR-STA-019 overdue pending occurrences come first in the timeline`() {
+        val timeline = Outlook.timeline(occurrences + occurrence("Late", "2026-03-20", 5_000_000, "Housing"), april, today)
         assertEquals(listOf("Late", "Rent", "Electricity", "Gym"), timeline.map { it.id })
         assertTrue(timeline.first().overdue)
         assertEquals(176_000_000L, timeline.last().runningTotalMinor)
+    }
+
+    @Test
+    fun `AC-STA-008-02 next month has only what is due in it, and nothing of it is overdue`() {
+        val day = d("2026-04-10")
+        val pending = listOf(
+            occurrence("Rent", "2026-04-05", 150_000_000, "Housing"), occurrence("Electricity", "2026-04-20", 12_000_000, "Housing"),
+            occurrence("Gym", "2026-05-10", 9_000_000, "Life & entertainment"),
+        )
+        fun shown(option: PeriodOption) = Outlook.timeline(pending, option.resolve(day, calc), day).map { it.id to it.overdue }
+        assertEquals(listOf("Gym" to false), shown(PeriodOption.NEXT_MONTH))
+        assertEquals(listOf("Rent" to true, "Electricity" to false), shown(PeriodOption.REST_OF_MONTH))
+        // What is due today is not overdue.
+        assertEquals(listOf("Rent" to false), Outlook.timeline(pending, PeriodOption.NEXT_7_DAYS.resolve(d("2026-04-05"), calc), d("2026-04-05")).map { it.id to it.overdue })
     }
 
     @Test
@@ -198,6 +222,35 @@ class StatisticsRulesTest {
         assertEquals(0L, forecast.expectedExpensesMinor)
         assertEquals(0L, forecast.expectedIncomeMinor)
         assertFalse(forecast.estimateAvailable)
+    }
+
+    @Test
+    fun `AC-STA-009-04 next month starts from the balance expected at the end of this one`() {
+        val day = d("2026-01-05")
+        val pending = listOf(
+            occurrence("Rent of January", "2026-01-20", 120_000_000, "Housing"), occurrence("Salary", "2026-01-30", 250_000_000, "Income", type = TransactionType.INCOME),
+            occurrence("Rent of February", "2026-02-20", 120_000_000, "Housing"),
+        )
+        fun of(option: PeriodOption, spent: Long? = null) = Outlook.forecast(300_000_000, pending, option.resolve(day, calc), day, spent, spent?.let { 0 })
+        val planned = of(PeriodOption.NEXT_MONTH)
+        assertEquals(listOf(430_000_000L, 120_000_000L, 310_000_000L), listOf(planned.initialBalanceMinor, planned.plannedExpensesMinor, planned.finalBalanceMinor))
+        assertTrue(planned.initialExpected)
+        // With 300,000.00 of other expenses a month: 27 days are left of January, and February has 28.
+        val usual = of(PeriodOption.NEXT_MONTH, spent = 30_000_000)
+        assertEquals(listOf(403_000_000L, 28_000_000L, 255_000_000L), listOf(usual.initialBalanceMinor, usual.expectedExpensesMinor, usual.finalBalanceMinor))
+        // It starts where the rest of this month ends, and a period that starts today, from what there is.
+        assertEquals(of(PeriodOption.REST_OF_MONTH, spent = 30_000_000).finalBalanceMinor, usual.initialBalanceMinor)
+        assertEquals(300_000_000L to false, of(PeriodOption.REST_OF_MONTH).let { it.initialBalanceMinor to it.initialExpected })
+    }
+
+    @Test
+    fun `AC-STA-009-05 an overdue payment is still to be paid`() {
+        val yesterday = occurrence("Rent", today.minusDays(1).toString(), 120_000_000, "Housing")
+        val forecast = Outlook.forecast(200_000_000, listOf(yesterday), PeriodOption.NEXT_30_DAYS.resolve(today, calc), today, null, null)
+        assertEquals(120_000_000L to 80_000_000L, forecast.plannedExpensesMinor to forecast.finalBalanceMinor)
+        // Next month counts it once, in what is left of this one.
+        val later = Outlook.forecast(200_000_000, listOf(yesterday), PeriodOption.NEXT_MONTH.resolve(today, calc), today, null, null)
+        assertEquals(listOf(80_000_000L, 0L, 80_000_000L), listOf(later.initialBalanceMinor, later.plannedExpensesMinor, later.finalBalanceMinor))
     }
 
     @Test
@@ -488,7 +541,34 @@ class StatisticsRulesTest {
         assertEquals(1_120_000_000L, netWorth.assetsMinor)
     }
 
+    @Test
+    fun `AC-STA-021-06 what a card has in favor of the user is theirs`() {
+        val visa = StatAccount("Visa", AccountType.CREDIT_CARD, "COP", 10_000_000)
+        val own = listOf(StatAccount("Savings", AccountType.SAVINGS, "COP", 50_000_000), visa)
+        val worth = Balances.netWorth(own, lentOutstandingMinor = 0, borrowedOutstandingMinor = 0)
+        assertEquals(NetWorth(60_000_000, 0), worth)
+        assertEquals(worth.netMinor, Balances.byAccount(own).sumOf { it.amountMinor })
+        assertEquals(listOf("Savings", "Visa"), Balances.owned(own).map { it.id })
+        // It is not money to use now, and an excluded card is left out.
+        assertEquals(50_000_000L, Balances.liquidMinor(own))
+        assertEquals(NetWorth(0, 0), Balances.netWorth(listOf(visa.copy(excludedFromStatistics = true)), 0, 0))
+    }
+
     // ---- Gauges ----
+
+    @Test
+    fun `AC-STA-022-10 what is ahead counts what is planned and what is usual`() {
+        val pending = listOf(
+            occurrence("Rent", today.minusDays(3).toString(), 20_000_000, "Housing"), occurrence("Phone", today.plusDays(10).toString(), 60_000_000, "Housing"),
+            occurrence("Sale", today.plusDays(5).toString(), 50_000_000, "Income", type = TransactionType.INCOME),
+        )
+        fun gauge(spent: Long?, earned: Long?) = Outlook.forecast(100_000_000, pending, april, today, spent, earned)
+            .let { Gauges.outlook(100_000_000, it.plannedIncomeMinor + it.expectedIncomeMinor, it.plannedExpensesMinor + it.expectedExpensesMinor) }
+        val usual = gauge(spent = 70_000_000, earned = 30_000_000)
+        assertEquals(BigDecimal("1.20"), usual.value.rounded(2))
+        assertEquals(Band.GOOD, usual.band)
+        assertEquals(BigDecimal("1.88"), gauge(null, null).value.rounded(2))
+    }
 
     @Test
     fun `AC-STA-022-01 balance gauge`() {

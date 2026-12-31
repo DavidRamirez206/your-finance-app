@@ -58,7 +58,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |
 | BR-STA-004, BR-STA-011 | `statistics/Trends.kt` |
 | BR-STA-015, FR-STA-004 to FR-STA-006 | `statistics/Balances.kt` |
-| BR-STA-005, FR-STA-007, FR-STA-008 | `statistics/Outlook.kt` |
+| BR-STA-005, BR-STA-019, FR-STA-007, FR-STA-008 | `statistics/Outlook.kt` |
 | BR-STA-006 to BR-STA-009 | `statistics/Credit.kt` |
 | BR-STA-014 | `statistics/Gauges.kt` |
 | BR-NOT-001 to BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-ACC-006, BR-ACC-007, BR-PLN-006 | `notification/Notifications.kt` |

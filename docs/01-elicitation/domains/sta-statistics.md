@@ -210,11 +210,11 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-001 — What statistics include
 
-- **Rule:** Statistics include only accounts not excluded from statistics, and only non-deleted transactions.
+- **Rule:** Statistics include only accounts not excluded from statistics, with their planned payments and installments, and only non-deleted transactions.
 - **On violation:** —
-- **Source:** SRC L56; DEC-035
+- **Source:** SRC L56; DEC-035, DEC-320
 - **Status:** confirmed
-- **Applies to:** FR-ACC-013, FR-STA-004, FR-STA-005, FR-STA-006, FR-STA-010, FR-STA-011, FR-STA-013
+- **Applies to:** FR-ACC-013, FR-STA-004, FR-STA-005, FR-STA-006, FR-STA-007, FR-STA-008, FR-STA-009, FR-STA-010, FR-STA-011, FR-STA-013, FR-STA-017, FR-STA-018, FR-STA-022, FR-STA-027
 
 ### BR-STA-002 — How transactions are classified
 
@@ -243,9 +243,9 @@ home is in HOM; sharing images in XCT.
 
 ### BR-STA-005 — Balance forecast
 
-- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking, savings and general accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
+- **Rule:** Final balance = initial balance − planned expenses + planned income − expected expenses + expected income, for the next period. The initial balance is the current liquid balance: cash, checking, savings and general accounts included in statistics. What credit cards and loans owe is not in it, so it counts once, in the installments that pay it. When the period starts after today, the initial balance is the final balance of the forecast of the days until then. What is planned is what is due in the period (BR-STA-019). Expected income (expenses) = average monthly income (expenses) of the last 3 complete months (or of the one or two available, DEC-071) that did not come from planned payments × days in the forecast period ÷ 30. A purchase in more than one installment is not an expected expense: its installments are planned expenses.
 - **On violation:** With less than one complete month of history, expected amounts are 0 and the card says the estimate is not yet available.
-- **Source:** SRC L203; DEC-054, DEC-236, DEC-310
+- **Source:** SRC L203; DEC-054, DEC-236, DEC-310, DEC-320
 - **Status:** confirmed
 - **Applies to:** FR-STA-009
 
@@ -322,21 +322,21 @@ home is in HOM; sharing images in XCT.
 - **Rule:** Liquid balance = balances of cash, checking, savings and general accounts, with what their pockets hold. Averages use the last 3 complete months, or the one or two available (DEC-071). Bands are low / medium / good:
   - Cushion ("Respaldo", called balance until DEC-169): liquid balance ÷ average monthly expenses, in months. Low < 1, medium 1 to < 3, good ≥ 3.
   - Cash flow: (income − expenses) ÷ income of the current month. Low < 0%, medium 0% to < 20%, good ≥ 20%.
-  - Outlook: (liquid balance + planned and expected income of the next 30 days) ÷ (planned payments + expected expenses of the next 30 days). Low < 1, medium 1 to < 1.2, good ≥ 1.2.
+  - Outlook: (liquid balance + planned and expected income of the next 30 days) ÷ (planned payments + expected expenses of the next 30 days), both as the forecast has them (BR-STA-005). Low < 1, medium 1 to < 1.2, good ≥ 1.2.
   - Expenses: expenses so far this month ÷ (average monthly expenses × elapsed fraction of the month). Low > 110%, medium 90% to 110%, good < 90%.
   - Credit: credit utilization (BR-STA-008). Low > 50%, medium 30% to 50%, good < 30%.
   - Receivables: overdue lent debts ÷ outstanding lent debts. Low > 25%, medium > 0% to 25%, good 0%.
   - Payables: debt-to-income ratio (BR-STA-006). Low > 43%, medium 36% to 43%, good < 36%.
 - **On violation:** A gauge whose formula has no data (no expenses, no income, no credit cards, no lent debts) is shown as not available.
-- **Source:** SRC L123; DEC-012, DEC-053, DEC-253, DEC-310
+- **Source:** SRC L123; DEC-012, DEC-053, DEC-253, DEC-310, DEC-320
 - **Status:** confirmed
 - **Applies to:** FR-HOM-014, FR-STA-022
 
 ### BR-STA-015 — Asset and liability classification
 
-- **Rule:** Assets: positive balances of general, cash, checking, savings, bonus, insurance and investment accounts, plus outstanding lent debts. Liabilities: debts of credit card, loan and mortgage accounts, plus outstanding borrowed debts not tracked in those accounts. Net worth = assets − liabilities. A past point of the trend takes each account and each debt with a person as it stood at the end of that day: a debt counts its outstanding amount without the movements made after that day (repayments, increases and, for a linked debt, accepted adjustments), 0 if it did not exist yet, at that day's rate (DEC-165, BR-CUR-006).
+- **Rule:** Assets: positive balances of general, cash, checking, savings, bonus, insurance and investment accounts, what credit card accounts have in favor of the user, plus outstanding lent debts. Liabilities: debts of credit card, loan and mortgage accounts, plus outstanding borrowed debts not tracked in those accounts. Net worth = assets − liabilities. A past point of the trend takes each account and each debt with a person as it stood at the end of that day: a debt counts its outstanding amount without the movements made after that day (repayments, increases and, for a linked debt, accepted adjustments), 0 if it did not exist yet, at that day's rate (DEC-165, BR-CUR-006).
 - **On violation:** —
-- **Source:** DEC-016, DEC-052, DEC-165
+- **Source:** DEC-016, DEC-052, DEC-165, DEC-320
 - **Status:** confirmed
 - **Applies to:** FR-STA-021
 
@@ -360,7 +360,7 @@ home is in HOM; sharing images in XCT.
 
 - **Rule:** The period is the last 90 days, today included, or since the first transaction when it is later. What compares income and expenses waits until the period has 30 days. In this order:
   1. Borrowing to cover expenses: expenses exceed income and the user borrowed from people, banks or credit cards in the period; mortgages do not count.
-  2. Payments not covered: the planned payments pending up to 30 days from today, overdue ones included, exceed the liquid balance plus the planned income pending up to then.
+  2. Payments not covered: what has to be paid up to 30 days from today, overdue payments included, exceeds the liquid balance plus the planned income pending up to then. It is the planned payments and what each credit card asks for in those days (BR-ACC-038), with its installments counted once. A planned expense charged to a credit card counts on the day the card asks for it. In a card without its days nobody knows when it is paid, so what it owes without installments counts, and a planned expense counts on its date. A planned transfer is not one more payment.
   3. Spending more than earned: expenses exceed an income greater than 0, without borrowing.
   4. Debts that weigh: debt-to-income ratio above 43% (BR-STA-006).
   5. High credit use: credit utilization above 50% (BR-STA-008).
@@ -373,9 +373,17 @@ home is in HOM; sharing images in XCT.
   12. Saving well: 20% or more of the income was kept and none of 1 to 4 applies.
   Advice hidden on a day returns 30 days later if it still applies. Before borrowing, the first of 1, 3 and 4 that applies is shown, hidden or not.
 - **On violation:** —
-- **Source:** DEC-238, DEC-053
+- **Source:** DEC-238, DEC-053, DEC-320
 - **Status:** confirmed
 - **Applies to:** FR-STA-027
+
+### BR-STA-019 — What is due in an outlook period
+
+- **Rule:** A pending occurrence is overdue when its date is before today. What is due in an outlook period is the pending occurrences whose date is in it and, when today is in the period, the overdue ones too, which still have to be paid. A period that starts after today has only its own.
+- **On violation:** —
+- **Source:** SRC L201-203; DEC-320
+- **Status:** confirmed
+- **Applies to:** FR-HOM-011, FR-STA-007, FR-STA-008, FR-STA-009, FR-STA-022, FR-STA-027
 
 ## NFR candidates
 

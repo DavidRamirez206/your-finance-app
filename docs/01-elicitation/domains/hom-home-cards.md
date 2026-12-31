@@ -97,7 +97,7 @@ BUD, GOL); the image rendering is in XCT.
 - **Statement:** The upcoming planned payments card shows the planned payment occurrences due within the chosen period and gives access to the full list of planned payments.
 - **Source:** SRC L92-93
 - **Status:** confirmed
-- **Rules:** BR-HOM-002
+- **Rules:** BR-HOM-002, BR-STA-019, BR-PLN-020
 - **Depends on:** FR-PLN-002
 
 ### FR-HOM-012 — Card period
