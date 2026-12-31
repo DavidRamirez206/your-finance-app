@@ -64,5 +64,6 @@ and the last lines of `scripts/test-server.sh logs`.
 
 ## Release build
 
-- [ ] `connectedMinifiedAndroidTest` with the smoke account: start, sign in, sync, one write.
+- [ ] `connectedMinifiedAndroidTest` with the smoke account: start, work in the background, sign in, first download, one write.
+- [ ] The optimized build, screen by screen: icons, sounds, texts by name, notifications, widgets and the offline changes.
 - [ ] A crash in the release build appears in Crashlytics without names, emails, amounts or messages.

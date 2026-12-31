@@ -62,6 +62,13 @@ Profiles for startup and scrolling.
   the version declared in the root build script.
 - R8 shrinks code and resources together (optimized resource shrinking, the default since version 9 of the
   Android plugin).
+- Since that version R8 also removes what is only used by its name, and the app opens as always without it:
+  - the constructor of a class that a rule keeps without naming it. WorkManager creates one of its classes that way: every
+    one-time work ended as failed before it started, and the synchronization is one. `app/proguard-rules.pro` names it;
+  - the resources whose name is worked out in the code: the names of the default categories, the sounds and the client that
+    signs in with Google, besides the icons. `res/raw/keep.xml` names them all, and a test fails when one is missing there.
+- The release workflow looks for all of them in the package itself and publishes nothing without them
+  (`.github/scripts/check-package.sh`). The smoke test of the optimized build does its work in the background, as the app does.
 - The app draws behind the system bars on every Android version. The transparent bars come from the theme of the
   window, not from `enableEdgeToEdge`, whose calls to color them are deprecated since Android 15.
 - In the debug variant only, the app may talk to a backend over plain HTTP on a developer machine
