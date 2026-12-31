@@ -69,7 +69,7 @@ Option 1.
   asked over and over. The reminders of a user that keep failing are given up after 5 minutes. The key of each
   notification (BR-NOT-010) keeps it from being sent twice.
 - Each timer on its own, with a pool of three threads: one that fails or takes long does not stop the other.
-- `YFA_JOBS_SCHEDULE_ENABLED=false` turns them off, for tests.
+- `YFA_JOBS_SCHEDULE_ENABLED=false` turns them off, for tests: `scripts/local-server.sh start --fake` starts without them.
 - The endpoints of ADR-0023 stay for running a job by hand.
 
 ## Consequences

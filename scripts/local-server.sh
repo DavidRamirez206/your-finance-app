@@ -3,7 +3,7 @@
 # folder. Nothing is read from or written to Supabase or the deployed service.
 #
 #   ./local-server.sh start          server for the app: sign-in with the Firebase project of .env
-#   ./local-server.sh start --fake   server without Firebase: the caller is named by a header (tests with curl)
+#   ./local-server.sh start --fake   server without Firebase nor scheduled jobs: the caller is named by a header (tests)
 #   ./local-server.sh data           apply db/data.sql again (the server can stay on)
 #   ./local-server.sh status | logs | usb
 #   ./local-server.sh psql           open the local database
@@ -66,7 +66,8 @@ start() {
   if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then echo "port $port is taken by another program; choose one with PORT=" >&2; exit 1; fi
   local settings=()
   if [[ "${1:-}" == "--fake" ]]; then
-    settings+=(YFA_AUTH_MODE=fake)
+    # The tests of the app live on past days: jobs that go by today's date would add to what they compare.
+    settings+=(YFA_AUTH_MODE=fake YFA_JOBS_SCHEDULE_ENABLED=false)
   else
     local credentials; credentials="$(from_env GOOGLE_APPLICATION_CREDENTIALS)"
     [[ -n "$credentials" ]] || { echo "GOOGLE_APPLICATION_CREDENTIALS is missing in .env; without Firebase use: $0 start --fake" >&2; exit 1; }

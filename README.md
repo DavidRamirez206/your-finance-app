@@ -57,7 +57,7 @@ photos in a folder. It listens on this computer only and never takes the databas
 
 ```bash
 scripts/local-server.sh start           # for the app: people sign in with the Firebase project of .env
-scripts/local-server.sh start --fake    # without Firebase: the header X-Test-Firebase-Uid names the caller
+scripts/local-server.sh start --fake    # without Firebase nor scheduled jobs: the header X-Test-Firebase-Uid names the caller
 scripts/local-server.sh usb             # after connecting a phone: its localhost:8080 is this computer
 scripts/local-server.sh data            # apply data.sql again after a change
 scripts/local-server.sh status          # also: logs, psql, stop
