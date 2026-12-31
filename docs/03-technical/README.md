@@ -73,8 +73,9 @@ Phase 4 is closed: every decision record is accepted. ADR-0027 to ADR-0030 (shar
 | ADR-0040 | Backend on Render | accepted |
 | ADR-0041 | Widgets of the phone's home screen | accepted |
 | ADR-0042 | The CI updates the database before each deployment | accepted |
+| ADR-0043 | The backend runs its own scheduled jobs | proposed |
 
-Totals: 41 accepted.
+Totals: 41 accepted, 1 proposed.
 
 ## Code coverage pending until the real services exist
 

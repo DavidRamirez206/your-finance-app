@@ -27,8 +27,8 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-003 — Notification preferences
 
-- **Statement:** The user can turn each notification type on or off, and choose the time of each scheduled type.
-- **Source:** SRC L176-178, L424; DEC-085, DEC-086
+- **Statement:** The user can turn each notification type on or off, and choose the time of each scheduled type, at any minute of the day.
+- **Source:** SRC L176-178, L424; DEC-085, DEC-086, DEC-311
 - **Status:** confirmed
 - **Rules:** BR-NOT-001, BR-NOT-002, BR-NOT-005, BR-NOT-006
 - **Screen notes:** UI-NOT-001
@@ -92,9 +92,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-003 — App usage reminder rule
 
-- **Rule:** If no transaction has been recorded by the app usage reminder time on a day (20:00 by default, BR-NOT-005), in the user's time zone, the user receives one reminder that day.
+- **Rule:** If the user has recorded no transaction by the app usage reminder time on a day (20:00 by default, BR-NOT-005), in their time zone, they receive one reminder that day. What the other members record in a joint account is not theirs and does not count.
 - **On violation:** —
-- **Source:** SRC L178; DEC-055
+- **Source:** SRC L178; DEC-055, DEC-312
 - **Status:** confirmed
 - **Applies to:** FR-NOT-005
 
@@ -108,9 +108,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-005 — Times of scheduled notifications
 
-- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152) and app usage reminder 20:00 by default. Times are on the hour, 00:00 to 23:00 (24 choices), and apply in the user's time zone. Every hour on the hour the system sends what each user has due once its time has been reached that day, so a time zone whose offset is not whole hours receives it at the first hourly run after its time. Nothing is sent twice for the same user, type, local date and item.
-- **On violation:** the time is not saved.
-- **Source:** DEC-085
+- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152) and app usage reminder 20:00 by default. A time is any minute from 00:00 to 23:59, and applies in the user's time zone. The reminders of a planned payment come at its own time when it has one (BR-PLN-006). Each notification is sent in the minute of its time, or as soon as it can be sent that same day, and never twice for the same user, type, local date and item.
+- **On violation:** a time with seconds is not saved.
+- **Source:** DEC-085, DEC-311
 - **Status:** confirmed
 - **Applies to:** FR-NOT-003, FR-NOT-005, FR-PLN-006
 
@@ -146,6 +146,23 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 - **Source:** DEC-266
 - **Status:** confirmed
 - **Applies to:** FR-NOT-004, FR-PLN-006
+
+### BR-NOT-010 — One notification, wherever it is raised
+
+- **Rule:** A notification that both the server and a device can raise has one identity, made from the user and what it tells: the kind, the item and its date or the change that caused it. Whoever raises it second finds it already there: it is one entry in the inbox and it is shown once on each device. Opening or clearing it anywhere counts for both.
+- **On violation:** —
+- **Source:** ADR-0043, ADR-0044
+- **Status:** assumed
+- **Assumption:** The product owner asked for notifications that also come without a connection (2026-12-30); that they are never repeated is the team's reading of it.
+- **Applies to:** FR-NOT-001, FR-NOT-004, FR-NOT-005, FR-PLN-006
+
+### BR-NOT-011 — Texts of the reminders
+
+- **Rule:** The app usage reminder has seven texts, one per local day in turn, so two days in a row never say the same. The reminder of a planned payment says how many days are left (today, tomorrow or in N days), its amount unless hide amounts is on (BR-SET-002), and a suggestion that changes with the occurrence and the day. The texts are in the user's language when the notification is raised.
+- **On violation:** —
+- **Source:** DEC-312
+- **Status:** confirmed
+- **Applies to:** FR-NOT-005, FR-PLN-006, FR-WAR-003
 
 ## NFR candidates
 

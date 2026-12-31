@@ -28,7 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: on the hour, 00:00–23:00; BR-NOT-006: scheduled types only | planned payments, overdue debts and warranties 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, overdue debts and warranties 09:00, app usage reminder 20:00 | user |
 
 ## 3. States
 
@@ -41,6 +41,7 @@ stateDiagram-v2
 ## 4. Domain invariants
 
 - BR-NOT-002 — A type turned off produces neither push nor inbox entry.
+- BR-NOT-010 — A notification that the server and a device can both raise is one: one inbox entry, shown once on each device.
 - BR-NOT-006 — Scheduled types (planned payments, app usage reminder, warranties, debts) are sent at the user's chosen time in the user's time zone, never twice for the same type, local date and item. Event types (accounts, budgets, goals, sharing, unsynced transactions) are sent when their fact happens, once per crossing; turning one on while its condition holds leaves it fired without notifying.
 
 ## 5. Events and notifications
@@ -51,7 +52,7 @@ warranty reminders (WAR).
 
 | Timing (BR-NOT-006) | Types | When |
 |---|---|---|
-| scheduled | planned payments, app usage reminder, warranties, debts | every hour on the hour, once the user's chosen time of that local day has been reached (BR-NOT-005) |
+| scheduled | planned payments, app usage reminder, warranties, debts | in the minute of the user's chosen time of that local day, or as soon as they can be sent that same day (BR-NOT-005) |
 | event | accounts, budgets, goals, sharing, unsynced transactions | when the condition becomes true, once per crossing |
 
 The unsynced-transactions notification is raised on the device, which is the only party that knows an
@@ -152,21 +153,21 @@ Each user sees only their notifications.
 
 **Main flow**
 1. The system lists the types of BR-NOT-001 with their state; the user toggles them; the system stores them in the profile.
-2. For each scheduled type the system shows its time; the user can change it to any hour from 00:00 to 23:00 (BR-NOT-005). Event types have no time (BR-NOT-006).
+2. For each scheduled type the system shows its time; the user can change it to any minute from 00:00 to 23:59 (BR-NOT-005). Event types have no time (BR-NOT-006).
 
 **Alternative and error flows**
-- **A1 — Time not on the hour** (BR-NOT-005): not saved.
+- **A1 — Time with seconds** (BR-NOT-005): not saved.
 - **A2 — Time for an event type** (BR-NOT-006): not saved.
 
 **Postconditions**
-- Delivery follows BR-NOT-002; reminders arrive at their type's time.
+- Delivery follows BR-NOT-002; reminders arrive at their type's time, or at the one of their planned payment (BR-PLN-006).
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
-| reminderTime | time | per scheduled type | on the hour, 00:00–23:00 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
+| reminderTime | time | per scheduled type | any minute, 00:00–23:59 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
 
 **Acceptance criteria**
 
@@ -182,10 +183,10 @@ Each user sees only their notifications.
   Given a new user
   When the notification settings open
   Then planned payments, overdue debts and warranties show 09:00 and the app usage reminder shows 20:00
-- **AC-NOT-003-04 — Time on the hour (BR-NOT-005)**
+- **AC-NOT-003-04 — Any minute (BR-NOT-005)**
   Given the planned-payment reminder time
-  When the user sets 07:00
-  Then it is saved; and when the user sets 07:30, it is not saved
+  When the user sets 07:23
+  Then it is saved, and the reminders of that day come at 07:23; and when 07:23:30 is set, it is not saved
 - **AC-NOT-003-05 — Only scheduled types have a time (BR-NOT-006)**
   Given the accounts type, which is an event type
   When a time of 07:00 is set for it
@@ -194,7 +195,7 @@ Each user sees only their notifications.
 **Edge cases**
 - Per-item settings still apply when the type is on (BR-NOT-002).
 
-**Traceability:** FR-NOT-003 · BR-NOT-001, BR-NOT-002, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086 · SRC L176-178, L424
+**Traceability:** FR-NOT-003 · BR-NOT-001, BR-NOT-002, BR-NOT-005, BR-NOT-006 · DEC-085, DEC-086, DEC-311 · SRC L176-178, L424
 
 ### FR-NOT-004 — Push notifications
 
@@ -243,7 +244,7 @@ Each user sees only their notifications.
 
 **Description:** A reminder at the chosen time (20:00 by default) on days without recorded transactions.
 
-**Actor:** system · **Trigger:** the hourly run once the app usage reminder time of the user's day has been reached (BR-NOT-005); a scheduled type (BR-NOT-006)
+**Actor:** system · **Trigger:** the app usage reminder time of the user's day (BR-NOT-005); a scheduled type (BR-NOT-006)
 
 **Preconditions**
 - App usage reminder type on.
@@ -255,7 +256,7 @@ Each user sees only their notifications.
 - None.
 
 **Postconditions**
-- At most one per local day, however many hourly runs follow.
+- At most one per local day.
 
 **Data and validations**
 
@@ -277,12 +278,13 @@ Each user sees only their notifications.
 **Edge cases**
 - Transactions recorded offline that day count once they are uploaded; one uploaded after the reminder time does not undo a reminder already sent.
 - A transaction recorded and later deleted that day counts: it was recorded (BR-NOT-007).
-- In a time zone whose offset is not whole hours (for example UTC+05:30), the reminder arrives at the first hourly run after 20:00 there, 20:30.
+- What another member records in a joint account does not count: the user recorded nothing (BR-NOT-003).
+- A reminder that could not be sent during the day is not sent the next one.
 
 **Assumptions**
 - BR-NOT-007: deleted transactions count as recorded (product owner, pending the client).
 
-**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007 · DEC-055, DEC-085, DEC-086 · SRC L178
+**Traceability:** FR-NOT-005 · BR-NOT-003, BR-NOT-005, BR-NOT-006, BR-NOT-007, BR-NOT-010, BR-NOT-011 · DEC-055, DEC-085, DEC-086, DEC-311, DEC-312 · SRC L178
 
 ### FR-NOT-006 — Joint account activity
 
@@ -334,7 +336,7 @@ Each user sees only their notifications.
   Then the 3 notifications stay
 - **AC-NOT-007-03 — Later notifications arrive (BR-NOT-006)**
   Given Ana cleared her history at 10:00, after the app usage reminder of the day
-  When the hourly run comes back at 11:00 and Luis sends her a friend request at 11:05
+  When the reminders are evaluated again at 11:00 and Luis sends her a friend request at 11:05
   Then the reminder of the day is not sent again and the request appears in the inbox
 
 **Traceability:** FR-NOT-007 · BR-NOT-004, BR-NOT-006, BR-XCT-005 · DEC-212

@@ -39,7 +39,7 @@ Accepted on 2026-12-07: Option 1.
 
 - **Endless recurrences:** the occurrences due up to 12 months after today exist, at most 99 of them
   dated today or later. The horizon is completed when an occurrence is confirmed or skipped, and by the
-  daily job of the server (`POST /internal/jobs/daily`). Completing also fills the gaps from today on, for the
+  daily job of the server (ADR-0043). Completing also fills the gaps from today on, for the
   recurrences saved before DEC-257.
 - **Recurrences with an end date or a number of occurrences:** occurrences exist up to their end, with
   the same 12-month and 99-occurrence limits.

@@ -2758,3 +2758,25 @@
   - The home says that the available money leaves out what is in pockets. Liquidity, forecast, gauges and advice count that money, because it is still the user's, and they say so.
   - The detail of an account shows the credit cards that are paid from it, with what they owe, as it shows its debit cards.
 - **Changes:** amends DEC-053, DEC-168, DEC-235, DEC-247 and DEC-309; FR-ACC-002, FR-ACC-022, BR-ACC-027, BR-TRX-028, FR-STA-021, BR-STA-005, BR-STA-014, UI-ACC-001, UI-ACC-002, AC-ACC-002-01, AC-ACC-022-02, AC-ACC-022-06, AC-HOM-002-03 (amended); AC-ACC-022-08, AC-HOM-002-04, AC-STA-021-05 (new).
+
+### DEC-311 — A reminder comes at the minute the user chooses, of its own for each planned payment
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner), after what a beta tester asked for; details decided by the team
+- **Answers:** —
+- **Decision:**
+  - The time of a scheduled notification type can be any minute of the day, as in an alarm. Until now it was a whole hour.
+  - A planned payment can have a time of its own, for all its reminders. Without it they come at the time of the type, also when that one changes later. A shared fixed expense has none: each member gets it at the time of their own type (DEC-145).
+  - A reminder whose moment had already passed when the reminders or their time were set does not come late, also when it was earlier the same day. A change of anything else of the planned payment does not count as setting them.
+- **Changes:** AC-PLN-006-06, AC-PLN-006-07 (new); BR-NOT-005, BR-PLN-006, FR-NOT-003, FR-PLN-001, FR-PLN-006, AC-NOT-003-04, UI-NOT-002 (amended); amends DEC-074, DEC-085 and DEC-152.
+
+### DEC-312 — Reminders do not always say the same
+
+- **Date:** 2026-12-30
+- **Decided by:** user (product owner); wording by the team
+- **Answers:** —
+- **Decision:**
+  - The app usage reminder has seven texts, one per day in turn.
+  - The reminder of a planned payment says in its title how long is left ("Rent is due tomorrow") and in its body the amount and something useful to do, which varies from one occurrence to another.
+  - The reminder of a warranty and the one of a share also say how long is left.
+- **Changes:** BR-NOT-011 (new).

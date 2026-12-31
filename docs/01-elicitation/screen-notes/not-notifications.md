@@ -13,8 +13,8 @@
 ### UI-NOT-002 — Reminder times in the notification settings
 
 - **Where:** Notification settings, next to the switch of each scheduled type.
-- **Detail:** Planned payments and app usage reminder show their time (09:00 and 20:00 by default); choosing it offers the 24 hours, 00:00 to 23:00. Event types show no time.
-- **Source:** DEC-085, DEC-086
+- **Detail:** Each scheduled type shows its time (09:00, and 20:00 for the app usage reminder, by default); choosing it opens the clock of the phone, as when setting an alarm. Event types show no time.
+- **Source:** DEC-085, DEC-086, DEC-311
 - **Related:** FR-NOT-003, BR-NOT-005, BR-NOT-006
 
 ### UI-NOT-003 — Answers on a reminder

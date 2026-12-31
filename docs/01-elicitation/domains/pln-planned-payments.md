@@ -12,7 +12,7 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-001 — Create a planned payment
 
-- **Statement:** The user can create a planned income or expense with name, description, category, account, amount, currency, payment method, payer or payee, frequency (one-time or recurring), payment date, reminder, recurrence (if recurring) and tags, after confirming.
+- **Statement:** The user can create a planned income or expense with name, description, category, account, amount, currency, payment method, payer or payee, frequency (one-time or recurring), payment date, reminders with their time, recurrence (if recurring) and tags, after confirming.
 - **Source:** SRC L229-258
 - **Status:** confirmed
 - **Rules:** BR-PLN-001, BR-PLN-002, BR-PLN-003, BR-PLN-004, BR-PLN-005, BR-PLN-006, BR-XCT-010
@@ -51,8 +51,8 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### FR-PLN-006 — Reminders
 
-- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the planned-payment reminder time of the notification settings, and let them start paying or skipping it from the reminder.
-- **Source:** SRC L240; DEC-085, DEC-266
+- **Statement:** The system shall remind the user of an occurrence according to the reminder chosen for the planned payment, at the time of the planned payment or, without one, at the planned-payment reminder time of the notification settings, and let them start paying or skipping it from the reminder.
+- **Source:** SRC L240; DEC-085, DEC-266, DEC-311
 - **Status:** confirmed
 - **Rules:** BR-PLN-006, BR-NOT-005, BR-NOT-009
 - **Depends on:** FR-NOT-003
@@ -155,9 +155,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-006 — Reminder options
 
-- **Rule:** The reminders are none, or one to three different ones among: on the due date, one day before, three days before, one week before (DEC-206). Each is sent once, on its day, at the planned-payment reminder time.
-- **On violation:** an unknown reminder, a repeated one or more than three are refused and nothing changes.
-- **Source:** SRC L240, DEC-206
+- **Rule:** The reminders are none, or one to three different ones among: on the due date, one day before, three days before, one week before (DEC-206). Each is sent once, on its day, at the time of the planned payment or, without one, at the planned-payment reminder time (BR-NOT-005). The time of a planned payment is any minute of the day and holds for all its reminders; a shared fixed expense has none. A reminder whose moment had passed when the reminders or the time were last set is not sent.
+- **On violation:** an unknown reminder, a repeated one, more than three, or a time with seconds are refused and nothing changes.
+- **Source:** SRC L240, DEC-206, DEC-311
 - **Status:** confirmed
 - **Applies to:** FR-PLN-001, FR-PLN-006
 

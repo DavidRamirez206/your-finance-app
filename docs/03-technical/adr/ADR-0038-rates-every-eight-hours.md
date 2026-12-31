@@ -49,3 +49,7 @@ Accepted on 2026-12-13: Option 1, for the rates only.
 - **Positive:** rates at most 8 hours old without anything outside the backend.
 - **Negative / trade-offs:** one change notice per user every time new rates arrive.
 - **Follow-up work:** none.
+
+## Extended by ADR-0043 (2026-12-30)
+
+The other jobs are also scheduled inside the backend.

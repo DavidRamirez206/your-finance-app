@@ -32,7 +32,8 @@ Depends on: TRX, ACC, CAT, CPT, TAG, CUR, NOT. Feeds: HOM (upcoming card), STA (
 | tags | Tags | references | no | 0–3 | none | user |
 | frequency | one-time or recurring | enum | yes | — | one-time | user |
 | paymentDate | First (or only) due date | date | yes | ≥ creation day (BR-PLN-002) | — | user |
-| reminder | Reminder offset | enum | yes | BR-PLN-006 | on the due date | user |
+| reminders | Reminder offsets | 0 to 3 enums | yes | BR-PLN-006 | on the due date | user |
+| reminderTime | Time of its reminders | time | no | BR-PLN-006; never on a shared fixed expense | none: the time of the type (BR-NOT-005) | user |
 | recurrence | Recurrence rule | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | user |
 | installmentPlan | Installment plan that generated it | reference | no | set by ACC (BR-PLN-011) | none | system |
 
@@ -86,7 +87,7 @@ stateDiagram-v2
 
 | Event | When | Consumed by |
 |---|---|---|
-| ReminderDue | reminder offset reached for a pending occurrence | NOT (planned payments type) |
+| ReminderDue | moment of a reminder reached for a pending occurrence | NOT (planned payments type) |
 | OccurrenceConfirmed | confirmation | TRX, STA |
 
 ## 6. Permissions
@@ -124,7 +125,8 @@ Private to the owner.
 | currency | currency code | yes | user's currencies; the account's when split among its members (BR-PLN-015) | the account's | BR-PLN-010 |
 | account, category, paymentMethod | references / enum | yes | by type | — | BR-PLN-003 |
 | paymentDate | date | yes | ≥ today | — | BR-PLN-002 |
-| reminder | enum | yes | none, on the due date, 1 day before, 3 days before, 1 week before | on the due date | BR-PLN-006 |
+| reminders | enums | yes | none, or 1 to 3 different ones among on the due date, 1 day before, 3 days before, 1 week before | on the due date | BR-PLN-006 |
+| reminderTime | time | no | any minute, 00:00–23:59 | none: the time of the notification settings | BR-PLN-006 |
 | recurrence | structure | if recurring | BR-PLN-004, BR-PLN-005 | — | BR-PLN-004 |
 
 **Acceptance criteria**
@@ -410,27 +412,28 @@ Private to the owner.
 
 ### FR-PLN-006 — Reminders
 
-**Description:** Pending occurrences are reminded per the chosen offset.
+**Description:** Pending occurrences are reminded per the chosen offsets, at the time of the planned payment or of the type.
 
-**Actor:** system · **Trigger:** the planned-payment reminder time of the notification settings reached
+**Actor:** system · **Trigger:** the moment of a reminder reached
 
 **Preconditions**
 - Planned payments notification type on.
 
 **Main flow**
-1. At the planned-payment reminder time (09:00 by default, BR-NOT-005), in the user's time zone, on the reminder day (BR-PLN-006), if the occurrence is still pending, the system notifies.
+1. On each reminder day (BR-PLN-006), at the time of the planned payment or, without one, at the planned-payment reminder time (09:00 by default, BR-NOT-005), in the user's time zone, if the occurrence is still pending, the system notifies.
 
 **Alternative and error flows**
 - None.
 
 **Postconditions**
-- One reminder per occurrence.
+- One notification per occurrence and reminder day.
 
 **Data and validations**
 
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
-| reminder | enum | yes | BR-PLN-006 | on the due date | BR-PLN-006 |
+| reminders | enums | yes | BR-PLN-006 | on the due date | BR-PLN-006 |
+| reminderTime | time | no | BR-PLN-006 | the time of the type | BR-PLN-006, BR-NOT-005 |
 
 **Acceptance criteria**
 
@@ -445,7 +448,7 @@ Private to the owner.
 - **AC-PLN-006-03 — Reminder at the chosen time (BR-NOT-005)**
   Given the occurrence of AC-PLN-006-01 and the planned-payment reminder time set to 07:00
   When 2026-03-29 07:00 arrives
-  Then the user is notified once, and nothing is sent before 07:00 nor by the later hourly runs
+  Then the user is notified once, and nothing is sent before 07:00 nor again later that day
 - **AC-PLN-006-04 — Paid from the reminder (BR-NOT-009)**
   Given the reminder of an occurrence of the user alone
   When the user chooses to pay it on the notification
@@ -454,15 +457,25 @@ Private to the owner.
   Given that reminder
   When the user chooses to skip it on the notification
   Then the app asks first and skips it only when confirmed; if it was answered meanwhile, the user is told and nothing changes
+- **AC-PLN-006-06 — A moment that had passed when it was set (BR-PLN-006)**
+  Given it is 10:30 on 2026-04-01
+  When the user creates "Rent" due that day, reminded on the due date at 10:15
+  Then nothing is sent for it that day; and when they change the time to 10:45 at 10:35, the reminder comes at 10:45
+- **AC-PLN-006-07 — A time of its own (BR-PLN-006)**
+  Given "Rent" due 2026-04-01, reminded on the due date and 1 day before at 18:45, and the planned-payment reminder time at 09:00
+  When 2026-03-31 and 2026-04-01 go by
+  Then the user is notified once each day, at 18:45, and never at 09:00; and when its own time is taken away, the next one comes at 09:00
 
 **Edge cases**
 - Reminder "none": nothing is sent.
-- A reminder day that has already passed when the planned payment is created or edited sends nothing for that occurrence (DEC-074).
+- A reminder whose moment has already passed when the reminders or their time are set sends nothing for that occurrence (DEC-074, DEC-311). Changing anything else of the planned payment does not count as setting them.
+- A time that the clocks of the user's zone skip on the day they change comes as much later as they skip.
+- A shared fixed expense has no time of its own: each member gets their share at the time of their own type (DEC-145).
 
 **Assumptions**
 - The 09:00 default comes from DEC-085.
 
-**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009 · DEC-085, DEC-086, DEC-266 · SRC L240
+**Traceability:** FR-PLN-006 · BR-PLN-006, BR-NOT-005, BR-NOT-006, BR-NOT-009, BR-NOT-010, BR-NOT-011 · DEC-085, DEC-086, DEC-266, DEC-311, DEC-312 · SRC L240
 
 ### FR-PLN-007 — Recurrence
 
