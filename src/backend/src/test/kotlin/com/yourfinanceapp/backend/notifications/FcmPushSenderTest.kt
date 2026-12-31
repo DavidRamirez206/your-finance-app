@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications
 
+import com.google.firebase.ErrorCode
 import com.google.firebase.messaging.MessagingErrorCode
 import com.yourfinanceapp.backend.notifications.application.Push
 import com.yourfinanceapp.backend.notifications.infrastructure.FcmPushSender
@@ -31,5 +32,13 @@ class FcmPushSenderTest {
         assertFalse(FcmPushSender.isGone(MessagingErrorCode.INVALID_ARGUMENT, "Invalid value at 'message.android.ttl'"))
         assertFalse(FcmPushSender.isGone(MessagingErrorCode.INVALID_ARGUMENT, null))
         for (code in listOf(MessagingErrorCode.UNAVAILABLE, MessagingErrorCode.INTERNAL, MessagingErrorCode.QUOTA_EXCEEDED, null)) assertFalse(FcmPushSender.isGone(code, "registration token"))
+    }
+
+    @Test
+    fun `NFR-OBS-001 a message that did not arrive leaves its reason in the log, and nothing of the phone nor its text`() {
+        assertEquals(
+            mapOf("QUOTA_EXCEEDED" to 2, "UNAUTHENTICATED" to 1),
+            FcmPushSender.reasonsOf(listOf(MessagingErrorCode.QUOTA_EXCEEDED to ErrorCode.RESOURCE_EXHAUSTED, null to ErrorCode.UNAUTHENTICATED, MessagingErrorCode.QUOTA_EXCEEDED to ErrorCode.RESOURCE_EXHAUSTED)),
+        )
     }
 }

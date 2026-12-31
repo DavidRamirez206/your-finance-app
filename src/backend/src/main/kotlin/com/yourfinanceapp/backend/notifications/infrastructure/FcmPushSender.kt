@@ -1,5 +1,6 @@
 package com.yourfinanceapp.backend.notifications.infrastructure
 
+import com.google.firebase.ErrorCode
 import com.google.firebase.messaging.AndroidConfig
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingException
@@ -56,9 +57,12 @@ class FcmPushSender : PushSender {
             .toSet()
         // Never the tokens, nor the texts: they may carry amounts.
         log.info("push sent type={} devices={} delivered={} gone={}", type, tokens.size, answer.successCount, gone.size)
+        // What is neither delivered nor gone did not reach a phone that waits for it: without its reason nobody would know.
+        val refused = answer.responses.mapNotNull { it.exception }.filterNot { isGone(it.messagingErrorCode, it.message) }
+        if (refused.isNotEmpty()) log.warn("push refused type={} reasons={}", type, reasonsOf(refused.map { it.messagingErrorCode to it.errorCode }))
         gone
     } catch (e: FirebaseMessagingException) {
-        log.warn("push failed type={} code={}", type, e.messagingErrorCode)
+        log.warn("push failed type={} reasons={}", type, reasonsOf(listOf(e.messagingErrorCode to e.errorCode)))
         emptySet()
     }
 
@@ -82,6 +86,10 @@ class FcmPushSender : PushSender {
             push.targetId?.let { put("targetId", it) }
             push.answers?.let { put("answers", it) }
         }
+
+        /** How many failed for each reason, as the service names it: the one of messages or, without it, the general one. */
+        fun reasonsOf(failures: List<Pair<MessagingErrorCode?, ErrorCode>>): Map<String, Int> =
+            failures.groupingBy { (ofMessage, general) -> (ofMessage ?: general).name }.eachCount().toSortedMap()
 
         /**
          * Whether the token is of no use any more. The service also answers "invalid argument" to a message it does not
