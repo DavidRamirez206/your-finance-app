@@ -2952,3 +2952,14 @@
 - **Answers:** —
 - **Decision:** Two or more notifications of the app on the phone are together under one header that opens and closes, instead of filling the list. Each one keeps its text, its answers and what it opens, and can be removed alone. What opens the group itself leads to the inbox, where all of them are. With only one there is no group, and the header makes no sound of its own.
 - **Changes:** FR-NOT-004 (amended); UI-NOT-009, AC-NOT-004-04 (new).
+
+### DEC-329 — The alarms of the phone are asked for too
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** A reminder comes in its minute only when the phone lets the app set alarms, which Android calls "alarms and reminders" and lets the user decide. That permission is now treated as the one to notify (DEC-314):
+  - while it is missing, the app asks for it each time the user enters, with a way to close the question. It is asked once the notifications are allowed, since without them there is nothing to remind: who allows those at the entry is asked for the alarms next;
+  - while it is missing, nothing that has a time can be set: the reminders of planned payments, debts, warranties and app usage, and the weekly summary, with their times and days. Each place says why, with the way to allow it. What the user had chosen stays as it was and still comes, up to 10 minutes late;
+  - the alerts of something that happens (accounts, budgets, goals, other people and changes not uploaded) do not need it and can be used.
+- **Changes:** FR-NOT-008, UI-NOT-004, UI-NOT-005, UI-NOT-006, AC-NOT-008-10 (amended); AC-NOT-008-12, AC-NOT-008-13 (new).

@@ -65,8 +65,8 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-008 — Notifications blocked by the device
 
-- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; closing the question leaves the rest of the app to use. The user is told when the device holds the reminders of the app while it is closed.
-- **Source:** DEC-292, DEC-314, DEC-316, DEC-319
+- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; while it does not let the app set alarms at an exact minute, the system shall do the same with that permission and with the options of what has a time. Closing either question leaves the rest of the app to use. The user is told when the device holds the reminders of the app while it is closed.
+- **Source:** DEC-292, DEC-314, DEC-316, DEC-319, DEC-329
 - **Status:** confirmed
 - **Depends on:** FR-NOT-003, FR-NOT-004
 - **Applied by:** FR-ACC-004, FR-ACC-005, FR-ACC-020, FR-BUD-006, FR-BUD-007, FR-PLN-006, FR-WAR-003

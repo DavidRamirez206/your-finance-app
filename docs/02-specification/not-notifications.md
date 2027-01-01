@@ -380,7 +380,7 @@ Each user sees only their notifications.
 - **A2 — The user refuses the permission**: as A1.
 - **A3 — The device setting cannot be opened**: the user is told.
 - **A4 — Only one kind is silenced**: the system does not ask; only the options of that kind cannot be used, and the way to allow it leads to that kind.
-- **A5 — The device does not allow alarms at an exact minute**: the reminders come within the 10 minutes after their time, and the notification preferences say so and give access to the device setting.
+- **A5 — The device does not allow alarms at an exact minute (DEC-329)**: once the notifications are allowed, the system asks for the alarms each time the user enters the app, and gives access to the device setting; the question can be closed as the other one. The options of the types with a time (BR-NOT-006) cannot be used, each place says why with the way to allow the alarms, and the other options can. What was chosen stays, and comes within the 10 minutes after its time.
 - **A6 — The device restricts the app while it is closed (DEC-316)**: the notification preferences say that the reminders may not arrive until the app is opened, and give access to the device setting; every option can still be used.
 
 **Options about notifications**
@@ -433,11 +433,19 @@ Each user sees only their notifications.
 - **AC-NOT-008-10 — Without alarms at the exact minute**
   Given a device that allows the notifications of the app but not alarms at an exact minute
   When the reminder of "Rent" is due at 09:00
-  Then it arrives between 09:00 and 09:10, and the notification preferences say it
+  Then it arrives between 09:00 and 09:10, and the notification preferences say it with the way to allow them
 - **AC-NOT-008-11 — Restricted while the app is closed (DEC-316)**
   Given a device that allows the notifications of the app and restricts it while it is closed
   When Ana opens the notification preferences
   Then she is told that the reminders may not arrive until she opens the app, with the way to change it, and every option can be used
+- **AC-NOT-008-12 — The alarms are asked for too (DEC-329)**
+  Given a device that allows neither the notifications of the app nor alarms at an exact minute
+  When Ana enters, allows the notifications, closes the question that follows, leaves the app and enters again
+  Then the question that follows is the one of the alarms, and it is the only one she is asked when she enters again; with both allowed she is asked nothing
+- **AC-NOT-008-13 — Nothing with a time can be set without them (DEC-329)**
+  Given a device that allows the notifications of the app but not alarms at an exact minute, and "Rent" with a reminder one day before at 18:30
+  When Ana opens the options about notifications
+  Then the reminders of a planned payment, those of the warranties, and the types with a time cannot be changed, each place says why with the way to allow the alarms, "Rent" keeps its reminder, and the alerts of an account and of a budget can be changed
 
 **Edge cases**
 - The permission is taken away while the app is closed: the user is asked the next time they enter.
