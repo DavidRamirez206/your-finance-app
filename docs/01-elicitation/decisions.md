@@ -2963,3 +2963,15 @@
   - while it is missing, nothing that has a time can be set: the reminders of planned payments, debts, warranties and app usage, and the weekly summary, with their times and days. Each place says why, with the way to allow it. What the user had chosen stays as it was and still comes, up to 10 minutes late;
   - the alerts of something that happens (accounts, budgets, goals, other people and changes not uploaded) do not need it and can be used.
 - **Changes:** FR-NOT-008, UI-NOT-004, UI-NOT-005, UI-NOT-006, AC-NOT-008-10 (amended); AC-NOT-008-12, AC-NOT-008-13 (new).
+
+### DEC-330 — A goal can be linked to a whole general account
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** A goal can be linked to general accounts, as it already was to savings accounts (DEC-025): many people save in a digital wallet, which is a general account (DEC-310). Everything else stays:
+  - a goal can still save in pockets, and a pocket and its whole account are never linked at once (BR-GOL-009);
+  - an account is linked to one goal at most, keeps its type and its initial balance while it is linked (DEC-177), and can be used as any other: what it spends lowers what the goal has;
+  - its balance still counts as available money, as that of a linked savings account does; what has to stay out of it goes in a pocket (DEC-253);
+  - a joint general account can have a shared goal, as a joint savings account (BR-GOL-005).
+- **Changes:** FR-GOL-001, FR-GOL-007, BR-GOL-002, BR-GOL-005, AC-GOL-001-02 (amended); AC-GOL-001-07 (new).
