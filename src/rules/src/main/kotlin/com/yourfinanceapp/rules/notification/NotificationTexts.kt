@@ -73,6 +73,52 @@ object NotificationTexts {
         }
     }
 
+    /**
+     * FR-DBT-022: a debt due on [dueDate], told on [today], that day or before it; [lent] when the user lent the money, and
+     * [amount] is null while amounts are hidden. [seed], the debt, and the day change how it is said (DEC-312).
+     */
+    fun debtReminder(reader: Reader, person: String, amount: String?, dueDate: LocalDate, lent: Boolean, today: LocalDate, seed: String = ""): NotificationText {
+        val near = reader.near(dueDate, today)
+        val es = reader.spanish
+        if (!lent) return NotificationText(if (es) "Tu deuda con $person vence $near" else "Your debt with $person is due $near", toPay(reader, amount, dueDate, today, seed))
+        val day = reader.date(dueDate)
+        val hints = when {
+            dueDate == today -> if (es) listOf("¿Ya te pagó? Regístralo aquí", "Recuérdaselo hoy") else listOf("Already paid you? Record it here", "Remind them today")
+            else -> if (es) listOf("Recuérdaselo antes del $day", "Quedó en pagarte el $day") else listOf("Remind them before $day", "They agreed to pay you on $day")
+        }
+        return NotificationText(if (es) "$person debe pagarte $near" else "$person is due to pay you $near", said(amount, hints, today, seed))
+    }
+
+    /**
+     * FR-DBT-022: an installment of a loan from [bank] is due on [dueDate], told on [today]; after its date it asks whether it was
+     * paid, as a planned payment does (DEC-318). [amount] is null while amounts are hidden; [seed], the installment, and the day
+     * change how it is said (DEC-312).
+     */
+    fun installmentReminder(reader: Reader, bank: String, amount: String?, dueDate: LocalDate, today: LocalDate, seed: String = ""): NotificationText {
+        val near = reader.near(dueDate, today)
+        val es = reader.spanish
+        if (dueDate < today) return NotificationText(
+            if (es) "¿Pagaste tu cuota de $bank?" else "Did you pay your $bank installment?",
+            listOfNotNull(amount, if (es) "Venció $near, regístrala si ya la pagaste" else "It was due $near, record it if you paid it").joinToString(" · "),
+        )
+        return NotificationText(if (es) "Tu cuota de $bank vence $near" else "Your $bank installment is due $near", toPay(reader, amount, dueDate, today, seed))
+    }
+
+    /** What the user has to pay of a debt on [dueDate], and what to do about it. */
+    private fun toPay(reader: Reader, amount: String?, dueDate: LocalDate, today: LocalDate, seed: String): String {
+        val day = reader.date(dueDate)
+        val es = reader.spanish
+        val hints = when {
+            dueDate == today -> if (es) listOf("¿Ya la pagaste? Regístralo aquí", "Págala hoy y regístralo aquí") else listOf("Already paid it? Record it here", "Pay it today and record it here")
+            else -> if (es) listOf("Ten el dinero listo para el $day", "Vence el $day, aún estás a tiempo") else listOf("Have the money ready for $day", "It is due on $day, there is still time")
+        }
+        return said(amount, hints, today, seed)
+    }
+
+    /** DEC-312: [amount], null while amounts are hidden, and one of [hints]: another each day, and always the same for one day and one [seed]. */
+    private fun said(amount: String?, hints: List<String>, today: LocalDate, seed: String): String =
+        listOfNotNull(amount, hints[Math.floorMod(today.toEpochDay() + seed.hashCode(), hints.size.toLong()).toInt()]).joinToString(" · ")
+
     /** FR-WAR-003: a warranty expires on [expiry], told on [today]; [product] is null for an expense without product or note. */
     fun warrantyReminder(reader: Reader, product: String?, expiry: LocalDate, today: LocalDate): NotificationText {
         val near = reader.near(expiry, today)
@@ -432,7 +478,6 @@ object NotificationTexts {
                 else -> listOf("Have the money ready for $day", "It is due on $day, there is still time", "It is paid on $day")
             }
         }
-        val hint = hints[Math.floorMod(today.toEpochDay() + seed.hashCode(), hints.size.toLong()).toInt()]
-        return NotificationText(title, listOfNotNull(amount, hint).joinToString(" · "))
+        return NotificationText(title, said(amount, hints, today, seed))
     }
 }

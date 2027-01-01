@@ -54,6 +54,7 @@ intermediate values are `BigDecimal`, rounded half away from zero only at the en
 | BR-SET-004 to BR-SET-006, BR-SET-008 to BR-SET-010: appearance, month start day, app lock, email opt-out, recent sign-in (ADR-0025), series colors | `settings/Settings.kt` |
 | BR-AUT-001 to BR-AUT-005, BR-AUT-011: registration fields, password policy, verification resends (DEC-097), profile photo source and stored image, crop placed by dragging (DEC-099, DEC-100), profile icons | `auth/Accounts.kt` |
 | BR-DBT-003 to BR-DBT-009, FR-DBT-007 to FR-DBT-009 | `debt/Debts.kt` |
+| BR-DBT-023, FR-DBT-022 | `debt/DebtReminders.kt` |
 | BR-HOM-002, BR-STA-004 (period options) | `time/PeriodOptions.kt` |
 | BR-STA-001 to BR-STA-003, BR-STA-010, BR-STA-012, BR-STA-013 | `statistics/Flows.kt` |
 | BR-STA-004, BR-STA-011 | `statistics/Trends.kt` |

@@ -2985,6 +2985,6 @@
   - its reminders are those of a planned payment (DEC-206): none, or one to three among on the due date, one day before, three days before and one week before, at a time of their own or at the time of debts (DEC-311);
   - while the user has chosen nothing it is one day before, so the debts they already have are reminded too;
   - they are chosen when the debt is recorded or later, while it is active. In a debt shared with a friend each one chooses theirs, and the other is neither asked nor told;
-  - a bank loan has none of its own, since each of its installments is a planned payment that reminds;
+  - a bank loan is reminded of each of its installments, with what was chosen for the loan, and one that is still pending is asked about the day after, as a planned payment is (DEC-318). Until now no installment was reminded: its planned payment came without reminders and nothing let the user set them. The installments of the accounts that are a debt (credit card, loan, mortgage) stay as they are;
   - the notice of the day after the due date stays as it was (FR-DBT-008).
-- **Changes:** FR-DBT-022, BR-DBT-023, UI-DBT-004, AC-DBT-022-01 to AC-DBT-022-10 (new); BR-NOT-001, BR-NOT-005, BR-NOT-014, FR-NOT-009 (amended).
+- **Changes:** FR-DBT-022, BR-DBT-023, UI-DBT-004, AC-DBT-022-01 to AC-DBT-022-10 (new); BR-NOT-001, BR-NOT-005, BR-NOT-014, FR-NOT-009, BR-PLN-006 (amended).

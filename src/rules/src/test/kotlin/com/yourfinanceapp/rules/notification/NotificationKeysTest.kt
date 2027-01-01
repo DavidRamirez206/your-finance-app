@@ -26,6 +26,8 @@ class NotificationKeysTest {
     fun `BR-NOT-010 each fact has its key, the same the server always used`() {
         assertEquals("planned_payments:share:2026-04-01:$item", NotificationKeys.share(day, item))
         assertEquals("debts:2026-04-01:$item", NotificationKeys.overdue(day, item))
+        // The reminder of the due date itself is not the notice that the date passed.
+        assertEquals("debts:due:2026-04-01:$item", NotificationKeys.debt(day, item))
         // The reminder of 30 days is the one there was before the user could choose (DEC-204): it keeps its key.
         assertEquals("warranties:2026-04-01:$item", NotificationKeys.warranty(day, item, 30))
         assertEquals("warranties:2026-04-01:$item:7", NotificationKeys.warranty(day, item, 7))

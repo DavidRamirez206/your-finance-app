@@ -481,7 +481,7 @@ Each user sees only their notifications.
 
 | What is told | From | Without a connection |
 |---|---|---|
-| Reminders of planned payments, and the share of a shared fixed expense | what the device has | yes |
+| Reminders of planned payments and debts, and the share of a shared fixed expense | what the device has | yes |
 | Overdue debts, warranties, app usage | what the device has | yes |
 | Balance alerts of the user's own accounts, budgets, goals | what the device has | yes, for what changed on the device |
 | Alerts of joint accounts, shared things, friends | what others do | no |

@@ -888,12 +888,12 @@ Debts are private to their owner. Debts created by group splits (later release) 
 
 ### FR-DBT-022 — Reminders before the due date
 
-**Description:** An active debt is reminded before it is due, as the user chose for it.
+**Description:** An active debt, or each installment of a bank loan, is reminded before it is due, as the user chose for it.
 
 **Actor:** system, for the reminder; user, to choose it · **Trigger:** the moment of a reminder reached; recording a debt, or changing the reminders of one
 
 **Preconditions**
-- The debt is active, has a due date and is not a bank loan (BR-DBT-023).
+- The debt is active and has a due date (BR-DBT-023).
 - To be told: the debts notification type is on (BR-NOT-002).
 
 **Main flow**
@@ -906,6 +906,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - **A2 — Options that are not allowed** (BR-DBT-023): refused, nothing changes, and the user is told why.
 - **A3 — The due date moves** (FR-DBT-007, FR-DBT-013): the same reminders hold for the new date.
 - **A4 — The debt is closed, forgiven or deleted before**: nothing more is sent, and what was told about it leaves the notifications of the phone.
+- **A5 — A bank loan** (BR-DBT-023): in step 2 the system tells of each pending installment: of which bank it is, when it is due and how much it is. One that is still pending the day after is asked about once more, and the notification leads to the installment, where it is paid (FR-PLN-005).
 
 **Postconditions**
 - One notification per debt and reminder day, whoever raises it (BR-NOT-010).
@@ -937,7 +938,7 @@ Debts are private to their owner. Debts created by group splits (later release) 
   Then the only notification is the one of the day after the due date (FR-DBT-008)
 - **AC-DBT-022-05 — What cannot be chosen (BR-DBT-023)**
   Given that debt
-  When the user sets its four reminders, the same one twice or a time with seconds, or sets reminders for a debt without a due date, a closed one or a bank loan
+  When the user sets its four reminders, the same one twice or a time with seconds, or sets reminders for a debt without a due date or a closed one
   Then it is refused and the reminders stay as they were
 - **AC-DBT-022-06 — A moment that had passed (BR-DBT-023)**
   Given it is 10:00 on 2026-04-29
@@ -952,9 +953,9 @@ Debts are private to their owner. Debts created by group splits (later release) 
   When the user fills in a debt due 2026-04-30 reminded one day before at 09:00, and then adds the one on the due date
   Then they are told that no reminder is left to come, and then that the next one comes tomorrow at 09:00
 - **AC-DBT-022-09 — A bank loan (BR-DBT-023)**
-  Given a bank loan whose last installment is due 2026-04-30
-  When 2026-04-29 goes by
-  Then nothing is sent about the debt, and its installment is reminded as a planned payment
+  Given a loan from Banco Uno with installments of 113,471.52 COP due on the 10th of each month from 2026-04 to 2027-03, whose reminders nobody chose, and the time of debts at 09:00
+  When 2026-04-09 and 2026-04-11 arrive at 09:00 with the first one pending
+  Then the user is told that it is due tomorrow, with its amount, and then asked whether they paid it; once they confirm it nothing more is told of it, the next one is told on 2026-05-09, and of the last one the day after only tells that the loan is overdue
 - **AC-DBT-022-10 — Without a connection (BR-NOT-010, BR-NOT-014)**
   Given the debt of AC-DBT-022-02 on a phone without a connection
   When 2026-04-23 18:45 and 2026-04-30 18:45 arrive

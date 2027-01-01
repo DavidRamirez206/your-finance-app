@@ -210,7 +210,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-014 — The newest one about the same thing
 
-- **Rule:** When a device shows a notification that tells how something stands, the earlier ones about the same thing leave the notifications of that device: the reminders of one date of a planned payment, those of one debt with its overdue notice, those of one warranty, and the alerts of one account, one budget or one goal; the app usage reminder and the weekly summary, each by its type. The inbox keeps every entry. Notifications about what someone did are never replaced.
+- **Rule:** When a device shows a notification that tells how something stands, the earlier ones about the same thing leave the notifications of that device: the reminders of one date of a planned payment or of one installment of a bank loan, those of one debt with its overdue notice, those of one warranty, and the alerts of one account, one budget or one goal; the app usage reminder and the weekly summary, each by its type. The inbox keeps every entry. Notifications about what someone did are never replaced.
 - **On violation:** —
 - **Source:** DEC-318, DEC-331
 - **Status:** confirmed
@@ -232,6 +232,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 | FR-BUD-007 | Budgets | Exceeded. |
 | FR-PLN-006 | Planned payments | Reminders. |
 | FR-DBT-008 | Debts | Overdue debts. |
+| FR-DBT-022 | Debts | Reminders before the due date. |
 | FR-GOL-006 | Goals | Goal reached. |
 | FR-XCT-007 | Cross-cutting | Upload failures. |
 | FR-SET-008 | Settings | Email opt-out is separate. |

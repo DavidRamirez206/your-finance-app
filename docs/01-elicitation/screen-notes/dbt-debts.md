@@ -26,7 +26,7 @@
 
 ### UI-DBT-004 — Reminders of a debt
 
-- **Where:** New debt, once it has a due date, and a debt that is active.
-- **Detail:** The same choices as in a planned payment: the reminders, their time and when the next one comes. In a debt, a line says how it is reminded and opens them, with a button to save that asks to confirm. Without permission to notify they are shown but cannot be used, with the reason (UI-NOT-006).
+- **Where:** New debt, once it has a due date, new bank loan, and a debt that is active.
+- **Detail:** The same choices as in a planned payment: the reminders, their time and when the next one comes. In a debt, a line says how it is reminded and opens them, with a button to save that asks to confirm. In a bank loan they say that they are of each installment and when the next one is due, and its planned payment shows them too. Without permission to notify they are shown but cannot be used, with the reason (UI-NOT-006).
 - **Source:** DEC-331
 - **Related:** FR-DBT-022, BR-DBT-023

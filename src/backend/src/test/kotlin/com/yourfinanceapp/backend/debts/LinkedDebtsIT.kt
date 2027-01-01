@@ -2,20 +2,25 @@ package com.yourfinanceapp.backend.debts
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.yourfinanceapp.backend.common.security.FakeTokenVerifier
+import com.yourfinanceapp.backend.notifications.application.RemindersJob
 import com.yourfinanceapp.backend.support.CommandAnswer
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestDatabase
 import com.yourfinanceapp.backend.support.TestUser
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 
 /** Linked debts between friends (FR-DBT-010 to FR-DBT-013, DEC-141 to DEC-143). */
 class LinkedDebtsIT : IntegrationTest() {
+    @Autowired private lateinit var reminders: RemindersJob
+
     private var clock: Instant = Instant.now().minusSeconds(3_600)
 
     private fun tick(): Instant = clock.plusSeconds(10).also { clock = it }
@@ -272,6 +277,22 @@ class LinkedDebtsIT : IntegrationTest() {
     }
 
     @Test
+    fun `AC-DBT-022-07 each one chooses what reminds them, and the other does not see it`() {
+        val p = lent()
+        val anas = TestDatabase.queryAsOwner("select lender_debt_id from app.debt_link where id = '${p.link}'")
+        ok(run(p.ana, "SetDebtReminders", mapOf("debtId" to anas, "reminders" to listOf("three_days"))))
+        ok(run(p.luis, "SetDebtReminders", mapOf("debtId" to borrowerDebt(p), "reminders" to emptyList<String>())))
+        reminders.run(LocalDate.now().plusDays(27).atTime(14, 0).toInstant(ZoneOffset.UTC))
+        fun debts(user: TestUser) = asUser(user) { it.sql("select title from app.notification where type = 'debts'").query(String::class.java).list() }
+        assertEquals(listOf("Luis G is due to pay you in 3 days"), debts(p.ana))
+        assertEquals(emptyList(), debts(p.luis))
+        assertEquals(listOf("[]"), feed(p.luis, "debt").map { it.path("reminders").toString() })
+        assertTrue(feed(p.luis, "debt_link").none { it.has("reminders") })
+        // Nor does one set those of the other.
+        assertEquals("rejected", run(p.luis, "SetDebtReminders", mapOf("debtId" to anas, "reminders" to listOf("one_day"))).outcome)
+    }
+
+    @Test
     fun `AC-DBT-013-01 a new due date applies to both when the other accepts it`() {
         val p = lent()
         val later = LocalDate.now().plusDays(60)
@@ -281,6 +302,8 @@ class LinkedDebtsIT : IntegrationTest() {
         ok(run(p.luis, "AnswerLinkedChange", mapOf("eventId" to proposal, "accept" to true)))
         assertEquals("$later $later", TestDatabase.queryAsOwner("select string_agg(due_date::text, ' ') from app.debt where id in (select lender_debt_id from app.debt_link where id = '${p.link}' union select borrower_debt_id from app.debt_link where id = '${p.link}')"))
         assertTrue("Change accepted" in told(p.ana))
+        // BR-DBT-023: a reminder whose moment had passed when the date was agreed does not come.
+        assertEquals("2", TestDatabase.queryAsOwner("select count(remind_set_at) from app.debt where user_id in ('${p.ana.id}', '${p.luis.id}')"))
         // Declined, nothing changes.
         val other = UUID.randomUUID()
         ok(run(p.luis, "ProposeLinkedChange", mapOf("id" to other, "linkId" to p.link, "kind" to "due_date", "dueDate" to later.plusDays(1).toString())))

@@ -1,14 +1,20 @@
 package com.yourfinanceapp.backend.debts
 
+import com.yourfinanceapp.backend.notifications.application.RemindersJob
 import com.yourfinanceapp.backend.support.IntegrationTest
 import com.yourfinanceapp.backend.support.TestUser
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.springframework.beans.factory.annotation.Autowired
 
 /** DEC-172, BR-DBT-015: a bank loan is a debt with a saved bank, repaid by fixed installments. */
 class BankLoansIT : IntegrationTest() {
+    @Autowired private lateinit var reminders: RemindersJob
+
     private var clock = Instant.parse("2026-03-10T15:00:00Z")
     private fun tick(): Instant = clock.plusSeconds(60).also { clock = it }
 
@@ -68,6 +74,57 @@ class BankLoansIT : IntegrationTest() {
         assertEquals("BR-DBT-015", loan(ana, bank(ana, "Banco Dos"), account, mapOf("termMonths" to 0)).ruleId)
         // A bank has a name of its own and no last name.
         assertEquals("", one(ana, "select last_name from app.counterparty where kind = 'bank'", String::class.java))
+    }
+
+    /** The day of each notification about the debts of [user] and what it says and opens, from [from] to [to], looked at each day at the two times used here. */
+    private fun told(user: TestUser, from: String, to: String): List<String> {
+        fun all() = asUser(user) { db -> db.sql("select title || ' > ' || target_type from app.notification where type = 'debts' order by created_at, id").query(String::class.java).list() }
+        return generateSequence(LocalDate.parse(from)) { it.plusDays(1) }.takeWhile { it <= LocalDate.parse(to) }.flatMap { day ->
+            listOf("14:00", "23:45").flatMap { time ->
+                val before = all().size
+                val now = Instant.parse("${day}T$time:00Z")
+                reminders.run(now, now.minusSeconds(3_600))
+                all().drop(before).map { "$day $time $it" }
+            }.asSequence()
+        }.toList()
+    }
+
+    @Test
+    fun `AC-DBT-022-09 each installment of a bank loan is reminded as the loan says, and the day after when it was not paid`() {
+        val ana = registerUser()
+        val account = checking(ana, 0)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Uno"), account).outcome)
+        val debt = one(ana, "select id from app.debt", UUID::class.java)
+        val first = asUser(ana) { it.sql("select id from app.occurrence order by due_date limit 1").query(UUID::class.java).single() }
+        // Nobody chose: one day before, at 09:00 in Bogotá. It is due on April 10 and is still pending on the 11th.
+        assertEquals(
+            listOf("2026-04-09 14:00 Your Banco Uno installment is due tomorrow > occurrence", "2026-04-11 14:00 Did you pay your Banco Uno installment? > occurrence"),
+            told(ana, "2026-04-01", "2026-04-15"),
+        )
+        assertEquals(first, asUser(ana) { it.sql("select distinct target_id from app.notification where type = 'debts'").query(UUID::class.java).single() })
+        assertTrue(asUser(ana) { it.sql("select body from app.notification where type = 'debts' order by created_at limit 1").query(String::class.java).single() }.startsWith("$ 113.471,52 · "))
+        // Paid, it is not told, and the next one comes as it was chosen meanwhile.
+        assertEquals("accepted", command(ana, "ConfirmOccurrence", mapOf("occurrenceId" to first, "payingAccountId" to account, "transferId" to UUID.randomUUID(), "interestId" to UUID.randomUUID()), recordedAt = tick()).outcome)
+        assertEquals("accepted", command(ana, "SetDebtReminders", mapOf("debtId" to debt, "reminders" to listOf("same_day"), "remindAt" to "18:45"), recordedAt = tick()).outcome)
+        assertEquals(
+            listOf("2026-05-10 23:45 Your Banco Uno installment is due today > occurrence", "2026-05-11 23:45 Did you pay your Banco Uno installment? > occurrence"),
+            told(ana, "2026-05-01", "2026-05-15"),
+        )
+        // Nothing of it is told as a planned payment.
+        assertEquals(0L, one(ana, "select count(*) from app.notification where type = 'planned_payments'", Long::class.java))
+    }
+
+    @Test
+    fun `AC-DBT-022-09 a bank loan is recorded with its reminders, and the day after its last installment tells that the loan is overdue`() {
+        val ana = registerUser()
+        val account = checking(ana, 0)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Uno"), account, mapOf("reminders" to emptyList<String>())).outcome)
+        assertEquals("accepted", loan(ana, bank(ana, "Banco Dos"), account, mapOf("reminders" to listOf("one_week"), "remindAt" to "18:45")).outcome)
+        assertEquals(
+            listOf("2027-02-11 23:45 Did you pay your Banco Dos installment? > occurrence", "2027-03-03 23:45 Your Banco Dos installment is due in a week > occurrence",
+                "2027-03-11 14:00 Overdue debt > debt", "2027-03-11 14:00 Overdue debt > debt"),
+            told(ana, "2027-02-04", "2027-03-12"),
+        )
     }
 
     @Test
