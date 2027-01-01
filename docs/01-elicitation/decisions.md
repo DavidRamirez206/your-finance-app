@@ -2975,3 +2975,16 @@
   - its balance still counts as available money, as that of a linked savings account does; what has to stay out of it goes in a pocket (DEC-253);
   - a joint general account can have a shared goal, as a joint savings account (BR-GOL-005).
 - **Changes:** FR-GOL-001, FR-GOL-007, BR-GOL-002, BR-GOL-005, AC-GOL-001-02 (amended); AC-GOL-001-07 (new).
+
+### DEC-331 — A debt is reminded before it is due
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who approved to remind the debts before they are due; details decided by the team
+- **Answers:** —
+- **Decision:** Until now the user was told about a debt the day after its due date, when it was already late (DEC-036). An active debt with a due date is now reminded before it, whether the user owes it or is owed:
+  - its reminders are those of a planned payment (DEC-206): none, or one to three among on the due date, one day before, three days before and one week before, at a time of their own or at the time of debts (DEC-311);
+  - while the user has chosen nothing it is one day before, so the debts they already have are reminded too;
+  - they are chosen when the debt is recorded or later, while it is active. In a debt shared with a friend each one chooses theirs, and the other is neither asked nor told;
+  - a bank loan has none of its own, since each of its installments is a planned payment that reminds;
+  - the notice of the day after the due date stays as it was (FR-DBT-008).
+- **Changes:** FR-DBT-022, BR-DBT-023, UI-DBT-004, AC-DBT-022-01 to AC-DBT-022-10 (new); BR-NOT-001, BR-NOT-005, BR-NOT-014, FR-NOT-009 (amended).

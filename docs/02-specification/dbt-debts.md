@@ -29,6 +29,8 @@ Depends on: TRX, ACC, CUR, CPT, NOT. Feeds: STA (receivables, payables, debt-to-
 | principal | Initial amount | money | yes | BR-TRX-001 | — | user |
 | outstanding | Amount still owed | money | yes | principal + increases − repayments; ≥ 0 | principal | system |
 | dueDate | Due date | date | yes | BR-DBT-005 | — | user |
+| reminders | When it is reminded before its due date | list of enums | no | BR-DBT-023 | one day before | user |
+| reminderTime | Time of its reminders | time | no | BR-DBT-023: any minute | the time of debts (BR-NOT-005) | user |
 | dueDateHistory | Previous due dates with change dates | list | yes | append-only | empty | system |
 | status | active or closed | enum | yes | section 3 | active | system |
 | originTransaction | Transaction that created it | reference | yes | — | — | system |
@@ -73,6 +75,7 @@ stateDiagram-v2
 
 | Event | When | Consumed by |
 |---|---|---|
+| DebtDueSoon | the moment of a reminder of an active debt arrives | NOT (debts type) |
 | DebtOverdue | an active debt passes its due date | NOT (debts type) |
 | DebtClosed / DebtReopened | status changes | STA (receivables, payables) |
 
@@ -882,3 +885,84 @@ Debts are private to their owner. Debts created by group splits (later release) 
 - Nothing owed on either side → no totals, and the message for a user without debts.
 
 **Traceability:** FR-DBT-021 · BR-DBT-022, BR-CUR-006, BR-CUR-008 · DEC-325
+
+### FR-DBT-022 — Reminders before the due date
+
+**Description:** An active debt is reminded before it is due, as the user chose for it.
+
+**Actor:** system, for the reminder; user, to choose it · **Trigger:** the moment of a reminder reached; recording a debt, or changing the reminders of one
+
+**Preconditions**
+- The debt is active, has a due date and is not a bank loan (BR-DBT-023).
+- To be told: the debts notification type is on (BR-NOT-002).
+
+**Main flow**
+1. The user records a debt with a due date and, if they want, chooses its reminders and their time. Before saving they are told when the next one comes.
+2. On the day of each reminder, at the time of the debt or at the time of debts, in the user's time zone, if the debt is still active the system notifies: who owes whom, when it is due and what is still owed.
+3. At any moment while the debt is active, the user changes its reminders or their time after confirming.
+
+**Alternative and error flows**
+- **A1 — Nothing chosen** (BR-DBT-023): it is reminded one day before, at the time of debts.
+- **A2 — Options that are not allowed** (BR-DBT-023): refused, nothing changes, and the user is told why.
+- **A3 — The due date moves** (FR-DBT-007, FR-DBT-013): the same reminders hold for the new date.
+- **A4 — The debt is closed, forgiven or deleted before**: nothing more is sent, and what was told about it leaves the notifications of the phone.
+
+**Postconditions**
+- One notification per debt and reminder day, whoever raises it (BR-NOT-010).
+
+**Data and validations**
+
+| Input | Type | Required | Bounds | Default | Rule |
+|---|---|---|---|---|---|
+| reminders | enums | no | none, or 1 to 3 different ones | one day before | BR-DBT-023 |
+| reminderTime | time | no | any minute, 00:00–23:59 | the time of debts | BR-DBT-023, BR-NOT-005 |
+
+**Acceptance criteria**
+
+- **AC-DBT-022-01 — One day before, without choosing (BR-DBT-023)**
+  Given an active debt with Ana due 2026-04-30 with 50,000.00 COP outstanding, whose reminders nobody chose, and the time of debts at 09:00
+  When 2026-04-29 09:00 arrives
+  Then the user is told once that it is due tomorrow, with the 50,000.00
+- **AC-DBT-022-02 — The chosen ones, at their time (BR-DBT-023)**
+  Given that debt reminded one week before and on the due date at 18:45
+  When the days from 2026-04-23 to 2026-04-30 go by
+  Then the user is told on 2026-04-23 and on 2026-04-30, at 18:45, and nothing is sent at 09:00 nor on any other day
+- **AC-DBT-022-03 — Paid before (BR-DBT-023)**
+  Given that debt repaid in full on 2026-04-28
+  When 2026-04-29 09:00 arrives
+  Then nothing is sent
+- **AC-DBT-022-04 — None (BR-DBT-023)**
+  Given that debt without reminders
+  When 2026-04-29, 2026-04-30 and 2026-05-01 go by
+  Then the only notification is the one of the day after the due date (FR-DBT-008)
+- **AC-DBT-022-05 — What cannot be chosen (BR-DBT-023)**
+  Given that debt
+  When the user sets its four reminders, the same one twice or a time with seconds, or sets reminders for a debt without a due date, a closed one or a bank loan
+  Then it is refused and the reminders stay as they were
+- **AC-DBT-022-06 — A moment that had passed (BR-DBT-023)**
+  Given it is 10:00 on 2026-04-29
+  When the user records a debt due 2026-04-30, and later that day moves its due date to 2026-05-15
+  Then nothing is sent on 2026-04-29 nor on 2026-04-30, and the user is told on 2026-05-14 at 09:00
+- **AC-DBT-022-07 — Each one theirs (BR-DBT-023)**
+  Given a debt that Luis lent to Ana, shared with her and due 2026-04-30
+  When Luis chooses three days before and Ana chooses none
+  Then on 2026-04-27 only Luis is told, and Ana's choice is not shown to him
+- **AC-DBT-022-08 — The next reminder is told before saving (BR-DBT-023)**
+  Given it is 10:00 on 2026-04-29
+  When the user fills in a debt due 2026-04-30 reminded one day before at 09:00, and then adds the one on the due date
+  Then they are told that no reminder is left to come, and then that the next one comes tomorrow at 09:00
+- **AC-DBT-022-09 — A bank loan (BR-DBT-023)**
+  Given a bank loan whose last installment is due 2026-04-30
+  When 2026-04-29 goes by
+  Then nothing is sent about the debt, and its installment is reminded as a planned payment
+- **AC-DBT-022-10 — Without a connection (BR-NOT-010, BR-NOT-014)**
+  Given the debt of AC-DBT-022-02 on a phone without a connection
+  When 2026-04-23 18:45 and 2026-04-30 18:45 arrive
+  Then the phone tells each one by itself, the second takes the place of the first, and the one of the server is not shown again when the connection is back
+
+**Edge cases**
+- A debt recorded after the moment of all its reminders: only the notice of the day after the due date comes.
+- A debt that got its due date later: one day before, until the user chooses.
+- A time that the clocks of the user's zone skip on the day they change comes as much later as they skip.
+
+**Traceability:** FR-DBT-022 · BR-DBT-023, BR-NOT-002, BR-NOT-005, BR-NOT-010, BR-NOT-014 · DEC-331, DEC-206, DEC-311

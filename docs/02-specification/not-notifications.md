@@ -28,7 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, overdue debts, warranties and weekly summary 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, debts, warranties and weekly summary 09:00, app usage reminder 20:00 | user |
 | postponedUntil | When a postponed reminder comes again | datetime per reminder | no | BR-NOT-013: 2 hours after it is postponed; kept only on that device | — | user |
 
 ## 3. States
@@ -170,7 +170,7 @@ Each user sees only their notifications.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
-| reminderTime | time | per scheduled type | any minute, 00:00–23:59 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
+| reminderTime | time | per scheduled type | any minute, 00:00–23:59 | 09:00 planned payments, debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
 
 **Acceptance criteria**
 
@@ -185,7 +185,7 @@ Each user sees only their notifications.
 - **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
   Given a new user
   When the notification settings open
-  Then planned payments, overdue debts and warranties show 09:00 and the app usage reminder shows 20:00
+  Then planned payments, debts and warranties show 09:00 and the app usage reminder shows 20:00
 - **AC-NOT-003-04 — Any minute (BR-NOT-005)**
   Given the planned-payment reminder time
   When the user sets 07:23
@@ -464,7 +464,7 @@ Each user sees only their notifications.
 - A user is signed in on the device, and its type is on (BR-NOT-002).
 
 **Main flow**
-1. The device knows the next moment at which it has something to tell: the reminders of the planned payments, the overdue debts, the warranties and the app usage, at the times of BR-NOT-005. When that moment comes, it tells what is due.
+1. The device knows the next moment at which it has something to tell: the reminders of the planned payments, the debts, the warranties and the app usage, at the times of BR-NOT-005. When that moment comes, it tells what is due.
 2. After each change recorded on the device, it looks at the alerts that are on: the balances of the user's own accounts, their budgets and their goals. One whose condition starts to hold is told at once (BR-NOT-006).
 3. Each notification is written in the inbox and shown, unless it was already told on the device (BR-NOT-010).
 

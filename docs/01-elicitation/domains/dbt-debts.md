@@ -168,6 +168,15 @@ loan and credit card interest is in ACC.
 - **Depends on:** FR-DBT-005
 - **Screen notes:** UI-DBT-003
 
+### FR-DBT-022 — Reminders before the due date
+
+- **Statement:** The system shall remind the user of each active debt before its due date, on the days and at the time the user chooses for that debt.
+- **Source:** DEC-331
+- **Status:** confirmed
+- **Rules:** BR-DBT-023, BR-NOT-002, BR-NOT-005, BR-NOT-010, BR-NOT-014, BR-XCT-010
+- **Depends on:** FR-DBT-001, FR-DBT-002, FR-NOT-003, FR-NOT-009
+- **Screen notes:** UI-DBT-004
+
 ## Business rules
 
 ### BR-DBT-001 — Debts are transactions
@@ -325,6 +334,14 @@ loan and credit card interest is in ACC.
 - **Status:** assumed
 - **Assumption:** The product owner asked for the two totals; that credit cards, loans and mortgages count in what is owed is a proposal of the team.
 - **Applies to:** FR-DBT-021
+
+### BR-DBT-023 — Reminder options of a debt
+
+- **Rule:** The reminders of a debt are none, or one to three different ones among: on the due date, one day before, three days before, one week before. While the user has not chosen, it is one day before. Each is sent once, on its day, at the time of the debt or, without one, at the time of debts (BR-NOT-005), if the debt is still active. The time of a debt is any minute of the day and holds for all its reminders. A reminder whose moment had passed when the debt was recorded, or when its due date, its reminders or their time were last set, is not sent. In a debt shared with a friend (BR-DBT-012) each person sets theirs. A debt without a due date, a closed one and a bank loan have none; the installments of a bank loan are reminded as planned payments (BR-PLN-006).
+- **On violation:** An unknown reminder, a repeated one, more than three, a time with seconds, or reminders for a debt that has none are refused and nothing changes.
+- **Source:** DEC-331
+- **Status:** confirmed; that it is one day before while nothing was chosen is `assumed`
+- **Applies to:** FR-DBT-022
 
 ## NFR candidates
 
