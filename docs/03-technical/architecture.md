@@ -311,8 +311,8 @@ of ADR-0023 (see the backend README).
 `RemindersJob` sends the scheduled notifications (BR-NOT-006) whose moment came since the last run, which is kept in
 `app.job_run`, and says which is the next one. For each user it takes the days in their time zone (from the latest registered device,
 `POST /v1/devices`) and sends what comes at that moment: the planned-payment reminders (FR-PLN-006) at the time of the
-planned payment or of the type (BR-NOT-005), also the day after for what is still pending (BR-PLN-006); the debts about to be
-due (FR-DBT-022), at the time of the debt or of the type; and at the time of their types the overdue debts (FR-DBT-008),
+planned payment or of the type (BR-NOT-005), also the day after for what is still pending (BR-PLN-006); the debts, and the installments of
+a bank loan, about to be due (FR-DBT-022), at the time of the debt or of the type; and at the time of their types the overdue debts (FR-DBT-008),
 the warranties (FR-WAR-003) and the app usage reminder when the user recorded no transaction that day (FR-NOT-005), which
 names the streak when it ends that day (BR-NOT-011).
 
