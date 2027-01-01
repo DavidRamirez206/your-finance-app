@@ -28,7 +28,7 @@ erDiagram
     OCCURRENCE |o--o| TRANSACTION : "confirmed as"
     USER ||--o{ BUDGET : sets
     USER ||--o{ GOAL : sets
-    GOAL ||--o{ ACCOUNT : "linked savings"
+    GOAL ||--o{ ACCOUNT : "linked savings or general"
     USER ||--o{ NOTIFICATION : receives
     USER ||--o{ SHOPPING_LIST : owns
     SHOPPING_LIST ||--o{ SHOPPING_ITEM : contains

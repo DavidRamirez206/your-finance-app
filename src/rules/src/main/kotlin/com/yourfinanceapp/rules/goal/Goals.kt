@@ -65,9 +65,12 @@ object Goals {
         return RuleResult.ok(Unit)
     }
 
-    /** BR-GOL-002: a savings account that no other goal holds. */
+    /** BR-GOL-002: the accounts where people save: those of savings and, since many save in a digital wallet, the general ones (DEC-330). */
+    val LINKABLE: Set<AccountType> = setOf(AccountType.SAVINGS, AccountType.GENERAL)
+
+    /** BR-GOL-002: a savings or general account that no other goal holds. */
     fun checkLink(account: GoalAccount, goalId: String): RuleResult<Unit> = when {
-        account.type != AccountType.SAVINGS -> RuleResult.rejected("BR-GOL-002", "only savings accounts can be linked")
+        account.type !in LINKABLE -> RuleResult.rejected("BR-GOL-002", "only savings and general accounts can be linked")
         account.linkedGoalId != null && account.linkedGoalId != goalId ->
             RuleResult.rejected("BR-GOL-002", "the account is already linked to another goal")
         else -> RuleResult.ok(Unit)

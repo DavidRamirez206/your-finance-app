@@ -1129,7 +1129,7 @@ create table if not exists app.goal_account (
   constraint goal_account_goal_fk foreign key (user_id, goal_id) references app.goal (user_id, id) on delete cascade,
   constraint goal_account_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade
 );
-comment on table app.goal_account is 'Savings accounts linked to a goal; each account in at most one goal (BR-GOL-002).';
+comment on table app.goal_account is 'Savings and general accounts linked to a goal; each account in at most one goal (BR-GOL-002).';
 
 -- DEC-210: savings challenges between friends, shared through memberships (ADR-0030, kind challenge).
 create table if not exists app.challenge (
@@ -3632,13 +3632,13 @@ begin
   return new;
 end $$;
 
--- BR-GOL-002: only savings accounts are linked to goals.
+-- BR-GOL-002, DEC-330: only savings and general accounts are linked to goals.
 create or replace function app.tg_check_goal_account()
 returns trigger language plpgsql set search_path = ''
 as $$
 begin
-  if not exists (select 1 from app.account a where a.id = new.account_id and a.type = 'savings') then
-    raise exception 'only savings accounts can be linked to a goal (BR-GOL-002)' using errcode = 'check_violation';
+  if not exists (select 1 from app.account a where a.id = new.account_id and a.type in ('savings', 'general')) then
+    raise exception 'only savings and general accounts can be linked to a goal (BR-GOL-002)' using errcode = 'check_violation';
   end if;
   return new;
 end $$;
