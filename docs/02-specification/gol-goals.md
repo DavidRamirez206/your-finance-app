@@ -6,9 +6,9 @@
 ## 1. Overview
 
 A goal is a savings target with an amount, a currency and a desired date. Its progress comes from the
-savings accounts linked to it or, without linked accounts, from an amount the user maintains.
+savings and general accounts and the pockets linked to it or, without any, from an amount the user maintains.
 
-Depends on: ACC (savings accounts), CUR (conversion), NOT. Shown in HOM.
+Depends on: ACC (savings and general accounts, pockets), CUR (conversion), NOT. Shown in HOM.
 
 ## 2. Entities
 
@@ -23,7 +23,7 @@ Depends on: ACC (savings accounts), CUR (conversion), NOT. Shown in HOM.
 | targetAmount | Target | money | yes | 0.01–999,999,999.99 | — | user |
 | currency | Currency | currency code | yes | user's currencies | local | user |
 | manualSaved | Amount saved, when no account is linked | money | no | 0.00–999,999,999.99 | 0.00 | user |
-| linkedAccounts | Savings accounts | references | no | savings type; each in at most one goal (BR-GOL-002) | none | user |
+| linkedAccounts | Savings and general accounts | references | no | savings or general type; each in at most one goal (BR-GOL-002) | none | user |
 | desiredDate | Desired date | date | yes | > creation/edit day (BR-GOL-004) | — | user |
 | color | Color | text | yes | `#RRGGBB` | — | user |
 | icon | Icon | text | yes | app icon set | — | user |
@@ -49,7 +49,7 @@ stateDiagram-v2
 
 ## 4. Domain invariants
 
-- BR-GOL-002 — A savings account belongs to at most one goal.
+- BR-GOL-002 — An account belongs to at most one goal.
 - BR-GOL-003 — With linked accounts the saved amount is always computed.
 
 ## 5. Events and notifications
@@ -67,7 +67,7 @@ Private to the owner.
 
 ### FR-GOL-001 — Create a goal
 
-**Description:** Target, currency, desired date, appearance and optional linked savings accounts.
+**Description:** Target, currency, desired date, appearance and optional linked savings or general accounts.
 
 **Actor:** user · **Trigger:** creating a goal
 
@@ -75,7 +75,7 @@ Private to the owner.
 - None.
 
 **Main flow**
-1. The user fills the fields; linked accounts are chosen among unlinked savings accounts (BR-GOL-002).
+1. The user fills the fields; linked accounts are chosen among unlinked savings and general accounts (BR-GOL-002).
 2. The system validates (BR-GOL-001, BR-GOL-004), asks to confirm (BR-XCT-010) and saves.
 
 **Alternative and error flows**
@@ -93,7 +93,7 @@ Private to the owner.
 | currency | currency code | yes | user's | local | BR-GOL-001 |
 | desiredDate | date | yes | > today | — | BR-GOL-004 |
 | color, icon | — | yes | — | — | BR-GOL-001 |
-| linkedAccounts | references | no | unlinked savings accounts | none | BR-GOL-002 |
+| linkedAccounts | references | no | unlinked savings and general accounts | none | BR-GOL-002 |
 
 **Acceptance criteria**
 
@@ -101,10 +101,10 @@ Private to the owner.
   Given savings account "Trip fund" with 2,000,000.00 COP
   When the user creates "Japan trip", target 10,000,000.00 COP, desired 2027-06-30, linked to "Trip fund", and confirms
   Then "Japan trip" shows 2,000,000.00 saved (20%)
-- **AC-GOL-001-02 — Only savings accounts (BR-GOL-002)**
-  Given accounts "Trip fund" (savings) and "Checking"
+- **AC-GOL-001-02 — Only savings and general accounts (BR-GOL-002)**
+  Given accounts "Trip fund" (savings), "Wallet" (general), "Checking", "Pocket money" (cash) and a credit card
   When the user links accounts
-  Then only "Trip fund" is offered
+  Then only "Trip fund" and "Wallet" are offered
 - **AC-GOL-001-03 — Account already linked (BR-GOL-002)**
   Given "Trip fund" linked to "Japan trip"
   When the user creates "Car" and links accounts
@@ -121,11 +121,15 @@ Private to the owner.
   Given "Nequi" with 500,000.00 and the pocket "Trip" with 200,000.00
   When the user links "Trip" to "Japan trip"
   Then the goal has 200,000.00 saved and follows the pocket; neither "Trip" nor the whole of "Nequi" can be linked to another goal, and "Trip" is not deleted while the goal saves in it
+- **AC-GOL-001-07 — A whole general account (BR-GOL-002, DEC-330)**
+  Given the general account "Wallet" with 300,000.00, without pockets that save for a goal, and "Japan trip" with a target of 1,000,000.00
+  When the user links "Wallet" to "Japan trip" and then spends 50,000.00 from it
+  Then the goal goes from 300,000.00 to 250,000.00 saved (25%), and the available money counts the 250,000.00
 
 **Edge cases**
 - Target 0.00 is rejected.
 
-**Traceability:** FR-GOL-001 · BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-GOL-009, BR-XCT-010 · DEC-025, DEC-253 · SRC L162-172
+**Traceability:** FR-GOL-001 · BR-GOL-001, BR-GOL-002, BR-GOL-004, BR-GOL-009, BR-XCT-010 · DEC-025, DEC-253, DEC-330 · SRC L162-172
 
 ### FR-GOL-002 — List goals
 
@@ -362,7 +366,7 @@ Private to the owner.
 
 ### FR-GOL-007 — Shared goal
 
-**Actor:** owner of a joint savings account · **Trigger:** creating a goal on it
+**Actor:** owner of a joint savings or general account · **Trigger:** creating a goal on it
 
 **Main flow**
 1. The owner creates a goal and links it to the joint account (BR-GOL-005); every member sees it.
@@ -382,7 +386,7 @@ Private to the owner.
   When Luis transfers 100,000.00 into "Trip"
   Then Ana and Luis are notified that the goal was reached
 
-**Traceability:** FR-GOL-007 · BR-GOL-005, BR-GOL-006, BR-GOL-002 · DEC-112
+**Traceability:** FR-GOL-007 · BR-GOL-005, BR-GOL-006, BR-GOL-002 · DEC-112, DEC-330
 
 ### FR-GOL-008 — Contributions to a shared goal
 

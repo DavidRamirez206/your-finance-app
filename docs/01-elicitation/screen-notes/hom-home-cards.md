@@ -73,3 +73,10 @@
 - **Detail:** A card with the four steps, each with its reason in one line; the ones done carry a check and lose the reason. A step opens its form; before there is an account, all of them open the account form. A cross hides the card, and a link opens the lessons.
 - **Source:** DEC-240
 - **Related:** FR-HOM-016
+
+### UI-HOM-011 — Net worth card
+
+- **Where:** Home, first card.
+- **Detail:** The net worth in large, with its explanation under it. Below a line, the title "Available money" with a small "i" beside it, and its value under the title. The "i" opens and closes how it is computed, under the value (DEC-324).
+- **Source:** DEC-168, DEC-324
+- **Related:** FR-HOM-002, BR-STA-014

@@ -28,7 +28,7 @@ erDiagram
     OCCURRENCE |o--o| TRANSACTION : "confirmed as"
     USER ||--o{ BUDGET : sets
     USER ||--o{ GOAL : sets
-    GOAL ||--o{ ACCOUNT : "linked savings"
+    GOAL ||--o{ ACCOUNT : "linked savings or general"
     USER ||--o{ NOTIFICATION : receives
     USER ||--o{ SHOPPING_LIST : owns
     SHOPPING_LIST ||--o{ SHOPPING_ITEM : contains
@@ -90,7 +90,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `debt` | id, user_id, kind, source, counterparty_id, debt_account_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id, overdue_notified, shared_minor, shared_transaction_id, shared_at, shared_category_id, monthly_rate, forgiven_minor, existed, version | outstanding ≥ 0; existed: owed before it was recorded, without origin_transaction_id (BR-DBT-020); due_date null without one; monthly_rate null without interest (BR-DBT-018); forgiven_minor is not in outstanding (BR-DBT-019); the `shared_*` columns say what part of an expense the debt is (BR-GRP-006): the lender keeps the expense, the borrower its moment and category |
+| `debt` | id, user_id, kind, source, counterparty_id, debt_account_id, account_id, currency, principal_minor, outstanding_minor, due_date, status, origin_transaction_id, overdue_notified, reminders TEXT[], remind_at TIME, remind_set_at, shared_minor, shared_transaction_id, shared_at, shared_category_id, monthly_rate, forgiven_minor, existed, version | outstanding ≥ 0; existed: owed before it was recorded, without origin_transaction_id (BR-DBT-020); due_date null without one; reminders null while the user has not chosen them, empty for none, and remind_at null for the time of the type (BR-DBT-023); monthly_rate null without interest (BR-DBT-018); forgiven_minor is not in outstanding (BR-DBT-019); the `shared_*` columns say what part of an expense the debt is (BR-GRP-006): the lender keeps the expense, the borrower its moment and category |
 | `debt_due_date_change` | debt_id, previous_due_date, changed_at | — |
 | `debt_record` | id, debt_id, action, account_id, amount_minor, account_amount_minor, transaction_id | — |
 | `planned_payment` | id, user_id, type, name VARCHAR(30), description VARCHAR(500), category_id, account_id, amount_minor, currency, payment_method, counterparty_id, frequency, payment_date, reminder, rec_unit, rec_every SMALLINT, rec_weekdays SMALLINT (bit mask), rec_monthly_mode, rec_month_day SMALLINT, rec_ordinal SMALLINT, rec_weekday SMALLINT, rec_end, rec_until DATE, rec_count SMALLINT, installment_plan_id, name_auto, split, per_person JSONB, card_id, destination_account_id, debit_card_id, remind_at TIME, remind_set_at, version | remind_at: the time of its reminders, null for the one of the type; remind_set_at: when the reminders or their time were last set (BR-PLN-006, DEC-311); debit_card_id: the debit card that pays, null once it is removed (BR-TRX-028); type (income, expense, transfer): a transfer goes from account_id to destination_account_id and has neither category nor counterparty (BR-PLN-019); card_id: the card it is the handling fee of, unique, only on a recurring expense every month or year (BR-ACC-030); rec_every 1–99; rec_count 1–99; rec_month_day 1–31; split (equal, per_person) only on a shared fixed expense, which the members of its joint account read (FR-PLN-009); per_person maps member id to amount (BR-PLN-015); category_id is null only on a shared fixed expense passed to a new owner who has not chosen one yet, and when the joint account changes owner its shared fixed expenses move to the new owner with their occurrences (DEC-148) |
@@ -183,7 +183,7 @@ sequence `change_seq` on each insert or update (change feed, ADR-0002); `created
 
 ### Shared goals (BR-GOL-005, BR-GOL-006, DEC-112)
 
-- A shared goal is a goal of the owner of a joint savings account linked to that account alone. The
+- A shared goal is a goal of the owner of a joint savings or general account linked to that account alone. The
   account's members read the goal and its link (`app.is_shared_goal_member`); only its owner writes it.
 - Joining the account sends the goal with it; leaving it, unlinking the goal or deleting it writes a
   tombstone of the goal for the members who no longer see it (`tg_goal_unlinked`).
@@ -259,7 +259,7 @@ change feed carry `other`: the public fields of the other user (BR-SOC-002).
 | BR-TRX-028 — "debit card" only on expenses of savings, checking and general accounts | Checked in the handler and again by `app.tg_check_transaction_rules`; it does not ask for a card registered, so what was recorded offline or before removing the card is accepted |
 | BR-DBT-010 — no category or payment method on debt movements | `transaction_shape` and `transaction_payment_method` checks: category and payment method are required when `origin <> 'debt'` and null when `origin = 'debt'` |
 | BR-ACC-009, BR-CAT-004, BR-TAG-002, BR-CPT-004 — no deletion in use | Foreign keys without cascade; the handler reports which references block the deletion |
-| BR-GOL-002 — one goal per savings account | Unique constraint on `goal_account.account_id` |
+| BR-GOL-002 — one goal per account | Unique constraint on `goal_account.account_id` |
 | BR-HOM-004 — a card once | Primary key (user_id, kind) on `home_card` |
 | NFR-DATA-001 — balance integrity | Nightly job recomputes every balance from entries and reports differences |
 

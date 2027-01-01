@@ -3,12 +3,12 @@ package com.yourfinanceapp.backend.planned.application
 import com.yourfinanceapp.backend.common.commands.CommandContext
 import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
+import com.yourfinanceapp.backend.notifications.application.ownTime
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.PaymentMethod
 import com.yourfinanceapp.rules.ledger.TransactionType
 import com.yourfinanceapp.rules.notification.PlannedReminders
-import com.yourfinanceapp.rules.notification.ReminderTimes
 import com.yourfinanceapp.rules.planned.CheckedPlanned
 import com.yourfinanceapp.rules.planned.Horizon
 import com.yourfinanceapp.rules.planned.OccurrenceIds
@@ -22,9 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeParseException
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
@@ -247,16 +245,6 @@ class PlannedPaymentStore(private val ledger: TransactionLedger, private val map
         if (reminderSettings(db, id) != before) {
             db.sql("update app.planned_payment set remind_set_at = ? where id = ?").params(java.sql.Timestamp.from(recordedAt), id).update()
         }
-    }
-
-    private fun ownTime(text: String): LocalTime? {
-        if (text.isEmpty()) return null
-        val time = try {
-            LocalTime.parse(text)
-        } catch (e: DateTimeParseException) {
-            throw CommandRejected("BR-NOT-005", "not a time")
-        }
-        return ReminderTimes.check(time).orReject()
     }
 
     /** What decides when the planned payment reminds: its dates, its reminders and their time; null before it exists. */

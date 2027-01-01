@@ -40,7 +40,8 @@ writes the notes from the commits (`feat`, `perf` and `fix`).
 ## Consequences
 
 - A push to `master` without a higher version passes its tests and releases nothing.
-- The version code goes on in the names of the files and in the text of the release.
+- The files are named as the tag: `yourfinanceapp-1.2.0.aab` from `master`, `yourfinanceapp-1.2.0-7.aab` from `develop`
+  (product owner, 2026-12-31). The version code of a final version is in the text of its release.
 - `develop` has to exist, and to be allowed in the `release` environment, which holds the signing key.
 - A release of `develop` takes the rules from the branch of the same name of this repository, or from `master` without one.
 - The tags `v1.0.0-4`, `v1.1.0-5` and `v1.1.1-6` stay as they are.

@@ -28,7 +28,7 @@ handles the app usage reminder.
 | Attribute | Meaning | Type | Required | Constraints | Default | Set by |
 |---|---|---|---|---|---|---|
 | enabledTypes | Types on | set | yes | BR-NOT-001 | all on | user |
-| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, overdue debts, warranties and weekly summary 09:00, app usage reminder 20:00 | user |
+| reminderTimes | Time of each scheduled type | time per type | yes | BR-NOT-005: any minute, 00:00–23:59; BR-NOT-006: scheduled types only | planned payments, debts, warranties and weekly summary 09:00, app usage reminder 20:00 | user |
 | postponedUntil | When a postponed reminder comes again | datetime per reminder | no | BR-NOT-013: 2 hours after it is postponed; kept only on that device | — | user |
 
 ## 3. States
@@ -170,7 +170,7 @@ Each user sees only their notifications.
 | Input | Type | Required | Bounds | Default | Rule |
 |---|---|---|---|---|---|
 | enabledTypes | set | yes | BR-NOT-001 | all on | BR-NOT-001, BR-NOT-002 |
-| reminderTime | time | per scheduled type | any minute, 00:00–23:59 | 09:00 planned payments, overdue debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
+| reminderTime | time | per scheduled type | any minute, 00:00–23:59 | 09:00 planned payments, debts and warranties; 20:00 app usage reminder | BR-NOT-005, BR-NOT-006 |
 
 **Acceptance criteria**
 
@@ -185,7 +185,7 @@ Each user sees only their notifications.
 - **AC-NOT-003-03 — Default reminder times (BR-NOT-005)**
   Given a new user
   When the notification settings open
-  Then planned payments, overdue debts and warranties show 09:00 and the app usage reminder shows 20:00
+  Then planned payments, debts and warranties show 09:00 and the app usage reminder shows 20:00
 - **AC-NOT-003-04 — Any minute (BR-NOT-005)**
   Given the planned-payment reminder time
   When the user sets 07:23
@@ -239,6 +239,10 @@ Each user sees only their notifications.
   Given a phone that shows "Rent is due today" and "Water is due today" since yesterday, both still pending
   When "Did you pay Rent?" is shown
   Then the phone shows that one and the one of "Water", and the inbox has the three
+- **AC-NOT-004-04 — Several together (DEC-328)**
+  Given a phone that shows the reminder of "Rent"
+  When the one of "Water" and the alert of a budget are shown
+  Then the three are in one group, each with its own answers and what it opens; the group itself opens the inbox; and once the three are gone, the group is gone too
 
 **Edge cases**
 - None.
@@ -376,7 +380,7 @@ Each user sees only their notifications.
 - **A2 — The user refuses the permission**: as A1.
 - **A3 — The device setting cannot be opened**: the user is told.
 - **A4 — Only one kind is silenced**: the system does not ask; only the options of that kind cannot be used, and the way to allow it leads to that kind.
-- **A5 — The device does not allow alarms at an exact minute**: the reminders come within the 10 minutes after their time, and the notification preferences say so and give access to the device setting.
+- **A5 — The device does not allow alarms at an exact minute (DEC-329)**: once the notifications are allowed, the system asks for the alarms each time the user enters the app, and gives access to the device setting; the question can be closed as the other one. The options of the types with a time (BR-NOT-006) cannot be used, each place says why with the way to allow the alarms, and the other options can. What was chosen stays, and comes within the 10 minutes after its time.
 - **A6 — The device restricts the app while it is closed (DEC-316)**: the notification preferences say that the reminders may not arrive until the app is opened, and give access to the device setting; every option can still be used.
 
 **Options about notifications**
@@ -429,11 +433,19 @@ Each user sees only their notifications.
 - **AC-NOT-008-10 — Without alarms at the exact minute**
   Given a device that allows the notifications of the app but not alarms at an exact minute
   When the reminder of "Rent" is due at 09:00
-  Then it arrives between 09:00 and 09:10, and the notification preferences say it
+  Then it arrives between 09:00 and 09:10, and the notification preferences say it with the way to allow them
 - **AC-NOT-008-11 — Restricted while the app is closed (DEC-316)**
   Given a device that allows the notifications of the app and restricts it while it is closed
   When Ana opens the notification preferences
   Then she is told that the reminders may not arrive until she opens the app, with the way to change it, and every option can be used
+- **AC-NOT-008-12 — The alarms are asked for too (DEC-329)**
+  Given a device that allows neither the notifications of the app nor alarms at an exact minute
+  When Ana enters, allows the notifications, closes the question that follows, leaves the app and enters again
+  Then the question that follows is the one of the alarms, and it is the only one she is asked when she enters again; with both allowed she is asked nothing
+- **AC-NOT-008-13 — Nothing with a time can be set without them (DEC-329)**
+  Given a device that allows the notifications of the app but not alarms at an exact minute, and "Rent" with a reminder one day before at 18:30
+  When Ana opens the options about notifications
+  Then the reminders of a planned payment, those of the warranties, and the types with a time cannot be changed, each place says why with the way to allow the alarms, "Rent" keeps its reminder, and the alerts of an account and of a budget can be changed
 
 **Edge cases**
 - The permission is taken away while the app is closed: the user is asked the next time they enter.
@@ -452,7 +464,7 @@ Each user sees only their notifications.
 - A user is signed in on the device, and its type is on (BR-NOT-002).
 
 **Main flow**
-1. The device knows the next moment at which it has something to tell: the reminders of the planned payments, the overdue debts, the warranties and the app usage, at the times of BR-NOT-005. When that moment comes, it tells what is due.
+1. The device knows the next moment at which it has something to tell: the reminders of the planned payments, the debts, the warranties and the app usage, at the times of BR-NOT-005. When that moment comes, it tells what is due.
 2. After each change recorded on the device, it looks at the alerts that are on: the balances of the user's own accounts, their budgets and their goals. One whose condition starts to hold is told at once (BR-NOT-006).
 3. Each notification is written in the inbox and shown, unless it was already told on the device (BR-NOT-010).
 
@@ -469,7 +481,7 @@ Each user sees only their notifications.
 
 | What is told | From | Without a connection |
 |---|---|---|
-| Reminders of planned payments, and the share of a shared fixed expense | what the device has | yes |
+| Reminders of planned payments and debts, and the share of a shared fixed expense | what the device has | yes |
 | Overdue debts, warranties, app usage | what the device has | yes |
 | Balance alerts of the user's own accounts, budgets, goals | what the device has | yes, for what changed on the device |
 | Alerts of joint accounts, shared things, friends | what others do | no |

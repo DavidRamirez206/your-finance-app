@@ -1612,6 +1612,10 @@ from statistics. Debt-type accounts also need their credit data (FR-ACC-011, FR-
   Given the pocket "Trip" with 200,000.00
   When the user deletes it
   Then it is refused and they are told to take the money out first; once it holds 0.00 it is deleted
+- **AC-ACC-027-07 — The color of the account (DEC-326)**
+  Given an account with the color #C2185B, which is not one of the theme
+  When the user creates a pocket in it choosing the color of the account
+  Then the pocket has #C2185B, and keeps it when the account changes to another color
 
 **Traceability:** FR-ACC-027 · BR-ACC-032 · DEC-253, DEC-279, DEC-309
 

@@ -68,6 +68,10 @@ class NotificationTextsTest {
                     listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER).flatMap { type ->
                         listOf("a", "b", "c").map { NotificationTexts.plannedReminder(reader, "Rent", amount, due, type, due.minusDays(days), it) }
                     }
+                } + listOf(0L, 1L, 3L, 7L).flatMap { days ->
+                    listOf("a", "b").flatMap { debt -> listOf(true, false).map { NotificationTexts.debtReminder(reader, "Ana Pérez", amount, due, lent = it, due.minusDays(days), debt) } }
+                } + listOf(-1L, 0L, 1L, 7L).flatMap { days ->
+                    listOf("a", "b").map { NotificationTexts.installmentReminder(reader, "Banco Uno", amount, due, due.minusDays(days), it) }
                 } + listOf("offered", "accepted", "declined", "declined_kept", "repaid", "confirmed", "rejected", "rejected_kept", "collected", "proposed", "change_accepted", "change_declined").flatMap {
                     listOf(NotificationTexts.linkedDebt(reader, "Luis", it, amount), NotificationTexts.linkedDebt(reader, "Luis", it, null))
                 } + listOf(
@@ -245,6 +249,40 @@ class NotificationTextsTest {
         assertEquals(body(open).removePrefix("$ 1.200.000 · "), body(hidden))
         assertEquals("$ 1.200.000 · Confírmala cuando la pagues", NotificationTexts.shareReminder(open, "Arriendo", open.money(120_000_000, "$", "COP")).body)
         assertEquals("Confirm it when you pay it", NotificationTexts.shareReminder(Reader("en", true, NumberFormat.DOT_COMMA), "Rent", null).body)
+    }
+
+    @Test
+    fun `AC-DBT-022-01 the reminder of a debt says who owes whom, when it is due and what is still owed`() {
+        val due = LocalDate.of(2026, 4, 30)
+        fun told(language: String, lent: Boolean, daysBefore: Long, seed: String = "a", hide: Boolean = false): NotificationText {
+            val reader = Reader(language, hide, NumberFormat.DOT_COMMA)
+            return NotificationTexts.debtReminder(reader, "Ana", reader.money(5_000_000, "$", "COP"), due, lent, due.minusDays(daysBefore), seed)
+        }
+        assertEquals(listOf("Tu deuda con Ana vence hoy", "Tu deuda con Ana vence mañana", "Tu deuda con Ana vence en 3 días", "Tu deuda con Ana vence en una semana"),
+            listOf(0L, 1L, 3L, 7L).map { told("es", lent = false, it).title })
+        assertEquals(listOf("Ana debe pagarte hoy", "Ana debe pagarte mañana"), listOf(0L, 1L).map { told("es", lent = true, it).title })
+        assertEquals(listOf("Your debt with Ana is due tomorrow", "Ana is due to pay you in 3 days"), listOf(told("en", lent = false, 1).title, told("en", lent = true, 3).title))
+        // Consecutive days go through the ways of saying it, and one debt is always told the same on one day.
+        assertEquals(setOf("$ 50.000 · Ten el dinero listo para el 30 de abril", "$ 50.000 · Vence el 30 de abril, aún estás a tiempo"), setOf("a", "b").map { told("es", lent = false, 1, it).body }.toSet())
+        assertEquals(setOf("$ 50.000 · ¿Ya te pagó? Regístralo aquí", "$ 50.000 · Recuérdaselo hoy"), setOf("a", "b").map { told("es", lent = true, 0, it).body }.toSet())
+        assertEquals(told("en", lent = true, 1), told("en", lent = true, 1))
+        // BR-SET-002: without the amount while amounts are hidden.
+        assertEquals(told("es", lent = true, 1).body, "$ 50.000 · " + told("es", lent = true, 1, hide = true).body)
+    }
+
+    @Test
+    fun `AC-DBT-022-09 an installment of a bank loan says which bank, when and how much, and the day after asks whether it was paid`() {
+        val due = LocalDate.of(2026, 4, 30)
+        fun told(language: String, today: LocalDate, hide: Boolean = false): NotificationText {
+            val reader = Reader(language, hide, NumberFormat.DOT_COMMA)
+            return NotificationTexts.installmentReminder(reader, "Banco Uno", reader.money(10_661_851, "$", "COP"), due, today, "a")
+        }
+        assertEquals(listOf("Tu cuota de Banco Uno vence mañana", "Tu cuota de Banco Uno vence hoy", "¿Pagaste tu cuota de Banco Uno?"), listOf(1L, 0L, -1L).map { told("es", due.minusDays(it)).title })
+        assertEquals(listOf("Your Banco Uno installment is due tomorrow", "Did you pay your Banco Uno installment?"), listOf(1L, -1L).map { told("en", due.minusDays(it)).title })
+        assertTrue(told("es", due.minusDays(1)).body.startsWith("$ 106.618,51 · "))
+        assertEquals("$ 106.618,51 · Venció ayer, regístrala si ya la pagaste", told("es", due.plusDays(1)).body)
+        // BR-SET-002: without the amount while amounts are hidden.
+        assertEquals("It was due yesterday, record it if you paid it", told("en", due.plusDays(1), hide = true).body)
     }
 
     @Test

@@ -68,12 +68,13 @@ class GoalsIT : IntegrationTest() {
     }
 
     @Test
-    fun `AC-GOL-001-02 only the user's own savings accounts are linked, each to one goal`() {
+    fun `AC-GOL-001-02 only the user's own savings and general accounts are linked, each to one goal`() {
         val user = registerUser()
         val fund = account(user, "Trip fund")
-        val checking = account(user, "Checking", type = "checking")
         val first = UUID.randomUUID()
-        assertEquals("error.br_gol_002", refused(run(user, "CreateGoal", goal(first, "accountIds" to listOf(checking)))))
+        for (type in listOf("checking", "cash")) {
+            assertEquals("error.br_gol_002", refused(run(user, "CreateGoal", goal(first, "accountIds" to listOf(account(user, type, type = type))))))
+        }
         assertEquals("error.br_xct_008.not_found", refused(run(user, "CreateGoal", goal(first, "accountIds" to listOf(account(registerUser(), "Other"))))))
         ok(run(user, "CreateGoal", goal(first, "accountIds" to listOf(fund, fund))))
         // AC-GOL-001-03, AC-GOL-004-02: an account already in a goal is not linked to another.
@@ -83,6 +84,30 @@ class GoalsIT : IntegrationTest() {
         assertEquals("error.br_gol_002", refused(run(user, "UpdateGoal", goal(car, "name" to "Car", "accountIds" to listOf(fund)))))
         // Saving the same goal again keeps its own account.
         ok(run(user, "UpdateGoal", goal(first, "accountIds" to listOf(fund))))
+    }
+
+    @Test
+    fun `AC-GOL-001-07 a whole general account saves for a goal, which has what the account has`() {
+        val user = registerUser()
+        val wallet = account(user, "Wallet", 25_000_000, type = "general")
+        val id = UUID.randomUUID()
+        ok(run(user, "CreateGoal", goal(id, "targetMinor" to 60_000_000, "accountIds" to listOf(wallet))))
+        assertEquals(listOf(wallet.toString()), rows(user, "goal").single().path("account_ids").map { it.asText() })
+        // What it spends lowers what the goal has, and it gets to half of the target, and to the target, with what arrives.
+        expense(user, wallet, 5_000_000)
+        income(user, wallet, 9_999_999)
+        assertEquals(emptyList(), reached(user))
+        income(user, wallet, 1)
+        assertEquals(listOf("You already have half of your goal Japan trip"), reached(user))
+        income(user, wallet, 29_999_999)
+        assertEquals(1, reached(user).size)
+        income(user, wallet, 1)
+        assertEquals("You reached your goal Japan trip", reached(user).last())
+        // DEC-177: while it is linked its type and its initial balance stay.
+        val other = account(user, "Other wallet", 10_000_000, type = "general")
+        ok(run(user, "UpdateGoal", goal(id, "accountIds" to listOf(other))))
+        val changed = mapOf("id" to other, "name" to "Other wallet", "description" to "Other wallet", "type" to "checking", "currency" to "COP", "color" to "#2E7D32", "initialBalanceMinor" to 10_000_000)
+        assertEquals("error.br_acc_008.goal_linked", refused(run(user, "UpdateAccount", changed)))
     }
 
     @Test

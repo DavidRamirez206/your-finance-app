@@ -36,8 +36,10 @@ class GoalRulesTest {
     }
 
     @Test
-    fun `AC-GOL-001-02 only savings accounts`() {
-        assertEquals(listOf("trip-fund"), Goals.linkableAccounts(listOf(tripFund, checking), goalId = "japan").map { it.id })
+    fun `AC-GOL-001-02 only savings and general accounts`() {
+        val all = AccountType.entries.map { GoalAccount(it.code, it, linkedGoalId = null) }
+        assertEquals(setOf("savings", "general"), Goals.linkableAccounts(all, goalId = "japan").map { it.id }.toSet())
+        assertEquals("BR-GOL-002", rejectedRule(Goals.checkLink(checking, goalId = "japan")))
     }
 
     @Test

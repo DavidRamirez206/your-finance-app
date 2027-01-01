@@ -35,11 +35,12 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-004 — Push notifications
 
-- **Statement:** The system shall deliver each notification to the inbox and, if its type is on, as a push notification on the user's devices.
-- **Source:** SRC L174-178
+- **Statement:** The system shall deliver each notification to the inbox and, if its type is on, as a push notification on the user's devices, where several of them are kept together.
+- **Source:** SRC L174-178; DEC-328
 - **Status:** assumed
 - **Assumption:** The source describes the inbox; push delivery is implied by reminders and alerts that must reach the user outside the app.
 - **Rules:** BR-NOT-002, BR-NOT-014
+- **Screen notes:** UI-NOT-009
 
 ### FR-NOT-005 — App usage reminder
 
@@ -64,8 +65,8 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-008 — Notifications blocked by the device
 
-- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; closing the question leaves the rest of the app to use. The user is told when the device holds the reminders of the app while it is closed.
-- **Source:** DEC-292, DEC-314, DEC-316, DEC-319
+- **Statement:** While the device does not let the app show notifications, the system shall ask the user to allow them each time they enter the app, and shall not let them use any option about notifications; while it does not let the app set alarms at an exact minute, the system shall do the same with that permission and with the options of what has a time. Closing either question leaves the rest of the app to use. The user is told when the device holds the reminders of the app while it is closed.
+- **Source:** DEC-292, DEC-314, DEC-316, DEC-319, DEC-329
 - **Status:** confirmed
 - **Depends on:** FR-NOT-003, FR-NOT-004
 - **Applied by:** FR-ACC-004, FR-ACC-005, FR-ACC-020, FR-BUD-006, FR-BUD-007, FR-PLN-006, FR-WAR-003
@@ -73,8 +74,8 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### FR-NOT-009 — Notifications without a connection
 
-- **Statement:** The system shall notify the user on the device, also without a connection, of what the device can know by itself: the reminders of planned payments, overdue debts, warranties and app usage, the weekly summary, and the alerts of the user's own accounts, budgets and goals.
-- **Source:** DEC-313, DEC-318
+- **Statement:** The system shall notify the user on the device, also without a connection, of what the device can know by itself: the reminders of planned payments, debts, warranties and app usage, the weekly summary, and the alerts of the user's own accounts, budgets and goals.
+- **Source:** DEC-313, DEC-318, DEC-331
 - **Status:** confirmed
 - **Depends on:** FR-NOT-004
 - **Rules:** BR-NOT-002, BR-NOT-005, BR-NOT-006, BR-NOT-010
@@ -102,9 +103,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-001 — Notification types
 
-- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (overdue), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), weekly summary (BR-NOT-012), joint account activity and friends (BR-NOT-008); chat messages were withdrawn (DEC-217). All are on by default. Each type is scheduled or event (BR-NOT-006).
+- **Rule:** Types: app usage reminder, accounts (balance alerts), unsynced transactions (upload failures), budgets, planned payments (reminders), debts (reminders and overdue, BR-DBT-023), goals (target reached), sharing (invitations and changes to shared items; DEC-117 removed approval events), warranties (expiry reminders), weekly summary (BR-NOT-012), joint account activity and friends (BR-NOT-008); chat messages were withdrawn (DEC-217). All are on by default. Each type is scheduled or event (BR-NOT-006).
 - **On violation:** —
-- **Source:** SRC L178; DEC-040, DEC-016, DEC-086, DEC-318
+- **Source:** SRC L178; DEC-040, DEC-016, DEC-086, DEC-318, DEC-331
 - **Status:** assumed
 - **Assumption:** The source lists most types and allows more; "sharing", "warranties" and the defaults are team proposals.
 - **Applies to:** FR-NOT-003
@@ -136,9 +137,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-005 — Times of scheduled notifications
 
-- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, overdue debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152), weekly summary 09:00 (DEC-318) and app usage reminder 20:00 by default. A time is any minute from 00:00 to 23:59, and applies in the user's time zone. The reminders of a planned payment come at its own time when it has one (BR-PLN-006). Each notification is sent in the minute of its time, or as soon as it can be sent that same day, and never twice for the same user, type, local date and item.
+- **Rule:** Each scheduled type (BR-NOT-006) has a time the user chooses in the notification settings: planned-payment reminders 09:00, debts 09:00 (DEC-091), warranty reminders 09:00 (DEC-152), weekly summary 09:00 (DEC-318) and app usage reminder 20:00 by default. A time is any minute from 00:00 to 23:59, and applies in the user's time zone. The reminders of a planned payment or of a debt come at its own time when it has one (BR-PLN-006, BR-DBT-023). Each notification is sent in the minute of its time, or as soon as it can be sent that same day, and never twice for the same user, type, local date and item.
 - **On violation:** a time with seconds is not saved.
-- **Source:** DEC-085, DEC-311, DEC-318
+- **Source:** DEC-085, DEC-311, DEC-318, DEC-331
 - **Status:** confirmed
 - **Applies to:** FR-NOT-003, FR-NOT-005, FR-NOT-011, FR-PLN-006
 
@@ -209,9 +210,9 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 
 ### BR-NOT-014 — The newest one about the same thing
 
-- **Rule:** When a device shows a notification that tells how something stands, the earlier ones about the same thing leave the notifications of that device: the reminders of one date of a planned payment, those of one warranty, and the alerts of one account, one budget or one goal; the app usage reminder and the weekly summary, each by its type. The inbox keeps every entry. Notifications about what someone did are never replaced.
+- **Rule:** When a device shows a notification that tells how something stands, the earlier ones about the same thing leave the notifications of that device: the reminders of one date of a planned payment or of one installment of a bank loan, those of one debt with its overdue notice, those of one warranty, and the alerts of one account, one budget or one goal; the app usage reminder and the weekly summary, each by its type. The inbox keeps every entry. Notifications about what someone did are never replaced.
 - **On violation:** —
-- **Source:** DEC-318
+- **Source:** DEC-318, DEC-331
 - **Status:** confirmed
 - **Applies to:** FR-NOT-004, FR-NOT-009
 
@@ -231,6 +232,7 @@ events that trigger notifications are owned by their domains (ACC, BUD, PLN, DBT
 | FR-BUD-007 | Budgets | Exceeded. |
 | FR-PLN-006 | Planned payments | Reminders. |
 | FR-DBT-008 | Debts | Overdue debts. |
+| FR-DBT-022 | Debts | Reminders before the due date. |
 | FR-GOL-006 | Goals | Goal reached. |
 | FR-XCT-007 | Cross-cutting | Upload failures. |
 | FR-SET-008 | Settings | Email opt-out is separate. |

@@ -16,3 +16,17 @@
 - **Detail:** A container for each person and currency with debts on both sides: what they owe the user, what the user owes them and the net. A button opens a form with the two ways to settle, what each one does, and the account.
 - **Source:** DEC-255
 - **Related:** FR-DBT-016
+
+### UI-DBT-003 — Totals of the debts
+
+- **Where:** Debts, first thing in "Active", unless something is being searched.
+- **Detail:** Two containers side by side, with the colors the debts already have: what the user owes and what they are owed, each with its total. One goes under the other when a figure does not fit whole. Below, how much of what is owed is on cards, loans and mortgages, when there is some, and the currencies left out.
+- **Source:** DEC-325
+- **Related:** FR-DBT-021, BR-DBT-022
+
+### UI-DBT-004 — Reminders of a debt
+
+- **Where:** New debt, once it has a due date, new bank loan, and a debt that is active.
+- **Detail:** The same choices as in a planned payment: the reminders, their time and when the next one comes. In a debt, a line says how it is reminded and opens them, with a button to save that asks to confirm. In a bank loan they say that they are of each installment and when the next one is due, and its planned payment shows them too. Without permission to notify they are shown but cannot be used, with the reason (UI-NOT-006).
+- **Source:** DEC-331
+- **Related:** FR-DBT-022, BR-DBT-023

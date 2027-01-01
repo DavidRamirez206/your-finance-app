@@ -25,7 +25,7 @@ and the last lines of `scripts/test-server.sh logs`.
 | CAT, TAG, CPT | Create, hide (subcategories hide too), rename, delete one in use (refused), search |
 | DBT | Lend and borrow with a person; repay; increase; extend due date; overdue notice at its time |
 | PLN | One-time and recurring planned payments; reminder; confirm (becomes a transaction), skip; installments of the card |
-| BUD, GOL | Budget with alerts (trend, exceeded); goal on savings accounts, progress, reached |
+| BUD, GOL | Budget with alerts (trend, exceeded); goal on savings or general accounts, progress, reached |
 | STA, HOM | Each statistics card; period per card kept between home and statistics; add, remove and reorder home cards; accounts card |
 | NOT | Inbox, mark read, preferences per type and time; push with the app in the background |
 | SET | Theme, dark mode, hide amounts, number format, month start day, language; PIN and fingerprint lock; switching any of them never closes the app |

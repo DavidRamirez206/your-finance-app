@@ -36,7 +36,7 @@ import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 import org.springframework.stereotype.Component
 
-/** A goal as the user left it; [accountIds] are the savings accounts linked to it (BR-GOL-002). */
+/** A goal as the user left it; [accountIds] are the savings and general accounts linked to it (BR-GOL-002). */
 data class GoalPayload(
     val id: UUID,
     val name: String = "",
@@ -221,7 +221,7 @@ class GoalSupport(private val mapper: ObjectMapper, private val debts: DebtMovem
         mapOf("version" to db.sql("select version from app.goal where id = ?").param(id).query(Long::class.java).single())
 }
 
-/** FR-GOL-001: a goal with its data and its linked savings accounts. */
+/** FR-GOL-001: a goal with its data and its linked accounts. */
 @Component
 class CreateGoalHandler(private val support: GoalSupport) : CommandHandler {
     override val type = "CreateGoal"

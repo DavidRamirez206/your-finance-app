@@ -2900,3 +2900,91 @@
   - While the data of an account is arriving, no reminder, alert nor celebration is raised from the part that is here.
   - The statistics open with their cards whole, as they did in version 1.0.0, and not with their titles and an empty bar in each. Only the cards that take longer than 0.4 seconds say that they are on their way.
 - **Changes:** FR-AUT-017, UI-AUT-004, NFR-PERF-006 (new); UI-XCT-004, UI-STA-001 (amended); completes DEC-256, whose dash stays while a figure is not known.
+
+### DEC-323 — The languages are named in the language of the app
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** Wherever a language is chosen, before signing in and in the profile, the languages are named in the one the app is in: "English" and "Spanish" in English, "Inglés" and "Español" in Spanish. Their order does not change with the language, so touching one does not move them.
+- **Changes:** UI-AUT-001; amends DEC-228, which named each one in its own language.
+
+### DEC-324 — The available money under its title, explained on request
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner)
+- **Answers:** —
+- **Decision:** In the net worth card of the home, the value of the available money goes under its title. How it is computed is no longer always at sight: a small information mark beside the title opens and closes it. The explanation says what is added, that what is in pockets is taken off, and what does not count: what the credit cards let the user spend and the accounts excluded from statistics.
+- **Changes:** UI-HOM-011 (new); AC-HOM-002-04 (amended); amends DEC-310, whose note was always shown.
+
+### DEC-325 — What is owed and what is lent, in total
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who asked for the sum of the debts divided in what they owe and what they are owed; details decided by the team
+- **Answers:** —
+- **Decision:** The debts start with two totals: everything the user owes and everything they are owed, in the local currency. They count every active debt, not only the ones listed, and neither searching nor filtering changes them. What the user owes on their credit cards, loans and mortgages is owed too: it counts, and the system says how much of the total it is. The rest of the debts stays as it was.
+- **Changes:** FR-DBT-021, BR-DBT-022, UI-DBT-003 (new).
+
+### DEC-326 — A pocket can have the color of its account
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** Among the colors of a pocket is that of the account it belongs to, so both can be told together at a glance, also when it is not one of the colors of the theme. It is the color the account has when the pocket is saved: changing that of the account later does not change its pockets.
+- **Changes:** FR-ACC-027, UI-ACC-006 (amended); AC-ACC-027-07 (new).
+
+### DEC-327 — The lessons say exactly what each idea is
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** The explanations of the lessons left room for doubt. Each one is written again so that it can be read alone:
+  - its title names the idea with the word the app uses for it, and says in a few words what it is;
+  - its explanation says what counts and what does not, and what the app does and does not do with it;
+  - its example shows the whole sum, from the figures it starts with to the result;
+  - what depends on the bank or on a common guide is told as such, never as a rule of the app.
+- **Changes:** FR-XCT-013, UI-XCT-011 (amended); AC-XCT-013-02 (new).
+
+### DEC-328 — The notifications of the app are together on the phone
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** Two or more notifications of the app on the phone are together under one header that opens and closes, instead of filling the list. Each one keeps its text, its answers and what it opens, and can be removed alone. What opens the group itself leads to the inbox, where all of them are. With only one there is no group, and the header makes no sound of its own.
+- **Changes:** FR-NOT-004 (amended); UI-NOT-009, AC-NOT-004-04 (new).
+
+### DEC-329 — The alarms of the phone are asked for too
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** A reminder comes in its minute only when the phone lets the app set alarms, which Android calls "alarms and reminders" and lets the user decide. That permission is now treated as the one to notify (DEC-314):
+  - while it is missing, the app asks for it each time the user enters, with a way to close the question. It is asked once the notifications are allowed, since without them there is nothing to remind: who allows those at the entry is asked for the alarms next;
+  - while it is missing, nothing that has a time can be set: the reminders of planned payments, debts, warranties and app usage, and the weekly summary, with their times and days. Each place says why, with the way to allow it. What the user had chosen stays as it was and still comes, up to 10 minutes late;
+  - the alerts of something that happens (accounts, budgets, goals, other people and changes not uploaded) do not need it and can be used.
+- **Changes:** FR-NOT-008, UI-NOT-004, UI-NOT-005, UI-NOT-006, AC-NOT-008-10 (amended); AC-NOT-008-12, AC-NOT-008-13 (new).
+
+### DEC-330 — A goal can be linked to a whole general account
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner); details decided by the team
+- **Answers:** —
+- **Decision:** A goal can be linked to general accounts, as it already was to savings accounts (DEC-025): many people save in a digital wallet, which is a general account (DEC-310). Everything else stays:
+  - a goal can still save in pockets, and a pocket and its whole account are never linked at once (BR-GOL-009);
+  - an account is linked to one goal at most, keeps its type and its initial balance while it is linked (DEC-177), and can be used as any other: what it spends lowers what the goal has;
+  - its balance still counts as available money, as that of a linked savings account does; what has to stay out of it goes in a pocket (DEC-253);
+  - a joint general account can have a shared goal, as a joint savings account (BR-GOL-005).
+- **Changes:** FR-GOL-001, FR-GOL-007, BR-GOL-002, BR-GOL-005, AC-GOL-001-02 (amended); AC-GOL-001-07 (new).
+
+### DEC-331 — A debt is reminded before it is due
+
+- **Date:** 2026-12-31
+- **Decided by:** user (product owner), who approved to remind the debts before they are due; details decided by the team
+- **Answers:** —
+- **Decision:** Until now the user was told about a debt the day after its due date, when it was already late (DEC-036). An active debt with a due date is now reminded before it, whether the user owes it or is owed:
+  - its reminders are those of a planned payment (DEC-206): none, or one to three among on the due date, one day before, three days before and one week before, at a time of their own or at the time of debts (DEC-311);
+  - while the user has chosen nothing it is one day before, so the debts they already have are reminded too;
+  - they are chosen when the debt is recorded or later, while it is active. In a debt shared with a friend each one chooses theirs, and the other is neither asked nor told;
+  - a bank loan is reminded of each of its installments, with what was chosen for the loan, and one that is still pending is asked about the day after, as a planned payment is (DEC-318). Until now no installment was reminded: its planned payment came without reminders and nothing let the user set them. The installments of the accounts that are a debt (credit card, loan, mortgage) stay as they are;
+  - the notice of the day after the due date stays as it was (FR-DBT-008).
+- **Changes:** FR-DBT-022, BR-DBT-023, UI-DBT-004, AC-DBT-022-01 to AC-DBT-022-10 (new); BR-NOT-001, BR-NOT-005, BR-NOT-014, FR-NOT-009, BR-PLN-006 (amended).

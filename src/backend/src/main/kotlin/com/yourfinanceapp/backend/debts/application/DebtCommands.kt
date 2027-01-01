@@ -6,6 +6,7 @@ import com.yourfinanceapp.backend.common.commands.CommandRejected
 import com.yourfinanceapp.backend.common.commands.orReject
 import com.yourfinanceapp.backend.common.commands.orRejectWithReason
 import com.yourfinanceapp.backend.currencies.application.StoredRates
+import com.yourfinanceapp.backend.notifications.application.ownTime
 import com.yourfinanceapp.backend.transactions.application.LedgerAccount
 import com.yourfinanceapp.backend.transactions.application.TransactionLedger
 import com.yourfinanceapp.rules.RuleResult
@@ -13,6 +14,7 @@ import com.yourfinanceapp.rules.debt.DebtAction
 import com.yourfinanceapp.rules.debt.DebtInterest
 import com.yourfinanceapp.rules.debt.DebtKind
 import com.yourfinanceapp.rules.debt.DebtMovement
+import com.yourfinanceapp.rules.debt.DebtReminders
 import com.yourfinanceapp.rules.debt.DebtSource
 import com.yourfinanceapp.rules.debt.DebtState
 import com.yourfinanceapp.rules.debt.DebtStatus
@@ -22,6 +24,7 @@ import com.yourfinanceapp.rules.debt.DueDates
 import com.yourfinanceapp.rules.ledger.AccountType
 import com.yourfinanceapp.rules.ledger.OriginalAmount
 import com.yourfinanceapp.rules.money.Money
+import com.yourfinanceapp.rules.notification.ReminderOffset
 import com.yourfinanceapp.rules.text.TextLimits
 import java.time.Instant
 import java.time.LocalDate
@@ -60,6 +63,10 @@ data class CreateDebtPayload(
     val monthlyRate: java.math.BigDecimal? = null,
     /** BR-DBT-020: it was owed before the user recorded it: no balance changes and there is no movement. */
     val existed: Boolean = false,
+    /** BR-DBT-023: what reminds of it before its due date; null, from an app that does not ask for it, leaves it to one day before. */
+    val reminders: List<String>? = null,
+    /** DEC-331: the time of its reminders, `HH:mm`; null or empty, the one of debts. */
+    val remindAt: String? = null,
 )
 
 /** A repayment or an increase of an active debt (FR-DBT-004). */
@@ -77,6 +84,9 @@ data class DebtRecordPayload(
 
 data class ExtendDueDatePayload(val debtId: UUID, val dueDate: LocalDate)
 
+/** FR-DBT-022: what reminds of a debt before its due date, none when the list is empty, and their own time as in [CreateDebtPayload]. */
+data class SetDebtRemindersPayload(val debtId: UUID, val reminders: List<String>, val remindAt: String? = null)
+
 /** FR-DBT-018: gives up what is still owed or, with [undo], takes it back. */
 data class ForgiveDebtPayload(val debtId: UUID, val undo: Boolean = false)
 
@@ -84,6 +94,9 @@ data class ForgiveDebtPayload(val debtId: UUID, val undo: Boolean = false)
 data class DeleteDebtPayload(val debtId: UUID)
 
 data class DebtMovementPayload(val transactionId: UUID)
+
+/** The reminders as the database keeps them: a list, empty for none (BR-DBT-023). */
+private fun List<ReminderOffset>.stored(): String = joinToString(",", "{", "}") { it.code }
 
 /** A debt read under a row lock. */
 class StoredDebt(val id: UUID, val kind: DebtKind, val currency: String, val outstandingMinor: Long, val status: DebtStatus, val dueDate: LocalDate?, val originTransactionId: UUID?) {
@@ -227,6 +240,10 @@ class CreateDebtHandler(
         if (bankLoan && kind != DebtKind.BORROWED) throw CommandRejected("BR-DBT-009", "money is borrowed from a bank")
         if (bankLoan && currency != account.currency) throw CommandRejected("BR-DBT-003", "a bank loan is in its account's currency")
         val dueDate = schedule?.last()?.dueDate ?: payload.dueDate
+        val reminders = payload.reminders?.let { codes ->
+            DebtReminders.checkOffered(DebtStatus.ACTIVE, dueDate).orRejectWithReason()
+            DebtReminders.check(codes).orReject()
+        }
 
         val balances = if (payload.existed) emptyMap() else movements.record(context, payload.transactionId, payload.id, account, delta, payload.counterpartyId, payload.note, payload.tagIds,
             movements.original(currency, account, payload.amountMinor))
@@ -234,14 +251,15 @@ class CreateDebtHandler(
         db.sql(
             """
             insert into app.debt (id, user_id, kind, source, counterparty_id, account_id, currency, principal_minor, outstanding_minor, due_date, status,
-              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified, created_at)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              origin_transaction_id, interest_rate, rate_type, term_months, monthly_rate, existed, overdue_notified, created_at, reminders, remind_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?)
             """,
         ).params(
             payload.id, context.userId, kind.code, source.code, payload.counterpartyId, account.id, currency, payload.amountMinor, opened.outstandingMinor,
             dueDate, opened.status.code, payload.transactionId.takeIf { !payload.existed }, payload.interestRate.takeIf { bankLoan }, rateType?.code.takeIf { bankLoan }, payload.termMonths.takeIf { bankLoan }, payload.monthlyRate,
             // Whoever records a debt that is overdue already knows it is.
             payload.existed, dueDate?.isBefore(today) ?: false, java.sql.Timestamp.from(context.request.recordedAt),
+            reminders?.stored(), payload.remindAt?.takeIf { reminders != null }?.let(::ownTime),
         ).update()
         if (schedule != null) {
             // The plan's id comes from the loan's movement, or from the debt without one, so the device that recorded it names it the same.
@@ -320,8 +338,29 @@ class ExtendDebtDueDateHandler(private val ledger: TransactionLedger, private va
         // The first date of a debt that had none changes nothing before it.
         if (debt.dueDate != null) db.sql("insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (?, ?, ?, ?)")
             .params(context.userId, debt.id, debt.dueDate, dates.current).update()
-        // FR-DBT-008: a new notification can follow the new date.
-        db.sql("update app.debt set due_date = ?, overdue_notified = false where id = ?").params(dates.current, debt.id).update()
+        // FR-DBT-008, FR-DBT-022: new notifications can follow the new date.
+        db.sql("update app.debt set due_date = ?, overdue_notified = false, remind_set_at = ? where id = ?")
+            .params(dates.current, java.sql.Timestamp.from(context.request.recordedAt), debt.id).update()
+        return movements.result(db, debt.id, emptyMap())
+    }
+}
+
+/**
+ * FR-DBT-022, BR-DBT-023: what reminds of a debt before its due date, or of a bank loan before each of its installments. In a linked debt each person sets theirs, so nobody has to
+ * agree. What had already passed when they were set does not come.
+ */
+@Component
+class SetDebtRemindersHandler(private val ledger: TransactionLedger, private val movements: DebtMovements) : CommandHandler {
+    override val type = "SetDebtReminders"
+
+    override fun handle(context: CommandContext): Map<String, Any?> {
+        val payload = ledger.payload(context, SetDebtRemindersPayload::class.java)
+        val db = context.db
+        val debt = movements.lockDebt(db, payload.debtId)
+        DebtReminders.checkOffered(debt.status, debt.dueDate).orRejectWithReason()
+        val reminders = DebtReminders.check(payload.reminders).orReject()
+        db.sql("update app.debt set reminders = ?::text[], remind_at = ?, remind_set_at = ? where id = ?")
+            .params(reminders.stored(), ownTime(payload.remindAt.orEmpty()), java.sql.Timestamp.from(context.request.recordedAt), debt.id).update()
         return movements.result(db, debt.id, emptyMap())
     }
 }

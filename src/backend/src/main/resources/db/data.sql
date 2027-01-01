@@ -1129,7 +1129,7 @@ create table if not exists app.goal_account (
   constraint goal_account_goal_fk foreign key (user_id, goal_id) references app.goal (user_id, id) on delete cascade,
   constraint goal_account_account_fk foreign key (user_id, account_id) references app.account (user_id, id) on delete cascade
 );
-comment on table app.goal_account is 'Savings accounts linked to a goal; each account in at most one goal (BR-GOL-002).';
+comment on table app.goal_account is 'Savings and general accounts linked to a goal; each account in at most one goal (BR-GOL-002).';
 
 -- DEC-210: savings challenges between friends, shared through memberships (ADR-0030, kind challenge).
 create table if not exists app.challenge (
@@ -2022,6 +2022,22 @@ alter table app.planned_payment add column if not exists remind_at time;
 alter table app.planned_payment add column if not exists remind_set_at timestamptz;
 comment on column app.planned_payment.remind_at is 'Time of the reminders of this planned payment, to the minute, in the user''s time zone; null follows the time of planned-payment reminders (DEC-311).';
 comment on column app.planned_payment.remind_set_at is 'When the user last set the date, the reminders or their time; a reminder whose moment had passed by then does not come (DEC-311).';
+-- DEC-331, BR-DBT-023: what reminds of a debt before its due date: null while the user has not chosen, which is one day before, and
+-- empty for none; their time, null for the one of debts; and when its date, its reminders or their time were last set.
+alter table app.debt add column if not exists reminders text[];
+alter table app.debt add column if not exists remind_at time;
+alter table app.debt add column if not exists remind_set_at timestamptz;
+comment on column app.debt.reminders is 'Reminders before the due date: null, one day before; empty, none (BR-DBT-023).';
+comment on column app.debt.remind_at is 'Time of its reminders, to the minute, in the user''s time zone; null follows the time of debts (DEC-331).';
+comment on column app.debt.remind_set_at is 'When its date, its reminders or their time were last set; null, when it was recorded. A reminder whose moment had passed by then does not come (BR-DBT-023).';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'debt_reminders' and conrelid = 'app.debt'::regclass) then
+    alter table app.debt add constraint debt_reminders check (reminders is null or
+      (cardinality(reminders) <= 3 and reminders <@ array['same_day', 'one_day', 'three_days', 'one_week']::text[]));
+    alter table app.debt add constraint debt_remind_at check (remind_at is null or extract(second from remind_at) = 0);
+  end if;
+end $$;
 -- DEC-209: an expense can be split with friends outside any group.
 alter table app.split alter column group_id drop not null;
 -- DEC-209: the currency of the split expense, which the people asked cannot read from the payer's transaction.
@@ -3004,7 +3020,7 @@ begin
   end if;
   for r in select d.id, d.user_id, d.due_date from app.debt d join app.debt_link l on d.id in (l.lender_debt_id, l.borrower_debt_id) where l.id = p_link loop
     insert into app.debt_due_date_change (user_id, debt_id, previous_due_date, new_due_date) values (r.user_id, r.id, r.due_date, p_due);
-    update app.debt set due_date = p_due, overdue_notified = false where id = r.id;
+    update app.debt set due_date = p_due, overdue_notified = false, remind_set_at = now() where id = r.id;
   end loop;
 end $$;
 
@@ -3632,13 +3648,13 @@ begin
   return new;
 end $$;
 
--- BR-GOL-002: only savings accounts are linked to goals.
+-- BR-GOL-002, DEC-330: only savings and general accounts are linked to goals.
 create or replace function app.tg_check_goal_account()
 returns trigger language plpgsql set search_path = ''
 as $$
 begin
-  if not exists (select 1 from app.account a where a.id = new.account_id and a.type = 'savings') then
-    raise exception 'only savings accounts can be linked to a goal (BR-GOL-002)' using errcode = 'check_violation';
+  if not exists (select 1 from app.account a where a.id = new.account_id and a.type in ('savings', 'general')) then
+    raise exception 'only savings and general accounts can be linked to a goal (BR-GOL-002)' using errcode = 'check_violation';
   end if;
   return new;
 end $$;

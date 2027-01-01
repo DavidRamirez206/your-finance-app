@@ -5,15 +5,15 @@
 
 ## Scope
 
-Savings goals: definition, linked savings accounts, progress and notifications. Their place on the home
+Savings goals: definition, linked accounts and pockets, progress and notifications. Their place on the home
 is in HOM.
 
 ## Functional requirements
 
 ### FR-GOL-001 — Create a goal
 
-- **Statement:** The user can create a goal with name, description, target amount, currency, amount already saved, desired date, color, icon and linked savings accounts or pockets, after confirming.
-- **Source:** SRC L162-172; DEC-025, DEC-253
+- **Statement:** The user can create a goal with name, description, target amount, currency, amount already saved, desired date, color, icon and linked savings accounts, general accounts or pockets, after confirming.
+- **Source:** SRC L162-172; DEC-025, DEC-253, DEC-330
 - **Status:** confirmed
 - **Rules:** BR-GOL-001, BR-GOL-002, BR-GOL-009, BR-GOL-004, BR-XCT-010
 - **Screen notes:** UI-GOL-001
@@ -59,8 +59,8 @@ is in HOM.
 
 ### FR-GOL-007 — Shared goal
 
-- **Statement:** The owner of a joint savings account can set a shared goal on it, visible to every member of the account.
-- **Source:** DEC-112, DEC-105
+- **Statement:** The owner of a joint savings or general account can set a shared goal on it, visible to every member of the account.
+- **Source:** DEC-112, DEC-105, DEC-330
 - **Status:** confirmed
 - **Rules:** BR-GOL-005, BR-GOL-006, BR-GOL-002
 
@@ -112,9 +112,9 @@ is in HOM.
 
 ### BR-GOL-002 — Linked accounts
 
-- **Rule:** Only savings accounts can be linked to a goal, any number of them; a savings account can be linked to at most one goal.
+- **Rule:** Only savings and general accounts can be linked to a goal, any number of them; an account can be linked to at most one goal.
 - **On violation:** Accounts that do not qualify are not offered.
-- **Source:** DEC-025
+- **Source:** DEC-025, DEC-330
 - **Status:** confirmed
 - **Applies to:** FR-GOL-001, FR-GOL-004
 
@@ -137,7 +137,7 @@ is in HOM.
 
 ### BR-GOL-005 — Progress of a shared goal
 
-- **Rule:** A shared goal is linked to exactly one joint account (of savings type, BR-GOL-002); its amount saved is that account's balance converted to the goal's currency (BR-GOL-003). Contributing is a transfer into the joint account (BR-ACC-019, BR-ACC-020). A member's contribution is BR-SHR-007; the contributions of a member who left or deleted their data keep counting, under their name or "Deleted user".
+- **Rule:** A shared goal is linked to exactly one joint account (of savings or general type, BR-GOL-002); its amount saved is that account's balance converted to the goal's currency (BR-GOL-003). Contributing is a transfer into the joint account (BR-ACC-019, BR-ACC-020). A member's contribution is BR-SHR-007; the contributions of a member who left or deleted their data keep counting, under their name or "Deleted user".
 - **On violation:** —
 - **Source:** DEC-112
 - **Status:** confirmed
@@ -192,6 +192,6 @@ None found in the source for this domain.
 
 | ID | Domain | Why it matters here |
 |---|---|---|
-| FR-ACC-002 | Accounts | Savings account type. |
+| FR-ACC-002 | Accounts | Savings and general account types. |
 | FR-CUR-006 | Currencies | Conversion to the goal currency. |
 | FR-HOM-001 | Home | Goals shown on the home. |

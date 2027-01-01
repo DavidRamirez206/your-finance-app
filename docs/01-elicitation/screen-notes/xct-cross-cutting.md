@@ -77,8 +77,8 @@
 ### UI-XCT-011 — Lessons
 
 - **Where:** Side menu, option "Learn"; link in the first steps of the home.
-- **Detail:** A list of cards with an icon and a title in plain words; touching one opens its explanation, its example and the link to the matching screen, and closes the one that was open.
-- **Source:** DEC-240
+- **Detail:** A list of cards with an icon and a title that names the idea and says what it is, such as "Transfer: moving money is not spending it"; touching one opens its explanation, its example and the link to the matching screen, and closes the one that was open.
+- **Source:** DEC-240, DEC-327
 - **Related:** FR-XCT-013
 
 ### UI-XCT-012 — The same choices everywhere

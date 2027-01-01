@@ -155,9 +155,9 @@ occurrences into transactions by confirming them. Installment plans (ACC) produc
 
 ### BR-PLN-006 — Reminder options
 
-- **Rule:** The reminders are none, or one to three different ones among: on the due date, one day before, three days before, one week before (DEC-206). Each is sent once, on its day, at the time of the planned payment or, without one, at the planned-payment reminder time (BR-NOT-005). The time of a planned payment is any minute of the day and holds for all its reminders; a shared fixed expense has none. An occurrence with at least one reminder that is still pending the day after its due date is reminded once more that day, at the same time, unless it is of a shared fixed expense. A reminder whose moment had passed when the reminders or the time were last set is not sent.
+- **Rule:** The reminders are none, or one to three different ones among: on the due date, one day before, three days before, one week before (DEC-206). Each is sent once, on its day, at the time of the planned payment or, without one, at the planned-payment reminder time (BR-NOT-005). The time of a planned payment is any minute of the day and holds for all its reminders; a shared fixed expense has none. An occurrence with at least one reminder that is still pending the day after its due date is reminded once more that day, at the same time, unless it is of a shared fixed expense. A reminder whose moment had passed when the reminders or the time were last set is not sent. The installments of a bank loan are reminded as their debt says (BR-DBT-023).
 - **On violation:** an unknown reminder, a repeated one, more than three, or a time with seconds are refused and nothing changes.
-- **Source:** SRC L240, DEC-206, DEC-311, DEC-318
+- **Source:** SRC L240, DEC-206, DEC-311, DEC-318, DEC-331
 - **Status:** confirmed
 - **Applies to:** FR-PLN-001, FR-PLN-006
 

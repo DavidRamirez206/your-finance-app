@@ -67,7 +67,7 @@ object Delivery {
 
 /**
  * BR-NOT-005: each scheduled type has a time the user chooses, to the minute, in the user's time zone; a planned
- * payment can have one of its own (DEC-311). What is due comes at that moment of its day or, when nobody could show it
+ * payment or a debt can have one of its own (DEC-311, DEC-331). What is due comes at that moment of its day or, when nobody could show it
  * then, as soon as it can be shown that same day; never twice.
  */
 object ReminderTimes {
@@ -182,14 +182,15 @@ object PlannedReminders {
 
     /**
      * DEC-206: none, or one to three different reminders among those of BR-PLN-006, sorted from the earliest
-     * (most days before) to the latest. "none" alone means no reminder.
+     * (most days before) to the latest. "none" alone means no reminder. [rule] is the one of what is reminded: a debt has
+     * the same options (BR-DBT-023).
      */
-    fun check(codes: List<String>): RuleResult<List<ReminderOffset>> {
-        val known = codes.map { code -> ReminderOffset.entries.firstOrNull { it.code == code } ?: return RuleResult.rejected("BR-PLN-006", "unknown reminder") }
+    fun check(codes: List<String>, rule: String = "BR-PLN-006"): RuleResult<List<ReminderOffset>> {
+        val known = codes.map { code -> ReminderOffset.entries.firstOrNull { it.code == code } ?: return RuleResult.rejected(rule, "unknown reminder") }
         val chosen = known.filter { it != ReminderOffset.NONE }
         return when {
-            chosen.size != chosen.distinct().size -> RuleResult.rejected("BR-PLN-006", "a reminder is chosen once")
-            chosen.size > MAX -> RuleResult.rejected("BR-PLN-006", "at most $MAX reminders")
+            chosen.size != chosen.distinct().size -> RuleResult.rejected(rule, "a reminder is chosen once")
+            chosen.size > MAX -> RuleResult.rejected(rule, "at most $MAX reminders")
             else -> RuleResult.ok(chosen.sortedByDescending { it.daysBefore })
         }
     }

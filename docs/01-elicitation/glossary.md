@@ -21,7 +21,7 @@
 | account | cuenta | A place where the user keeps or owes money, with a type, a currency and a balance. | SRC L22-60 | defined |
 | account type | tipo de cuenta | General, cash, checking, credit card, savings, bonus, insurance, investment, loan or mortgage. | SRC L47 | defined |
 | checking account | cuenta corriente | Account type. | SRC L47 | defined |
-| savings account | cuenta de ahorros | Account type; the only type that can be linked to goals. | SRC L47; DEC-025 | defined |
+| savings account | cuenta de ahorros | Account type; with the general account, the ones that can be linked to goals. | SRC L47; DEC-025, DEC-330 | defined |
 | debt-type account | — | Credit card, loan or mortgage account; the only types allowed to have a negative balance. | DEC-001 | defined |
 | balance | saldo | Amount of money in an account. Negative only for debt-type accounts. | SRC L14, L128 | defined |
 | overall balance | saldo general | Sum of the balances of all accounts, in local currency. | SRC L130 | defined |

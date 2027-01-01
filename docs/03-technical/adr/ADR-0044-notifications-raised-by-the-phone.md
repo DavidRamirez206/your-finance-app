@@ -61,7 +61,8 @@ Option 1.
   it is still the same day; an overdue debt and a warranty are told days later too. The first time it only notes the
   moment: what was due before is not told at once.
 - Exact alarms are something the user allows on Android 12 and later (`SCHEDULE_EXACT_ALARM`). Without it the phone
-  chooses the moment in the 10 minutes after; the notification settings say so and lead to the setting.
+  chooses the moment in the 10 minutes after. The app asks for it at each entry, and what has a time cannot be set until
+  it is allowed (DEC-329).
 - A reminder that the user postpones (BR-NOT-013) keeps the moment at which it comes again next to what the phone
   remembers of it, and enters the same alarm. It belongs to that phone: the server and the other phones do not know it.
 - The weekly summary (BR-NOT-012) is only of the phone, as the one of changes not uploaded: its figures are computed on

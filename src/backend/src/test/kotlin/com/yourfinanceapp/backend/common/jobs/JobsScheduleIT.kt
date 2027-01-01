@@ -126,6 +126,7 @@ class JobsScheduleIT : IntegrationTest() {
         update app.app_user set time_zone = 'America/Bogota' where time_zone <> 'America/Bogota';
         update app.notification_preference p set remind_at = t.default_remind_at from app.notification_type t where t.code = p.type and p.remind_at is distinct from t.default_remind_at;
         update app.planned_payment set remind_at = null where remind_at is not null;
+        update app.debt set remind_at = null where remind_at is not null;
         """,
     )
 
